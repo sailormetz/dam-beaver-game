@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797630751;
+const BUILD = 1797631349;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -141,11 +141,6 @@ const CANAL_COST = 20, DAM_MIN_GAP = 12 * CELL;
 const DAM_BASE = 2000, DAM_STEP = 3000, HOME_GROW = 50, GROW_START = 0.3, GROW_ADD = 0.1;
 const damBuildCost = i => DAM_BASE + DAM_STEP * i;          // the i-th dam you build (0-based)
 const outpostCost = () => damBuildCost(outposts.length);
-// Nurseries: beaver lodges built in a dam's pond. Each one raises a kit every NURSERY_T (5 minutes)
-// while there's room in the family for it; a dam holds 2 per level.
-const nurseries = [];              // { x, y, t } t = seconds toward the next kit
-const NURSERY_BASE = 5000, NURSERY_G = 1.35, NURSERY_PER_LV = 2, NURSERY_GAP = 64;
-const nurseryCost = () => Math.round(NURSERY_BASE * Math.pow(NURSERY_G, nurseries.length));
 // Growing up is bought with meat and takes time (the owner's; it cost wood before, and lilies before that):
 // GROW_N beavers of one age + GROW_MEAT[age] meat -> one of the next age, GROW_T seconds later. The
 // prices are flat: they never rise. Meanwhile the beavers are out of the family, in the lily pond of the dam where
@@ -1174,7 +1169,6 @@ const DAY_LEN = 180, NIGHT_LEN = 180, CYCLE = DAY_LEN + NIGHT_LEN, TWILIGHT = 7,
 const SLOW_SP = 150, MED_SP = 180, FAST_SP = 200;
 const SPEED = 210;
 const KIT_SPEED = SLOW_SP, FIGHTER_SPEED = MED_SP, MATE_SPEED = SPEED;
-const NURSERY_T = 300;       // a nursery's kit takes 5 minutes
 // HEALTH WAS DOUBLED FOR EVERY BEAVER AND EVERY ENEMY on 2026-12-16 (the owner: battles "end so soon before I know
 // what's going on"), and no damage was changed, so a fight is the same fight at half the pace. The numbers doubled:
 // BUDDY_HP, W_HP, WAR_HP, BOW_HP, MAX_HP (you), WOLF_HP, SNAKE_HP, ZOMBIE_HP, EAGLE_HP, HUNTER_HP, WILD's and BEAST's hp, and
@@ -1548,7 +1542,7 @@ function load() {
         for (const k of bd.x || []) blasted.add(k);
         for (const [k, d] of bd.h || []) cliffDmg.set(k, d); // damage on blocks still standing (saved since blocks got 10x the health)
         for (const [cx, cy, lv, px, py] of bd.d || []) outposts.push({ cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL, lv: lv || 1, pd: px === undefined ? pondDir(cx, cy) : [px, py] });
-        for (const [x, y, t] of bd.n || []) nurseries.push({ x, y, t: t || 0 });
+        // (an older save's `n`, its nurseries, is ignored: nurseries were removed on 2026-12-18, the owner's)
         // fisheries are gone (lily ponds replaced them): their wood comes back, once (`f` is never written again)
         (bd.f || []).forEach((_, i) => { fisheryRefund += Math.round(800 * Math.pow(1.6, i)); });
         // (`l`, the lily ponds' stock and foragers, is ignored and never written again)
@@ -1666,7 +1660,7 @@ function save() {
     fem: state.females.map(f => [SAVE_FEM.indexOf(f.st), Math.round(f.x), Math.round(f.y), Math.round(f.t || 0)]), fd: mateDebt.map(t => Math.ceil(t)), px: Math.round(state.px), py: Math.round(state.py),
   })));
   // beavers growing up always tick, so this is written every save
-  try { localStorage.setItem('db3_build', JSON.stringify({ c: [...canals], x: [...blasted], h: [...cliffDmg].map(([k, d]) => [k, Math.round(d * 10) / 10]), d: outposts.map(o => [o.cx, o.cy, o.lv, o.pd[0], o.pd[1]]), n: nurseries.map(n => [Math.round(n.x), Math.round(n.y), Math.round(n.t)]), nm: [...damNames], g: growing.map(g => [g.key, g.age, JOBS.indexOf(g.job), Math.round(g.t), r(g.carry)]) })); } catch (e) {}
+  try { localStorage.setItem('db3_build', JSON.stringify({ c: [...canals], x: [...blasted], h: [...cliffDmg].map(([k, d]) => [k, Math.round(d * 10) / 10]), d: outposts.map(o => [o.cx, o.cy, o.lv, o.pd[0], o.pd[1]]), nm: [...damNames], g: growing.map(g => [g.key, g.age, JOBS.indexOf(g.job), Math.round(g.t), r(g.carry)]) })); } catch (e) {}
   saveEvent();
   if (homesDirty) { // (a home's timer runs while it is dirty, so this is written until every one has run out)
     const out = {}; let ticking = false;
@@ -1783,7 +1777,7 @@ const keys = {};
 const panelKey = fam => { if (!panelOpen() || panelEl.classList.contains('famMode') !== fam) openUpgrades(fam); else setPanel(true); };
 // what a key does, by its lower-case name (the number keys buy upgrades: HOTKEYS)
 const KEY_DO = {
-  u: () => panelKey(false), g: () => panelKey(true), z: sleepNight, b: toggleBuild, c: () => setDigging(!digging), v: placeOutpost, n: placeNursery,
+  u: () => panelKey(false), g: () => panelKey(true), z: sleepNight, b: toggleBuild, c: () => setDigging(!digging), v: placeOutpost,
   q: () => assign('worker', 1), e: () => assign('warrior', 1), r: () => assign('archer', 1), t: () => assign('demo', 1), f: cycleStance,
 };
 window.addEventListener('keydown', e => {
@@ -2400,51 +2394,6 @@ function placeOutpost() {
   shake = Math.max(shake, 6);
   refreshUI(); save();
 }
-// ---------- nursery ----------
-const nurseriesAt = d => nurseries.filter(n => Math.hypot(n.x - d.x, n.y - d.y) < d.r);
-// a lodge goes where you're standing, inside a dam's circle, off the dam itself and its lily pond
-function pondSpot() {
-  const x = player.x, y = player.y, d = damAt(x, y), spot = { x, y, ok: false, d };
-  if (!d) { spot.why = "Stand inside a dam's circle"; return spot; }
-  const cap = NURSERY_PER_LV * d.lv, have = nurseriesAt(d).length, price = nurseryCost();
-  // the dam's logs, across the lower half of the circle
-  const rx = x - d.x, ry = y - d.y;
-  const onDam = Math.abs(rx) < damWidth(d.lv) / 2 + 26 && ry > damLogTop(d) - 34 && ry < damLogY(d) + 40;
-  const lc = lilyC(d);
-  if (have >= cap) spot.why = cap ? `This Lv${d.lv} dam holds ${cap}: grow it for more` : 'Grow this dam to Lv1 first';
-  else if (Math.hypot(rx, ry) > d.r - 40) spot.why = 'Move further into the pond';
-  else if (onDam) spot.why = 'Move off the dam itself';
-  else if (Math.hypot(x - lc.x, y - lc.y) < lilyR(d.lv) + 30) spot.why = 'Move off the lily pond';
-  else if (nurseries.some(n => Math.hypot(n.x - x, n.y - y) < NURSERY_GAP)) spot.why = 'Too close to a nursery';
-  else if (state.wood < price) spot.why = `Need ${fmt(price)} 🪵 in stash (${have}/${cap} here)`;
-  else { spot.ok = true; spot.why = `A kit every 5 minutes, here (${have}/${cap} at this dam)`; }
-  return spot;
-}
-const nurserySpot = () => pondSpot();
-function placeNursery() {
-  const sp = nurserySpot();
-  if (!sp.ok) { floatText(player.x, player.y - 44, sp.why, '#ff8a6b', 14); return; }
-  state.wood -= nurseryCost();
-  nurseries.push({ x: sp.x, y: sp.y, t: 0 });
-  for (let i = 0; i < 24; i++) chip(sp.x + (Math.random() - .5) * 50, sp.y - Math.random() * 20, i % 2 ? '#7a4b25' : '#a07850');
-  floatText(sp.x, sp.y - 54, '🛖 NURSERY BUILT! A kit every 5 minutes', '#ffe08a', 20);
-  shake = Math.max(shake, 5);
-  refreshUI(); save();
-}
-function updateNurseries(dt) {
-  let room = famRoom();
-  for (const n of nurseries) {
-    n.full = room <= 0;
-    if (n.full) { n.t = Math.min(n.t, NURSERY_T); continue; }
-    n.t += dt;
-    if (n.t < NURSERY_T) continue;
-    n.t = 0; room--;
-    newKit('idle', n.x, n.y + 24); state.fam.idle++;
-    floatText(n.x, n.y - 56, '🍼 A KIT FROM THE NURSERY!', '#ffe08a', 20);
-    for (let i = 0; i < 14; i++) chip(n.x + (Math.random() - .5) * 30, n.y - 14, i % 2 ? '#ff9ecf' : '#ffe08a');
-    refreshUI(); save();
-  }
-}
 // ---------- lily ponds ----------
 // where a dam's lily pond is: its cove on the bank (coveOf), which is part of the safe zone
 function lilyC(d) { return coveOf(d); } // a declaration: syncBuddies runs before this section
@@ -2591,35 +2540,9 @@ function lilySprites(d, sprites) {
     } });
   }
 }
-function drawNursery(n, ghost) {
-  const { x, y } = n;
-  ctx.save();
-  if (ghost) ctx.globalAlpha = 0.5;
-  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(x, y + 6, 34, 11, 0, 0, 7); ctx.fill();
-  // a mound of sticks and mud
-  ctx.fillStyle = '#6b4423'; ctx.beginPath(); ctx.ellipse(x, y, 31, 24, 0, Math.PI, 0); ctx.lineTo(x + 31, y + 4); ctx.lineTo(x - 31, y + 4); ctx.fill();
-  ctx.fillStyle = '#8b5a2b'; ctx.beginPath(); ctx.ellipse(x, y - 2, 25, 19, 0, Math.PI, 0); ctx.fill();
-  ctx.strokeStyle = '#4a2c14'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
-  for (let i = 0; i < 9; i++) {
-    const a = Math.PI + (i + 0.5) / 9 * Math.PI, a2 = a + (i % 2 ? 0.5 : -0.5);
-    ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * 12, y + Math.sin(a) * 9); ctx.lineTo(x + Math.cos(a2) * 30, y - 2 + Math.sin(a2) * 23); ctx.stroke();
-  }
-  ctx.fillStyle = '#2a180b'; ctx.beginPath(); ctx.ellipse(x, y + 2, 8, 7, 0, Math.PI, 0); ctx.fill();
-  ctx.restore();
-  if (ghost) return;
-  if (Math.hypot(player.x - x, player.y - y) > 520) return;
-  // progress ring and time to the next kit
-  const f = Math.min(1, n.t / NURSERY_T);
-  ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.arc(x, y - 44, 11, 0, 7); ctx.stroke();
-  ctx.strokeStyle = n.full ? '#7fd3ff' : '#ffd23f'; ctx.beginPath(); ctx.arc(x, y - 44, 11, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); ctx.stroke();
-  ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🍼', x, y - 43); ctx.textBaseline = 'alphabetic';
-  const lbl = n.full ? '🦫 no room: grow a dam' : fmtT(NURSERY_T - n.t);
-  ctx.font = '900 11px Trebuchet MS, sans-serif'; ctx.lineWidth = 3; ctx.strokeStyle = '#3b2412';
-  outText(lbl, x, y - 62, n.full ? '#7fd3ff' : '#fff3dc');
-}
 const booms = []; // explosion flashes
 const BOOM_R = [20, 34, 50, 68, 88, 108, 128]; // by Blast tier: a small pop for the small dynamite, bigger with each tool
-const $digTag = $('digTag'), $bCanal = $('bCanal'), $bDam = $('bDam'), $bNursery = $('bNursery');
+const $digTag = $('digTag'), $bCanal = $('bCanal'), $bDam = $('bDam'); // #bNursery stays in the page, hidden, for an older game.js
 function setBuild(open) {
   buildEl.classList.toggle('open', open);
   // digging keeps running with the menu collapsed so you can see where you walk; the Build button shows it's on
@@ -2632,7 +2555,6 @@ function toggleBuild() { setBuild(!buildEl.classList.contains('open')); }
 $('buildBtn').onclick = toggleBuild;
 $bCanal.onclick = () => setDigging(!digging);
 $bDam.onclick = placeOutpost;
-$bNursery.onclick = placeNursery;
 function refreshBuild() {
   buildEl.classList.toggle('digging', digging);
   $digTag.textContent = digging ? '🌊 Digging' : '';
@@ -2644,9 +2566,6 @@ function refreshBuild() {
   $bCanal.querySelector('.ds').textContent = digging ? (c.ok ? 'Digging…' : c.why) : state.wood < CANAL_COST ? `Need ${CANAL_COST} 🪵 in stash` : 'Tap, then walk from the water';
   $bDam.classList.toggle('no', !d.ok); $bDam.querySelector('.ds').textContent = d.why;
   $bDam.querySelector('.cost').textContent = '🪵' + fmt(outpostCost());
-  const n = nurserySpot();
-  $bNursery.classList.toggle('no', !n.ok); $bNursery.querySelector('.ds').textContent = n.why;
-  $bNursery.querySelector('.cost').textContent = '🪵' + fmt(nurseryCost());
 }
 // placement preview while the build menu is open
 function drawBuildGhost() {
@@ -2659,12 +2578,6 @@ function drawBuildGhost() {
     ctx.beginPath(); ctx.arc(player.x, player.y, DIG_R * CELL, 0, 7); ctx.fill(); ctx.stroke(); ctx.setLineDash([]); // the brush
   }
   if (!open) return; // menu collapsed: only the canal brush is shown
-  const ns = nurserySpot();
-  if (ns.d) { // where a lodge would go
-    ctx.strokeStyle = ns.ok ? 'rgba(127,255,160,0.8)' : 'rgba(255,138,107,0.7)'; ctx.lineWidth = 2; ctx.setLineDash([4, 6]);
-    ctx.beginPath(); ctx.arc(ns.x, ns.y, NURSERY_GAP / 2, 0, 7); ctx.stroke(); ctx.setLineDash([]);
-    if (ns.ok) drawNursery(ns, true);
-  }
   const d = outpostSpot();
   if (canals.has(d.cx + ',' + d.cy)) { // the new dam's pond and cove, and a red ring on whatever is in the way
     ctx.strokeStyle = d.ok ? 'rgba(127,255,160,0.7)' : 'rgba(255,138,107,0.6)'; ctx.lineWidth = 2; ctx.setLineDash([3, 8]);
@@ -5341,7 +5254,6 @@ function update(dt) {
   updateWilds(dt);
   updateHunters(dt);
   updateMate(dt);
-  updateNurseries(dt);
   updatePonds(dt);
   updateStorm(dt);
   updateDigging();
@@ -6291,7 +6203,6 @@ function draw() {
   for (const d of nearDams) drawCove(d);
   for (const d of nearDams) drawDam(d);
   drawStormGround(c0x, c1x, c0y, c1y);
-  for (const n of nurseries) if (Math.abs(n.x - player.x) < VW() && Math.abs(n.y - player.y) < VH()) drawNursery(n);
 
   // stumps
   for (let cy = c0y; cy <= c1y; cy++) for (let cx = c0x; cx <= c1x; cx++) {
@@ -7125,10 +7036,10 @@ window.__beaver = {
   demoAI, demoFocus, demoPick, tapBlock, blockAt, demoSlot, demoFan, get demoPin() { return demoPin; }, DEMO_LEAVE_M: 20, BOOM_R, demoDmg, blastSpill, BLAST_DMG, BLAST_SPILL, blastAt, dynas, blastPend, DEMO_RANGE, DEMO_CD, DEMO_SEEK, DEMO_LEAVE, DEMO_LEASH, CLIFF_HP, cliffHp, cliffLv, rawCliff, CLIFF_HIGH, chewCliff, cliffDmg, openCliff, blasted,
   // females and births
   spawnMate, mateFar, MATE_RESPAWN, get mateDebt() { return mateDebt; }, byState, nestRoom, nestHasRoom, LITTER, birth, leavers,
-  // dams, canals, water routes, nurseries
+  // dams, canals, water routes
   allDams, outposts, damAt, damZone, inSafeZone, damGrowCost, damBuildCost, outpostCost, outpostSpot, placeOutpost, damNames, damName, nameDam,
   canals, canalSpot, digCanal, setDigging, canalArt, DIG_R, CANAL_SEEK, waterDist, haulRoute,
-  nurseries, nurserySpot, placeNursery, nurseryCost,
+
   // lily ponds (where beavers grow up)
   ponds, pondOf, coveOf, inCove, lilyC, pondSize, updatePonds,
   // the safe zone and the threat curve
