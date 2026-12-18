@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797631349;
+const BUILD = 1797632254;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -135,10 +135,12 @@ let mateDebt = [];                 // seconds left on each of those waits (decla
 const blasted = new Set();         // 'cx,cy' cliff cells the demolition crew blew up
 const CANAL_COST = 20, DAM_MIN_GAP = 12 * CELL;
 // Dam prices (the owner's, 2026-12-18): a new dam costs DAM_BASE (2,000) plus DAM_STEP (3,000) for each one built
-// before it: 2,000, 5,000, 8,000, 11,000 (it doubled). A built dam's first Grow costs GROW_START (30%) of what that dam
-// cost to build, and each one after adds GROW_ADD (10%) of it: 30%, 40%, 50%... (it was half, then 1.5x each). The
-// home dam has no build price and keeps its own: the first Grow HOME_GROW (50), tripling (HOME_G, beside damGrowCost).
-const DAM_BASE = 2000, DAM_STEP = 3000, HOME_GROW = 50, GROW_START = 0.3, GROW_ADD = 0.1;
+// before it: 2,000, 5,000, 8,000, 11,000 (it doubled). A built dam can be grown DAM_GROWS (5) times, like a tier's
+// five levels, so more room means a new dam further out (the owner's, 2026-12-18). Its first Grow costs GROW_START
+// (50%) of what it cost to build and the last GROW_UNDER (1,000) less than the next new dam, in even steps between:
+// the first built dam 1,000, 1,750, 2,500, 3,250, 4,000; the second 2,500 ... 7,000; the third 4,000 ... 10,000. The
+// home dam has no build price and no cap: the first Grow HOME_GROW (50), tripling (HOME_G, beside damGrowCost).
+const DAM_BASE = 2000, DAM_STEP = 3000, HOME_GROW = 50, GROW_START = 0.5, GROW_UNDER = 1000, DAM_GROWS = 5;
 const damBuildCost = i => DAM_BASE + DAM_STEP * i;          // the i-th dam you build (0-based)
 const outpostCost = () => damBuildCost(outposts.length);
 // Growing up is bought with meat and takes time (the owner's; it cost wood before, and lilies before that):
@@ -1121,7 +1123,12 @@ const cliffDmg = new Map();                                 // 'cx,cy' → damag
 // The home dam breaks the pattern on purpose (the owner's call): its Grows triple (HOME_G), since 1.5x made it
 // far too cheap for too long. A built dam starts at lv 1, so its first Grow is GROW_START of its price.
 const HOME_G = 3;
-const damGrowCost = d => Math.ceil(d.main ? HOME_GROW * Math.pow(HOME_G, d.lv) : damBuildCost(outposts.indexOf(d.ref)) * (GROW_START + GROW_ADD * (d.lv - 1)) - 1e-6);
+function damGrowCost(d) {
+  if (d.main) return Math.ceil(HOME_GROW * Math.pow(HOME_G, d.lv) - 1e-6);
+  const i = outposts.indexOf(d.ref), b = damBuildCost(i), first = b * GROW_START, last = damBuildCost(i + 1) - GROW_UNDER;
+  return Math.round(first + (last - first) * (d.lv - 1) / (DAM_GROWS - 1)); // a built dam starts at lv 1
+}
+const damFull = d => !d.main && d.lv >= 1 + DAM_GROWS; // a built dam that has had all its Grows
 const cost = u => u.id === 'dam' ? damGrowCost(curDam()) : u.id === 'coat' ? coatCost(state.lv.coat) : heartCost(state.lv.heart); // the dam you're standing in, or your next tier of health
 
 const state = {
@@ -2082,7 +2089,7 @@ $('pClose').onclick = () => setPanel(true); // always on screen, in thumb reach
 setPanel(true);
 function buy(u) {
   const l = lvOf(u);
-  if (l >= u.max) return;
+  if (l >= u.max || (u.id === 'dam' && damFull(curDam()))) return;
   if (!inSafeZone(player.x, player.y)) return nag('🔒 Upgrades only in a safe zone');
   const c = cost(u);
   if (state.wood < c) return;
@@ -2111,9 +2118,9 @@ function refreshUI() {
   const safeNow = inSafeZone(player.x, player.y);
   if (!safeNow && panelOpen()) setPanel(true);
   for (const { u, b, $lv, $ds, $cost } of btns) {
-    const l = lvOf(u), maxed = l >= u.max, c = cost(u);
+    const l = lvOf(u), maxed = l >= u.max || (u.id === 'dam' && damFull(curDam())), c = cost(u);
     $lv.textContent = u.id === 'heart' ? `Tier ${l + 1}/${HEART_TIERS}` : u.id === 'coat' ? `${l}/${COAT_N}` : l ? `Lv${l}` : '';
-    $ds.textContent = !maxed ? u.ds(l) : u.id === 'heart' ? `${fmt(maxHp())} HP · MAXED` : u.id === 'coat' ? `Workers ${fmt(workerHp())} HP · MAXED` : 'MAXED';
+    $ds.textContent = !maxed ? u.ds(l) : u.id === 'heart' ? `${fmt(maxHp())} HP · MAXED` : u.id === 'coat' ? `Workers ${fmt(workerHp())} HP · MAXED` : u.id === 'dam' ? `Fully grown (${DAM_GROWS}/${DAM_GROWS}): build a new dam for more room` : 'MAXED';
     $cost.textContent = maxed ? '—' : '🪵' + fmt(c);
     b.disabled = maxed || state.wood < c || !safeNow;
   }
@@ -7027,7 +7034,7 @@ window.__beaver = {
   chopHand, kitCap, kitDmg, capOf, maxHpOf,
   // the family: jobs, growing up, the fan, the nap, strategy
   newKit, addKits(n) { for (let i = 0; i < n; i++) { newKit('idle', player.x + (Math.random() - .5) * 60, player.y + (Math.random() - .5) * 60); state.fam.idle++; } refreshUI(); },
-  assign, restAll, roleN, famSize, popCap, POP_BASE, POP_PER, hurtBeaver, killKit, graves,
+  assign, restAll, roleN, famSize, popCap, damGrowCost, damFull, DAM_GROWS, POP_BASE, POP_PER, hurtBeaver, killKit, graves,
   fightsOff, growUp, ageN, setAge: a => { selAge = a; refreshUI(); }, ageSpd, AGE_X, AGE_HP, AGE_SPD, GROW_N, GROW_MEAT, GROW_T, meats, MEAT_DROP, MEAT_SPOIL, MEAT_CAP, meatCap, dropMeat, putMeat, updateMeat, growing, grownUp,
   workFan, fan: () => ({ a: fanA }), get napDam() { return napDam; }, setStance, cycleStance, STANCES,
   // fighters
