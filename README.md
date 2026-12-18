@@ -2,7 +2,7 @@
 
 A 2D web game about leading a beaver family into the wild. You are a beaver who doesn't lift a paw: you walk your family out through an infinite forest, and **the beavers do all the work**. They fell the trees, haul the wood to your dams, blast through cliffs and fight off everything that bites. The farther you go, the tougher the trees and the worse the company, so you spend the wood on steadily better tools, and every fifth upgrade is a new tool that costs far more than the small steps between: teeth to a flint hatchet to a bronze axe to an iron axe.
 
-Play: https://sailormetz.github.io/dam-beaver/
+Play: https://sailormetz.github.io/dam-beaver-game/
 
 This began as a rework of the first version of the game, which is still at https://sailormetz.github.io/beaver-dam/, and is now where the game carries on. It keeps its own save (it never reads or changes the first version's save).
 

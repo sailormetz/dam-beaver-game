@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797604927;
+const BUILD = 1797605504;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -124,7 +124,7 @@ const damZone = (lv = state.lv.dam) => DAM_R0 * (1 + 0.15 * lv); // +15% of the 
 const canals = new Set();          // 'cx,cy'
 const outposts = [];               // built dams: { cx, cy, x, y, lv, pd: [dx, dy] pond direction }
 // Home areas the player has cleared (see enemy density): per kind, 'kx,ky' -> { g: times cleared, t: secs until it
-// is lived in again }. Declared up here because load() fills it. Saved in localStorage `db2_homes`.
+// is lived in again }. Declared up here because load() fills it. Saved in localStorage `db3_homes`.
 const homes = { eagle: new Map(), snake: new Map(), hunter: new Map(), wild: new Map() };
 let homesDirty = false;
 // the running event, the last one's id and the days whose night and day rolls are done (see events). Up here because save() reads them.
@@ -185,7 +185,7 @@ function coveClear(cx, cy) {
   return false;
 }
 const damKey = d => d.cx + ',' + d.cy;
-// Players can name their dams (the owner asked). Names live in db2_build.nm by damKey ('0,0' is home); a dam
+// Players can name their dams (the owner asked). Names live in db3_build.nm by damKey ('0,0' is home); a dam
 // with no name shows its old one ("Home" / "Dam 2"). DAM_NAME_MAX keeps labels short on a phone screen.
 const damNames = new Map(), DAM_NAME_MAX = 20;
 const damDefault = d => d.main ? 'Home' : 'Dam ' + d.n;
@@ -1148,7 +1148,7 @@ function meleeStep(e, dt, C, tx, ty, sp) {
 }
 const CLIFF_HP = 1000;                                       // a low cliff block's HP (only a demolition beaver's dynamite takes it off)
 const cliffHp = (cx, cy) => CLIFF_HP * 2 ** Math.max(0, cliffLv(cx, cy)); // each height level doubles it: 1,000, 2,000, 4,000 (the owner's; 100, 200, 400 before)
-const cliffDmg = new Map();                                 // 'cx,cy' → damage taken (saved in db2_build.h, so a half-blasted block keeps its damage over a reload)
+const cliffDmg = new Map();                                 // 'cx,cy' → damage taken (saved in db3_build.h, so a half-blasted block keeps its damage over a reload)
 // what the next Grow costs at dam d (an allDams() entry)
 // The home dam breaks the pattern on purpose (the owner's call): its Grows triple (HOME_G), since 1.5x made it
 // far too cheap for too long. A built dam starts at lv 1, so its first Grow is GROW_START of its price.
@@ -1415,7 +1415,7 @@ const KIND_X = 1.5, KIND_AT = [null, 'GRAY', 'WHITE'], kindX = k => Math.pow(KIN
 // player clears it (homeCleared) the square rests for the enemy's respawn time and then it is back at ANOTHER place
 // in the same square (homeSite: the next quarter of the square round, at a new hashed spot in it, at least a
 // quarter of the square's side from the last). So how common an enemy is sets how far it moves: one number each.
-// Which place a square is on (g) and its timer (t) are saved (`homes`, localStorage db2_homes), so a reload neither
+// Which place a square is on (g) and its timer (t) are saved (`homes`, localStorage db3_homes), so a reload neither
 // resets places nor refills what was just cleared. EVERY NEW PLACED ENEMY GOES THROUGH THESE (the owner's rule).
 // Changing a DENSITY_KM2 number or an enemy's level is safe at any time: it re-cuts that enemy's squares, so its
 // places all move once and its saved records point at other squares (harmless: at worst something comes back early).
@@ -1548,8 +1548,8 @@ function decodeFelled(str) {
   return out;
 }
 
-// This is the reworked game, published beside the original on the same site. Cookies (path=/) and localStorage are
-// shared across the whole origin, so every key here is 'db2_…': the two games never read or overwrite each other.
+// Three games share this site: the original (db_…), dam-beaver (db2_…) and this one. Cookies (path=/) and localStorage
+// are shared across the whole origin, so every key here is 'db3_…': the games never read or overwrite each other.
 const famAge = perJob(() => [0, 0, 0]); // per job: kits, teens, adults (only used to build the family on load)
 const SAVE_STANCE = ['natural', 'defensive', 'retreat'], SAVE_FEM = ['wild', 'follow', 'nest']; // the numbers a strategy (sm) and a female's state are saved as
 // what level l cost on the ladders before save v4 (10 levels a tier, 10% more each, the tenth 3x), for load()'s refunds
@@ -1557,19 +1557,19 @@ const oldCost = (tiers, l, x) => Math.ceil(x * tiers[Math.floor(l / 10)] * Math.
 function load() {
   if (FORMTEST) return; // the formation test starts from nothing and leaves the save alone
   if (/[?&]reset\b/.test(location.search)) {
-    delCookie('db2_save'); delCookie('db2_build_open');
-    for (const k of ['db2_forest', 'db2_build', 'db2_camps', 'db2_homes', 'db2_secs', 'db2_event']) localStorage.removeItem(k);
+    delCookie('db3_save'); delCookie('db3_build_open');
+    for (const k of ['db3_forest', 'db3_build', 'db3_camps', 'db3_homes', 'db3_secs', 'db3_event']) localStorage.removeItem(k);
     { const q = new URLSearchParams(location.search); q.delete('reset'); const rest = q.toString(); history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '')); }
     return;
   }
   try {
-    const c = getCookie('db2_save');
+    const c = getCookie('db3_save');
     if (!c) return; // a new game
     const s = JSON.parse(decodeURIComponent(c));
     let felled = [];
-    try { const fm = localStorage.getItem('db2_forest'); if (fm) felled = decodeFelled(fm); } catch (e) {}
+    try { const fm = localStorage.getItem('db3_forest'); if (fm) felled = decodeFelled(fm); } catch (e) {}
     try {
-      const bd = JSON.parse(localStorage.getItem('db2_build') || 'null');
+      const bd = JSON.parse(localStorage.getItem('db3_build') || 'null');
       if (bd) {
         for (const k of bd.c || []) canals.add(k);
         for (const k of bd.x || []) blasted.add(k);
@@ -1583,9 +1583,9 @@ function load() {
         for (const [k, nm] of bd.nm || []) { const c = cleanDamName(nm); if (c) damNames.set(k, c); }
       }
     } catch (e) {}
-    // (an older save's `db2_camps`, its razed and refounded hunter camps, is ignored: camps live in home areas now)
+    // (an older save's `db3_camps`, its razed and refounded hunter camps, is ignored: camps live in home areas now)
     try {
-      const hm = JSON.parse(localStorage.getItem('db2_homes') || 'null');
+      const hm = JSON.parse(localStorage.getItem('db3_homes') || 'null');
       if (hm) for (const k in homes) for (const [key, g, t] of hm[k] || []) if (typeof key === 'string' && g > 0) homes[k].set(key, { g: g | 0, t: Math.max(0, +t || 0) });
     } catch (e) {}
     const lv = s.lv || {}, v = s.v | 0;
@@ -1684,7 +1684,7 @@ const roleN = j => state.fam[j]; // kits in a role
 function save() {
   if (FORMTEST) return;
   const r = n => Math.round(n * 100) / 100;
-  setCookie('db2_save', encodeURIComponent(JSON.stringify({
+  setCookie('db3_save', encodeURIComponent(JSON.stringify({
     v: 10, vf: state.ventured ? 1 : 0, wood: r(state.wood), or: state.ore, mt: state.meat, total: r(state.total), felledCount: state.felledCount,
     lv: state.lv, hp: Math.ceil(player.hp), cycle: Math.round(state.cycle),
     fam: perJob(j => state.fam[j]), fa: JOBS.map(j => [0, 1, 2].map(a => ageN(j, a))), mates: state.mates,
@@ -1692,15 +1692,15 @@ function save() {
     fem: state.females.map(f => [SAVE_FEM.indexOf(f.st), Math.round(f.x), Math.round(f.y), Math.round(f.t || 0)]), fd: mateDebt.map(t => Math.ceil(t)), px: Math.round(state.px), py: Math.round(state.py),
   })));
   // beavers growing up always tick, so this is written every save
-  try { localStorage.setItem('db2_build', JSON.stringify({ c: [...canals], x: [...blasted], h: [...cliffDmg].map(([k, d]) => [k, Math.round(d * 10) / 10]), d: outposts.map(o => [o.cx, o.cy, o.lv, o.pd[0], o.pd[1]]), n: nurseries.map(n => [Math.round(n.x), Math.round(n.y), Math.round(n.t)]), nm: [...damNames], g: growing.map(g => [g.key, g.age, JOBS.indexOf(g.job), Math.round(g.t), r(g.carry)]) })); } catch (e) {}
+  try { localStorage.setItem('db3_build', JSON.stringify({ c: [...canals], x: [...blasted], h: [...cliffDmg].map(([k, d]) => [k, Math.round(d * 10) / 10]), d: outposts.map(o => [o.cx, o.cy, o.lv, o.pd[0], o.pd[1]]), n: nurseries.map(n => [Math.round(n.x), Math.round(n.y), Math.round(n.t)]), nm: [...damNames], g: growing.map(g => [g.key, g.age, JOBS.indexOf(g.job), Math.round(g.t), r(g.carry)]) })); } catch (e) {}
   saveEvent();
   if (homesDirty) { // (a home's timer runs while it is dirty, so this is written until every one has run out)
     const out = {}; let ticking = false;
     for (const k in homes) out[k] = [...homes[k]].map(([key, r]) => { if (r.t > 0) ticking = true; return [key, r.g, Math.ceil(r.t)]; });
-    try { localStorage.setItem('db2_homes', JSON.stringify(out)); homesDirty = ticking; } catch (e) {}
+    try { localStorage.setItem('db3_homes', JSON.stringify(out)); homesDirty = ticking; } catch (e) {}
   }
   if (state.felled.size !== savedFelled) {
-    try { localStorage.setItem('db2_forest', encodeFelled()); savedFelled = state.felled.size; } catch (e) {}
+    try { localStorage.setItem('db3_forest', encodeFelled()); savedFelled = state.felled.size; } catch (e) {}
   }
 }
 let savedFelled = -1;
@@ -1863,7 +1863,7 @@ cv.addEventListener('contextmenu', e => e.preventDefault());
 // ---------- upgrades UI ----------
 const upsEl = $('ups');
 // The panel is a full-screen menu of collapsible sections. They all start collapsed and fold up again whenever the
-// panel closes (the owner's; which were open used to be remembered in localStorage db2_secs, now unread).
+// panel closes (the owner's; which were open used to be remembered in localStorage db3_secs, now unread).
 // Family is the exception: it is the Family page's whole body (CSS shows it open there).
 function section(id, title) {
   const el = document.createElement('div');
@@ -2648,7 +2648,7 @@ const $digTag = $('digTag'), $bCanal = $('bCanal'), $bDam = $('bDam'), $bNursery
 function setBuild(open) {
   buildEl.classList.toggle('open', open);
   // digging keeps running with the menu collapsed so you can see where you walk; the Build button shows it's on
-  setCookie('db2_build_open', open ? '1' : '0');
+  setCookie('db3_build_open', open ? '1' : '0');
   // the panel is full screen, so only one of the two is open at a time
   if (open && panelOpen()) setPanel(true);
   refreshBuild();
@@ -2825,7 +2825,7 @@ function spawnPack() {
 // busy ones are fine); then a second roll picks which, among the events of the bank that can happen here and now,
 // weighted by rarity. One event at a time, none until the player has ventured forth. The player has until the end of
 // that night (or day) to finish it; Sleep skips to the sunrise, so it gives a night event up. The running event is
-// saved (localStorage db2_event), so a reload mid-event keeps it.
+// saved (localStorage db3_event), so a reload mid-event keeps it.
 // An entry of the bank:
 //   id, nm, ic       its key (saved: never rename one), name and icon
 //   when             'night' | 'day' | 'both': which roll can pick it
@@ -2910,14 +2910,14 @@ function updateEvents(dt) {
 }
 function saveEvent() {
   try {
-    localStorage.setItem('db2_event', JSON.stringify({ n: eventRolled.n, d: eventRolled.d, l: eventLast, c: event ? { id: event.ev.id, ph: event.ph, b: event.begun ? 1 : 0, s: event.ev.save() } : 0 }));
+    localStorage.setItem('db3_event', JSON.stringify({ n: eventRolled.n, d: eventRolled.d, l: eventLast, c: event ? { id: event.ev.id, ph: event.ph, b: event.begun ? 1 : 0, s: event.ev.save() } : 0 }));
   } catch (e) {}
 }
 // (called on the script's last lines: the bank and everything an event sets up are declared by then)
 function loadEvent() {
   if (FORMTEST) return;
   try {
-    const d = JSON.parse(localStorage.getItem('db2_event') || 'null'); if (!d) return;
+    const d = JSON.parse(localStorage.getItem('db3_event') || 'null'); if (!d) return;
     eventRolled.n = d.n ?? -1; eventRolled.d = d.d ?? -1; eventLast = d.l || '';
     const ev = d.c && EVENTS.find(e => e.id === d.c.id);
     if (ev && state.ventured && ev.restore(d.c.s)) event = { ev, ph: d.c.ph, begun: !!d.c.b };
@@ -7114,7 +7114,7 @@ function frame(t) {
 // exists: opening it asks canalSpot() -> treeAt() -> campClearing(), which reads constants declared far below the
 // build section, and run from there it threw before the first frame whenever a tree cell was in reach of the player
 // (a green screen on every load until the cookie was cleared).
-setBuild(getCookie('db2_build_open') === '1');
+setBuild(getCookie('db3_build_open') === '1');
 loadEvent(); // (an event that was running when the game was last saved)
 for (const d of allDams()) clearDamGround(d); // (dams built before ponds needed clear ground: no block over the water)
 if (FORMTEST) formTestStart();
