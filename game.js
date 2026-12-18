@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797629024;
+const BUILD = 1797630751;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -56,20 +56,18 @@ function hash(x, y, s) {
 }
 
 // Tree kinds, smallest first. Each has fixed life and wood (any tool cuts any tree; the life alone makes the wrong
-// tool a bad idea: the owner refused a "this tree wants that tool" rule). Past the Pine each kind has about 3.5x the
-// life of the one before and 3.8x the wood, so a bigger tree pays more per bite as well as in total (the owner's
-// rule: going further must pay better). Which kind grows where is treeKind() below.
-// Cedar is the seventh kind, added between Oak and Redwood. The owner's rule for fitting it in: Sapling and Ancient
-// keep their stats, and the kinds between are re-read off the same curve the six made (in log scale, at sixths
-// instead of fifths). Before it: life 10 / 30 / 150 / 750 / 3,750 / 19,000, wood 2 / 6 / 22 / 80 / 300 / 1,080.
+// tool a bad idea: the owner refused a "this tree wants that tool" rule). Which kind grows where is treeKind() below.
+// THE OWNER'S NUMBERS (2026-12-18, for the linear ladders, where Chop does 10 a swing and +10 a tier): life 100,
+// 300, 600, 1,000, 1,500, 2,100, 2,800 (each step 100 more than the last) and wood on the Fibonacci line 2, 3, 5, 8,
+// 13, 21, 34. (Before: life 10 / 35 / 125 / 440 / 1,500 / 5,400 / 19,000, wood 2 / 13 / 45 / 170 / 630 / 2,500 / 9,500.)
 const TYPES = [
-  { name: 'Sapling', hp: 10,    wood: 2,    r: 13, leaf: '#6dbb4f', dark: '#4f9a3a', shape: 'round' },
-  { name: 'Pine',    hp: 35,    wood: 13,   r: 18, leaf: '#2f7d44', dark: '#235f33', shape: 'pine' },
-  { name: 'Birch',   hp: 125,   wood: 45,   r: 21, leaf: '#9ccf5e', dark: '#78ad40', shape: 'round', bark: '#e9e4d6' },
-  { name: 'Oak',     hp: 440,   wood: 170,  r: 26, leaf: '#3f8f35', dark: '#2e7128', shape: 'round', plumes: 5 },
-  { name: 'Cedar',   hp: 1500,  wood: 630,  r: 29, leaf: '#4c9488', dark: '#34706a', shape: 'pine', bark: '#6e5a48', flare: true },
-  { name: 'Redwood', hp: 5400,  wood: 2500, r: 33, leaf: '#2b6a3a', dark: '#1f4f2b', shape: 'pine', bark: '#8b3a1e' },
-  { name: 'Ancient', hp: 19000, wood: 9500, r: 46, leaf: '#1f5a4a', dark: '#153f34', shape: 'round', bark: '#4a3526' },
+  { name: 'Sapling', hp: 100,    wood: 2,    r: 13, leaf: '#6dbb4f', dark: '#4f9a3a', shape: 'round' },
+  { name: 'Pine',    hp: 300,    wood: 3,   r: 18, leaf: '#2f7d44', dark: '#235f33', shape: 'pine' },
+  { name: 'Birch',   hp: 600,   wood: 5,   r: 21, leaf: '#9ccf5e', dark: '#78ad40', shape: 'round', bark: '#e9e4d6' },
+  { name: 'Oak',     hp: 1000,   wood: 8,  r: 26, leaf: '#3f8f35', dark: '#2e7128', shape: 'round', plumes: 5 },
+  { name: 'Cedar',   hp: 1500,  wood: 13,  r: 29, leaf: '#4c9488', dark: '#34706a', shape: 'pine', bark: '#6e5a48', flare: true },
+  { name: 'Redwood', hp: 2100,  wood: 21, r: 33, leaf: '#2b6a3a', dark: '#1f4f2b', shape: 'pine', bark: '#8b3a1e' },
+  { name: 'Ancient', hp: 2800, wood: 34, r: 46, leaf: '#1f5a4a', dark: '#153f34', shape: 'round', bark: '#4a3526' },
 ];
 // Looks only (the owner's, settled on a design sheet): plumes 5 = the Oak's crown is five clumps in three layers, so
 // it doesn't read as a Birch; flare = the Cedar's trunk spreads a little at the foot; the Ancient's r is 46 (15% up
