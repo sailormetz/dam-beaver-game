@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797611439;
+const BUILD = 1797611890;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -883,8 +883,11 @@ const TIER_L = 5, TIER_N = TIER_L + 1, WOOD_TIERS = 5; // 5 since the owner aske
 const TRACKS = [
   // p0 is the ladder's base price (see trackCost): Chop's is the owner's, 100, so its levels go 120, 140 ... and the
   // step to tier 2 is 1,000. The other ladders' p0 is what their first level cost before the linear ladders (mine).
-  { id: 'chop', job: 'worker', ic: '🪓', nm: 'Chop', p0: 100,
-    tiers: [['🦷', 'Teeth'], ['🪨', 'Flint hatchet'], ['🪓', 'Bronze axe'], ['🪓', 'Iron axe'], ['🪚', 'Bow saw'], ['🪚', 'Crosscut saw'], ['⚙️', 'Chainsaw']] },
+  // Chop has 10 tiers, all bought with wood (the owner's, 2026-12-18: `wood` is how many a ladder sells for wood,
+  // WOOD_TIERS when it has none). The last three tools' names are mine; they draw as the chainsaw.
+  { id: 'chop', job: 'worker', ic: '🪓', nm: 'Chop', p0: 100, wood: 10,
+    tiers: [['🦷', 'Teeth'], ['🪨', 'Flint hatchet'], ['🪓', 'Bronze axe'], ['🪓', 'Iron axe'], ['🪚', 'Bow saw'], ['🪚', 'Crosscut saw'], ['⚙️', 'Chainsaw'],
+      ['⚙️', 'Pro chainsaw'], ['⚙️', 'Twin chainsaw'], ['🔥', 'Hot saw']] },
   { id: 'haul', job: 'worker', ic: '🧺', nm: 'Haul', p0: 100,
     tiers: [['👝', 'Cheek pouch'], ['🧺', 'Bark basket'], ['🎒', 'Pack frame'], ['🪵', 'Travois'], ['🛒', 'Wheelbarrow'], ['🛞', 'Hand cart'], ['🛷', 'Log cart']] },
   // Workers' health (the owner's): a modest ladder of 3 tiers only, on the same linear rule as every ladder.
@@ -911,7 +914,8 @@ const TRACKS = [
 const HOTKEYS = ['chop', 'haul', 'blast', 'arms', 'armor', 'dam', 'bow', 'garb', 'heart', 'coat']; // the tenth is the 0 key
 const keyOf = id => (HOTKEYS.indexOf(id) + 1) % 10;
 const TR = Object.fromEntries(TRACKS.map(t => [t.id, t]));
-const trackMax = id => Math.min(TR[id].tiers.length, WOOD_TIERS) * TIER_N - 1;  // the last level you can buy: tier 5 (WOOD_TIERS), 5/5
+const woodTiers = id => Math.min(TR[id].tiers.length, TR[id].wood || WOOD_TIERS); // how many of a ladder's tiers wood buys
+const trackMax = id => woodTiers(id) * TIER_N - 1;  // the last level you can buy: the last wood tier, 5/5
 const tierOf = (id, l = state.lv[id]) => Math.floor(l / TIER_N);
 const stepOf = (id, l = state.lv[id]) => l % TIER_N;
 const isTierUp = (id, l = state.lv[id]) => l % TIER_N === TIER_L && l < trackMax(id); // the next upgrade is a new tier
@@ -2039,7 +2043,7 @@ function refreshTracks(safeNow) {
     c.$ic.textContent = ic;
     c.$now.textContent = trackDesc(id, l);
     c.$lv.textContent = `${st}/${TIER_L}`;
-    c.$ladder.innerHTML = tr.tiers.map((t, k) => `<span class="${k >= WOOD_TIERS ? 'lock' : k < T ? 'done' : k === T ? 'cur' : ''}" title="${t[1]}">${k >= WOOD_TIERS ? '🔒' : t[0]}</span>`).join('');
+    c.$ladder.innerHTML = tr.tiers.map((t, k) => `<span class="${k >= woodTiers(tr.id) ? 'lock' : k < T ? 'done' : k === T ? 'cur' : ''}" title="${t[1]}">${k >= woodTiers(tr.id) ? '🔒' : t[0]}</span>`).join('');
     c.pips.forEach((p, k) => p.classList.toggle('on', k < st));
     c.$buy.classList.toggle('grow', up);
     if (maxed) { c.$bNm.textContent = 'Maxed'; c.$bDs.textContent = nx ? `🔒 ${nx[1]} needs a new resource` : ''; }
