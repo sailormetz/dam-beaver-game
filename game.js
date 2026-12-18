@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797611890;
+const BUILD = 1797611971;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -873,48 +873,47 @@ function treeAt(cx, cy) {
 // Kits do everything: you only lead. Four jobs: workers, two kinds of fighter (warriors up close, archers from
 // range) and demolition beavers (dynamite for cliffs), each with long upgrade tracks.
 // A track's level l is the number of upgrades bought. Every TIER_N levels is a new tier: a better hand tool.
-// Every ladder is the same shape: 7 tiers of 5 levels. Only the first WOOD_TIERS (5) can be bought, with wood;
-// tiers 6-7 are named and shown locked, waiting for resources that don't exist yet (the owner's call: the best
-// tools should have to be earned with something new). `base` is the price of the first level-up (before UP_X) and
-// `up` the step into tier 2: see trackCost. Upgrades are meant to be expensive: a crew of 20 on big trees earns a lot.
+// Every ladder is the same shape: 10 tiers of 5 levels, all bought with wood (the owner's, 2026-12-18; it was 7
+// tiers with 6 and 7 locked for resources to come). `p0` is the ladder's base price: see trackCost.
 // A tier is its tool plus TIER_L (5) levels bought on top of it: a new tier starts at 0/5 (the owner's call: the
 // tier-up must not hand out a level), so a tier is TIER_N (6) values of l.
-const TIER_L = 5, TIER_N = TIER_L + 1, WOOD_TIERS = 5; // 5 since the owner asked for a fifth tier on every ladder (it was 4)
+const TIER_L = 5, TIER_N = TIER_L + 1, WOOD_TIERS = 10; // every tier of every ladder is bought with wood now (the owner's, 2026-12-18: 10 tiers on every ladder; it was 7, the first 5 for wood)
+const LOOK_T = T => Math.min(T, 6); // the tools drawn on a beaver stop at the seventh tier's look
 const TRACKS = [
   // p0 is the ladder's base price (see trackCost): Chop's is the owner's, 100, so its levels go 120, 140 ... and the
   // step to tier 2 is 1,000. The other ladders' p0 is what their first level cost before the linear ladders (mine).
-  // Chop has 10 tiers, all bought with wood (the owner's, 2026-12-18: `wood` is how many a ladder sells for wood,
-  // WOOD_TIERS when it has none). The last three tools' names are mine; they draw as the chainsaw.
-  { id: 'chop', job: 'worker', ic: '🪓', nm: 'Chop', p0: 100, wood: 10,
+  // Every ladder has 10 tiers, all bought with wood (the owner's, 2026-12-18). Every name past the seventh tier
+  // (and the Health ladder's past the third) is mine; on the beaver those tiers look like the seventh.
+  { id: 'chop', job: 'worker', ic: '🪓', nm: 'Chop', p0: 100,
     tiers: [['🦷', 'Teeth'], ['🪨', 'Flint hatchet'], ['🪓', 'Bronze axe'], ['🪓', 'Iron axe'], ['🪚', 'Bow saw'], ['🪚', 'Crosscut saw'], ['⚙️', 'Chainsaw'],
       ['⚙️', 'Pro chainsaw'], ['⚙️', 'Twin chainsaw'], ['🔥', 'Hot saw']] },
   { id: 'haul', job: 'worker', ic: '🧺', nm: 'Haul', p0: 100,
-    tiers: [['👝', 'Cheek pouch'], ['🧺', 'Bark basket'], ['🎒', 'Pack frame'], ['🪵', 'Travois'], ['🛒', 'Wheelbarrow'], ['🛞', 'Hand cart'], ['🛷', 'Log cart']] },
+    tiers: [['👝', 'Cheek pouch'], ['🧺', 'Bark basket'], ['🎒', 'Pack frame'], ['🪵', 'Travois'], ['🛒', 'Wheelbarrow'], ['🛞', 'Hand cart'], ['🛷', 'Log cart'], ['🛞', 'Wagon'], ['🛞', 'Big wagon'], ['🛞', 'Freight wagon']] },
   // Workers' health (the owner's): a modest ladder of 3 tiers only, on the same linear rule as every ladder.
   { id: 'coat', job: 'worker', ic: '🧥', nm: 'Health', p0: 300,
-    tiers: [['🦫', 'Fur'], ['🧥', 'Thick coat'], ['🦺', 'Work vest']] },
+    tiers: [['🦫', 'Fur'], ['🧥', 'Thick coat'], ['🦺', 'Work vest'], ['🧤', 'Leather apron'], ['🥾', 'Logger boots'], ['⛑️', 'Hard hat'], ['👖', 'Chaps'], ['🧥', 'Padded jacket'], ['🦺', 'Kevlar vest'], ['🛡️', 'Iron hide']] },
   // The fighters' four ladders follow Chop's rule exactly (the owner's), from a base price of 500 (so the step to
   // tier 2 is 5,000, as it was).
   { id: 'arms', job: 'warrior', ic: '🗡️', nm: 'Weapon', p0: 500,
-    tiers: [['🥢', 'Sharpened stick'], ['🗡️', 'Wooden spear'], ['🗡️', 'Flint spear'], ['🔱', 'Bronze spear'], ['🔱', 'Iron pike'], ['⚔️', 'Steel pike'], ['🪓', 'Halberd']] },
+    tiers: [['🥢', 'Sharpened stick'], ['🗡️', 'Wooden spear'], ['🗡️', 'Flint spear'], ['🔱', 'Bronze spear'], ['🔱', 'Iron pike'], ['⚔️', 'Steel pike'], ['🪓', 'Halberd'], ['⚔️', 'Glaive'], ['🔱', 'Steel trident'], ['🪓', 'Great halberd']] },
   { id: 'armor', job: 'warrior', ic: '🛡️', nm: 'Armor', p0: 500,
-    tiers: [['🧥', 'Fur'], ['🦺', 'Hide vest'], ['🪵', 'Bark plate'], ['🥋', 'Boiled leather'], ['🔶', 'Bronze scale'], ['⛓️', 'Iron scale'], ['🛡️', 'Steel plate']] },
+    tiers: [['🧥', 'Fur'], ['🦺', 'Hide vest'], ['🪵', 'Bark plate'], ['🥋', 'Boiled leather'], ['🔶', 'Bronze scale'], ['⛓️', 'Iron scale'], ['🛡️', 'Steel plate'], ['🛡️', 'Full plate'], ['🛡️', 'Knight plate'], ['🛡️', 'Tower plate']] },
   // archers: the same prices as the warriors' two tracks
   { id: 'bow', job: 'archer', ic: '🏹', nm: 'Weapon', p0: 500,
-    tiers: [['🪨', 'Sling'], ['🏹', 'Short bow'], ['🏹', 'Hunting bow'], ['🏹', 'Recurve bow'], ['🎯', 'Longbow'], ['🎯', 'Crossbow'], ['🎯', 'Arbalest']] },
+    tiers: [['🪨', 'Sling'], ['🏹', 'Short bow'], ['🏹', 'Hunting bow'], ['🏹', 'Recurve bow'], ['🎯', 'Longbow'], ['🎯', 'Crossbow'], ['🎯', 'Arbalest'], ['🎯', 'Repeating crossbow'], ['🎯', 'Composite bow'], ['🎯', 'Great arbalest']] },
   { id: 'garb', job: 'archer', ic: '🧣', nm: 'Armor', p0: 500,
-    tiers: [['🍃', 'Leaf cloak'], ['🧣', 'Fur hood'], ['🥋', 'Padded jerkin'], ['🧤', 'Leather jerkin'], ['📌', 'Studded leather'], ['🦺', 'Brigandine'], ['🪶', 'Feather mantle']] },
+    tiers: [['🍃', 'Leaf cloak'], ['🧣', 'Fur hood'], ['🥋', 'Padded jerkin'], ['🧤', 'Leather jerkin'], ['📌', 'Studded leather'], ['🦺', 'Brigandine'], ['🪶', 'Feather mantle'], ['🪶', 'Ranger cloak'], ['🪶', 'Shadow cloak'], ['🪶', 'Eagle mantle']] },
   // demolition beavers: one track. Only they break cliffs: the workers' Rock track (picks, hammers, drills) and
   // their chipping were removed when the owner asked for cliffs to be the demolition beavers' job alone.
   { id: 'blast', job: 'demo', ic: '🧨', nm: 'Blast', p0: 200, // (the step to tier 2 stays 2,000)
-    tiers: [['🧨', 'Small dynamite'], ['🧱', 'TNT'], ['🛢️', 'Powder keg'], ['🧪', 'Nitro barrel'], ['💣', 'Mega bomb'], ['🚀', 'Rocket charge'], ['☄️', 'Mountain breaker']] },
+    tiers: [['🧨', 'Small dynamite'], ['🧱', 'TNT'], ['🛢️', 'Powder keg'], ['🧪', 'Nitro barrel'], ['💣', 'Mega bomb'], ['🚀', 'Rocket charge'], ['☄️', 'Mountain breaker'], ['🧨', 'Shaped charge'], ['💥', 'Quake charge'], ['☄️', 'Meteor charge']] },
 ];
 // number keys: the dam keeps 6, where it has always been; the archers' tracks come after it. 3 was the workers'
 // Rock track; Blast took its place (the key that breaks cliffs), so 9 is unused
 const HOTKEYS = ['chop', 'haul', 'blast', 'arms', 'armor', 'dam', 'bow', 'garb', 'heart', 'coat']; // the tenth is the 0 key
 const keyOf = id => (HOTKEYS.indexOf(id) + 1) % 10;
 const TR = Object.fromEntries(TRACKS.map(t => [t.id, t]));
-const woodTiers = id => Math.min(TR[id].tiers.length, TR[id].wood || WOOD_TIERS); // how many of a ladder's tiers wood buys
+const woodTiers = id => Math.min(TR[id].tiers.length, WOOD_TIERS); // how many of a ladder's tiers wood buys
 const trackMax = id => woodTiers(id) * TIER_N - 1;  // the last level you can buy: the last wood tier, 5/5
 const tierOf = (id, l = state.lv[id]) => Math.floor(l / TIER_N);
 const stepOf = (id, l = state.lv[id]) => l % TIER_N;
@@ -952,7 +951,7 @@ const HAUL_SPEED = [260, 350, 430]; // px/s by age, to the dam and back: what th
 // Spill, per tier (the owner's: none, 25%, 50%; 75% and 100% carry the step on): that share of a throw's damage also
 // goes into each cliff block sharing a side with the one it hits. What a throw has left over when its block breaks is lost.
 const BLAST_DMG = 5, BLAST_SPILL = [0, 0.25, 0.5, 0.75, 1, 1, 1];
-const blastSpill = (l = state.lv.blast) => BLAST_SPILL[Math.floor(handLv('blast', l) / TIER_N)];
+const blastSpill = (l = state.lv.blast) => BLAST_SPILL[LOOK_T(Math.floor(handLv('blast', l) / TIER_N))];
 const demoDmg = (l = state.lv.blast) => BLAST_DMG * ladX(handLv('blast', l));
 const fmtT = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; // seconds as m:ss, rounded down (countdowns)
 // Your own health (the owner's upgrade, the leader's only one): HEART_TIERS 5 tiers and no levels, the one you
@@ -4190,7 +4189,7 @@ function demoAI(b, dt) {
       if (b.jabCd <= 0 && !doomed(t.key)) { // (no throw at a block that what's in the air will already open)
         const dmg = demoDmg() * ageX(b);
         b.jabCd = DEMO_CD / ageSpd(b); b.jab = 1;
-        dynas.push({ x0: b.x, y0: b.y - 10, x: b.x, y: b.y - 10, tx: t.x, ty: t.y, cx: t.cx, cy: t.cy, key: t.key, dmg, t: 0, sz: AGE_SC[b.age || 0], by: b, T: tierOf('blast') });
+        dynas.push({ x0: b.x, y0: b.y - 10, x: b.x, y: b.y - 10, tx: t.x, ty: t.y, cx: t.cx, cy: t.cy, key: t.key, dmg, t: 0, sz: AGE_SC[b.age || 0], by: b, T: LOOK_T(tierOf('blast')) });
         blastPend.set(t.key, (blastPend.get(t.key) || 0) + dmg);
       }
     }
@@ -5986,7 +5985,7 @@ function drawBeaver(b, scale, tint) {
     band('#3f8fe0');
     // what the workers have been given: something to carry wood in (Haul tier) and a tool (Chop tier), swung forward
     // on each chop
-    const hT = Math.floor(handLv('haul') / TIER_N), cT = Math.floor(handLv('chop') / TIER_N);
+    const hT = LOOK_T(Math.floor(handLv('haul') / TIER_N)), cT = LOOK_T(Math.floor(handLv('chop') / TIER_N));
     const ex = (b.chomp || 0) * 9;
     ctx.lineCap = 'round';
     if (hT === 1) { ctx.strokeStyle = '#d9b36a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(-5, 0, 11, 10, 0, 0, 7); ctx.stroke(); }   // bark basket
@@ -6024,7 +6023,7 @@ function drawBeaver(b, scale, tint) {
   }
   if (b.job === 'warrior') {
     // their Armor tier shows as a vest, their Arms tier as the spear
-    const aT = tierOf('armor'), sT = Math.floor(handLv('arms') / TIER_N);
+    const aT = LOOK_T(tierOf('armor')), sT = LOOK_T(Math.floor(handLv('arms') / TIER_N));
     if (aT >= 1) { ctx.fillStyle = ['', '#a8763e', '#6b4a2a', '#4a2f1c', '#c98a3c', '#8a8f98', '#c9d2dc'][aT]; ctx.beginPath(); ctx.roundRect(-13, -10, 18, 20, 5); ctx.fill(); if (aT >= 4) { ctx.strokeStyle = '#5a6068'; ctx.lineWidth = 1; for (const py of [-4, 3]) { ctx.beginPath(); ctx.moveTo(-13, py); ctx.lineTo(5, py); ctx.stroke(); } } }
     band('#d0453a'); // the warriors' red headband
     const ex = (b.jab || 0) * 14;
@@ -6040,7 +6039,7 @@ function drawBeaver(b, scale, tint) {
   if (b.job === 'archer') {
     // Garb tier shows as a cloak over the back and a hood (green at first, so archers never look like the
     // red-banded warriors); Bows tier as what's in hand: a sling, a short bow, a longbow. A quiver once they have a bow.
-    const gT = tierOf('garb'), wT = tierOf('bow'), col = ['#6f9a3c', '#b39468', '#8a6a48', '#6b4a2a', '#5a4434', '#4a4f5c', '#2f7a72'][gT];
+    const gT = LOOK_T(tierOf('garb')), wT = LOOK_T(tierOf('bow')), col = ['#6f9a3c', '#b39468', '#8a6a48', '#6b4a2a', '#5a4434', '#4a4f5c', '#2f7a72'][gT];
     ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect(-15, -9, 15 + gT, 18, 6); ctx.fill();
     if (gT >= 4) { ctx.fillStyle = gT === 6 ? '#e8f4f0' : '#c9b08a'; for (const [px, py] of [[-10, -5], [-10, 5], [-4, 0]]) { ctx.beginPath(); ctx.arc(px, py, 1.4, 0, 7); ctx.fill(); } }
     ctx.fillStyle = col; ctx.beginPath(); ctx.arc(hx - 2, 0, 9.5, Math.PI / 2, Math.PI * 1.5); ctx.fill();
@@ -6065,7 +6064,7 @@ function drawBeaver(b, scale, tint) {
   }
   if (b.job === 'demo') {
     // a hi-vis vest and a yellow hard hat, and what it's about to throw (drawCharge, by Blast tier)
-    const T = tierOf('blast');
+    const T = LOOK_T(tierOf('blast'));
     ctx.fillStyle = '#f08a24'; ctx.beginPath(); ctx.roundRect(-14, -9, 15, 18, 6); ctx.fill();
     ctx.fillStyle = '#ffe14d'; ctx.fillRect(-11, -9, 2.5, 18); ctx.fillRect(-5, -9, 2.5, 18);
     ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.arc(hx - 1, 0, 10, Math.PI / 2, Math.PI * 1.5); ctx.fill();
@@ -7110,7 +7109,7 @@ window.__beaver = {
   // the world: trees, terrain, paths, wasp nests
   TYPES, TREE_CREW, NIGHT_WOOD, treeAt, treeKind, fell, biome, terrain, isCliff, isWater, findPath, clearLine, hasNest, popNest, nestCell, wasps, DENSITY, DENSITY_KM2, homes, homeSize, homeSite, homeGen, homeResting, homeCleared,
   // upgrades
-  HEART_TIERS, maxHp, heartCost, workerHp, W_HP, ORE_CHANCE, ORE_CAP, oreChance, dropOre, TRACKS, TR, UPS, TIER_L, TIER_N, LAD_LV, LAD_TIER, TIER_X, ladX, lvBought, levelCost, WOOD_TIERS, tierOf, stepOf, trackCost, trackMax, tierUpCost, trackDesc, buyTrack, buy,
+  HEART_TIERS, maxHp, heartCost, workerHp, W_HP, ORE_CHANCE, ORE_CAP, oreChance, dropOre, TRACKS, TR, UPS, TIER_L, TIER_N, LAD_LV, LAD_TIER, TIER_X, LOOK_T, ladX, lvBought, levelCost, WOOD_TIERS, tierOf, stepOf, trackCost, trackMax, tierUpCost, trackDesc, buyTrack, buy,
   chopHand, kitCap, kitDmg, capOf, maxHpOf,
   // the family: jobs, growing up, the fan, the nap, strategy
   newKit, addKits(n) { for (let i = 0; i < n; i++) { newKit('idle', player.x + (Math.random() - .5) * 60, player.y + (Math.random() - .5) * 60); state.fam.idle++; } refreshUI(); },
