@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797613946;
+const BUILD = 1797614201;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -986,10 +986,10 @@ const WAR_DMG = 1, WAR_HP = 1.5, BOW_DMG = 2, BOW_HP = 0.625; /* the owner's: a 
 const F_DMG = 10, F_HP = 200;
 const baseHp = l => F_HP * ladX(l); // health climbs the 20% / 50% ladder; damage has its own +1 / +5 steps (spearDmg, bowDmg)
 const n1 = v => +v.toFixed(1);
-// The weapons are the owner's own steps, as Chop's: +1 damage a level and +5 a tier-up, from 10 a jab and 20 a shot
+// The weapons are the owner's own steps, as Chop's: +1 damage a level and +5 a tier-up from 10 a jab; a shot is twice a jab
 const spearDmg = (l = state.lv.arms) => WAR_DMG * F_DMG + ladAdd(handLv('arms', l), 1, 5);
 const armorHp = (l = state.lv.armor) => Math.round(WAR_HP * baseHp(handLv('armor', l)));
-const bowDmg = (l = state.lv.bow) => BOW_DMG * F_DMG + ladAdd(handLv('bow', l), 1, 5);
+const bowDmg = (l = state.lv.bow) => BOW_DMG * (F_DMG + ladAdd(handLv('bow', l), 1, 5)); // +2 a level, +10 a tier: always twice the warrior's jab at the same upgrades (the owner's)
 const garbHp = (l = state.lv.garb) => Math.round(BOW_HP * baseHp(handLv('garb', l)));
 // Archers stand off and shoot: anything within BOW_RANGE and in a clear line (cliffs block it), one arrow every
 // BOW_CD seconds, flying at ARROW_SPEED. Arrows reach an eagle at any height, and one shot drops a wasp (the owner asked for archers to shoot them; they used to ignore wasps).
