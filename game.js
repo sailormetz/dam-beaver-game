@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797605504;
+const BUILD = 1797611439;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -881,32 +881,29 @@ function treeAt(cx, cy) {
 // tier-up must not hand out a level), so a tier is TIER_N (6) values of l.
 const TIER_L = 5, TIER_N = TIER_L + 1, WOOD_TIERS = 5; // 5 since the owner asked for a fifth tier on every ladder (it was 4)
 const TRACKS = [
-  // Chop's tier 1 is the owner's by hand: 100 for the first level (base 80 x UP_X; it was 50), then g1 1.5x each (100, 150,
-  // 225, 338, 507); Haul's and Blast's tier 1 still rise TRACK_G (10%).
-  { id: 'chop', job: 'worker', ic: '🪓', nm: 'Chop', base: 80, g1: 1.5,
+  // p0 is the ladder's base price (see trackCost): Chop's is the owner's, 100, so its levels go 120, 140 ... and the
+  // step to tier 2 is 1,000. The other ladders' p0 is what their first level cost before the linear ladders (mine).
+  { id: 'chop', job: 'worker', ic: '🪓', nm: 'Chop', p0: 100,
     tiers: [['🦷', 'Teeth'], ['🪨', 'Flint hatchet'], ['🪓', 'Bronze axe'], ['🪓', 'Iron axe'], ['🪚', 'Bow saw'], ['🪚', 'Crosscut saw'], ['⚙️', 'Chainsaw']] },
-  { id: 'haul', job: 'worker', ic: '🧺', nm: 'Haul', base: 75,
+  { id: 'haul', job: 'worker', ic: '🧺', nm: 'Haul', p0: 100,
     tiers: [['👝', 'Cheek pouch'], ['🧺', 'Bark basket'], ['🎒', 'Pack frame'], ['🪵', 'Travois'], ['🛒', 'Wheelbarrow'], ['🛞', 'Hand cart'], ['🛷', 'Log cart']] },
-  // Workers' health (the owner's): a modest ladder of 3 tiers only, 100 / 200 / 400 health (W_HP), 5 levels of 10% each
-  // as everywhere. The first level costs 300 (the owner's: base 240 x UP_X), rising 1.5x; the tier steps are Chop's (my
-  // choice: the owner gave none).
-  { id: 'coat', job: 'worker', ic: '🧥', nm: 'Health', base: 240, g1: 1.5,
+  // Workers' health (the owner's): a modest ladder of 3 tiers only, on the same linear rule as every ladder.
+  { id: 'coat', job: 'worker', ic: '🧥', nm: 'Health', p0: 300,
     tiers: [['🦫', 'Fur'], ['🧥', 'Thick coat'], ['🦺', 'Work vest']] },
-  // The fighters' four ladders follow Chop's formula exactly (the owner's rule): stats double each tier, a level adds
-  // 10%, tier 1 levels rise 1.5x in price, later tiers start at 30% of the step and rise 1.5x. The owner's prices:
-  // the first level 500 (base 400 x UP_X) and the step to tier 2 5,000, the same for weapons and armor.
-  { id: 'arms', job: 'warrior', ic: '🗡️', nm: 'Weapon', base: 400, g1: 1.5,
+  // The fighters' four ladders follow Chop's rule exactly (the owner's), from a base price of 500 (so the step to
+  // tier 2 is 5,000, as it was).
+  { id: 'arms', job: 'warrior', ic: '🗡️', nm: 'Weapon', p0: 500,
     tiers: [['🥢', 'Sharpened stick'], ['🗡️', 'Wooden spear'], ['🗡️', 'Flint spear'], ['🔱', 'Bronze spear'], ['🔱', 'Iron pike'], ['⚔️', 'Steel pike'], ['🪓', 'Halberd']] },
-  { id: 'armor', job: 'warrior', ic: '🛡️', nm: 'Armor', base: 400, g1: 1.5,
+  { id: 'armor', job: 'warrior', ic: '🛡️', nm: 'Armor', p0: 500,
     tiers: [['🧥', 'Fur'], ['🦺', 'Hide vest'], ['🪵', 'Bark plate'], ['🥋', 'Boiled leather'], ['🔶', 'Bronze scale'], ['⛓️', 'Iron scale'], ['🛡️', 'Steel plate']] },
   // archers: the same prices as the warriors' two tracks
-  { id: 'bow', job: 'archer', ic: '🏹', nm: 'Weapon', base: 400, g1: 1.5,
+  { id: 'bow', job: 'archer', ic: '🏹', nm: 'Weapon', p0: 500,
     tiers: [['🪨', 'Sling'], ['🏹', 'Short bow'], ['🏹', 'Hunting bow'], ['🏹', 'Recurve bow'], ['🎯', 'Longbow'], ['🎯', 'Crossbow'], ['🎯', 'Arbalest']] },
-  { id: 'garb', job: 'archer', ic: '🧣', nm: 'Armor', base: 400, g1: 1.5,
+  { id: 'garb', job: 'archer', ic: '🧣', nm: 'Armor', p0: 500,
     tiers: [['🍃', 'Leaf cloak'], ['🧣', 'Fur hood'], ['🥋', 'Padded jerkin'], ['🧤', 'Leather jerkin'], ['📌', 'Studded leather'], ['🦺', 'Brigandine'], ['🪶', 'Feather mantle']] },
   // demolition beavers: one track. Only they break cliffs: the workers' Rock track (picks, hammers, drills) and
   // their chipping were removed when the owner asked for cliffs to be the demolition beavers' job alone.
-  { id: 'blast', job: 'demo', ic: '🧨', nm: 'Blast', base: 160, g1: 1.5, // (the owner's: the first level 200 rising 1.5x, tier 2 for 2,000, then Chop's rules; it was 375 rising 10% and 5,000)
+  { id: 'blast', job: 'demo', ic: '🧨', nm: 'Blast', p0: 200, // (the step to tier 2 stays 2,000)
     tiers: [['🧨', 'Small dynamite'], ['🧱', 'TNT'], ['🛢️', 'Powder keg'], ['🧪', 'Nitro barrel'], ['💣', 'Mega bomb'], ['🚀', 'Rocket charge'], ['☄️', 'Mountain breaker']] },
 ];
 // number keys: the dam keeps 6, where it has always been; the archers' tracks come after it. 3 was the workers'
@@ -918,59 +915,41 @@ const trackMax = id => Math.min(TR[id].tiers.length, WOOD_TIERS) * TIER_N - 1;  
 const tierOf = (id, l = state.lv[id]) => Math.floor(l / TIER_N);
 const stepOf = (id, l = state.lv[id]) => l % TIER_N;
 const isTierUp = (id, l = state.lv[id]) => l % TIER_N === TIER_L && l < trackMax(id); // the next upgrade is a new tier
-// Price of going from level l to l + 1. Levels are cheap and tiers are steep (the owner's rule: a tier should be
-// something a bigger crew can't stand in for). The numbers are placeholders until the stats pass with trees and enemies.
-// Levels in tiers 2 and up (the owner's, 2026-12-18): the first costs LV_START (30%) of the step that bought the tier
-// and each one after adds LV_ADD (5%) of that first level, so 1, 1.05, 1.1, 1.15, 1.2 times it (it was 1.5x each).
-// Tier 1 has no step to take 30% of: its first level is UP_X x `base`, each one after the track's `g1` (1.5, on
-// Chop and the fighters' ladders) or else TRACK_G (10%) times the last.
-const TRACK_G = 1.1, UP_X = 1.25, LV_START = 0.3, LV_ADD = 0.05;
-// The tier steps, set by hand (the owner's, 2026-12-18): TIER_STEPS[id][T] is the price from tier T + 1 into T + 2.
-// The fifth number is the step into tier 6, which is locked (no wood buys it yet). Haul and Health take Chop's
-// (they always shared its step; my choice). Before: `up` x 6^T, then `up` x (T + 1) for a moment.
-const CHOP_STEPS = [1800, 5000, 10000, 16000, 23000], FIGHT_STEPS = [5000, 8000, 12000, 17000, 23000];
-const TIER_STEPS = { chop: CHOP_STEPS, haul: CHOP_STEPS, coat: CHOP_STEPS, arms: FIGHT_STEPS, armor: FIGHT_STEPS, bow: FIGHT_STEPS, garb: FIGHT_STEPS,
-  blast: [2000, 4000, 7000, 11000, 16000] };
-const tierUpCost = (id, T) => TIER_STEPS[id][T];                // from tier T (0-based) into the next
-const trackCost = (id, l = state.lv[id]) => {
-  const t = TR[id], T = tierOf(id, l), step = stepOf(id, l);
-  if (isTierUp(id, l)) return Math.ceil(tierUpCost(id, T));
-  return Math.ceil((T ? tierUpCost(id, T - 1) * LV_START * (1 + LV_ADD * step) : UP_X * t.base * Math.pow(t.g1 || TRACK_G, step)) - 1e-6); // - 1e-6: 1,500 x 1.1 is 1,650.0000001
-};
+// THE LINEAR LADDERS (the owner's, 2026-12-18). Every ladder is a staircase, in benefit and in price alike:
+//   benefit: a level adds LAD_LV (20%) of the ladder's base and a tier-up adds LAD_TIER (50%) of it, so at tier T
+//            (0-based), level s it is base x ladX = base x (1 + 0.2 x (5T + s) + 0.5T). Chop (base 10): 10, 12 ... 20,
+//            then 25, 27 ... 35, then 40 ... 50, 55 ... 65, 70 ... 80.
+//   price:   the levels go up the same line, each LAD_LV (20%) of the ladder's base price p0 more than the last, and
+//            carry on across tiers; a tier-up costs TIER_X (5) times the level before it. Chop (p0 100): 120, 140,
+//            160, 180, 200, tier 2 1,000, 220 ... 300, tier 3 1,500, 320 ... 400, tier 4 2,000 ...
+const LAD_LV = 0.2, LAD_TIER = 0.5, TIER_X = 5;
+const lvBought = l => Math.floor(l / TIER_N) * TIER_L + l % TIER_N;        // levels bought on the ladder so far (tier-ups not counted)
+const ladX = l => 1 + LAD_LV * lvBought(l) + LAD_TIER * Math.floor(l / TIER_N);
+const levelCost = (id, n) => TR[id].p0 * (1 + LAD_LV * n);                // the n-th level bought on the ladder (1-based)
+const tierUpCost = (id, T) => TIER_X * levelCost(id, (T + 1) * TIER_L);     // from tier T (0-based) into the next: 5x the level before it
+const trackCost = (id, l = state.lv[id]) => Math.round(isTierUp(id, l) ? tierUpCost(id, tierOf(id, l)) : levelCost(id, lvBought(l) + 1));
+const UP_X = 1.25; // only load()'s refunds for very old saves read it now
 const handLv = (id, l = state.lv[id]) => Math.min(l, trackMax(id));
-const W_HP = [100, 200, 400], workerHp = (l = state.lv.coat) => { l = handLv('coat', l); return Math.round(W_HP[Math.floor(l / TIER_N)] * (1 + 0.1 * (l % TIER_N))); }; // a worker's health by its Health ladder (W_HP[0] is BUDDY_HP)
-// What a level is worth, on every ladder: LV_X (10%) of the tier's starting value, added each level (not compounded),
-// so a tier at 5/5 is 1.5x its start: Chop goes 1, 1.1 ... 1.5, then 2, 2.2 ... 3. The owner's rule; it was 15% compounding
-// (2x a tier), which made cheap levels far too strong.
-const LV_X = 0.1, lvX = l => 1 + LV_X * (l % TIER_N);
-// Chop, per hand tier: [damage a swing, seconds a swing, trees a swing]. A level adds LV_X of the tier's damage.
-// Chop doubles each tier (the owner's rule: 1, 2, 4, 8, 16; with levels worth 10% each a tier ends at 1.5x its
-// start, so the next tool is 1.33x the last one fully levelled). It was 1 / 3 / 7 / 25 / 60 and "smoking trees" by the
-// end of tier 2. No tier hits more than one tree a swing any more. Tiers 6 and 7 are locked placeholders.
-const CHOP = [[1, 0.45, 1], [2, 0.45, 1], [4, 0.45, 1], [8, 0.45, 1], [16, 0.45, 1], [32, 0.45, 1], [64, 0.45, 1]];
-const chopHand = (l = state.lv.chop) => { l = handLv('chop', l); const c = CHOP[Math.floor(l / TIER_N)]; return { dmg: c[0] * lvX(l), cd: c[1], n: c[2] }; };
+const W_HP = 100, workerHp = (l = state.lv.coat) => Math.round(W_HP * ladX(handLv('coat', l))); // a worker's health by its Health ladder (W_HP is BUDDY_HP): 100 ... 200, 250 ... 350, 400 ... 500
+// Chop: [damage a swing, seconds a swing, trees a swing]. Damage is CHOP_DMG (10, the owner's base) x ladX.
+const CHOP_DMG = 10, CHOP_CD = 0.45;
+const chopHand = (l = state.lv.chop) => ({ dmg: CHOP_DMG * ladX(handLv('chop', l)), cd: CHOP_CD, n: 1 });
 const kitDmg = l => chopHand(l).dmg;
 const timberChance = () => 0.03 * tierOf('chop');                             // a felled tree knocks the next one over: 3% a Chop tier
-// Haul, per hand tier: what one worker carries.
-const HAUL = [40, 80, 160, 320, 640, 1280, 2560]; // the owner's: a kit carries 40 at the start (20 before), each tier double
-// The owner's (2026-12-17): base 20, each tier double the last, and a tier's five levels add 50% of its start
-// together (lvX, 10% a level, as on Chop), so 5/5 is 1.5x and the next tier new is 2x.
-const kitCap = (l = state.lv.haul) => { l = handLv('haul', l); return Math.round(HAUL[Math.floor(l / TIER_N)] * lvX(l)); };
+// Haul: what one worker carries, HAUL (40) x ladX: 40 ... 80, 100 ... 140, 160 ... 200 ...
+const HAUL = 40;
+const kitCap = (l = state.lv.haul) => Math.round(HAUL * ladX(handLv('haul', l)));
 // The haul: a worker with a full load goes to the dam, and comes back to the crew after dumping it, at HAUL_SPEED,
 // by age (kits, teens, adults), the same both ways. There is no slowdown for the load any
 // more (BURDEN, the wheelbarrow's "half the slowdown" and the separate RETURN_X speeds were removed: the owner
 // wanted drop-offs and returns fast and equal, for more action).
 const HAUL_SPEED = [260, 350, 430]; // px/s by age, to the dam and back: what the old 1.5 / 2 / 2.5 x a kit's 173 gave, held when the base speeds were re-cut
-// Blast, per tier: cliff damage one stick of dynamite does, × the thrower's age; a level adds LV_X of it, as on every
-// ladder, and each tier doubles the last (the owner's numbers: 5, 10, 20; 40 and on are that rule carried on). A low
-// block has CLIFF_HP 1,000 and higher ones 2,000 and 4,000, so a kit with no upgrades needs 200 throws. (It was 20
-// against 100: "I can just put 10 kits on demo and blow up anything".)
+// Blast: cliff damage one throw does, × the thrower's age: BLAST_DMG (5) x ladX. A low block has CLIFF_HP 1,000.
 // Spill, per tier (the owner's: none, 25%, 50%; 75% and 100% carry the step on): that share of a throw's damage also
-// goes into each cliff block sharing a side with the one it hits (my reading of "spill": up to four blocks). What a
-// throw has left over when its block breaks is lost.
-const BLAST_DMG = [5, 10, 20, 40, 80, 160, 320], BLAST_SPILL = [0, 0.25, 0.5, 0.75, 1, 1, 1];
+// goes into each cliff block sharing a side with the one it hits. What a throw has left over when its block breaks is lost.
+const BLAST_DMG = 5, BLAST_SPILL = [0, 0.25, 0.5, 0.75, 1, 1, 1];
 const blastSpill = (l = state.lv.blast) => BLAST_SPILL[Math.floor(handLv('blast', l) / TIER_N)];
-const demoDmg = (l = state.lv.blast) => { l = handLv('blast', l); return BLAST_DMG[Math.floor(l / TIER_N)] * lvX(l); };
+const demoDmg = (l = state.lv.blast) => BLAST_DMG * ladX(handLv('blast', l));
 const fmtT = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; // seconds as m:ss, rounded down (countdowns)
 // Your own health (the owner's upgrade, the leader's only one): HEART_TIERS 5 tiers and no levels, the one you
 // start with included, so 4 to buy. Each doubles your health (100, 200, 400, 800, 1,600) and costs 3× the last
@@ -993,24 +972,14 @@ const POP_BASE = 4, POP_DAM = 4, POP_PER = 2;
 const popCap = () => POP_BASE + state.lv.dam * POP_PER + outposts.reduce((n, o) => n + POP_DAM + (o.lv - 1) * POP_PER, 0);
 // Fighters. Enemies don't scale with the family. Both kinds are cut from one baseline (F_DMG and F_HP below),
 // pulled hard in opposite directions so that which one you raise matters:
-//   warriors are the wall:   WAR_DMG 1× the damage, WAR_HP 1.5× the health (a kit starts at 10 a jab, 150 HP)
-//   archers are the damage:  BOW_DMG 2× the damage, BOW_HP 0.5× the health (a kit starts at 20 a shot, 50 HP)
+//   warriors are the wall:   WAR_DMG 1× the damage, WAR_HP 1.5× the health (a kit starts at 10 a jab, 300 HP)
+//   archers are the damage:  BOW_DMG 2× the damage, BOW_HP 0.5× the health (a kit starts at 20 a shot, 125 HP)
 // So an archer hits twice as hard as a warrior and has a third of the health, level for level.
 const WAR_DMG = 1, WAR_HP = 1.5, BOW_DMG = 2, BOW_HP = 0.625; /* the owner's: a kit archer 125 HP (it was 0.5, 100) */ // WAR_DMG was 0.7 until the owner's base stats
-// The baseline by tier (the start of each), a level adding LV_X of it like every other ladder. They were straight
-// lines (10 + 2 a level + 5 a tier; 80 + 12 + 30); the tiers are spaced so 5/5 of one stays under the next.
-// THE BASE STATS ARE THE OWNER'S, whole numbers to build from: a kit worker (any unit that isn't a fighter) has 100
-// health; a kit warrior 150 health and 10 damage; a kit archer 50 health and 20 damage; a brown wolf 150 health and
-// 20 damage (a wolf is meant to be deadlier than a kit warrior). Tiers and maturity scale these. (Before: workers
-// 45; warriors 120 and 7; archers 40 and 20; wolves 120 and 15.)
-// Each tier doubles the last, as Chop does (the owner's rule; they were 10/20/35/60/100 and 100/200/350/600/1000).
-// The fighters' four ladders were cut on 2026-12-17 (the owner's balance pass): health (Armor, Garb) and damage
-// (Arms, Bows) are both x1.5 a tier (they doubled: 200 / 400 / 800 / 1,600 / 3,200 and 10 / 20 / 40 / 80 / 160), and a
-// level adds F_LV_X 5% of the tier's start (10% on every other ladder), so 5/5 is 1.25x. So a fighter tier is
-// x2.25 fight strength (damage x health), the same as one enemy kind step.
-const F_DMG = [0, 1, 2, 3, 4, 5, 6].map(t => 10 * Math.pow(1.5, t)), F_HP = [0, 1, 2, 3, 4, 5, 6].map(t => 200 * Math.pow(1.5, t)); // (health was doubled everywhere on 2026-12-16, see BUDDY_HP)
-const F_LV_X = 0.05, fLvX = l => 1 + F_LV_X * (l % TIER_N);
-const baseDmg = l => F_DMG[Math.floor(l / TIER_N)] * fLvX(l), baseHp = l => F_HP[Math.floor(l / TIER_N)] * fLvX(l);
+// The baseline: F_DMG (10) and F_HP (200) x ladX, the linear ladder every unit has (the owner's). Warriors and
+// archers scale it by WAR_ / BOW_ above: a kit warrior starts at 10 a jab and 300 health, an archer 20 and 125.
+const F_DMG = 10, F_HP = 200;
+const baseDmg = l => F_DMG * ladX(l), baseHp = l => F_HP * ladX(l);
 const n1 = v => +v.toFixed(1);
 const spearDmg = (l = state.lv.arms) => n1(WAR_DMG * baseDmg(handLv('arms', l)));
 const armorHp = (l = state.lv.armor) => Math.round(WAR_HP * baseHp(handLv('armor', l)));
@@ -1626,7 +1595,7 @@ function load() {
       let back = 0;
       for (const t of TRACKS) {
         const o = Math.max(0, Math.min(19, lv[t.id] | 0)), n = Math.floor(o / 5) * TIER_N + o % 5;
-        for (let l = 0; l < o; l++) back += Math.ceil(1.25 * t.base * (l % 5 === 4 ? Math.pow(8, Math.floor(l / 5) + 1) * 6 : Math.pow(8, Math.floor(l / 5)) * Math.pow(1.1, l % 5)));
+        for (let l = 0; l < o; l++) back += Math.ceil(1.25 * (t.p0 / UP_X) * (l % 5 === 4 ? Math.pow(8, Math.floor(l / 5) + 1) * 6 : Math.pow(8, Math.floor(l / 5)) * Math.pow(1.1, l % 5)));
         for (let l = 0; l < n; l++) back -= trackCost(t.id, l);
         lv[t.id] = n;
       }
@@ -7137,7 +7106,7 @@ window.__beaver = {
   // the world: trees, terrain, paths, wasp nests
   TYPES, TREE_CREW, NIGHT_WOOD, treeAt, treeKind, fell, biome, terrain, isCliff, isWater, findPath, clearLine, hasNest, popNest, nestCell, wasps, DENSITY, DENSITY_KM2, homes, homeSize, homeSite, homeGen, homeResting, homeCleared,
   // upgrades
-  HEART_TIERS, maxHp, heartCost, workerHp, W_HP, ORE_CHANCE, ORE_CAP, oreChance, dropOre, TRACKS, TR, UPS, TIER_L, TIER_N, TIER_STEPS, WOOD_TIERS, tierOf, stepOf, trackCost, trackMax, tierUpCost, trackDesc, buyTrack, buy,
+  HEART_TIERS, maxHp, heartCost, workerHp, W_HP, ORE_CHANCE, ORE_CAP, oreChance, dropOre, TRACKS, TR, UPS, TIER_L, TIER_N, LAD_LV, LAD_TIER, TIER_X, ladX, lvBought, levelCost, WOOD_TIERS, tierOf, stepOf, trackCost, trackMax, tierUpCost, trackDesc, buyTrack, buy,
   chopHand, kitCap, kitDmg, capOf, maxHpOf,
   // the family: jobs, growing up, the fan, the nap, strategy
   newKit, addKits(n) { for (let i = 0; i < n; i++) { newKit('idle', player.x + (Math.random() - .5) * 60, player.y + (Math.random() - .5) * 60); state.fam.idle++; } refreshUI(); },
