@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797632254;
+const BUILD = 1797632467;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -133,7 +133,7 @@ const MATE_RESPAWN = 90;           // seconds before a wild female you picked up
 const FORMTEST = /[?&]formtest\b/.test(location.search);
 let mateDebt = [];                 // seconds left on each of those waits (declared up here because load() fills it)
 const blasted = new Set();         // 'cx,cy' cliff cells the demolition crew blew up
-const CANAL_COST = 20, DAM_MIN_GAP = 12 * CELL;
+const CANAL_COST = 10, DAM_MIN_GAP = 12 * CELL;
 // Dam prices (the owner's, 2026-12-18): a new dam costs DAM_BASE (2,000) plus DAM_STEP (3,000) for each one built
 // before it: 2,000, 5,000, 8,000, 11,000 (it doubled). A built dam can be grown DAM_GROWS (5) times, like a tier's
 // five levels, so more room means a new dam further out (the owner's, 2026-12-18). Its first Grow costs GROW_START
