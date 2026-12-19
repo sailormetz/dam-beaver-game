@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797661629;
+const BUILD = 1797664693;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -134,14 +134,12 @@ const FORMTEST = /[?&]formtest\b/.test(location.search);
 let mateDebt = [];                 // seconds left on each of those waits (declared up here because load() fills it)
 const blasted = new Set();         // 'cx,cy' cliff cells the demolition crew blew up
 const CANAL_COST = 10, DAM_MIN_GAP = 12 * CELL;
-// Dam prices (the owner's, 2026-12-18): a new dam costs DAM_BASE (2,000) plus DAM_STEP (3,000) for each one built
-// before it: 2,000, 5,000, 8,000, 11,000 (it doubled). A built dam can be grown DAM_GROWS (5) times, like a tier's
-// five levels, so more room means a new dam further out (the owner's, 2026-12-18). Its first Grow costs GROW_START
-// (50%) of what it cost to build and the last GROW_UNDER (1,000) less than the next new dam, in even steps between:
-// the first built dam 1,000, 1,750, 2,500, 3,250, 4,000; the second 2,500 ... 7,000; the third 4,000 ... 10,000. The
-// home dam has no build price and no cap: the first Grow HOME_GROW (50), tripling (HOME_G, beside damGrowCost).
-const DAM_BASE = 2000, DAM_STEP = 3000, HOME_GROW = 50, GROW_START = 0.5, GROW_UNDER = 1000, DAM_GROWS = 5;
-const damBuildCost = i => DAM_BASE + DAM_STEP * i;          // the i-th dam you build (0-based)
+// Dam prices (the owner's, 2026-12-19): a new dam costs DAM_STEP (1,000) times its number: 1,000, 2,000, 3,000...
+// Every dam, the home dam too, can be grown DAM_GROWS (3) times. A built dam's Grows each cost GROW_PART (50%) of
+// what it cost to build (500, 500, 500 at the first); the home dam's are HOME_GROWS (50, 200, 500). (It was 2,000 +
+// 3,000 a dam, 5 Grows rising to 1,000 under the next dam, and the home dam uncapped, tripling from 50.)
+const DAM_STEP = 1000, DAM_GROWS = 3, GROW_PART = 0.5, HOME_GROWS = [50, 200, 500];
+const damBuildCost = i => DAM_STEP * (i + 1);              // the i-th dam you build (0-based)
 const outpostCost = () => damBuildCost(outposts.length);
 // Growing up is bought with meat and takes time (the owner's; it cost wood before, and lilies before that):
 // GROW_N beavers of one age + GROW_MEAT[age] meat -> one of the next age, GROW_T seconds later. The
@@ -886,21 +884,21 @@ const TRACKS = [
   // step to tier 2 is 1,000. The other ladders' p0 is what their first level cost before the linear ladders (mine).
   // Every ladder has 10 tiers, all bought with wood (the owner's, 2026-12-18). Every name past the seventh tier
   // (and the Health ladder's past the third) is mine; on the beaver those tiers look like the seventh.
-  { id: 'chop', job: 'worker', ic: '🪓', nm: 'Chop', p0: 100,
+  { id: 'chop', job: 'worker', ic: '🪓', nm: 'Chop', p0: 100, t2l1: 300,
     tiers: [['🦷', 'Teeth'], ['🪨', 'Flint hatchet'], ['🪓', 'Bronze axe'], ['🪓', 'Iron axe'], ['🪚', 'Bow saw'], ['🪚', 'Crosscut saw'], ['⚙️', 'Chainsaw'],
       ['⚙️', 'Pro chainsaw'], ['⚙️', 'Twin chainsaw'], ['🔥', 'Hot saw']] },
   { id: 'haul', job: 'worker', ic: '🧺', nm: 'Haul', p0: 100,
     tiers: [['👝', 'Cheek pouch'], ['🧺', 'Bark basket'], ['🎒', 'Pack frame'], ['🪵', 'Travois'], ['🛒', 'Wheelbarrow'], ['🛞', 'Hand cart'], ['🛷', 'Log cart'], ['🛞', 'Wagon'], ['🛞', 'Big wagon'], ['🛞', 'Freight wagon']] },
   // The fighters' four ladders follow Chop's rule exactly (the owner's), from a base price of 500 (so the step to
   // tier 2 is 5,000, as it was).
-  { id: 'arms', job: 'warrior', ic: '🗡️', nm: 'Weapon', p0: 500,
+  { id: 'arms', job: 'warrior', ic: '🗡️', nm: 'Weapon', p0: 500, l1: 300,
     tiers: [['🥢', 'Sharpened stick'], ['🗡️', 'Wooden spear'], ['🗡️', 'Flint spear'], ['🔱', 'Bronze spear'], ['🔱', 'Iron pike'], ['⚔️', 'Steel pike'], ['🪓', 'Halberd'], ['⚔️', 'Glaive'], ['🔱', 'Steel trident'], ['🪓', 'Great halberd']] },
-  { id: 'armor', job: 'warrior', ic: '🛡️', nm: 'Armor', p0: 500,
+  { id: 'armor', job: 'warrior', ic: '🛡️', nm: 'Armor', p0: 500, l1: 300,
     tiers: [['🧥', 'Fur'], ['🦺', 'Hide vest'], ['🪵', 'Bark plate'], ['🥋', 'Boiled leather'], ['🔶', 'Bronze scale'], ['⛓️', 'Iron scale'], ['🛡️', 'Steel plate'], ['🛡️', 'Full plate'], ['🛡️', 'Knight plate'], ['🛡️', 'Tower plate']] },
   // archers: the same prices as the warriors' two tracks
-  { id: 'bow', job: 'archer', ic: '🏹', nm: 'Weapon', p0: 500,
+  { id: 'bow', job: 'archer', ic: '🏹', nm: 'Weapon', p0: 500, l1: 300,
     tiers: [['🪨', 'Sling'], ['🏹', 'Short bow'], ['🏹', 'Hunting bow'], ['🏹', 'Recurve bow'], ['🎯', 'Longbow'], ['🎯', 'Crossbow'], ['🎯', 'Arbalest'], ['🎯', 'Repeating crossbow'], ['🎯', 'Composite bow'], ['🎯', 'Great arbalest']] },
-  { id: 'garb', job: 'archer', ic: '🧣', nm: 'Armor', p0: 500,
+  { id: 'garb', job: 'archer', ic: '🧣', nm: 'Armor', p0: 500, l1: 300,
     tiers: [['🍃', 'Leaf cloak'], ['🧣', 'Fur hood'], ['🥋', 'Padded jerkin'], ['🧤', 'Leather jerkin'], ['📌', 'Studded leather'], ['🦺', 'Brigandine'], ['🪶', 'Feather mantle'], ['🪶', 'Ranger cloak'], ['🪶', 'Shadow cloak'], ['🪶', 'Eagle mantle']] },
   // demolition beavers: one track. Only they break cliffs: the workers' Rock track (picks, hammers, drills) and
   // their chipping were removed when the owner asked for cliffs to be the demolition beavers' job alone.
@@ -929,7 +927,11 @@ const LAD_LV = 0.2, LAD_TIER = 0.5, LAD_PRICE = 0.1, TIER_X = 5;
 const lvBought = l => Math.floor(l / TIER_N) * TIER_L + l % TIER_N;        // levels bought on the ladder so far (tier-ups not counted)
 const ladX = l => 1 + LAD_LV * lvBought(l) + LAD_TIER * Math.floor(l / TIER_N);
 const ladAdd = (l, lv, tier) => lv * lvBought(l) + tier * Math.floor(l / TIER_N); // what a ladder's fixed steps have added by level l
-const levelCost = (id, T, s) => TR[id].p0 * (T + 1) * (1 + LAD_PRICE * s); // the s-th level (1 to 5) of tier T (0-based)
+// (the owner's, 2026-12-19) a ladder may give its first level's price (L1, the fighters' 300) in place of p0, and
+// Chop sets T2L1 (300): its tiers past the first then follow the formula from a base that puts tier 2's first level
+// there (so tier 1 stays an intro price).
+const trackP0 = (id, T) => { const R = TR[id]; return T > 0 && R.t2l1 ? R.t2l1 / (2 * (1 + LAD_PRICE)) : R.l1 ? R.l1 / (1 + LAD_PRICE) : R.p0; }; // (p0 stays on every ladder: old-save refunds read it)
+const levelCost = (id, T, s) => trackP0(id, T) * (T + 1) * (1 + LAD_PRICE * s); // the s-th level (1 to 5) of tier T (0-based)
 const tierUpCost = (id, T) => TIER_X * levelCost(id, T, TIER_L);           // from tier T (0-based) into the next: 5x the level before it
 const trackCost = (id, l = state.lv[id]) => Math.round(isTierUp(id, l) ? tierUpCost(id, tierOf(id, l)) : levelCost(id, tierOf(id, l), stepOf(id, l) + 1));
 const UP_X = 1.25; // only load()'s refunds for very old saves read it now
@@ -1128,15 +1130,11 @@ const CLIFF_HP = 1000;                                       // a low cliff bloc
 const cliffHp = (cx, cy) => CLIFF_HP * 2 ** Math.max(0, cliffLv(cx, cy)); // each height level doubles it: 1,000, 2,000, 4,000 (the owner's; 100, 200, 400 before)
 const cliffDmg = new Map();                                 // 'cx,cy' → damage taken (saved in db3_build.h, so a half-blasted block keeps its damage over a reload)
 // what the next Grow costs at dam d (an allDams() entry)
-// The home dam breaks the pattern on purpose (the owner's call): its Grows triple (HOME_G), since 1.5x made it
-// far too cheap for too long. A built dam starts at lv 1, so its first Grow is GROW_START of its price.
-const HOME_G = 3;
 function damGrowCost(d) {
-  if (d.main) return Math.ceil(HOME_GROW * Math.pow(HOME_G, d.lv) - 1e-6);
-  const i = outposts.indexOf(d.ref), b = damBuildCost(i), first = b * GROW_START, last = damBuildCost(i + 1) - GROW_UNDER;
-  return Math.round(first + (last - first) * (d.lv - 1) / (DAM_GROWS - 1)); // a built dam starts at lv 1
+  if (d.main) return HOME_GROWS[Math.min(d.lv, HOME_GROWS.length - 1)];
+  return Math.round(damBuildCost(outposts.indexOf(d.ref)) * GROW_PART);
 }
-const damFull = d => !d.main && d.lv >= 1 + DAM_GROWS; // a built dam that has had all its Grows
+const damFull = d => d.lv >= (d.main ? 0 : 1) + DAM_GROWS; // a dam that has had all its Grows (a built dam starts at lv 1, the home dam at 0)
 const cost = u => u.id === 'dam' ? damGrowCost(curDam()) : u.id === 'coat' ? coatCost(state.lv.coat) : heartCost(state.lv.heart); // the dam you're standing in, or your next tier of health
 
 const state = {
