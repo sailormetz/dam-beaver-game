@@ -51,13 +51,13 @@ Possible later units:
 
 ### Upgrade ladders
 
-Every unit has its own upgrade ladders, all **the same shape**: **7 tiers of 5 levels** for now (a new tier starts at 0/5 and all five levels are bought, so 41 upgrades a ladder; special upgrades may come after). A tier is a complete upgrade to the next tool (axe to hand saw) and is **steep** in cost; a level is a small, cheap buff to the tool you have.
+Every unit has its own upgrade ladders, all **the same shape**: **10 tiers of 5 levels**, all bought with wood (a new tier starts at 0/5 and all five levels are bought). A tier is a complete upgrade to the next tool (axe to hand saw); a level is a small buff to the tool you have.
 
-Why steep tiers: a family gets stronger by three levers (how many beavers, their upgrades, their maturity), and today it is easy to throw bodies at a problem and get what upgrades would have given. Tiers should be something headcount can't stand in for.
+**Linear, in steps (the owner's rework, 2026-12-18, in `dam-beaver-game`).** Each level adds the same amount and each tier-up adds a step of five levels' worth on top, so a ladder at the start of tier T is T times its base: Chop, Haul, Blast and the warrior's jab 10 (+1 a level, +5 a tier), the archer's shot 20 (+2 / +10, always twice the jab), warrior armor 300 (+30 / +150), archer armor 150 (+15 / +75). Prices: a level in tier T costs `p0` × T × (1 + 0.1 × its step) and a tier-up 5× the tier's last level (Chop, Haul and Blast `p0` 100: 110 … 150, then 750; whole ladder 69,500; the fighters' `p0` 500, 347,500). Enemies match it (see Enemies): a level L enemy has L × its base health and damage, so a fight at tier L against level L plays like tier 1 against level 1. Worker Health is not a ladder: 7 upgrades of +100 health at 2,000 × n.
 
-**Wood buys the first four tiers.** Tiers 5 to 7 are named and shown locked: they wait for the later resources, so the best tools have to be earned with something new. The owner's read: adults with tier-4 wood tools feels like the right ceiling before resource gathering widens.
+Why steps: a family gets stronger by three levers (how many beavers, their upgrades, their maturity), and tiers are where upgrades show. The owner's earlier read, that tiers should be something headcount can't stand in for, still holds; whether linear steps achieve it is for play to tell.
 
-| Ladder | 1 | 2 | 3 | 4 | 5 | 6 🔒 | 7 🔒 |
+| Ladder | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
 |---|---|---|---|---|---|---|---|
 | Chop | Teeth | Flint hatchet | Bronze axe | Iron axe | Bow saw | Crosscut saw | Chainsaw |
 | Haul | Cheek pouch | Bark basket | Pack frame | Travois | Wheelbarrow | Hand cart | Log cart |
@@ -66,6 +66,8 @@ Why steep tiers: a family gets stronger by three levers (how many beavers, their
 | Weapon (archers) | Sling | Short bow | Hunting bow | Recurve bow | Longbow | Crossbow | Arbalest |
 | Armor (archers) | Leaf cloak | Fur hood | Padded jerkin | Leather jerkin | Studded leather | Brigandine | Feather mantle |
 | Blast | Small dynamite | TNT | Powder keg | Nitro barrel | Mega bomb | Rocket charge | Mountain breaker |
+
+Tiers 8 to 10 (names not the owner's): Pro chainsaw, Twin chainsaw, Hot saw; Wagon, Big wagon, Freight wagon; Glaive, Steel trident, Great halberd; Full plate, Knight plate, Tower plate; Repeating crossbow, Composite bow, Great arbalest; Ranger cloak, Shadow cloak, Eagle mantle; Shaped charge, Quake charge, Meteor charge. They draw as tier 7 for now.
 
 ### Maturity
 
@@ -101,19 +103,19 @@ Wood is the primary resource. Loggers harvest it from trees, which come in types
 
 ## Trees
 
-Any tool cuts any tree. There is no "this tree needs that tool" rule: the life of a tree alone makes the wrong tool impractical. Each kind has fixed stats, in even steps: about 3.5× the life of the kind before and 3.7× the wood. **Bigger trees pay slightly better per bite** (0.36 wood per point of life for a Birch, up about 10% a kind to 0.50 for an Ancient; the owner raised it from 0.40. The Sapling sits below that line at 2 wood, the owner's cut, and the Pine above it at 13 wood (0.37, a touch better than a Birch), the owner's raise from 11). The owner's rule: the payoff must get better as the game goes on, since going further should be worth it; what holds a player back from the big trees is the danger around them, the time they take and loads too small to carry them, not a worse rate. (Earlier the rate fell from 0.2 to 0.06, which made the Saplings by the dam the best trees in the game.)
+Any tool cuts any tree. There is no "this tree needs that tool" rule: the life of a tree alone makes the wrong tool impractical. **Stats (the owner's, 2026-12-18, to suit the linear ladders):** life 100 / 300 / 600 / 1,000 / 1,500 / 2,100 / 2,800 and wood the Fibonacci numbers 2 / 3 / 5 / 8 / 13 / 21 / 34, Sapling to Ancient. Wood per point of life now falls with size (0.02 for a Sapling, 0.012 for an Ancient); the older rule that bigger trees pay better per bite no longer holds, which is open. Wood standing in all the land out to the end of threat 1 is about 21,000, threat 3 about 250,000, threat 5 1.3 million, threat 10 22 million (measured).
 
 Threat numbers in this section are the ones the screen shows (enemies' threat). The code's tree knobs are on the land's own curve, which is one lower (`TREE_TOP` 10 is threat 11 here); see The threat curve.
 
 | Tree | Life | Wood | Starts at threat | Reaches its half at threat |
 |---|---|---|---|---|
-| Sapling | 10 | 2 | home | |
-| Pine | 35 | 13 | home, at 20% | 2.67 (325 m) |
-| Birch | 125 | 45 | 1.83 (170 m) | 4.33 (670 m) |
-| Oak | 440 | 170 | 3.5 (485 m) | 6 (1,105 m) |
-| Cedar | 1,500 | 630 | 5.17 (895 m) | 7.67 (1,595 m) |
-| Redwood | 5,400 | 2,500 | 6.83 (1,330 m) | 9.33 (2,095 m) |
-| Ancient | 19,000 | 9,500 | 8.5 (1,840 m) | 11 (2,665 m) |
+| Sapling | 100 | 2 | home | |
+| Pine | 300 | 3 | home, at 20% | 2.67 (325 m) |
+| Birch | 600 | 5 | 1.83 (170 m) | 4.33 (670 m) |
+| Oak | 1,000 | 8 | 3.5 (485 m) | 6 (1,105 m) |
+| Cedar | 1,500 | 13 | 5.17 (895 m) | 7.67 (1,595 m) |
+| Redwood | 2,100 | 21 | 6.83 (1,330 m) | 9.33 (2,095 m) |
+| Ancient | 2,800 | 34 | 8.5 (1,840 m) | 11 (2,665 m) |
 
 **Adding a kind keeps the ends fixed.** Cedar was the seventh, slotted between Oak and Redwood. The rule: Sapling and Ancient keep their stats and their places on the curve (home, and half the forest at threat 11); the kinds between are spread evenly and their stats re-read off the same curve. So the forest gets tougher with distance at the same pace, in finer steps. The next kind added should follow the same rule, unless it goes past the Ancient.
 
@@ -138,7 +140,7 @@ Expanding the dam and putting up buildings is a key part of the game. The basic 
   - defines the zone other buildings can be built in,
   - heals hurt beavers.
 - **Canal**: water dug by the player, linking dams the way roads do in other games. Beavers swim faster than they walk, and haulers take canals when they can.
-- **Nursery**: houses females that keep raising kits.
+- **Nursery**: houses females that keep raising kits. (A first lodge that made kits by itself was removed on 2026-12-18: building is just dams and canals for now.)
 - **Watch tower**: shoots at enemies and helps ward them off an area. The only building that stands outside a safe zone.
 
 ## Upgrades
@@ -256,19 +258,19 @@ Names differ in places: the code and the game's own screens still say **worker**
 | Vision | Build today | Gap |
 |---|---|---|
 | Four units | Worker, demolition beaver, warrior, archer | Names only. |
-| Ladders of one shape, three categories a unit | Built: seven ladders of 7 tiers × 5 levels (plus the workers' Health, a short ladder of 3 tiers the owner asked for: 100 / 200 / 400), the first five tiers bought with wood and tiers 6–7 shown locked. Chop doubles each tier (1, 2, 4, 8, 16: the owner's rule, after 1 / 3 / 7 / 25 tore through trees). Each tier is its tool plus 5 bought levels. Levels in tier 1 rise 10% each; in later tiers the first costs 30% of the tier's step and each after it 1.5× the last (the owner's rule; it was 20% rising 1.25×, then for a moment a flat 30%, which the owner called a bug). The owner set the step into tier 2 (1,800 Chop and Haul, 5,000 for weapons, armor and Blast; armor was 4,000 until the fighters' ladders were re-cut to Chop's formula: stats doubling each tier, the first level 500 rising 1.5×) after the first prices (3,600 to 18,000) took far too long to reach; each later step is 6× the last (8× until the owner cut it). Both fighters' ladders are named Weapon and Armor. Buying all seven ladders through tier 4 costs about 5.7 million wood. Loggers have 2 ladders, fighters 2 each, demolitionists 1. | Stats and prices are placeholders until the pass with trees and enemies. Nothing yet makes a tier do what headcount can't (a tree or enemy that needs a minimum tier). No third category for anyone. Haul-and-return speed comes from maturity, not an upgrade. Blast radius grows with the Blast tier, not its own category. No obstacle types beyond cliffs. |
+| Ladders of one shape, three categories a unit | Built: seven ladders of 10 tiers × 5 levels, linear in steps for both stats and prices (see Upgrade ladders), all bought with wood. Worker Health is 7 upgrades of +100. Your Health is 10 levels of +50 (200 → 700) at 1,000 × n. Loggers have 2 ladders, fighters 2 each, demolitionists 1. | Nothing yet makes a tier do what headcount can't. No third category for anyone. Tools past tier 7 have no drawings of their own. Not yet judged in play. |
 | Kit / teen / adult at 4:1 | Built: 4:1 (3:1 tried and reverted), ×2 health a step (teen ×2, adult ×4: the owner cut it from ×2.5 / ×6.25), damage and load ×1.5 for a teen and ×2 for an adult (the owner cut the adult from ×2.25), action speed ×1.25 / ×1.5. Health is meant to be the main gain (the owner's call: ×3 on everything was far too strong, since lost kits are replaced at once). | No **courage** stat. No special tiers. |
 | Wild females, 1 kit each | Built: 3 wild females kept 45–65 m from the player; one you pick up is replaced 90 s later, not at once; any number can follow, but only as many nest as there is population room for, plus 2 that wait for room (the rest go back to the wild). A nest gives its kit after 45 s; the first 4 nested at the home dam give theirs at once, so a new family starts quickly. | None. |
-| Nursery staffed by a female | A lodge that makes a kit every 5 minutes by itself; no female, no upgrades. | Staffing, upgrades. |
+| Nursery staffed by a female | Not built (the first, unstaffed lodge was removed on 2026-12-18). | All of it. |
 | Stranded beavers | A first form, the owner's rescue event, now the first entry in the bank of events, beside five more night events (Moonlit grove, Blood moon, The lost female, Ore vein, The alpha; no day events yet, on the owner's word) (a 40% roll each sunset, a 20% roll each dawn, then a weighted pick by rarity: see the README): as the sun goes down, 2 kits cry for help 100 m from the player, held by a wolf pack sized for that spot. Kill the pack before morning and the kits join as free kits; otherwise they're gone. | Only this one event: none found by exploring, no groups or other sizes, no other ways of helping, always kits. |
-| Population from dams, 1 a beaver | Built: 4, plus 4 for each dam built and 2 for each Grow at any dam. The home dam's Grows cost 50 and triple; a new dam costs 2,000 and doubles, and its Grows start at half its price and rise 1.5×. A new game starts with no beavers. (It was 2 + 6 a level from 63 wood, and a player had 15 workers in 5 minutes.) | Still to be judged in play. |
+| Population from dams, 1 a beaver | Built: 4, plus 4 for each dam built and 2 for each Grow. The home dam's Grows cost 50 and triple, with no cap (cheap start, then dear, to push the player out). A new dam costs 2,000 + 3,000 for each before it. A built dam grows 5 times, from half its price rising evenly to 1,000 under the next dam, then is full. Canals 10 wood a step. | Still to be judged in play. |
 | Wood, then more resources | Wood, ore (nothing costs it yet) and meat, which pays for growing up (lilies and foragers were tried and removed). | Iron and ether, later. |
-| Dam does seven things | Built, and a dam level also multiplies the wood deposited there. Only nurseries are tied to a dam's zone; canals go anywhere that touches water, and a new dam must sit on a canal. | Build zone for other buildings. |
+| Dam does seven things | Built, and a dam level also multiplies the wood deposited there. Nothing else is built in a dam's zone now; canals go anywhere that touches water, and a new dam must sit on a canal. | Build zone for other buildings. |
 | Canals are roads with a speed boost | Canals are water: everyone swims 60% faster in any water, and wolves slow down. Dug with a round brush centred on the player (2 to 3 cells wide) and drawn as smooth curves; no upgrades. | Upgrades. (Haulers already take canals and other water home when it's quicker than walking.) |
 | Watch towers | Not built. | All of it. |
-| Building upgrades | Dams only. | Canals, nurseries, towers. |
-| Species with type, weakness, variants | Wolves, eagles, snakes, hunters (muskets), zombies, wasps, four storm beasts (wolverines, bears, gators, raccoons) and one animal to each biome from threat 2 (foxes in threes in the west, warthogs in threes in the east, a lone jaguar in the south, a lone moose in the north). Wolves, eagles, snakes and the biome animals have three levels; the rest one. No types or weaknesses. No squirrels. | The whole system. Zombies, wasps, wolverines and gators aren't on the vision's list (it is incomplete). |
-| Enemies scale with distance | Built: the threat curve sizes wolf packs, snake groups, zombie hordes and storm packs, and brings in gray and white wolves and eagles and blue and red snakes. Nothing reads family size. Enemies that live in one place sit on one shared density scale of five levels (20 / 40 / 70 / 120 / 200 a square km, the owner's), flat with distance: threat brings bigger groups and tougher kinds, not more of them. Each has one home area sized to its density and, once killed, comes back at another place inside it, so the spread is even and nothing respawns where it died. | Only wolves, eagles and snakes have variants. Zombies and hunters don't get tougher with distance yet. Trees follow the threat curve; cliffs still have their own distance rule. |
+| Building upgrades | Dams only (built dams capped at 5 Grows). | Canals, nurseries, towers. |
+| Species with type, weakness, variants | Wolves, eagles, snakes, hunters (muskets), zombies, wasps, four storm beasts (wolverines, bears, gators, raccoons) and one animal to each biome from threat 2 (foxes in threes in the west, warthogs in threes in the east, a lone jaguar in the south, a lone moose in the north). Wolves, eagles, snakes, hunters and the biome animals have levels by threat; the rest one. No types or weaknesses. No squirrels. | The whole system. Zombies, wasps, wolverines and gators aren't on the vision's list (it is incomplete). |
+| Enemies scale with distance | Built: the threat curve sizes wolf packs, snake groups, zombie hordes and storm packs, and sets **enemy levels** (2026-12-18, the owner's): threat 1 is all level 1; from threat 2 a place sends levels T−2 / T−1 / T / T+1 at 10 / 30 / 50 / 10%, and a level multiplies the enemy's base health and damage. Every enemy but zombies, wasps and storm beasts has levels. Colours no longer mark levels (everything draws as its first kind; a "Lv" tag shows the level). Nothing reads family size. Enemies that live in one place sit on one shared density scale (20 / 40 / 70 / 120 / 200 a square km), flat with distance. | Gray and white are to become enemy types of their own (perhaps gray more damage and frailer, white tankier; undecided). The blend is to be dialled in later. Zombies don't get tougher with distance. |
 | Fog of war | None. The map shows everything. | All of it. |
 | Dying costs the player | Fainting sends the player to the nearest dam at full health and costs nothing. | The cost. |
 | Areas of interest to walk toward | None. The old treasure chests and gear were removed. | Deliberately later. |
