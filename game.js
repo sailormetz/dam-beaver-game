@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797712539;
+const BUILD = 1797715351;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -134,11 +134,11 @@ const FORMTEST = /[?&]formtest\b/.test(location.search);
 let mateDebt = [];                 // seconds left on each of those waits (declared up here because load() fills it)
 const blasted = new Set();         // 'cx,cy' cliff cells the demolition crew blew up
 const CANAL_COST = 10, DAM_MIN_GAP = 12 * CELL;
-// Dam prices (the owner's, 2026-12-19): a new dam costs DAM_STEP (1,000) times its number: 1,000, 2,000, 3,000...
+// Dam prices (the owner's, 2026-12-19): a new dam costs DAM_STEP (1,500; 1,000 earlier the same day) times its number: 1,500, 3,000, 4,500...
 // Every dam, the home dam too, can be grown DAM_GROWS (4) times, 1 room each. A built dam's Grows each cost GROW_PART
-// (50%) of what it cost to build (500 each at the first); the home dam's are HOME_GROWS (50, 100, 150, 250). (It was 2,000 +
+// (50%) of what it cost to build (750 each at the first); the home dam's are HOME_GROWS (50, 100, 150, 250). (It was 2,000 +
 // 3,000 a dam, 5 Grows rising to 1,000 under the next dam, and the home dam uncapped, tripling from 50.)
-const DAM_STEP = 1000, DAM_GROWS = 4, GROW_PART = 0.5, HOME_GROWS = [50, 100, 150, 250];
+const DAM_STEP = 1500, DAM_GROWS = 4, GROW_PART = 0.5, HOME_GROWS = [50, 100, 150, 250];
 const damBuildCost = i => DAM_STEP * (i + 1);              // the i-th dam you build (0-based)
 const outpostCost = () => damBuildCost(outposts.length);
 // Growing up is bought with meat and takes time (the owner's; it cost wood before, and lilies before that):
@@ -881,21 +881,20 @@ const TRACKS = [
   // step to tier 2 is 1,000. The other ladders' p0 is what their first level cost before the linear ladders (mine).
   // Every ladder has 10 tiers, all bought with wood (the owner's, 2026-12-18). Every name past the seventh tier
   // (and the Health ladder's past the third) is mine; on the beaver those tiers look like the seventh.
-  { id: 'chop', job: 'worker', ic: '🪓', nm: 'Chop', p0: 100, l1: 100,
+  { id: 'chop', job: 'worker', ic: '🪓', nm: 'Chop', p0: 100, st: 100,
     tiers: [['🦷', 'Teeth'], ['🪨', 'Flint hatchet'], ['🪓', 'Bronze axe'], ['🪓', 'Iron axe'], ['🪚', 'Bow saw'], ['🪚', 'Crosscut saw'], ['⚙️', 'Chainsaw'],
       ['⚙️', 'Pro chainsaw'], ['⚙️', 'Twin chainsaw'], ['🔥', 'Hot saw']] },
-  { id: 'haul', job: 'worker', ic: '🧺', nm: 'Haul', p0: 100,
+  { id: 'haul', job: 'worker', ic: '🧺', nm: 'Haul', p0: 100, st: 100,
     tiers: [['👝', 'Cheek pouch'], ['🧺', 'Bark basket'], ['🎒', 'Pack frame'], ['🪵', 'Travois'], ['🛒', 'Wheelbarrow'], ['🛞', 'Hand cart'], ['🛷', 'Log cart'], ['🛞', 'Wagon'], ['🛞', 'Big wagon'], ['🛞', 'Freight wagon']] },
-  // The fighters' four ladders follow Chop's rule exactly (the owner's), from a base price of 500 (so the step to
-  // tier 2 is 5,000, as it was).
-  { id: 'arms', job: 'warrior', ic: '🗡️', nm: 'Weapon', p0: 500, l1: 100,
+  // The fighters' four ladders follow Chop's staircase from a base of 200 (the owner's): the same steps, 100 higher.
+  { id: 'arms', job: 'warrior', ic: '🗡️', nm: 'Weapon', p0: 500, st: 200,
     tiers: [['🥢', 'Sharpened stick'], ['🗡️', 'Wooden spear'], ['🗡️', 'Flint spear'], ['🔱', 'Bronze spear'], ['🔱', 'Iron pike'], ['⚔️', 'Steel pike'], ['🪓', 'Halberd'], ['⚔️', 'Glaive'], ['🔱', 'Steel trident'], ['🪓', 'Great halberd']] },
-  { id: 'armor', job: 'warrior', ic: '🛡️', nm: 'Armor', p0: 500, l1: 100,
+  { id: 'armor', job: 'warrior', ic: '🛡️', nm: 'Armor', p0: 500, st: 200,
     tiers: [['🧥', 'Fur'], ['🦺', 'Hide vest'], ['🪵', 'Bark plate'], ['🥋', 'Boiled leather'], ['🔶', 'Bronze scale'], ['⛓️', 'Iron scale'], ['🛡️', 'Steel plate'], ['🛡️', 'Full plate'], ['🛡️', 'Knight plate'], ['🛡️', 'Tower plate']] },
   // archers: the same prices as the warriors' two tracks
-  { id: 'bow', job: 'archer', ic: '🏹', nm: 'Weapon', p0: 500, l1: 100,
+  { id: 'bow', job: 'archer', ic: '🏹', nm: 'Weapon', p0: 500, st: 200,
     tiers: [['🪨', 'Sling'], ['🏹', 'Short bow'], ['🏹', 'Hunting bow'], ['🏹', 'Recurve bow'], ['🎯', 'Longbow'], ['🎯', 'Crossbow'], ['🎯', 'Arbalest'], ['🎯', 'Repeating crossbow'], ['🎯', 'Composite bow'], ['🎯', 'Great arbalest']] },
-  { id: 'garb', job: 'archer', ic: '🧣', nm: 'Armor', p0: 500, l1: 100,
+  { id: 'garb', job: 'archer', ic: '🧣', nm: 'Armor', p0: 500, st: 200,
     tiers: [['🍃', 'Leaf cloak'], ['🧣', 'Fur hood'], ['🥋', 'Padded jerkin'], ['🧤', 'Leather jerkin'], ['📌', 'Studded leather'], ['🦺', 'Brigandine'], ['🪶', 'Feather mantle'], ['🪶', 'Ranger cloak'], ['🪶', 'Shadow cloak'], ['🪶', 'Eagle mantle']] },
   // demolition beavers: one track. Only they break cliffs: the workers' Rock track (picks, hammers, drills) and
   // their chipping were removed when the owner asked for cliffs to be the demolition beavers' job alone.
@@ -925,13 +924,19 @@ const lvBought = l => Math.floor(l / TIER_N) * TIER_L + l % TIER_N;        // le
 const ladX = l => 1 + LAD_LV * lvBought(l) + LAD_TIER * Math.floor(l / TIER_N);
 const ladAdd = (l, lv, tier) => lv * lvBought(l) + tier * Math.floor(l / TIER_N); // what a ladder's fixed steps have added by level l
 // PRICES (the owner's, 2026-12-19): tier T (1-based) has a base of pb x T; in tier 1 each level adds LAD_PRICE (10%)
-// of it (an intro price), from tier 2 on LAD_PRICE2 (20%). Chop, Haul and Blast pb 100: 110 ... 150, then 240, 280 ...
-// 400, 360 ... 600. The fighters' four pb 200 with 20% from tier 1 (t1: LAD_PRICE2): 240 ... 400, then 480 ... 800.
+// of it (an intro price), from tier 2 on LAD_PRICE2 (20%). Only Blast keeps this now (p0 100): 110 ... 150, then 240,
+// 280 ... 400, 360 ... 600. Chop, Haul and the fighters' four are on the staircase below.
 // (p0 stays on every ladder only because old-save refunds read it.)
 const LAD_PRICE2 = 0.2;
-// Chop and the fighters' four (the owner's, later the same day) give l1 instead: tier T's first level is l1 x T (100,
-// 200, 300...) and each level adds 20% of that first level (100, 120, 140, 160, 180; 79,000 a ladder).
-const levelCost = (id, T, s) => { const R = TR[id]; if (R.l1) return R.l1 * (T + 1) * (1 + LAD_PRICE2 * (s - 1)); return (R.pb || R.p0) * (T + 1) * (1 + (T > 0 ? LAD_PRICE2 : (R.t1 || LAD_PRICE)) * s); }; // the s-th level (1 to 5) of tier T (0-based)
+// THE STAIRCASE (the owner's, 2026-12-19, for Chop, Haul and the fighters' four, which give st): the 50 levels are one
+// staircase from the base st, each level costing the last plus LAD_STAIR (30) times its tier (1-based), so a new
+// tier's first level is always one step above the last tier's fifth. Chop and Haul (st 100): 130, 160 ... 250, tool
+// 1,250, then 310, 370 ... 550, tool 2,750, then 640 ... 1,000 ... up to 7,150 ... 8,350 at tier 10; 281,750 a ladder.
+// The fighters' (st 200) take the same steps, 100 higher: 230 ... 350, tool 1,750 ... 291,250 a ladder. Tier k, level
+// s, in closed form: st + LAD_STAIR x (5 x k(k-1)/2 + k x s). (Before it, Chop and the fighters' had tier T start at
+// 100 x T, +20% of it a level: 79,000 a ladder.)
+const LAD_STAIR = 30;
+const levelCost = (id, T, s) => { const R = TR[id], k = T + 1; if (R.st) return R.st + LAD_STAIR * (5 * k * (k - 1) / 2 + k * s); return (R.pb || R.p0) * (T + 1) * (1 + (T > 0 ? LAD_PRICE2 : (R.t1 || LAD_PRICE)) * s); }; // the s-th level (1 to 5) of tier T (0-based)
 const tierUpCost = (id, T) => TIER_X * levelCost(id, T, TIER_L);           // from tier T (0-based) into the next: 5x the level before it
 const trackCost = (id, l = state.lv[id]) => Math.round(isTierUp(id, l) ? tierUpCost(id, tierOf(id, l)) : levelCost(id, tierOf(id, l), stepOf(id, l) + 1));
 const UP_X = 1.25; // only load()'s refunds for very old saves read it now
