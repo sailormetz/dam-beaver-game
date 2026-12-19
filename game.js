@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797719391;
+const BUILD = 1797719621;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -103,7 +103,7 @@ function treeKind(cx, cy) {
   }
   return 0;
 }
-const TREE_DENSITY = 0.75; // the share of land cells that hold a tree (the owner's, 2026-12-19; 0.7 before, and 0.62 until the owner asked for 7 in 10)
+const TREE_DENSITY = 0.8; // the share of land cells that hold a tree (the owner's, 2026-12-19; 0.75 for a moment, 0.7 before, and 0.62 until the owner asked for 7 in 10)
 
 const riverXf = (cy) => Math.sin(cy * 0.08) * 4 + Math.sin(cy * 0.023) * 9;
 
@@ -853,7 +853,7 @@ function treeLook(t) {
 }
 
 function treeAt(cx, cy) {
-  if (hash(cx, cy, 1) > TREE_DENSITY) return null; // first: the cheapest test, and it empties 1 cell in 4
+  if (hash(cx, cy, 1) > TREE_DENSITY) return null; // first: the cheapest test, and it empties 1 cell in 5
   if (blasted.size && blasted.has(cx + ',' + cy)) return null; // rubble, not forest
   if (Math.abs(cx - START_CX) <= 1 && Math.abs(cy) <= 1) return null;
   if (isWater(cx, cy) || coveClear(cx, cy)) return null;
