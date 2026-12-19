@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797718427;
+const BUILD = 1797719100;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1329,6 +1329,7 @@ const THREAT = {
   UNDEAD: 2,     // threat where zombie hordes start (the owner: none in threat 1, they're too advanced for it)
   HUNTER: 2,     // threat where hunter camps start (the same)
   WILD: 2,       // threat where the biome animals start (foxes, warthogs, jaguars, moose: the owner's)
+  RODENT: 1,     // threat where the rock-throwing rodents start: threat 1, so anywhere once you've ventured (the owner's)
 };
 try {
   const q = new URLSearchParams(location.search);
@@ -3348,7 +3349,8 @@ const WILD = {
 // THE ROCK-THROWING RODENTS (2026-12-19, the owner asked for "a new common enemy for each biome that is based on a
 // rodent... comes solo, and throws rocks"; the species, stats, looks and every number here are mine, proposed to the
 // owner): a ground rodent a biome, alone at a burrow, on a home grid of their own ('rodent', DENSITY 3 common, so as
-// many again as the four animals above) from threat THREAT.WILD (2), with the same levels. North the hoary marmot,
+// many again as the four animals above) from THREAT.RODENT (threat 1, the owner's: anywhere once ventured, the old safe
+// zone included; it was THREAT.WILD, 2), with the same levels. North the hoary marmot,
 // west the groundhog, south the agouti, east the ground squirrel; one body drawn four ways (drawRodent, S.look). It
 // is the hunter's little brother: RODENT_HP 300 (a kit warrior's), RODENT_DMG 20 a rock once a second (ATK_CD, a
 // wolf's bite) from up to ROCK_RANGE 200 px (an archer's 230 outranges it), at the slow speed, so a warrior catches
@@ -3373,7 +3375,8 @@ function wildAt(cx, cy) { return WILD_OF[biomeOf(cx, cy)]; }
 // home area (kx, ky)'s place, with its animal (sp) and, for one that lives alone, its level (k), or null. kind:
 // 'wild' (the four animals) or 'rodent' (the rock throwers, a grid of their own)
 function wildHome(kx, ky, kind = 'wild') {
-  const t = homeSite(kind, kx, ky, (cx, cy) => foeThreat(cx, cy) >= THREAT.WILD && !isCliff(cx, cy) && !isWater(cx, cy));
+  const from = kind === 'rodent' ? THREAT.RODENT : THREAT.WILD;
+  const t = homeSite(kind, kx, ky, (cx, cy) => foeThreat(cx, cy) >= from && !isCliff(cx, cy) && !isWater(cx, cy));
   if (!t) return null;
   t.kind = kind;
   t.sp = (kind === 'rodent' ? RODENT_OF : WILD_OF)[biomeOf(t.cx, t.cy)];
