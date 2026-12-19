@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797715756;
+const BUILD = 1797716192;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -5279,8 +5279,8 @@ function hpBar(x, y, w, h, fill, col, back = '#0008') { ctx.fillStyle = back; ct
 function foeBar(f, y, w, h, col) {
   if (f.hp < f.mhp) hpBar(f.x - w / 2, y, w, h, w * Math.max(0, f.hp) / f.mhp, col);
   if (f.k !== undefined && !f.alpha) { // its level, so a level 3 wolf doesn't pass for the level 1 you just beat
-    ctx.font = 'bold 11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#000a';
-    outText('Lv' + lvMul(f.k), f.x, y - 3, f.k ? '#ffd27a' : '#e8e2d4');
+    ctx.font = '900 15px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#000b';
+    outText('Lv' + lvMul(f.k), f.x, y - 4, f.k ? '#ffd27a' : '#e8e2d4');
   }
 }
 // outlined text in col (set the font, lineWidth and strokeStyle first)
