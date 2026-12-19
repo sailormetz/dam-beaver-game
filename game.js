@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797659080;
+const BUILD = 1797659157;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -71,9 +71,9 @@ const TYPES = [
 ];
 // Looks only (the owner's, settled on a design sheet): plumes 5 = the Oak's crown is five clumps in three layers, so
 // it doesn't read as a Birch; flare = the Cedar's trunk spreads a little at the foot; the Ancient's r is 46 (15% up
-// from 40). Trunk width (tw) rises in even steps from the Sapling's 6 px to the Ancient's 21.3. mid = the shade
+// from 40). Trunk width (tw) rises in even steps from the Sapling's 8 px to the Ancient's 23.3. mid = the shade
 // between dark and leaf, for the Oak's middle layer.
-const TRUNK_W0 = 6, TRUNK_W1 = 21.3;
+const TRUNK_W0 = 8, TRUNK_W1 = 23.3; // trunk widths in even steps, Sapling → Ancient (the owner's, 2026-12-18: +2 px on every kind; was 6 → 21.3)
 TYPES.forEach((T, k) => { T.tw = TRUNK_W0 + k * (TRUNK_W1 - TRUNK_W0) / (TYPES.length - 1); T.mid = mixHex(T.dark, T.leaf, 0.5); });
 function mixHex(a, b, t) { return '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join(''); }
 
