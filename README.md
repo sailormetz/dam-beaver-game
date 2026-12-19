@@ -49,7 +49,7 @@ Every job has its own ladders, and every ladder is the same shape: **10 tiers of
 
 So a ladder at the start of tier T is T times what it started at (Chop 10, 20, 30 … 100 at tier 10), and 5/5 on a tool is half a step short of the next one.
 
-**Prices.** Each level costs 10% more than the one before it within its tier, and each tier's levels start from a higher base: on Haul and Blast the levels of tier 1 cost 110, 120, 130, 140, 150, tier 2's 220 … 300, tier 3's 330 … 450, and so on. **A new tool costs 5 times the tier's last level** (750 for the second tool, 1,500 for the third …). The whole ladder is 🪵**69,500**. **Chop** keeps that first tier as a cheap start (110 … 150, then 750 for the flint hatchet), but from tier 2 its levels start at 300 (300, 327, 355, 382, 409, then 2,045 for the next tool; tier 3 450 … 614); 94,263 the whole ladder. **The fighters' four ladders** start at 300 (300, 327, 355, 382, 409, the second tool 2,045, tier 2 600 … 818); 189,545 each.
+**Prices.** A new tool costs **5 times the tier's last level**. On **Chop and the fighters' four ladders** a tier's first level costs 100 × the tier (100, 200, 300…) and each level adds a fifth of that: tier 1 is 🪵100, 120, 140, 160, 180 and the second tool 900; tier 2 200 … 360 and the third tool 1,800; 79,000 a ladder. On **Haul and Blast** tier 1 is 110 … 150 (tool 750), tier 2 240 … 400 (tool 2,000), tier 3 360 … 600; 88,600 a ladder.
 
 | Ladder | Tier 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 |---|---|---|---|---|---|---|---|---|---|---|
