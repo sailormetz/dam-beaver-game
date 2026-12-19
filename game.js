@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797711872;
+const BUILD = 1797712539;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -389,9 +389,9 @@ function haulHome(b, sp, dt) {
 //              you, so you can thread them past cliffs and out of danger; fighters still fight
 //   retreat:   as defensive, and the fighters stop fighting too: everyone comes back to you and stays in formation
 const STANCES = [
-  { id: 'natural',   ic: '🌿', nm: 'Natural',   ds: 'work and fight',     say: '🌿 Natural: work and fight' },
-  { id: 'defensive', ic: '🛡️', nm: 'Defensive', ds: 'workers stay close', say: '🛡️ Defensive: workers stay close, fighters fight' },
-  { id: 'retreat',   ic: '🏃', nm: 'Retreat',   ds: 'everyone to you',    say: '🏃 Retreat: everyone to you, no fighting' },
+  { id: 'natural',   ic: '🌿', nm: 'Natural',   ds: 'work and fight' },
+  { id: 'defensive', ic: '🛡️', nm: 'Defensive', ds: 'workers stay close' },
+  { id: 'retreat',   ic: '🏃', nm: 'Retreat',   ds: 'everyone to you' },
 ];
 const herding = () => state.stance !== 'natural';  // workers hold formation instead of working
 const noFight = () => state.stance === 'retreat';  // fighters hold formation instead of fighting
@@ -410,7 +410,6 @@ function setStance(id) {
   if (!m) return;
   state.stance = id;
   for (const b of buddies) { b.pickT = 0; if (id !== 'natural') { b.target = null; b.hauling = false; } }
-  floatText(player.x, player.y - 60, m.say, id === 'natural' ? '#b6f0a0' : id === 'defensive' ? '#ffe08a' : '#ff9a8a', 17);
   refreshStance(); save();
 }
 const cycleStance = () => setStance(STANCES[(STANCES.findIndex(m => m.id === state.stance) + 1) % STANCES.length].id);
@@ -1781,7 +1780,7 @@ function growUp(age = selAge) {
   for (const b of gone) { n[b.job]++; carry += b.carry || 0; state.meat += b.meat || 0; state.fam[b.job]--; buddies.splice(buddies.indexOf(b), 1); }
   const job = JOBS_FIRST.reduce((p, j) => n[j] > n[p] ? j : p); // the first in JOBS_FIRST with the most
   growing.push({ key: damKey(curDam()), age, job, carry, t: 0 });
-  floatText(player.x, player.y - 60, `🌱 ${GROW_N} ${ageNm(GROW_N, age)} ${GROW_N === 1 ? 'is' : 'are'} off to the pond: 1 ${AGES[age + 1][0]} in ${GROW_TXT[age]}`, '#9bffb0', 17);
+  floatText(player.x, player.y - 60, `🌱 ${AGES[age + 1][0][0].toUpperCase() + AGES[age + 1][0].slice(1)} in ${GROW_TXT[age]}`, '#9bffb0', 17);
   refreshUI(); save();
 }
 // everyone rests: every kit is free
@@ -2640,7 +2639,6 @@ function popNest(t) {
   for (let i = 0; i < n; i++) {
     wasps.push({ x: nx + (Math.random() - .5) * 20, y: ny + (Math.random() - .5) * 20, vx: 0, vy: 0, born: now, cd: 0.6 + Math.random() * 0.5, ph: Math.random() * 7, sp: SLOW_SP });
   }
-  floatText(nx, ny - 20, 'BZZZ! WASPS!', '#ffe14d', 20);
   shake = Math.max(shake, 5);
 }
 
@@ -2713,13 +2711,11 @@ function spawnPack() {
   const cx = player.x + Math.cos(a) * dist, cy = player.y + Math.sin(a) * dist;
   const th = threatHere();
   const n = packSize(th); // the farther out, the bigger the pack
-  const mix = wolfMix(n, th); let top = 0;
+  const mix = wolfMix(n, th);
   for (let k = 0; k < mix.length; k++) for (let i = 0; i < mix[k]; i++) {
-    top = k;
     newWolf(k, cx + (Math.random() - .5) * 90, cy + (Math.random() - .5) * 90, Math.random() * 7);
   }
-  if (top > 0) floatText(player.x, player.y - 112, `Wolves up to level ${top + 1}!`, '#ffd0a0', 18);
-  floatText(player.x, player.y - 80, '🐺 AWOOOOO!', '#c9d6ff', 26);
+  edgePulse(cx, cy, PULSE_WOLF);
   shake = Math.max(shake, 6);
 }
 
@@ -2838,7 +2834,7 @@ function loadEvent() {
 // they circle the kits and only go for a beaver that comes within RESCUE_AGGRO of the camp, out to RESCUE_LEASH.
 // Saved with the running event: the place, and each guard's kind and health.
 const RESCUE_M = 100, RESCUE_KITS = 2, RESCUE_AGGRO = 330, RESCUE_LEASH = 700;
-let rescue = null; // { x, y, kits: [{x, y, a, ...}], cryT }
+let rescue = null; // { x, y, kits: [{x, y, a, ...}] }
 // A place for an event about m metres from the player, never near a dam: by default 3×3 cells clear of cliff and
 // water; ok(cx, cy), when given, decides instead. Null when the sweep finds none.
 const clear3 = (cx, cy) => { for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) if (isCliff(cx + ox, cy + oy) || isWater(cx + ox, cy + oy)) return false; return true; };
@@ -2856,7 +2852,7 @@ function eventSpot(m, ok = clear3) {
 const eventWood = (base, th) => Math.round(base * Math.pow(2, Math.max(0, Math.floor(th) - 1)));
 function giveWood(n) { state.wood += n; state.total += n; }
 function rescueCamp(x, y) {
-  rescue = { x, y, cryT: 0, kits: [] };
+  rescue = { x, y, kits: [] };
   for (let i = 0; i < RESCUE_KITS; i++) { const a = i / RESCUE_KITS * Math.PI * 2; rescue.kits.push({ job: 'idle', age: 0, x: x + Math.cos(a) * 15, y: y + Math.sin(a) * 15, a: a + Math.PI, walk: 0, moving: false, chomp: 0, jab: 0, carry: 0, logs: 0, down: false }); }
 }
 function rescueStart() {
@@ -2882,7 +2878,6 @@ function rescueEnd(saved) {
 function rescueUpdate(dt) {
   const r = rescue; if (!r) return false;
   if (!wolves.some(w => w.guard === r)) return true; // every guard is dead: saved
-  if ((r.cryT -= dt) <= 0 && onScreen(r.x, r.y, 0)) { r.cryT = 2.2; const k = r.kits[Math.random() * r.kits.length | 0]; floatText(k.x, k.y - 30, Math.random() < 0.5 ? 'Help!' : 'Over here!', '#ffe14a', 14); }
   for (const k of r.kits) k.a += Math.sin(now * 5 + k.x) * dt * 2; // they fidget
 }
 const rescueSave = () => ({ x: rescue.x, y: rescue.y, w: wolves.filter(w => w.guard === rescue).map(w => [w.k, Math.ceil(w.hp)]) });
@@ -3009,10 +3004,10 @@ function bloodSky() { // a red cast over the night
 // same kinds as a den at that place). Kill them all before morning and she gives a kit on the spot (a free kit, past
 // the population limit like the stranded beavers: a reward), then goes her way.
 const LOSTF_M = 100;
-let lostF = null; // { x, y, den, f: what is drawn, cryT }
+let lostF = null; // { x, y, den, f: what is drawn }
 function lostCamp(x, y) {
   const den = { x: x + 34, y: y + 10, cx: Math.floor(x / CELL), cy: Math.floor(y / CELL), key: 'event', ev: true };
-  lostF = { x, y, den, cryT: 0, f: { job: 'idle', age: 2, st: 'event', x, y, a: Math.PI, walk: 0, moving: false, chomp: 0, jab: 0, carry: 0, logs: 0, down: false, bow: true } };
+  lostF = { x, y, den, f: { job: 'idle', age: 2, st: 'event', x, y, a: Math.PI, walk: 0, moving: false, chomp: 0, jab: 0, carry: 0, logs: 0, down: false, bow: true } };
 }
 function lostSnake(k, hp, i) {
   const D = lostF.den, a = i * 2.4, top = Math.round(SNAKE_HP * lvMul(k));
@@ -3028,7 +3023,6 @@ function lostStart() {
 function lostUpdate(dt) {
   const L = lostF;
   if (!snakes.some(s => s.den === L.den)) return true;
-  if ((L.cryT -= dt) <= 0 && onScreen(L.x, L.y, 0)) { L.cryT = 2.4; floatText(L.x, L.y - 34, 'Help!', '#ffb0d8', 14); }
   L.f.a += Math.sin(now * 5) * dt * 2;
 }
 function lostEnd(won) {
@@ -3208,7 +3202,7 @@ function updateEagles(dt) {
       gx = e.hx + Math.cos(e.ang) * 150; gy = e.hy + Math.sin(e.ang) * 150;
       e.alt = Math.min(1, e.alt + dt);
       e.target = nearestTarget(targets, e.x, e.y, EAGLE_AGGRO); // (a circling eagle has no target)
-      if (e.target) { e.st = 'hunt'; e.cd = Math.max(e.cd, 0.7); floatText(e.x, e.y - 90, 'SKREEE!', '#ffe08a', 18); }
+      if (e.target) { e.st = 'hunt'; e.cd = Math.max(e.cd, 0.7); e.lockT = now; }
     } else if (e.st === 'hunt') {
       // hover around the prey, then dive
       const T = e.target, ha = Math.atan2(e.y - T.y, e.x - T.x) + dt * 1.2;
@@ -3615,7 +3609,6 @@ function alertCamp(h, t) {
     m.st = 'aim'; m.t = m === h ? 0 : -0.5; m.target = t; m.locked = false; m.lx = t.x; m.ly = t.y;
     floatText(m.x, m.y - 50, '❗', '#ff5a4a', 22);
   }
-  if (t === player) floatText(player.x, player.y - 70, '🎯 A HUNTER SPOTTED YOU!', '#ff5a4a', 18);
 }
 function fireMusket(h) {
   const ang = Math.atan2(h.aimY - h.y, h.aimX - h.x) + (Math.random() - .5) * 0.04;
@@ -3690,7 +3683,7 @@ function updateHunters(dt) {
       if (!h.locked) turnTo(h, Math.atan2(T.y - h.y, T.x - h.x), 5);
       if (hunterSees(h, T, true)) { h.lx = T.x; h.ly = T.y; }
       else if (!h.locked) { h.st = 'search'; h.t = 0; continue; }
-      if (!h.locked && h.t >= AIM_T - LOCK_T) { h.locked = true; h.aimX = T.x; h.aimY = T.y; if (T === player) floatText(player.x, player.y - 48, '⚠️ DODGE!', '#ff5a4a', 18); }
+      if (!h.locked && h.t >= AIM_T - LOCK_T) { h.locked = true; h.aimX = T.x; h.aimY = T.y; }
       if (h.t >= AIM_T) { fireMusket(h); h.t = 0; h.locked = false; } // and straight on to the next shot, while it can still see them
     } else if (h.st === 'search') {
       const d = Math.hypot(h.lx - h.x, h.ly - h.y);
@@ -4227,7 +4220,7 @@ function spawnHorde() {
       if (spawnZombie(x, y, { night: true })) made++;
     }
     if (made) {
-      floatText(player.x, player.y - 100, `🧟 A horde of ${made} zombies is rising!`, '#b6e388', 22);
+      edgePulse(cx, cy, PULSE_HORDE);
       shake = Math.max(shake, 5);
     }
     return;
@@ -5659,6 +5652,13 @@ function drawEagle(e) {
   const K = EAGLE_KINDS[0], lift = e.alt * 70, sc = (0.9 + e.alt * 0.3) * K.sc;
   ctx.save();
   ctx.translate(e.x, e.y - lift);
+  const lk = now - (e.lockT ?? -9);
+  if (lk < EAGLE_FLASH) { // the gold flash as it locks on (the owner's, in place of "SKREEE!")
+    const a = 1 - lk / EAGLE_FLASH, r = 34 + 46 * (lk / EAGLE_FLASH);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+    g.addColorStop(0, `rgba(255,214,70,${0.85 * a})`); g.addColorStop(0.5, `rgba(255,190,40,${0.45 * a})`); g.addColorStop(1, 'rgba(255,190,40,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
+  }
   ctx.rotate(e.a); ctx.scale(sc, sc);
   // wings: wide and slow when soaring, flapping when hunting, tucked in a dive
   const tuck = e.st === 'dive' ? 0.45 : 1;
@@ -6227,6 +6227,7 @@ function draw() {
   }
 
   drawThreatRings();
+  drawEagleMarks();
   if (event && event.ev.ground) event.ev.ground();
   // y-sorted sprites
   const sprites = [];
@@ -6360,6 +6361,7 @@ function draw() {
   // edge arrows: to the nearest dam, to the wild females and to stranded kits
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   drawFightGlow();
+  drawEdgePulses();
   const leadingHer = byState('follow').length > 0;
   // the dam's arrow turns red and pulses while a female follows you (she nests at any dam, so it is still the nearest)
   const tgt = nearestDam(player.x, player.y);
@@ -6397,18 +6399,54 @@ function fightsOff() {
   for (const f of fights) { f.x /= f.n; f.y /= f.n; }
   return fights;
 }
+// a soft glow on the edge of the screen where the line from the player to (wx, wy) leaves it; false when that point
+// is in view. a scales the strength; it fades in over the first GLOW_IN px past the edge.
+function edgeGlow(wx, wy, r, rgb, a) {
+  const dx = (wx - player.x) * ZOOM, dy = (wy - player.y) * ZOOM;
+  const out = Math.max(Math.abs(dx) - W / 2, Math.abs(dy) - H / 2) / ZOOM;
+  if (out <= 0) return false;
+  const side = Math.abs(dx) * H > Math.abs(dy) * W, t = side ? (W / 2) / Math.abs(dx) : (H / 2) / Math.abs(dy);
+  const ex = W / 2 + dx * t, ey = H / 2 + dy * t;
+  a *= Math.min(1, out / GLOW_IN);
+  ctx.save(); ctx.translate(ex, ey); ctx.scale(side ? 1 : 1.7, side ? 1.7 : 1); // spread along the edge it sits on
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+  g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(0.45, `rgba(${rgb},${a * 0.45})`); g.addColorStop(1, `rgba(${rgb},0)`);
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
+  ctx.restore();
+  return true;
+}
 function drawFightGlow() {
-  for (const f of fightsOff()) {
-    const dx = (f.x - player.x) * ZOOM, dy = (f.y - player.y) * ZOOM;
-    const out = Math.max(Math.abs(dx) - W / 2, Math.abs(dy) - H / 2) / ZOOM;
-    if (out <= 0) continue; // (its middle is in view, though some of its fighters aren't)
-    const side = Math.abs(dx) * H > Math.abs(dy) * W, t = side ? (W / 2) / Math.abs(dx) : (H / 2) / Math.abs(dy);
-    const ex = W / 2 + dx * t, ey = H / 2 + dy * t; // where the line to the fight leaves the screen
-    const r = Math.min(120, 64 + 7 * f.n), a = GLOW_A * Math.min(1, out / GLOW_IN) * (0.78 + 0.22 * Math.sin(now * GLOW_BLINK));
-    ctx.save(); ctx.translate(ex, ey); ctx.scale(side ? 1 : 1.7, side ? 1.7 : 1); // spread along the edge it sits on
-    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
-    g.addColorStop(0, `rgba(255,45,30,${a})`); g.addColorStop(0.45, `rgba(255,45,30,${a * 0.45})`); g.addColorStop(1, 'rgba(255,45,30,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
+  for (const f of fightsOff()) edgeGlow(f.x, f.y, Math.min(120, 64 + 7 * f.n), '255,45,30', GLOW_A * (0.78 + 0.22 * Math.sin(now * GLOW_BLINK)));
+}
+
+// ---------- arrival pulses
+// What arrives off screen pulses twice on the edge of the screen toward where it came from (the owner's, in place of
+// the "AWOOOOO!" and "A horde is rising!" texts): pale blue for a wolf pack, green for a zombie horde. Nothing shows
+// when the place is in view. Colours, size and timing are mine.
+const PULSE_WOLF = '190,215,255', PULSE_HORDE = '150,230,90', PULSE_T = 1.6, PULSE_R = 130, PULSE_A = 0.7;
+const pulses = []; // {x, y, rgb, t0}
+function edgePulse(x, y, rgb) { pulses.push({ x, y, rgb, t0: now }); }
+function drawEdgePulses() {
+  for (let i = pulses.length - 1; i >= 0; i--) {
+    const p = pulses[i], f = (now - p.t0) / PULSE_T;
+    if (f >= 1 || f < 0) { pulses.splice(i, 1); continue; }
+    edgeGlow(p.x, p.y, PULSE_R, p.rgb, PULSE_A * Math.abs(Math.sin(f * Math.PI * 2))); // two beats
+  }
+}
+
+// ---------- the eagle's mark
+// An eagle that has picked its prey flashes gold (drawEagle, EAGLE_FLASH) and a gold ring pulses on the ground under
+// the beaver it hunts until its dive lands (the owner's, in place of "SKREEE!"). Look and timing are mine.
+const EAGLE_FLASH = 0.5;
+function drawEagleMarks() {
+  for (const e of eagles) {
+    const T = e.target;
+    if (!T || (e.st !== 'hunt' && e.st !== 'dive')) continue;
+    const sc = T === player ? 1.1 : (AGE_SC[T.age || 0] || 1), r = 20 * sc + 3 * Math.sin(now * 9);
+    const a = e.st === 'dive' ? 0.95 : 0.6 + 0.25 * Math.sin(now * 9);
+    ctx.save();
+    ctx.strokeStyle = `rgba(255,205,60,${a})`; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(T.x, T.y + 4, r, r * 0.55, 0, 0, 7); ctx.stroke();
     ctx.restore();
   }
 }
@@ -7024,7 +7062,7 @@ window.__beaver = {
   // the family: jobs, growing up, the fan, the nap, strategy
   newKit, addKits(n) { for (let i = 0; i < n; i++) { newKit('idle', player.x + (Math.random() - .5) * 60, player.y + (Math.random() - .5) * 60); state.fam.idle++; } refreshUI(); },
   assign, restAll, roleN, famSize, popCap, damGrowCost, damFull, DAM_GROWS, POP_BASE, POP_PER, hurtBeaver, killKit, graves,
-  fightsOff, growUp, ageN, setAge: a => { selAge = a; refreshUI(); }, ageSpd, AGE_X, AGE_HP, AGE_SPD, GROW_N, GROW_MEAT, GROW_T, meats, MEAT_DROP, MEAT_SPOIL, MEAT_CAP, meatCap, dropMeat, putMeat, updateMeat, growing, grownUp,
+  fightsOff, edgePulse, pulses, PULSE_WOLF, PULSE_HORDE, growUp, ageN, setAge: a => { selAge = a; refreshUI(); }, ageSpd, AGE_X, AGE_HP, AGE_SPD, GROW_N, GROW_MEAT, GROW_T, meats, MEAT_DROP, MEAT_SPOIL, MEAT_CAP, meatCap, dropMeat, putMeat, updateMeat, growing, grownUp,
   workFan, fan: () => ({ a: fanA }), get napDam() { return napDam; }, setStance, cycleStance, STANCES,
   // fighters
   pickFoe, assignFighters, foeScan, CHASE_OFF, jabDmg, spearDmg, armorHp, bowDmg, garbHp, archerAI, arrows, foesNear, hitFoe,
