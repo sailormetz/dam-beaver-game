@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797716192;
+const BUILD = 1797718427;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -123,7 +123,7 @@ const canals = new Set();          // 'cx,cy'
 const outposts = [];               // built dams: { cx, cy, x, y, lv, pd: [dx, dy] pond direction }
 // Home areas the player has cleared (see enemy density): per kind, 'kx,ky' -> { g: times cleared, t: secs until it
 // is lived in again }. Declared up here because load() fills it. Saved in localStorage `db3_homes`.
-const homes = { eagle: new Map(), snake: new Map(), hunter: new Map(), wild: new Map() };
+const homes = { eagle: new Map(), snake: new Map(), hunter: new Map(), wild: new Map(), rodent: new Map() };
 let homesDirty = false;
 // the running event, the last one's id and the days whose night and day rolls are done (see events). Up here because save() reads them.
 let event = null, eventLast = '', eventRolled = { n: -1, d: -1 };
@@ -1406,8 +1406,8 @@ const KIND_X = 1.5, KIND_AT = [null, 'GRAY', 'WHITE'], kindX = k => Math.pow(KIN
 // Changing a DENSITY_KM2 number or an enemy's level is safe at any time: it re-cuts that enemy's squares, so its
 // places all move once and its saved records point at other squares (harmless: at worst something comes back early).
 const DENSITY_KM2 = [0, 20, 40, 70, 120, 200, 400, 800];
-const DENSITY = { hunter: 2, eagle: 3, snake: 4, wasp: 5, wild: 3 }; // rare-ish camps, eagles here and there, snakes in many places, wasps all over
-const HOME_SEED = { hunter: 80, eagle: 70, snake: 90, wasp: 30, wild: 110 };
+const DENSITY = { hunter: 2, eagle: 3, snake: 4, wasp: 5, wild: 3, rodent: 3 }; // rare-ish camps, eagles here and there, snakes in many places, wasps all over; the rock-throwing rodents common
+const HOME_SEED = { hunter: 80, eagle: 70, snake: 90, wasp: 30, wild: 110, rodent: 120 };
 const homeSize = kind => Math.sqrt(1e6 / DENSITY_KM2[DENSITY[kind]]) / M_PER_CELL; // a home area's side, in cells
 const homeGen = (kind, key) => { const r = homes[kind].get(key); return r ? r.g : 0; };
 const homeResting = (kind, key) => { const r = homes[kind].get(key); return !!r && r.t > 0; };
@@ -3345,18 +3345,42 @@ const WILD = {
   moose: { biome: 'N', n: 1, hp: 1800, dmg: 40, speed: SLOW_SP, aggro: 140, leash: 300, rad: 16, gap: 40, roam: 30, bar: [48, 50], icon: '🦌', nm: 'MOOSE', draw: drawMoose,
     kinds: wildKinds([['Brown moose', 1, '#6a4a30', '#4a3120', '#2e1e14', '#d9c39a', '#e8d0b0'], ['Gray moose', 1.12, '#767a84', '#555962', '#32353c', '#dcd6c6', '#e8e0d0'], ['White moose', 1.25, '#f0f2f5', '#c9cfd9', '#7c8494', '#e6d9b8', '#ffb3a6']]) },
 };
-const WILD_OF = { W: 'fox', E: 'hog', S: 'jaguar', N: 'moose' };
-const wilds = [];
-// the animal that lives at a cell: the one of the strongest biome there
-function wildAt(cx, cy) { const d = biome(cx, cy).dir; let best = 'N'; for (const k of ['E', 'S', 'W']) if (d[k] > d[best]) best = k; return WILD_OF[best]; }
-// home area (kx, ky)'s place, with its animal (sp) and, for one that lives alone, its level (k), or null
-function wildHome(kx, ky) {
-  const t = homeSite('wild', kx, ky, (cx, cy) => foeThreat(cx, cy) >= THREAT.WILD && !isCliff(cx, cy) && !isWater(cx, cy));
+// THE ROCK-THROWING RODENTS (2026-12-19, the owner asked for "a new common enemy for each biome that is based on a
+// rodent... comes solo, and throws rocks"; the species, stats, looks and every number here are mine, proposed to the
+// owner): a ground rodent a biome, alone at a burrow, on a home grid of their own ('rodent', DENSITY 3 common, so as
+// many again as the four animals above) from threat THREAT.WILD (2), with the same levels. North the hoary marmot,
+// west the groundhog, south the agouti, east the ground squirrel; one body drawn four ways (drawRodent, S.look). It
+// is the hunter's little brother: RODENT_HP 300 (a kit warrior's), RODENT_DMG 20 a rock once a second (ATK_CD, a
+// wolf's bite) from up to ROCK_RANGE 200 px (an archer's 230 outranges it), at the slow speed, so a warrior catches
+// it. A rock is lobbed at where its prey stands and lands ROCK_FLY 0.6s later on whoever is within ROCK_HIT px of
+// that spot (a red ring marks it): a beaver standing still at a tree is hit, one on the move can dodge. Mid meat
+// (an eagle's). In `wilds` with the animals above, so every fighting, targeting and drawing rule reaches it; S.rock
+// is what sets it apart (it stands off and throws, never bites).
+const RODENT_HP = 300, RODENT_DMG = 20, ROCK_RANGE = 200, ROCK_FLY = 0.6, ROCK_HIT = 24, ROCK_ARC = 46;
+const rodentKinds = row => wildKinds([row, row, row]); // (every level is drawn as its first look now)
+const rodent = (biome, icon, nm, look, row) => ({ biome, n: 1, rock: true, meat: 'mid', hp: RODENT_HP, dmg: RODENT_DMG, speed: SLOW_SP, aggro: 230, leash: 400, rad: 8, gap: 22, roam: 22, bar: [24, 22], icon, nm, draw: drawRodent, look, kinds: rodentKinds(row) });
+Object.assign(WILD, {
+  marmot: rodent('N', '🐿️', 'MARMOT', { tail: 'bushy', mask: true, rock: '#9aa3ad', mound: '#e8edf2' }, ['Hoary marmot', 1.25, '#a09a8e', '#77716a', '#2e2a26', '#ece8de', '#ffd0c0']),
+  groundhog: rodent('W', '🐿️', 'GROUNDHOG', { tail: 'flat', rock: '#8a8178', mound: '#6e5236' }, ['Groundhog', 1.2, '#8a6236', '#6a4726', '#33231a', '#c9a77a', '#f0d8b8']),
+  agouti: rodent('S', '🐿️', 'AGOUTI', { tail: 'stub', rump: true, rock: '#6f7768', mound: '#3e3324' }, ['Agouti', 1.2, '#b8742c', '#6e401a', '#2c1c12', '#e0b070', '#f4e0b8']),
+  squirrel: rodent('E', '🐿️', 'GROUND SQUIRREL', { tail: 'plume', stripe: true, rock: '#b0603c', mound: '#b27a4e' }, ['Ground squirrel', 1.15, '#c9a06a', '#a57d4c', '#4a3622', '#f6eedc', '#f4e0b8']),
+});
+const WILD_OF = { W: 'fox', E: 'hog', S: 'jaguar', N: 'moose' }, RODENT_OF = { W: 'groundhog', E: 'squirrel', S: 'agouti', N: 'marmot' };
+const wilds = [], rocks = []; // rocks: { x0, y0, tx, ty, t, arc, dmg, by, col } lobbed by the rodents
+// the strongest biome at a cell, and the animal (or rodent) that lives there
+function biomeOf(cx, cy) { const d = biome(cx, cy).dir; let best = 'N'; for (const k of ['E', 'S', 'W']) if (d[k] > d[best]) best = k; return best; }
+function wildAt(cx, cy) { return WILD_OF[biomeOf(cx, cy)]; }
+// home area (kx, ky)'s place, with its animal (sp) and, for one that lives alone, its level (k), or null. kind:
+// 'wild' (the four animals) or 'rodent' (the rock throwers, a grid of their own)
+function wildHome(kx, ky, kind = 'wild') {
+  const t = homeSite(kind, kx, ky, (cx, cy) => foeThreat(cx, cy) >= THREAT.WILD && !isCliff(cx, cy) && !isWater(cx, cy));
   if (!t) return null;
-  t.sp = wildAt(t.cx, t.cy);
-  t.k = kindRoll(foeThreat(t.cx, t.cy), hash(kx, ky, 113));
+  t.kind = kind;
+  t.sp = (kind === 'rodent' ? RODENT_OF : WILD_OF)[biomeOf(t.cx, t.cy)];
+  t.k = kindRoll(foeThreat(t.cx, t.cy), hash(kx, ky, kind === 'rodent' ? 123 : 113));
   return t;
 }
+const rodentHome = (kx, ky) => wildHome(kx, ky, 'rodent');
 // A group's levels (foxes, warthogs): S.n (4) at threat 2, split by the levels' shares as a wolf pack is, plus one
 // more for each whole threat level past 2 (the owner's, 2026-12-17: "start at 4 in threat 2, and add +1 of the most
 // recent low tier"), each extra one of the lowest level in the group, so the growing group fills out with the
@@ -3373,15 +3397,16 @@ function updateWilds(dt) {
   wildScanT -= dt;
   if (wildScanT <= 0 && state.ventured) {
     wildScanT = 1;
-    homesNear('wild', HOME_IN, (kx, ky) => {
-      const h = wildHome(kx, ky);
-      if (!h || wilds.some(w => w.home.key === h.key) || !homeReady('wild', h, HOME_IN) || damWithin(h.x, h.y, 260)) return;
+    const come = h => {
+      if (!h || wilds.some(w => w.home.kind === h.kind && w.home.key === h.key) || !homeReady(h.kind, h, HOME_IN) || damWithin(h.x, h.y, 260)) return;
       const S = WILD[h.sp];
       if (S.n === 1) { wilds.push(newWild(h.sp, h.k, h)); return; }
       const mix = wildMix(S.n, foeThreat(h.cx, h.cy));
       let i = 0;
       for (let k = 0; k < mix.length; k++) for (let j = 0; j < mix[k]; j++, i++) wilds.push(newWild(h.sp, k, h, i));
-    });
+    };
+    homesNear('wild', HOME_IN, (kx, ky) => come(wildHome(kx, ky)));
+    homesNear('rodent', HOME_IN, (kx, ky) => come(rodentHome(kx, ky)));
     for (let i = wilds.length - 1; i >= 0; i--) if (Math.hypot(wilds[i].home.x - player.x, wilds[i].home.y - player.y) > HOME_OUT) wilds.splice(i, 1);
   }
   if (!wilds.length) return;
@@ -3399,8 +3424,49 @@ function updateWilds(dt) {
       const d = Math.hypot(tx - w.x, ty - w.y);
       sp = d > 90 ? sp * 0.7 : d > 6 ? Math.min(sp, 45) : 0;
     }
-    meleeStep(w, dt, S.step || (S.step = { list: wilds, gap: S.gap, rad: S.rad, pad: S.rad + 2, push: 30, acc: 6, wade: WOLF_WADE, turn: 8, stride: 0.07,
-      bite: (e, t) => { e.biteCd = ATK_CD; e.bite = 1; e.a = Math.atan2(t.y - e.y, t.x - e.x); hurtBeaver(t, S.dmg * lvMul(e.k), e); } }), tx, ty, sp);
+    const C = S.step || (S.step = { list: wilds, gap: S.gap, rad: S.rad, pad: S.rad + 2, push: 30, acc: 6, wade: WOLF_WADE, turn: 8, stride: 0.07,
+      bite: (e, t) => { e.biteCd = ATK_CD; e.bite = 1; e.a = Math.atan2(t.y - e.y, t.x - e.x); hurtBeaver(t, S.dmg * lvMul(e.k), e); } });
+    w.throwing = false;
+    if (!S.rock) { meleeStep(w, dt, C, tx, ty, sp); continue; }
+    // a rodent stands off: it walks in until its prey is well inside ROCK_RANGE, then stands and throws once a
+    // second, walking again only once the prey is out of range (so it doesn't dither at the edge)
+    const t = w.target;
+    if (t) {
+      const d = Math.hypot(t.x - w.x, t.y - w.y);
+      if (d > ROCK_RANGE) w.closing = true; else if (d < ROCK_RANGE * 0.85) w.closing = false;
+      tx = t.x; ty = t.y; sp = w.closing ? S.speed : 0;
+      w.throwing = d <= ROCK_RANGE; // (an archer treats it as already in a fight, so steps up to it)
+      if (w.throwing && w.biteCd <= 0) throwRock(w, t, S);
+    }
+    w.target = null; meleeStep(w, dt, C, tx, ty, sp); w.target = t; // walked as if after nobody: it is going to a spot, not into a bite
+    if (t) w.a += angTo(w.a, Math.atan2(t.y - w.y, t.x - w.x)) * Math.min(1, dt * 10);
+  }
+}
+function throwRock(w, t, S) {
+  w.biteCd = ATK_CD; w.bite = 1;
+  const a = Math.atan2(t.y - w.y, t.x - w.x), d = Math.hypot(t.x - w.x, t.y - w.y);
+  rocks.push({ x0: w.x + Math.cos(a) * 8, y0: w.y, tx: t.x, ty: t.y, t: 0, arc: 12 + ROCK_ARC * Math.min(1, d / ROCK_RANGE), dmg: S.dmg * lvMul(w.k), by: w, col: S.look.rock });
+}
+// a rock lands on whoever stands nearest its spot, within ROCK_HIT px (not in a dam's ring, as every foe's hit)
+function updateRocks(dt) {
+  for (let i = rocks.length - 1; i >= 0; i--) {
+    const r = rocks[i];
+    if ((r.t += dt) < ROCK_FLY) continue;
+    rocks.splice(i, 1);
+    const hit = nearestTarget(beaverTargets(), r.tx, r.ty, ROCK_HIT);
+    if (hit) hurtBeaver(hit, r.dmg, r.by);
+    for (let k = 0; k < 4; k++) chip(r.tx + (Math.random() - .5) * 14, r.ty - 2, k % 2 ? r.col : '#d9cdb4');
+  }
+}
+// in flight: the rock over its shadow, and a red ring on the spot it will land, filling in as it comes down
+function drawRocks() {
+  for (const r of rocks) {
+    const u = Math.min(1, r.t / ROCK_FLY), gx = r.x0 + (r.tx - r.x0) * u, gy = r.y0 + (r.ty - r.y0) * u, h = r.arc * 4 * u * (1 - u) + 8 * (1 - u);
+    ctx.strokeStyle = `rgba(255,70,50,${0.25 + 0.5 * u})`; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(r.tx, r.ty, ROCK_HIT * (1.15 - 0.35 * u), ROCK_HIT * (1.15 - 0.35 * u) * 0.55, 0, 0, 7); ctx.stroke();
+    ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(gx, gy, 4.5, 2.2, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = r.col; ctx.strokeStyle = '#1f1b17'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.ellipse(gx, gy - h, 5.2, 4.4, u * 6, 0, 7); ctx.fill(); ctx.stroke();
   }
 }
 function hitWild(w, amt) {
@@ -3408,8 +3474,8 @@ function hitWild(w, amt) {
   w.hp -= amt; w.hurt = 0.18;
   for (let i = 0; i < 3; i++) chip(w.x, w.y - 8, K.coat);
   if (w.hp > 0) return;
-  wilds.splice(wilds.indexOf(w), 1); tally(); dropMeat(S.n > 1 ? 'low' : 'high', w.x, w.y); // packs low, the solos high
-  if (!wilds.some(o => o.home === w.home)) homeCleared('wild', w.home.key, WILD_RESPAWN); // the home rests, then is at another place in its area
+  wilds.splice(wilds.indexOf(w), 1); tally(); dropMeat(S.meat || (S.n > 1 ? 'low' : 'high'), w.x, w.y); // packs low, the solos high, rodents mid
+  if (!wilds.some(o => o.home === w.home)) homeCleared(w.home.kind, w.home.key, WILD_RESPAWN); // the home rests, then is at another place in its area
   for (let i = 0; i < 14; i++) chip(w.x + (Math.random() - .5) * 30, w.y - Math.random() * 14, i % 2 ? K.coat : K.tip);
   shake = Math.max(shake, 3);
 }
@@ -3519,6 +3585,40 @@ function drawMoose(w, K, st, b, coat) {
   ctx.beginPath(); ctx.ellipse(hx + 4, 0, 13, 7.5, 0, 0, 7); ctx.fill(); ctx.stroke(); // the long head
   ctx.fillStyle = K.mid; blob(hx + 14, 0, 6.5, 6.5); // the heavy muzzle
   ctx.fillStyle = '#111'; blob(hx + 18, -2.4, 1.3, 1.3); blob(hx + 18, 2.4, 1.3, 1.3); blob(hx + 1, -5, 1.2, 1.2); blob(hx + 1, 5, 1.2, 1.2);
+}
+// a ground rodent: a plump round body, a round head with small round ears, and a different tail a biome (L.tail:
+// 'bushy' the marmot's, 'flat' the groundhog's, 'stub' the agouti's, 'plume' the ground squirrel's), with the
+// marmot's dark face (L.mask), the agouti's dark rump (L.rump) and the squirrel's white side stripe (L.stripe).
+// Outlined, so the pale ones show on snow and sand. When it throws (b), a forepaw comes up and forward.
+function drawRodent(w, K, st, b, coat) {
+  const L = WILD[w.sp].look;
+  shadow(0, 4, 15, 6, 0.22);
+  ctx.translate(0, -4); ctx.rotate(w.a);
+  ctx.fillStyle = K.dark; // feet
+  ctx.fillRect(-8 + st * 0.6, -8, 4, 2.6); ctx.fillRect(-8 - st * 0.6, 5.4, 4, 2.6);
+  const tw = Math.sin(w.walk * 0.5) * 3;
+  ctx.strokeStyle = K.dark; ctx.lineWidth = 1.2;
+  if (L.tail === 'plume') { ctx.fillStyle = K.mid; blob(-19, tw, 11, 6, tw * 0.04); ctx.fillStyle = K.tip; blob(-26, tw * 1.3, 4, 3.6); }
+  else if (L.tail === 'bushy') { ctx.fillStyle = K.dark; blob(-15, tw * 0.6, 6.5, 4.2); }
+  else if (L.tail === 'flat') { ctx.fillStyle = K.mid; blob(-14, tw * 0.5, 5.5, 3); }
+  ctx.fillStyle = coat; ctx.beginPath(); ctx.ellipse(-1, 0, 12, 9, 0, 0, 7); ctx.fill(); ctx.stroke();
+  if (L.rump) { ctx.fillStyle = K.mid; blob(-7, 0, 5.5, 7.2); }
+  if (L.stripe) { ctx.fillStyle = K.tip; blob(-1, -5.2, 7.5, 1.4); blob(-1, 5.2, 7.5, 1.4); }
+  if (L.mask) { ctx.fillStyle = K.tip; blob(3, 0, 5, 7); } // the marmot's pale mantle
+  const hx = 11 + b * 1.5;
+  ctx.fillStyle = K.dark; blob(hx - 3, -5.5, 2.2, 2.2); blob(hx - 3, 5.5, 2.2, 2.2); // round ears
+  ctx.fillStyle = K.coat; ctx.beginPath(); ctx.ellipse(hx, 0, 6.5, 6, 0, 0, 7); ctx.fill(); ctx.stroke();
+  if (L.mask) { ctx.fillStyle = K.dark; blob(hx + 2.5, 0, 3.5, 4.4); }
+  ctx.fillStyle = K.tip; blob(hx + 5, 0, 2.6, 2.8); // muzzle
+  ctx.fillStyle = '#111'; blob(hx + 7.2, 0, 1.2, 1.2); blob(hx + 1, -3.4, 1.1, 1.1); blob(hx + 1, 3.4, 1.1, 1.1);
+  ctx.fillStyle = K.dark; blob(hx - 1 + b * 6, -6.5 - b * 2, 2.4, 2); // the throwing paw
+  if (w.throwing && w.biteCd < 0.65) { ctx.fillStyle = L.rock; ctx.strokeStyle = '#1f1b17'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(hx - 4, -9, 3.2, 0, 7); ctx.fill(); ctx.stroke(); } // the next rock, held ready
+}
+// a rodent's burrow: a ring of dug earth round a dark hole, at its home (drawn on the ground under everything)
+function drawBurrow(h, L) {
+  ctx.fillStyle = L.mound; ctx.beginPath(); ctx.ellipse(h.x, h.y, 17, 11, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(h.x + 2, h.y + 2, 12, 7, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#1c140e'; ctx.beginPath(); ctx.ellipse(h.x, h.y, 7.5, 5, 0, 0, 7); ctx.fill();
 }
 function hitWolf(w, amt) {
   w.hp -= amt; w.hurt = 0.18;
@@ -3724,7 +3824,7 @@ function foeScan(b, see) {
   // its prey, to back that fight up) or is shooting (a hunter). A foe still on its way it waits for, in its rank,
   // and one minding its own business out of range (a coiled snake, a hunter on watch, a guard wolf) it leaves alone.
   const arch = b.job === 'archer';
-  const idleFar = (f, d) => arch && d > BOW_RANGE + 12 && !(hunters.includes(f) ? shooting(f) : f.target && Math.hypot(f.target.x - f.x, f.target.y - f.y) < ARCHER_HELP);
+  const idleFar = (f, d) => arch && d > BOW_RANGE + 12 && !(hunters.includes(f) ? shooting(f) : f.throwing || f.target && Math.hypot(f.target.x - f.x, f.target.y - f.y) < ARCHER_HELP); // (a rodent throwing at someone is in a fight)
   const ground = (f, kind) => { if (far(f) || idleFar(f, dist(f))) return; const d = dist(f); if (d < 520 && (d < 300 || Math.hypot(f.x - player.x, f.y - player.y) < 600)) see(f, kind, d); };
   for (const w of wolves) if (!w.leaving) ground(w, 'wolf');
   for (const n of snakes) ground(n, 'snake');
@@ -5238,6 +5338,7 @@ function update(dt) {
   updateWolves(dt);
   updateZombies(dt);
   updateArrows(dt);
+  updateRocks(dt);
   updateDynas(dt);
   tickHomes(dt);
   updateEagles(dt);
@@ -6223,6 +6324,7 @@ function draw() {
   }
 
   for (const c of camps) drawCampGround(c);
+  for (const w of wilds) if (WILD[w.sp].rock) drawBurrow(w.home, WILD[w.sp].look);
   // rubble where demolition beavers opened a cliff
   if (blasted.size) for (let cy = c0y; cy <= c1y; cy++) for (let cx = c0x; cx <= c1x; cx++) {
     if (!blasted.has(cx + ',' + cy) || isWater(cx, cy)) continue;
@@ -6354,6 +6456,7 @@ function draw() {
     ctx.beginPath(); ctx.moveTo(s.x + cx * 6, s.y + cy * 6); ctx.lineTo(s.x - cx * 2 + nx * 4, s.y - cy * 2 + ny * 4);
     ctx.lineTo(s.x - cx * 2 - nx * 4, s.y - cy * 2 - ny * 4); ctx.closePath(); ctx.fill(); ctx.stroke();
   }
+  drawRocks(); // the rodents' rocks
   for (const p of parts) {
     ctx.globalAlpha = 1 - p.t / p.life;
     ctx.fillStyle = p.c; ctx.fillRect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s);
@@ -7109,7 +7212,7 @@ window.__beaver = {
   // day and night
   DAY_LEN, NIGHT_LEN, CYCLE, sleepNight,
   // enemies
-  wilds, WILD, wildAt, wildHome, newWild, updateWilds, hitWild,
+  wilds, WILD, wildAt, wildHome, newWild, updateWilds, hitWild, rocks, RODENT_OF, rodentHome, throwRock, updateRocks, RODENT_HP, RODENT_DMG, ROCK_RANGE,
   snakes, SNAKE_KINDS, SNAKE_HP, SNAKE_DMG, snakeDen, snakeGroup, updateSnakes, hitSnake,
   wolves, WOLF_KINDS, packSize, HUNTER_KINDS, kindRoll, wildMix, popNest, wolfMix, kindShares, KIND_X, lvMul, LV_BLEND, EAGLE_KINDS, EAGLE_HP, EAGLE_DMG, spawnPack, zombies, spawnZombie, spawnHorde, eagles, eagleTerritory,
   hunters, camps, shots, huntCamp, campClearing, hitHunter, hitEagle, fireMusket, razeCamp,
