@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797722351;
+const BUILD = 1797723706;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -77,36 +77,69 @@ const TRUNK_W0 = 8, TRUNK_W1 = 23.3; // trunk widths in even steps, Sapling → 
 TYPES.forEach((T, k) => { T.tw = TRUNK_W0 + k * (TRUNK_W1 - TRUNK_W0) / (TYPES.length - 1); T.mid = mixHex(T.dark, T.leaf, 0.5); });
 function mixHex(a, b, t) { return '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join(''); }
 
-// Where each kind grows follows the threat of the place, THE SAME NUMBER THE SCREEN SHOWS AND THE RINGS MARK
-// (foeThreat; the owner's, 2026-12-19: trees and cliffs used to read a copy of the curve one lower, landThreat, kept
-// when enemies moved a ring in, and the two numbers confused; the switch moved no tree). Threat 1 is home (TREE_HOME)
-// out to the 200 m ring. The kinds are spread evenly from home to TREE_TOP (threat 11), where the Ancient is TREE_FULL
-// (half) of the forest: with seven kinds that is a kind every TREE_STEP = 1.67 points (Pine full at 2.67, Birch
-// 4.33, Oak 6, Cedar 7.67, Redwood 9.33, Ancient 11). Each starts TREE_RAMP 2.93 before its peak: Birch at TREE_FIRST
-// 1.4, Oak 3.07, Cedar 4.73, Redwood 6.4, Ancient 8.07 (the owner's, 2026-12-19: "higher tree levels appear sooner
-// and peak at the same point, so the variety is greater sooner and more gradual"; Birch first at 1.4 and every kind
-// after it the same 0.43 sooner. The ramp was 1.5 steps, 2.5, so Birch first came at 1.83). A kind grows toward
-// its half steadily over the TREE_RAMP points before (about 1.76 steps), so the next kind is already creeping in while
-// this one is still spreading. The other half is every smaller kind: working down from the biggest, each takes its
-// share of what the bigger ones left, and Saplings get the rest. Past TREE_TOP the mix is fixed. Pines are the
-// exception: they are PINE_HOME (20%) of the forest from the home dam on, and rise from there to half at their step.
-// Adding a kind keeps the ends where they were and makes the steps between smaller, so the forest gets tougher
-// with distance at the same pace as before, in finer steps.
+// WHERE EACH KIND GROWS follows the threat of the place, THE SAME NUMBER THE SCREEN SHOWS AND THE RINGS MARK (foeThreat;
+// the owner's, 2026-12-19: trees and cliffs used to read a copy one lower, landThreat; the switch moved no tree).
+// THE OWNER'S SHAPE (2026-12-19, in three steps: "higher tree levels appear sooner and peak at the same point, so the
+// variety is greater sooner and more gradual"; then "stretch higher tree levels further forward... appear sooner in
+// a linear way, and peak more gradually. All trees after pine should peak at 45%. This extra room should be taken
+// from sapling, which should taper sooner"):
+//  - Kind k (Birch 2 ... Ancient 6) reaches its full share at treeFull(k) = TREE_HOME + k x TREE_STEP (1.67 apart:
+//    Birch 4.33, Oak 6, Cedar 7.67, Redwood 9.33, Ancient 11 = TREE_TOP), as it always has.
+//  - It first appears at TREE_START: the Birch at TREE_FIRST 1.4, the Oak at TREE_OAK 2.8, and each bigger kind a
+//    step less TREE_LEAD 0.2 after the one below it (Cedar 4.27, Redwood 5.73, Ancient 7.2), so the bigger the kind
+//    the longer it takes to grow in (2.93, 3.2, 3.4, 3.6, 3.8 points). It rises in a straight line from there.
+//  - Shares are taken top-down: the Ancient takes its share TREE_F[6] x its rise, the Redwood its share of what is
+//    left, and so on down to the Birch. TREE_F is SOLVED AT LOAD so each kind's own peak in the forest is exactly
+//    TREE_PEAK 45% (the Ancient's 45% is where it stays past threat 11; it was 50%).
+//  - Pines keep the curve they had before the 45% peaks (pineWas: 20% at home, up to 38% near threat 2.8, then
+//    thinning as the bigger kinds come), and Saplings get the rest, so the room the bigger kinds took came out of the
+//    Saplings, which now thin out by threat 4.5. Where there isn't room for that, both keep TREE_FLOOR 2% (the big
+//    kinds share TREE_ROOM = 96%) and the Pines give way: 2 to 4 points less than they had between threat 4.5 and 8.
+// Mix (Sapling / Pine / Birch / Oak / Cedar / Redwood / Ancient %): threat 2: 52/34/14; 3: 23/36/36/5; 4:
+// 5/23/45/27; 5: 2/13/29/42/15; 7: 2/4/6/23/44/22; 9: 2/3/2/6/23/43/21; 11 and on: 2/2/1/4/14/33/45.
+// Adding a kind keeps the ends where they were and makes the steps between smaller.
 // History, all the owner's calls: kinds at 1 / 2 / 4 / 6 over two points each with half Pines at home ("way too
-// many"); then one kind to each whole point of the curve ("too steep": small trees went too fast, big ones came too
-// soon); then six kinds 2 points apart, growing in over 3.
-const TREE_FULL = 0.5, TREE_HOME = 1, TREE_TOP = 11, TREE_STEP = (TREE_TOP - TREE_HOME) / (TYPES.length - 1), TREE_FIRST = 1.4, TREE_RAMP = TREE_HOME + 2 * TREE_STEP - TREE_FIRST, PINE_HOME = 0.2;
-function treeKind(cx, cy) {
-  const th = foeThreat(cx, cy); let u = hash(cx, cy, 4); // the place's own threat (not threatCell): trees never change when the zone falls
-  for (let k = TYPES.length - 1; k >= 1; k--) {
-    const full = TREE_HOME + k * TREE_STEP; // where kind k reaches its share
-    const r = k === 1 ? PINE_HOME + (TREE_FULL - PINE_HOME) * Math.min(1, (th - TREE_HOME) / TREE_STEP)
-      : TREE_FULL * Math.max(0, Math.min(1, (th - (full - TREE_RAMP)) / TREE_RAMP));
-    if (r <= 0) continue;
-    if (u < r) return k;
-    u = (u - r) / (1 - r);
+// many"); then one kind to each whole point of the curve ("too steep"); then six kinds 2 points apart, growing in
+// over 3; then seven, each growing in over 2.5 points to half of what the bigger ones left; then (2026-12-19) Birch
+// from 1.4 and the rest 0.43 sooner; then this.
+const TREE_HOME = 1, TREE_TOP = 11, TREE_STEP = (TREE_TOP - TREE_HOME) / (TYPES.length - 1), PINE_HOME = 0.2;
+const TREE_FIRST = 1.4, TREE_OAK = 2.8, TREE_LEAD = 0.2, TREE_PEAK = 0.45, TREE_FLOOR = 0.02, TREE_ROOM = 1 - 2 * TREE_FLOOR;
+const treeFull = k => TREE_HOME + k * TREE_STEP;
+const TREE_START = [0, 0, TREE_FIRST, TREE_OAK];
+for (let k = 4; k < TYPES.length; k++) TREE_START[k] = TREE_START[k - 1] + TREE_STEP - TREE_LEAD;
+const treeRise = (k, th) => Math.max(0, Math.min(1, (th - TREE_START[k]) / (treeFull(k) - TREE_START[k])));
+const TREE_F = TYPES.map(() => 0); // each big kind's share of what the bigger ones left, at its full (solved just below)
+const treeBig = new Array(TYPES.length).fill(0);
+// the big kinds' shares of the forest at threat th, into treeBig; returns their sum
+function bigShares(th) {
+  let left = 1, sum = 0;
+  for (let k = TYPES.length - 1; k >= 2; k--) { const r = TREE_F[k] * treeRise(k, th); treeBig[k] = TREE_ROOM * left * r; sum += treeBig[k]; left *= 1 - r; }
+  return sum;
+}
+TREE_F[TYPES.length - 1] = TREE_PEAK / TREE_ROOM; // the top kind never thins, so its share is its peak
+for (let k = TYPES.length - 2; k >= 2; k--) { // the rest: the share whose peak (once bigger kinds eat into it) is TREE_PEAK
+  let lo = 0, hi = 1;
+  for (let it = 0; it < 30; it++) {
+    TREE_F[k] = (lo + hi) / 2; let top = 0;
+    for (let th = TREE_START[k]; th <= TREE_TOP + 1; th += 0.01) { bigShares(th); if (treeBig[k] > top) top = treeBig[k]; }
+    if (top > TREE_PEAK) hi = TREE_F[k]; else lo = TREE_F[k];
   }
-  return 0;
+  TREE_F[k] = lo;
+}
+// the Pines' share as it was before the 45% peaks (half of what was left at its full, every bigger kind half of
+// what was left over PINE_WAS_RAMP points before its full): kept so the bigger kinds' room comes out of the Saplings
+const PINE_WAS_RAMP = treeFull(2) - TREE_FIRST;
+function pineWas(th) {
+  let left = 1;
+  for (let k = TYPES.length - 1; k >= 2; k--) left *= 1 - 0.5 * Math.max(0, Math.min(1, (th - (treeFull(k) - PINE_WAS_RAMP)) / PINE_WAS_RAMP));
+  return (PINE_HOME + (0.5 - PINE_HOME) * Math.min(1, (th - TREE_HOME) / TREE_STEP)) * left;
+}
+function treeKind(cx, cy) {
+  const th = foeThreat(cx, cy), u = hash(cx, cy, 4); // the place's own threat (not threatCell): trees never change when the zone falls
+  const rest = 1 - bigShares(th), pine = Math.max(TREE_FLOOR, Math.min(pineWas(th), rest - TREE_FLOOR));
+  let c = 0;
+  for (let k = TYPES.length - 1; k >= 2; k--) if (u < (c += treeBig[k])) return k; // the biggest first, as it always rolled
+  return u < c + pine ? 1 : 0;
 }
 const TREE_DENSITY = 0.8; // the share of land cells that hold a tree (the owner's, 2026-12-19; 0.75 for a moment, 0.7 before, and 0.62 until the owner asked for 7 in 10)
 

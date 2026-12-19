@@ -112,16 +112,16 @@ Threat numbers in this section are the ones the screen shows and the rings mark.
 | Sapling | 100 | 2 | home | |
 | Pine | 300 | 3 | home, at 20% | 2.67 (325 m) |
 | Birch | 600 | 5 | 1.4 (115 m) | 4.33 (670 m) |
-| Oak | 1,000 | 8 | 3.07 (400 m) | 6 (1,105 m) |
-| Cedar | 1,500 | 13 | 4.73 (775 m) | 7.67 (1,595 m) |
-| Redwood | 2,100 | 21 | 6.4 (1,215 m) | 9.33 (2,095 m) |
-| Ancient | 2,800 | 34 | 8.07 (1,705 m) | 11 (2,665 m) |
+| Oak | 1,000 | 8 | 2.8 (350 m) | 6 (1,105 m) |
+| Cedar | 1,500 | 13 | 4.27 (670 m) | 7.67 (1,595 m) |
+| Redwood | 2,100 | 21 | 5.73 (1,030 m) | 9.33 (2,095 m) |
+| Ancient | 2,800 | 34 | 7.2 (1,480 m) | 11 (2,665 m) |
 
 **Adding a kind keeps the ends fixed.** Cedar was the seventh, slotted between Oak and Redwood. The rule: Sapling and Ancient keep their stats and their places on the curve (home, and half the forest at threat 11); the kinds between are spread evenly and their stats re-read off the same curve. So the forest gets tougher with distance at the same pace, in finer steps. The next kind added should follow the same rule, unless it goes past the Ancient.
 
-**The mix changes slowly.** The knobs: the top (threat 11, where the biggest kind is half the forest); the kinds sit evenly below it, a step of 1.67 apart with seven; each grows toward its half over 2.93 points, set so the Birch first appears at threat 1.4 (the owner's, 2026-12-19: higher kinds appear sooner and peak where they did, for more variety sooner and a more gradual change; it was 2.5 points, Birch at 1.83), so the next kind is creeping in while this one is still spreading; Pines start at 20% from the home dam. Working down from the biggest kind, each takes its share of what the bigger ones left, and Saplings get the rest. Because kinds overlap, a kind peaks at about 37 to 40% before the next one eats into it. Past threat 11 the mix is fixed.
+**The mix changes slowly.** The knobs: the top (threat 11, where the biggest kind is half the forest); the kinds sit evenly below it, a step of 1.67 apart with seven; each grows in over a ramp that lengthens with the kind: the Birch from 1.4, the Oak from 2.8, and each bigger kind 0.2 sooner again relative to its step (Cedar 4.27, Redwood 5.73, Ancient 7.2; ramps 2.93, 3.2, 3.4, 3.6, 3.8 points; the owner's, 2026-12-19, for more variety sooner and a more gradual change; it was 2.5 points for every kind, Birch at 1.83), so the next kind is creeping in while this one is still spreading; **every kind from the Birch up peaks at 45% of the forest** (the owner's, the same day; the Ancient's 45% is where it stays, it was 50%), the room coming out of the Saplings, which thin to 2% by threat 4.5; Pines keep their old curve except where there is no room for it (2 to 4 points less between threat 4.5 and 8), and Saplings and Pines never go under 2%; Pines start at 20% from the home dam. Working down from the biggest kind, each takes its share of what the bigger ones left, and Saplings get the rest.  Past threat 11 the mix is fixed.
 
-Measured (Sapling / Pine / Birch / Oak / Cedar / Redwood / Ancient %): home 78/22; threat 1.4 (115 m) 74/26/0.5; where threat 2 begins (200 m) 55/33/12; threat 3 (380 m) 35/38/28; threat 5 (840 m) 16/17/31/31/5; threat 7 (1,390 m) 7/7/15/26/35/10; threat 9 (2,000 m) 3/3/6/12/23/38/16; threat 11 (2,665 m) and beyond 2/2/3/6/13/25/49.
+Measured (Sapling / Pine / Birch / Oak / Cedar / Redwood / Ancient %): home 80/20; threat 1.4 (115 m) 74/26/0.5; where threat 2 begins (200 m) 50/33/16; threat 3 (380 m) 21/37/38/4; threat 4 (600 m) 4/23/44/29; threat 5 (840 m) 2/13/29/41/15; threat 7 (1,390 m) 2/4/5/24/44/21; threat 9 (2,000 m) 2/3/2/6/23/43/22; threat 11 (2,665 m) and beyond 2/2/1/4/14/33/45.
 
 Earlier versions, rejected or replaced (in the land's old numbering, one lower than today's threat): kinds arriving at 1 / 2 / 4 / 6 with half Pines at home; one kind to each whole point; six kinds 2 points apart.
 
