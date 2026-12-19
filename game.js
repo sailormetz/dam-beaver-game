@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797658165;
+const BUILD = 1797658757;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -442,7 +442,7 @@ const FAN_R0 = 84, FAN_RING = 46, FAN_GAP = 46, FAN_HALF = 1.9, FAN_REACH = 170,
 // How many workers can chop one tree at a time, by tree type (Sapling → Ancient): the bigger the tree, the more fit
 // round it. It was 2 for every tree; the owner asked for more. A worker still takes a tree nobody has first, and
 // joins the least crowded one in reach when there isn't one.
-const TREE_CREW = [3, 3, 4, 5, 6, 7, 8];
+const TREE_CREW = [2, 2, 3, 3, 4, 4, 5]; // most workers on one tree, Sapling → Ancient (the owner's, 2026-12-18: +1 every other kind; was 3 / 3 / 4 / 5 / 6 / 7 / 8)
 // Workers on one tree stand evenly round its trunk, so a full crew doesn't pile onto one spot: a tree has TREE_CREW
 // places on a ring of treeRing(t, b) px, and a worker takes the free one nearest the side it comes from (b.treeSlot;
 // -1 when it can't stand on any of them, e.g. they're in a cliff: it then just walks up to the trunk as before).
@@ -5130,7 +5130,10 @@ function workerAI(b, dt, fan) {
   if (!b.target && !(b.hitT > 0) && !(player.moving && ds > 90) && (b.pickT = (b.pickT || 0) - dt) <= 0) {
     b.pickT = 0.2 + Math.random() * 0.15;
     if (b.skip && b.skip.size > 40) b.skip.clear();
-    // the nearest tree to its spot that nobody has yet; failing that, lend a tooth on a neighbour's
+    // fill a crew before starting a fresh tree (the owner's, 2026-12-18): the nearest tree to its spot that is
+    // already being chopped (a worker on it, or damage on it) and has room; failing that, the nearest untouched one.
+    // (It was the other way round: the nearest tree nobody had, and only then a neighbour's, so a crew spread one
+    // to a tree and felled nothing for a long time.)
     let best = null, bs = 1e9;
     const ca = Math.cos(fan.a), sa = Math.sin(fan.a), behind = player.moving ? 0 : -0.33 * fan.r - FAN_BACK; // walking: only what's ahead. Standing: beside and a little behind you too
     for (const t of nearbyTrees(slot.x, slot.y, fan.idle ? FAN_REACH_IDLE : FAN_REACH)) {
@@ -5138,7 +5141,7 @@ function workerAI(b, dt, fan) {
       if ((t.x - player.x) * ca + (t.y - player.y) * sa < behind) continue;
       const n = fan.claim.get(t.key) || 0;
       if (n >= TREE_CREW[t.t]) continue;
-      const sc = t.d + n * 1000;
+      const sc = t.d + (n > 0 || hp.has(t.key) ? 0 : 1000);
       if (sc < bs) { bs = sc; best = t; }
     }
     if (best) { b.target = best; b.treeSlot = treeSlot(b, best); fan.claim.set(best.key, (fan.claim.get(best.key) || 0) + 1); }
