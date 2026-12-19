@@ -105,23 +105,23 @@ Wood is the primary resource. Loggers harvest it from trees, which come in types
 
 Any tool cuts any tree. There is no "this tree needs that tool" rule: the life of a tree alone makes the wrong tool impractical. **Stats (the owner's, 2026-12-18, to suit the linear ladders):** life 100 / 300 / 600 / 1,000 / 1,500 / 2,100 / 2,800 and wood the Fibonacci numbers 2 / 3 / 5 / 8 / 13 / 21 / 34, Sapling to Ancient. Wood per point of life now falls with size (0.02 for a Sapling, 0.012 for an Ancient); the older rule that bigger trees pay better per bite no longer holds, which is open. Wood standing in all the land out to the end of threat 1 is about 21,000, threat 3 about 250,000, threat 5 1.3 million, threat 10 22 million (measured).
 
-Threat numbers in this section are the ones the screen shows (enemies' threat). The code's tree knobs are on the land's own curve, which is one lower (`TREE_TOP` 10 is threat 11 here); see The threat curve.
+Threat numbers in this section are the ones the screen shows and the rings mark. Since 2026-12-19 the code's tree knobs use the same number (`TREE_TOP` 11); they used to be one lower.
 
 | Tree | Life | Wood | Starts at threat | Reaches its half at threat |
 |---|---|---|---|---|
 | Sapling | 100 | 2 | home | |
-| Pine | 300 | 3 | home, at 20% | 2.67 (325 m) |
-| Birch | 600 | 5 | 1.83 (170 m) | 4.33 (670 m) |
-| Oak | 1,000 | 8 | 3.5 (485 m) | 6 (1,105 m) |
-| Cedar | 1,500 | 13 | 5.17 (895 m) | 7.67 (1,595 m) |
-| Redwood | 2,100 | 21 | 6.83 (1,330 m) | 9.33 (2,095 m) |
-| Ancient | 2,800 | 34 | 8.5 (1,840 m) | 11 (2,665 m) |
+| Pine | 300 | 3 | home, at 20% | 2.6 (310 m), at 45% |
+| Birch | 600 | 5 | 1.4 (115 m) | 4.33 (670 m) |
+| Oak | 1,000 | 8 | 2.8 (350 m) | 6 (1,105 m) |
+| Cedar | 1,500 | 13 | 4.27 (670 m) | 7.67 (1,595 m) |
+| Redwood | 2,100 | 21 | 5.73 (1,030 m) | 9.33 (2,095 m) |
+| Ancient | 2,800 | 34 | 7.2 (1,445 m) | 11 (2,665 m) |
 
 **Adding a kind keeps the ends fixed.** Cedar was the seventh, slotted between Oak and Redwood. The rule: Sapling and Ancient keep their stats and their places on the curve (home, and half the forest at threat 11); the kinds between are spread evenly and their stats re-read off the same curve. So the forest gets tougher with distance at the same pace, in finer steps. The next kind added should follow the same rule, unless it goes past the Ancient.
 
-**The mix changes slowly.** The knobs: the top (threat 11, where the biggest kind is half the forest); the kinds sit evenly below it, a step of 1.67 apart with seven; each grows toward its half over one and a half steps (2.5 points), so the next kind is creeping in while this one is still spreading; Pines start at 20% from the home dam. Working down from the biggest kind, each takes its share of what the bigger ones left, and Saplings get the rest. Because kinds overlap, a kind peaks at about 42% before the next one eats into it. Past threat 11 the mix is fixed.
+**The mix changes slowly.** The knobs: the top (threat 11, where the biggest kind is half the forest); the kinds sit evenly below it, a step of 1.67 apart with seven; each grows in over a ramp that lengthens with the kind: the Birch from 1.4, the Oak from 2.8, and each bigger kind 0.2 sooner again relative to its step (Cedar 4.27, Redwood 5.73, Ancient 7.2; ramps 2.93, 3.2, 3.4, 3.6, 3.8 points; the owner's, 2026-12-19, for more variety sooner and a more gradual change; it was 2.5 points for every kind, Birch at 1.83), so the next kind is creeping in while this one is still spreading; **every kind from the Birch up peaks at 45% of the forest** (the owner's, the same day; the Ancient's 45% is where it stays, it was 50%), and so do Pines (at threat 2.6, where the big kinds leave just room for it); each big kind rises slowly at first (its way along its ramp to the power 1.5), so the Birch is only 7% at threat 2; once the Pines have peaked, Saplings are 0.9 of the Pines and the two thin out together (the owner's: a 10% difference); the big kinds take at most 96%, so Saplings and Pines never fall under about 2.5%; Pines start at 20% from the home dam. Working down from the biggest kind, each takes its share of what the bigger ones left, and Saplings get the rest.  Past threat 11 the mix is fixed.
 
-Measured (Sapling / Pine / Birch / Oak / Cedar / Redwood / Ancient %): home 78/22; where threat 2 begins (200 m) 59/37/4; threat 3 (380 m) 38/38/24; threat 5 (840 m) 17/17/36/30; threat 7 (1,390 m) 8/8/16/30/36/3; threat 9 (2,000 m) 3/3/7/13/25/39/10; threat 11 (2,665 m) and beyond 1/2/3/6/12/25/51.
+Measured (Sapling / Pine / Birch / Oak / Cedar / Redwood / Ancient %): home 79/21; where threat 2 begins (200 m) 58/36/7; threat 2.6 41/44/15; threat 3 (380 m) 35/42/22/1; threat 4 (600 m) 21/24/41/14; threat 5 (840 m) 13/15/35/31/6; threat 7 (1,390 m) 5/6/11/28/38/12; threat 9 (2,000 m) 3/3/4/10/25/41/15; threat 11 (2,665 m) and beyond 2.5/3/2/5/13/30/45.
 
 Earlier versions, rejected or replaced (in the land's old numbering, one lower than today's threat): kinds arriving at 1 / 2 / 4 / 6 with half Pines at home; one kind to each whole point; six kinds 2 points apart.
 
@@ -192,7 +192,7 @@ Difficulty is a smooth curve with milestones on it, not fixed rings. One number,
 
 **The safe zone** (the owner's rework): a circle 160 m across (80 m from the start to its edge). While it stands nothing hostile spawns anywhere, wild females keep to the inside of it, and neither the player nor the family can walk out (beavers only chop and blast what is inside it): at the edge a popup offers "Stay safe" or "Venture forth". Venturing forth is what ends the zone, for good.
 
-**Threat 1 is everything inside the first circle (200 m) and has no line; threat 2 is the band from there to the next circle, and so on** (the owner's, 2026-12-16). Enemies go by that number. Before that date enemies went by the land's curve held at 1, so everything "from threat 2" began at 380 m; the owner had meant 200 m all along. Enemies were brought in one ring; trees and cliffs keep the land's own curve, one lower at the same place, so the landscape stayed where it was.
+**Threat 1 is everything inside the first circle (200 m) and has no line; threat 2 is the band from there to the next circle, and so on** (the owner's, 2026-12-16). Enemies go by that number. Before that date enemies went by the land's curve held at 1, so everything "from threat 2" began at 380 m; the owner had meant 200 m all along. Enemies were brought in one ring; trees and cliffs stayed where they were. **Since 2026-12-19 (the owner's) trees and cliffs read the same number too**, their milestones shifted up by one so nothing in the world moved: there is one threat number everywhere.
 
 | Knob | Does | Starting value |
 |---|---|---|
