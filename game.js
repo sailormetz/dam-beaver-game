@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797657690;
+const BUILD = 1797658046;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -954,17 +954,18 @@ const BLAST_DMG = 10, BLAST_SPILL = [0, 0.25, 0.5, 0.75, 1, 1, 1];
 const blastSpill = (l = state.lv.blast) => BLAST_SPILL[LOOK_T(Math.floor(handLv('blast', l) / TIER_N))];
 const demoDmg = (l = state.lv.blast) => BLAST_DMG + ladAdd(handLv('blast', l), 1, 5);
 const fmtT = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; // seconds as m:ss, rounded down (countdowns)
-// Your own health (the owner's upgrade, the leader's only one): HEART_TIERS 5 tiers and no levels, the one you
-// start with included, so 4 to buy. Each doubles your health (100, 200, 400, 800, 1,600) and costs 3× the last
-// (2,000, 6,000, 18,000, 54,000). state.lv.heart = tiers bought (0 to 4), saved with the other levels.
-const HEART_TIERS = 5, HEART_X = 2, HEART_COST = 2000, HEART_G = 3;
-const maxHp = (l = state.lv.heart) => MAX_HP * Math.pow(HEART_X, l); // your top health
-const heartCost = l => HEART_COST * Math.pow(HEART_G, l);
+// Your own health (the owner's upgrade, the leader's only one; 2026-12-18): HEART_N 10 levels, each adding
+// HEART_ADD 50 to your MAX_HP (200 → 700), the first costing HEART_COST 1,000 and each after 1,000 more
+// (1,000, 2,000 ... 10,000; 55,000 in all). state.lv.heart = levels bought (0 to 10), saved with the other levels.
+// (It was 5 tiers, each doubling your health and costing 3x the last.)
+const HEART_N = 10, HEART_ADD = 50, HEART_COST = 1000, HEART_TIERS = HEART_N + 1;
+const maxHp = (l = state.lv.heart) => MAX_HP + HEART_ADD * Math.min(l, HEART_N); // your top health
+const heartCost = l => HEART_COST * (l + 1);
 // Upgrades that aren't a kit track: the dam you stand in, and your own health (the old Zoomies speed upgrade is gone, see SPEED)
 const UPS = [
   { id: 'dam',    ic: '🏗️', nm: 'Grow the Dam',  ds: l => `This dam: +${POP_PER} population · wood ×${damMult(l).toFixed(1)} → ×${damMult(l + 1).toFixed(1)}`, max: 9999 }, // its price: damGrowCost
   { id: 'coat',   ic: '🧥', nm: 'Worker Health', ds: l => `Workers ${fmt(workerHp(l))} HP → ${fmt(workerHp(l + 1))} HP`, max: COAT_N },
-  { id: 'heart',  ic: '❤️', nm: 'Your Health',   ds: l => `${fmt(maxHp(l))} HP → ${fmt(maxHp(l + 1))} HP`, max: HEART_TIERS - 1 },
+  { id: 'heart',  ic: '❤️', nm: 'Your Health',   ds: l => `${fmt(maxHp(l))} HP → ${fmt(maxHp(l + 1))} HP`, max: HEART_N },
 ];
 const dmgStr = d => d < 100 ? d.toFixed(1) : fmt(d);
 const damMult = l => 1 + l * 0.1; // +10% wood on deposits a level (it was 20%; the owner's number)
@@ -1618,7 +1619,7 @@ function load() {
     for (const t of TRACKS) state.lv[t.id] = Math.max(0, Math.min(trackMax(t.id), lv[t.id] | 0));
     state.lv.dam = Math.max(0, lv.dam | 0);
     state.lv.coat = Math.max(0, Math.min(COAT_N, lv.coat | 0));
-    state.lv.heart = Math.max(0, Math.min(HEART_TIERS - 1, lv.heart | 0)); // (a save from before the health upgrade has none)
+    state.lv.heart = Math.max(0, Math.min(HEART_N, lv.heart | 0)); // (a save from before the health upgrade has none)
     const fam = s.fam || {};
     // fa: a row per job, in JOBS order, of [kits, teens, adults]. A save without it (before growing up) is all
     // kits, and one from before archers, demolition beavers or foragers has no row for them (none of that kind).
@@ -2128,7 +2129,7 @@ function refreshUI() {
   if (!safeNow && panelOpen()) setPanel(true);
   for (const { u, b, $lv, $ds, $cost } of btns) {
     const l = lvOf(u), maxed = l >= u.max || (u.id === 'dam' && damFull(curDam())), c = cost(u);
-    $lv.textContent = u.id === 'heart' ? `Tier ${l + 1}/${HEART_TIERS}` : u.id === 'coat' ? `${l}/${COAT_N}` : l ? `Lv${l}` : '';
+    $lv.textContent = u.id === 'heart' ? `${l}/${HEART_N}` : u.id === 'coat' ? `${l}/${COAT_N}` : l ? `Lv${l}` : '';
     $ds.textContent = !maxed ? u.ds(l) : u.id === 'heart' ? `${fmt(maxHp())} HP · MAXED` : u.id === 'coat' ? `Workers ${fmt(workerHp())} HP · MAXED` : u.id === 'dam' ? `Fully grown (${DAM_GROWS}/${DAM_GROWS}): build a new dam for more room` : 'MAXED';
     $cost.textContent = maxed ? '—' : '🪵' + fmt(c);
     b.disabled = maxed || state.wood < c || !safeNow;
@@ -7041,7 +7042,7 @@ window.__beaver = {
   // the world: trees, terrain, paths, wasp nests
   TYPES, TREE_CREW, NIGHT_WOOD, treeAt, treeKind, fell, biome, terrain, isCliff, isWater, findPath, clearLine, hasNest, popNest, nestCell, wasps, DENSITY, DENSITY_KM2, homes, homeSize, homeSite, homeGen, homeResting, homeCleared,
   // upgrades
-  HEART_TIERS, maxHp, heartCost, workerHp, W_HP, COAT_N, coatCost, ORE_CHANCE, ORE_CAP, oreChance, dropOre, TRACKS, TR, UPS, TIER_L, TIER_N, LAD_LV, LAD_TIER, LAD_PRICE, TIER_X, ladAdd, LOOK_T, ladX, lvBought, levelCost, WOOD_TIERS, tierOf, stepOf, trackCost, trackMax, tierUpCost, trackDesc, buyTrack, buy,
+  HEART_TIERS, HEART_N, maxHp, heartCost, workerHp, W_HP, COAT_N, coatCost, ORE_CHANCE, ORE_CAP, oreChance, dropOre, TRACKS, TR, UPS, TIER_L, TIER_N, LAD_LV, LAD_TIER, LAD_PRICE, TIER_X, ladAdd, LOOK_T, ladX, lvBought, levelCost, WOOD_TIERS, tierOf, stepOf, trackCost, trackMax, tierUpCost, trackDesc, buyTrack, buy,
   chopHand, kitCap, kitDmg, capOf, maxHpOf,
   // the family: jobs, growing up, the fan, the nap, strategy
   newKit, addKits(n) { for (let i = 0; i < n; i++) { newKit('idle', player.x + (Math.random() - .5) * 60, player.y + (Math.random() - .5) * 60); state.fam.idle++; } refreshUI(); },
