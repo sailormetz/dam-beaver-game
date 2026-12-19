@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797658757;
+const BUILD = 1797659080;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -446,14 +446,21 @@ const TREE_CREW = [2, 2, 3, 3, 4, 4, 5]; // most workers on one tree, Sapling â†
 // Workers on one tree stand evenly round its trunk, so a full crew doesn't pile onto one spot: a tree has TREE_CREW
 // places on a ring of treeRing(t, b) px, and a worker takes the free one nearest the side it comes from (b.treeSlot;
 // -1 when it can't stand on any of them, e.g. they're in a cliff: it then just walks up to the trunk as before).
-const treeRing = (t, b) => Math.max(TYPES[t.t].r * 0.4 + 18, TREE_CREW[t.t] * 5.2) * (1 + 0.5 * (AGE_SC[b.age || 0] / AGE_SC[0] - 1)); // bigger beavers stand a little farther out
+// The ring puts the beaver's nose at the bark (2026-12-18; heads used to reach over the trunk): half the trunk's width
+// plus how far its nose reaches (NOSE 28 sprite units at rest; a bite pushes it 3 more, into the bark) at its own
+// drawn size (kitScale), so teens and adults stand farther out. The places are spread evenly round the trunk with the
+// gap at the back (north, where the trunk rises on screen): treeAng.
+const NOSE = 28;
+function kitScale(b) { return (b.job === 'idle' ? 0.62 : b.job === 'warrior' ? 0.86 : b.job === 'archer' ? 0.82 : 0.8) * AGE_SC[b.age || 0]; } // a beaver's drawn size
+const treeRing = (t, b) => TYPES[t.t].tw / 2 + NOSE * kitScale(b);
+const treeAng = (i, n) => Math.PI / 2 + (i - (n - 1) / 2) * 2 * Math.PI / n;
 function treeSlot(b, t) {
   const n = TREE_CREW[t.t], R = treeRing(t, b), a0 = Math.atan2(b.y - t.y, b.x - t.x), used = new Set();
   for (const o of buddies) if (o !== b && o.target && o.target.key === t.key && o.treeSlot >= 0) used.add(o.treeSlot);
   let best = -1, bd = 9;
   for (let i = 0; i < n; i++) {
     if (used.has(i)) continue;
-    const a = i / n * Math.PI * 2, x = t.x + Math.cos(a) * R, y = t.y + Math.sin(a) * R;
+    const a = treeAng(i, n), x = t.x + Math.cos(a) * R, y = t.y + Math.sin(a) * R;
     if (isCliff(Math.floor(x / CELL), Math.floor(y / CELL)) || !inZone(x, y)) continue; // a place in a cliff, or beyond the safe zone's edge
     const d = Math.abs(angTo(a0, a));
     if (d < bd) { bd = d; best = i; }
@@ -5151,7 +5158,7 @@ function workerAI(b, dt, fan) {
   if (b.target) {
     // it stands at its own place round the trunk (treeSlot), or just walks up to the trunk when it has none
     let gx = b.target.x, gy = b.target.y, want = TYPES[b.target.t].r * 0.4 + 18, stop = want;
-    if (b.treeSlot >= 0) { const sa = b.treeSlot / TREE_CREW[b.target.t] * Math.PI * 2, R = treeRing(b.target, b); gx += Math.cos(sa) * R; gy += Math.sin(sa) * R; want = 8; stop = 6; }
+    if (b.treeSlot >= 0) { const sa = treeAng(b.treeSlot, TREE_CREW[b.target.t]), R = treeRing(b.target, b); gx += Math.cos(sa) * R; gy += Math.sin(sa) * R; want = 2; stop = 0.5; } // (it stands on its place, not near it)
     const d = Math.hypot(gx - b.x, gy - b.y);
     if (d > want) {
       if (!kitWalk(b, gx, gy, wsp, dt, stop)) skipTree(b); // walled in by cliffs
@@ -6063,7 +6070,7 @@ function drawZombie(z) {
 // One of the family (the i-th of `buddies`) in its job's size and its age's coat, with what floats over it: the nap's
 // z z z, or a health bar once it is hurt.
 function drawKit(b, i) {
-  const age = b.age || 0, sc = (b.job === 'idle' ? 0.62 : b.job === 'warrior' ? 0.86 : b.job === 'archer' ? 0.82 : 0.8) * AGE_SC[age];
+  const age = b.age || 0, sc = kitScale(b);
   drawBeaver(b, sc, b.down ? FUR_DOWN : (AGE_FUR[b.job] || AGE_FUR.worker)[age]);
   if (b.down || (b.job !== 'idle' && napDam && !b.moving)) {
     ctx.font = '900 13px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#c9d6ff';
