@@ -76,11 +76,10 @@ Every ladder: **10 tiers × 5 levels, all wood.** A tier is a new tool; a level 
 
 | Ladder | Rule | Tier 1 | Tier 2 | Whole ladder |
 |---|---|---|---|---|
-| Chop, Haul | One staircase from 100: each level costs the last plus 30 × its tier | 130, 160, 190, 220, 250, tool 1,250 | 310 … 550, tool 2,750 | 281,750 each |
+| Chop, Haul, Blast | One staircase from 100: each level costs the last plus 30 × its tier | 130, 160, 190, 220, 250, tool 1,250 | 310 … 550, tool 2,750 | 281,750 each |
 | Weapons and armor (all four) | The same staircase from 200: each level costs the last plus 30 × its tier (100 above Chop's) | 230, 260, 290, 320, 350, tool 1,750 | 410 … 650, tool 3,250 | 291,250 each |
-| Blast | Tier T's base is 100 × T; each level adds 10% of it in tier 1, 20% from tier 2 | 110 … 150, tool 750 | 240 … 400, tool 2,000 | 88,600 |
 
-Everything at once, through tier 10: **1,817,100** wood (Chop and Haul 281,750 each, the fighters' four 291,250 each, Blast 88,600), plus the health upgrades below.
+Everything at once, through tier 10: **2,010,250** wood (Chop, Haul and Blast 281,750 each, the fighters' four 291,250 each), plus the health upgrades below.
 
 Tools past tier 7 are drawn as the tier 7 tool. Blast's **spill** (share of a throw that also hits each neighbouring cliff block): 0% at tier 1, 25%, 50%, 75%, then 100% from tier 5.
 
@@ -118,16 +117,16 @@ Tools past tier 7 are drawn as the tier 7 tool. Blast's **spill** (share of a th
 
 | Tier | Tool | 0/5 | 1/5 | 2/5 | 3/5 | 4/5 | 5/5 | Level prices (L1–L5) | Next tool costs | Spent by end of tier |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 🧨 Small dynamite | 10 | 11 | 12 | 13 | 14 | 15 | 110, 120, 130, 140, 150 | 750 | 1,400 |
-| 2 | 🧱 TNT | 20 | 21 | 22 | 23 | 24 | 25 | 240, 280, 320, 360, 400 | 2,000 | 5,000 |
-| 3 | 🛢️ Powder keg | 30 | 31 | 32 | 33 | 34 | 35 | 360, 420, 480, 540, 600 | 3,000 | 10,400 |
-| 4 | 🧪 Nitro barrel | 40 | 41 | 42 | 43 | 44 | 45 | 480, 560, 640, 720, 800 | 4,000 | 17,600 |
-| 5 | 💣 Mega bomb | 50 | 51 | 52 | 53 | 54 | 55 | 600, 700, 800, 900, 1,000 | 5,000 | 26,600 |
-| 6 | 🚀 Rocket charge | 60 | 61 | 62 | 63 | 64 | 65 | 720, 840, 960, 1,080, 1,200 | 6,000 | 37,400 |
-| 7 | ☄️ Mountain breaker | 70 | 71 | 72 | 73 | 74 | 75 | 840, 980, 1,120, 1,260, 1,400 | 7,000 | 50,000 |
-| 8 | 🧨 Shaped charge | 80 | 81 | 82 | 83 | 84 | 85 | 960, 1,120, 1,280, 1,440, 1,600 | 8,000 | 64,400 |
-| 9 | 💥 Quake charge | 90 | 91 | 92 | 93 | 94 | 95 | 1,080, 1,260, 1,440, 1,620, 1,800 | 9,000 | 80,600 |
-| 10 | ☄️ Meteor charge | 100 | 101 | 102 | 103 | 104 | 105 | 1,200, 1,400, 1,600, 1,800, 2,000 | — | 88,600 |
+| 1 | 🧨 Small dynamite | 10 | 11 | 12 | 13 | 14 | 15 | 130, 160, 190, 220, 250 | 1,250 | 2,200 |
+| 2 | 🧱 TNT | 20 | 21 | 22 | 23 | 24 | 25 | 310, 370, 430, 490, 550 | 2,750 | 7,100 |
+| 3 | 🛢️ Powder keg | 30 | 31 | 32 | 33 | 34 | 35 | 640, 730, 820, 910, 1,000 | 5,000 | 16,200 |
+| 4 | 🧪 Nitro barrel | 40 | 41 | 42 | 43 | 44 | 45 | 1,120, 1,240, 1,360, 1,480, 1,600 | 8,000 | 31,000 |
+| 5 | 💣 Mega bomb | 50 | 51 | 52 | 53 | 54 | 55 | 1,750, 1,900, 2,050, 2,200, 2,350 | 11,750 | 53,000 |
+| 6 | 🚀 Rocket charge | 60 | 61 | 62 | 63 | 64 | 65 | 2,530, 2,710, 2,890, 3,070, 3,250 | 16,250 | 83,700 |
+| 7 | ☄️ Mountain breaker | 70 | 71 | 72 | 73 | 74 | 75 | 3,460, 3,670, 3,880, 4,090, 4,300 | 21,500 | 124,600 |
+| 8 | 🧨 Shaped charge | 80 | 81 | 82 | 83 | 84 | 85 | 4,540, 4,780, 5,020, 5,260, 5,500 | 27,500 | 177,200 |
+| 9 | 💥 Quake charge | 90 | 91 | 92 | 93 | 94 | 95 | 5,770, 6,040, 6,310, 6,580, 6,850 | 34,250 | 243,000 |
+| 10 | ☄️ Meteor charge | 100 | 101 | 102 | 103 | 104 | 105 | 7,150, 7,450, 7,750, 8,050, 8,350 | — | 281,750 |
 
 ### 🗡️ Weapon (Warriors): damage a jab
 
