@@ -73,26 +73,26 @@ Eight land squares in ten hold a tree. There are seven kinds, and **any tool cut
 
 | Tree | Life | Wood | First appears | At its most common around |
 |---|---|---|---|---|
-| Sapling | 100 | 2 | home | home (8 trees in 10); down to 2 in 100 from threat 4.5 |
-| Pine | 300 | 3 | home (2 trees in 10) | threat 2.7 (325 m) |
+| Sapling | 100 | 2 | home | home (8 trees in 10); then thinning alongside the Pines, a little fewer than them |
+| Pine | 300 | 3 | home (2 trees in 10) | threat 2.6 (310 m), 45% |
 | Birch | 600 | 5 | threat 1.4 (115 m) | threat 4.2 (650 m), 45% |
 | Oak | 1,000 | 8 | threat 2.8 (350 m) | threat 5.7 (1,030 m), 45% |
 | Cedar | 1,500 | 13 | threat 4.3 (670 m) | threat 7.2 (1,445 m), 45% |
 | Redwood | 2,100 | 21 | threat 5.7 (1,030 m) | threat 9.3 (2,095 m), 45% |
 | Ancient | 2,800 | 34 | threat 7.2 (1,445 m) | threat 11 (2,665 m) and beyond, 45% |
 
-**The forest changes slowly.** A new kind starts as the odd tree and spreads over three to four points of threat (the bigger the kind, the longer), until it is 45% of the forest. The next kind starts creeping in before it has finished, and the smaller kinds thin out but never disappear. Measured mixes (Sapling / Pine / Birch / Oak / Cedar / Redwood / Ancient, in %):
+**The forest changes slowly.** A new kind starts as the odd tree, slowly at first and then faster, and spreads over three to four points of threat (the bigger the kind, the longer) until it is 45% of the forest. Once the Pines have peaked, Saplings and Pines thin out together, Saplings a tenth fewer than Pines. The next kind starts creeping in before it has finished, and the smaller kinds thin out but never disappear. Measured mixes (Sapling / Pine / Birch / Oak / Cedar / Redwood / Ancient, in %):
 
 | Where | Mix |
 |---|---|
 | Home | 78 / 22 |
-| Where threat 2 begins (200 m) | 50 / 33 / 16 |
-| Where threat 3 begins (380 m) | 21 / 37 / 38 / 4 |
-| Where threat 4 begins (600 m) | 4 / 23 / 44 / 29 |
-| Where threat 5 begins (840 m) | 2 / 13 / 29 / 41 / 15 |
-| Where threat 7 begins (1,390 m) | 2 / 4 / 5 / 24 / 44 / 21 |
-| Where threat 9 begins (2,000 m) | 2 / 3 / 2 / 6 / 23 / 43 / 22 |
-| Threat 11 (2,665 m) and beyond | 2 / 2 / 1 / 4 / 14 / 33 / 45 |
+| Where threat 2 begins (200 m) | 58 / 36 / 7 |
+| Where threat 3 begins (380 m) | 35 / 42 / 22 / 1 |
+| Where threat 4 begins (600 m) | 21 / 24 / 41 / 14 |
+| Where threat 5 begins (840 m) | 13 / 15 / 35 / 31 / 6 |
+| Where threat 7 begins (1,390 m) | 5 / 6 / 11 / 28 / 38 / 12 |
+| Where threat 9 begins (2,000 m) | 3 / 3 / 4 / 10 / 25 / 41 / 15 |
+| Threat 11 (2,665 m) and beyond | 2.5 / 3 / 2 / 5 / 13 / 30 / 45 |
 
 A kit with teeth bites for 10 about twice a second, so three kits fell a Sapling in under 2 seconds and an Ancient in about 40. All the trees inside threat 1 hold about 21,000 wood; out to threat 3, about 250,000; out to threat 5, about 1.3 million.
 
