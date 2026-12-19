@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797632467;
+const BUILD = 1797657690;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1429,10 +1429,19 @@ function homesNear(kind, r, f) {
 // may this home's enemy come out now? Near enough to matter, not in view, and not while its home rests
 const homeReady = (kind, t, r) => !homeResting(kind, t.key) && Math.hypot(t.x - player.x, t.y - player.y) < r && !onScreen(t.x, t.y, 160);
 // the share of each level at this threat, weakest first (they add up to 1)
+// ENEMY LEVELS (the owner's, 2026-12-18): an enemy's level multiplies its base health and damage (level 2 double,
+// level 3 triple...), as the fighters' ladders grow by a whole base each tier. Level k + 1 is stored as e.k = k.
+// Which levels a place sends goes by its whole threat T: threat 1 (the growth ring) is all level 1; from threat 2
+// on, LV_BLEND gives levels T - 2, T - 1, T and T + 1 (10 / 30 / 50 / 10%), a level under 1 counting as level 1
+// (so threat 2 is 40% level 1, 50% level 2, 10% level 3). The colours (gray, white) no longer mean anything:
+// every enemy is drawn as its first kind until they become their own enemy types.
+const LV_BLEND = [[-2, 0.1], [-1, 0.3], [0, 0.5], [1, 0.1]];
+const lvMul = k => k + 1;
 function kindShares(th) {
-  const out = KIND_AT.map(() => 0); let left = 1;
-  for (let k = KIND_AT.length - 1; k > 0; k--) { out[k] = Math.min(left, Math.max(0, Math.min(1, (th - THREAT[KIND_AT[k]]) / THREAT.RAMP))); left -= out[k]; }
-  out[0] = left;
+  const T = Math.max(1, Math.floor(th)), out = [];
+  if (T === 1) return [1];
+  for (const [d, f] of LV_BLEND) { const k = Math.max(0, T + d - 1); out[k] = (out[k] || 0) + f; }
+  for (let k = 0; k < out.length; k++) out[k] = out[k] || 0;
   return out;
 }
 // Kinds of wolf, weakest first. Each has fixed stats (kindX of WOLF_HP / WOLF_DMG) and its own coat and size,
@@ -1445,11 +1454,11 @@ const WOLF_KINDS = [
 // how many of each kind in a pack of n at this threat: the toughest kind takes its share first
 // one level for a whole home (an eagle's territory, a hunter camp): a fixed roll against the levels'
 // shares at the threat of that place, so it never changes
-function kindRoll(th, roll) { const sh = kindShares(th); return roll < sh[2] ? 2 : roll < sh[2] + sh[1] ? 1 : 0; }
+function kindRoll(th, roll) { const sh = kindShares(th); let c = 0; for (let k = 0; k < sh.length; k++) if (roll < (c += sh[k])) return k; return sh.length - 1; }
+// how many of each level in a group of n at this threat: each member rolls its own level
 function wolfMix(n, th) {
-  const sh = kindShares(th), out = sh.map(() => 0); let left = n;
-  for (let k = sh.length - 1; k > 0; k--) { out[k] = Math.min(left, Math.round(n * sh[k])); left -= out[k]; }
-  out[0] = left;
+  const sh = kindShares(th), out = sh.map(() => 0);
+  for (let i = 0; i < n; i++) out[kindRoll(th, Math.random())]++;
   return out;
 }
 // Kinds of eagle, the same three levels: a brown eagle (white head), a gray one and a white one, each bigger. An
@@ -2693,7 +2702,7 @@ function updateCycle(dt) {
 
 // A wolf of kind k (WOLF_KINDS). orbit: where on its circle it starts (a guard's circle is round the stranded kits).
 function newWolf(k, x, y, orbit, guard) {
-  const hp = Math.round(WOLF_HP * WOLF_KINDS[k].hp);
+  const hp = Math.round(WOLF_HP * lvMul(k));
   const w = { k, x, y, vx: 0, vy: 0, a: 0, walk: 0, hp, mhp: hp, hurt: 0, target: null, biteCd: 0, orbit, leaving: false, bite: 0 };
   if (guard) w.guard = guard;
   wolves.push(w);
@@ -2709,7 +2718,7 @@ function spawnPack() {
     top = k;
     newWolf(k, cx + (Math.random() - .5) * 90, cy + (Math.random() - .5) * 90, Math.random() * 7);
   }
-  if (top > 0) floatText(player.x, player.y - 112, WOLF_KINDS[top].nm + 's!', '#ffd0a0', 18);
+  if (top > 0) floatText(player.x, player.y - 112, `Wolves up to level ${top + 1}!`, '#ffd0a0', 18);
   floatText(player.x, player.y - 80, '🐺 AWOOOOO!', '#c9d6ff', 26);
   shake = Math.max(shake, 6);
 }
@@ -2984,7 +2993,7 @@ function bloodStart() {
 }
 function bloodEnd() { bloodMoon = false; floatText(player.x, player.y - 112, '🩸 The blood moon sets', '#c9d6ff', 18); }
 function bloodKill(w) {
-  const n = Math.round(eventWood(BLOOD_WOOD, threatAt(w.x, w.y)) * WOLF_KINDS[w.k || 0].hp);
+  const n = Math.round(eventWood(BLOOD_WOOD, threatAt(w.x, w.y)) * lvMul(w.k || 0));
   giveWood(n); let txt = `+${fmt(n)} 🪵`;
   if (Math.random() < BLOOD_ORE) { state.ore++; txt += ` +1 ${ORE_IC}`; }
   floatText(w.x, w.y - 64, txt, '#ffd0c0', 16); refreshUI();
@@ -3006,7 +3015,7 @@ function lostCamp(x, y) {
   lostF = { x, y, den, cryT: 0, f: { job: 'idle', age: 2, st: 'event', x, y, a: Math.PI, walk: 0, moving: false, chomp: 0, jab: 0, carry: 0, logs: 0, down: false, bow: true } };
 }
 function lostSnake(k, hp, i) {
-  const D = lostF.den, a = i * 2.4, top = Math.round(SNAKE_HP * SNAKE_KINDS[k].hp);
+  const D = lostF.den, a = i * 2.4, top = Math.round(SNAKE_HP * lvMul(k));
   snakes.push({ k, den: D, x: D.x + Math.cos(a) * 26, y: D.y + Math.sin(a) * 20, a, vx: 0, vy: 0, walk: Math.random() * 7, hp: hp || top, mhp: top, hurt: 0, biteCd: 0, bite: 0, target: null, ph: a });
 }
 function lostStart() {
@@ -3055,7 +3064,7 @@ const ALPHA_M = 110, ALPHA_HP = 5, ALPHA_DMG = 2, ALPHA_SC = 1.5, ALPHA_WOOD = 1
 const ALPHA_LOOK = { nm: 'Alpha', dark: '#101016', mid: '#1c1c26', coat: '#2c2c38', tip: '#8d8da0', hurt: '#ff8a7a' };
 let alphaEv = null; // { x, y } (the guards' camp)
 function alphaWolf(k, hp) {
-  const a = Math.random() * 7, top = Math.round(WOLF_HP * WOLF_KINDS[k].hp * ALPHA_HP);
+  const a = Math.random() * 7, top = Math.round(WOLF_HP * lvMul(k) * ALPHA_HP);
   newWolf(k, alphaEv.x + Math.cos(a) * 40, alphaEv.y + Math.sin(a) * 40, a, alphaEv);
   const w = wolves[wolves.length - 1]; w.alpha = true; w.mhp = top; w.hp = hp || top;
 }
@@ -3125,7 +3134,7 @@ function damWithin(x, y, pad) { return allDams().some(d => Math.hypot(d.x - x, d
 
 function biteBeaver(w, t) {
   w.biteCd = WOLF_BITE_CD; w.bite = 1;
-  hurtBeaver(t, Math.round(WOLF_DMG * WOLF_KINDS[w.k || 0].dmg * (w.alpha ? ALPHA_DMG : 1)), w);
+  hurtBeaver(t, Math.round(WOLF_DMG * lvMul(w.k || 0) * (w.alpha ? ALPHA_DMG : 1)), w);
 }
 // src: whoever did it, when the caller says (a bite or a club: it makes a hit archer give ground, see archerAI).
 // A hit beaver's tail blinks red for HIT_T seconds, and each new hit restarts the count (b.hitT). The owner's: with a
@@ -3181,7 +3190,7 @@ function updateEagles(dt) {
       const t = eagleTerritory(kx, ky);
       if (!t || eagles.some(e => e.key === t.key) || !homeReady('eagle', t, HOME_IN)) return;
       if (damWithin(t.x, t.y, 260)) return; // dams scare them off
-      const a = Math.random() * 7, ehp = Math.round(EAGLE_HP * EAGLE_KINDS[t.k].hp);
+      const a = Math.random() * 7, ehp = Math.round(EAGLE_HP * lvMul(t.k));
       eagles.push({ k: t.k, key: t.key, hx: t.x, hy: t.y, x: t.x + Math.cos(a) * 150, y: t.y + Math.sin(a) * 150, ang: a, a: 0, alt: 1,
         st: 'circle', target: null, cd: 0, hp: ehp, mhp: ehp, hurt: 0, t: 0, vx: 0, vy: 0, flap: Math.random() * 7 });
     });
@@ -3212,7 +3221,7 @@ function updateEagles(dt) {
       gx = T.x; gy = T.y; sp = 430;
       e.alt = Math.min(1, d / 140);
       if (d < 24) {
-        hurtBeaver(T, Math.round(EAGLE_DMG * EAGLE_KINDS[e.k || 0].dmg));
+        hurtBeaver(T, Math.round(EAGLE_DMG * lvMul(e.k || 0)));
         shake = Math.max(shake, 6);
         e.st = 'perch'; e.t = 0; e.vx *= 0.1; e.vy *= 0.1; // lands on its prey for a moment
       } else if (e.t > 1.4) { e.st = 'climb'; e.t = 0; }
@@ -3272,7 +3281,7 @@ const SNAKE_KINDS = [
 ].map((s, k) => ({ ...s, hp: kindX(k), dmg: kindX(k) }));
 const snakes = [];
 const SNAKE_STEP = { list: snakes, gap: SNAKE_GAP, rad: 10, pad: 12, push: 30, acc: 6, wade: 1, turn: 10, stride: 0.06,
-  bite: (s, t) => { s.biteCd = SNAKE_BITE_CD; s.bite = 1; s.a = Math.atan2(t.y - s.y, t.x - s.x); hurtBeaver(t, SNAKE_DMG * SNAKE_KINDS[s.k].dmg, s); } };
+  bite: (s, t) => { s.biteCd = SNAKE_BITE_CD; s.bite = 1; s.a = Math.atan2(t.y - s.y, t.x - s.x); hurtBeaver(t, SNAKE_DMG * lvMul(s.k), s); } };
 const snakeDen = (kx, ky) => homeSite('snake', kx, ky, (cx, cy) => !isCliff(cx, cy) && !isWater(cx, cy));
 let snakeScanT = 0;
 function updateSnakes(dt) {
@@ -3286,7 +3295,7 @@ function updateSnakes(dt) {
       const th = threatCell(den.cx, den.cy), mix = wolfMix(snakeGroup(th), th);
       let i = 0;
       for (let k = 0; k < mix.length; k++) for (let j = 0; j < mix[k]; j++, i++) {
-        const a = i * 2.4 + hash(kx, ky, 93) * 7, hp = Math.round(SNAKE_HP * SNAKE_KINDS[k].hp);
+        const a = i * 2.4 + hash(kx, ky, 93) * 7, hp = Math.round(SNAKE_HP * lvMul(k));
         snakes.push({ k, den, x: den.x + Math.cos(a) * 26, y: den.y + Math.sin(a) * 20, a, vx: 0, vy: 0, walk: Math.random() * 7, hp, mhp: hp, hurt: 0, biteCd: 0, bite: 0, target: null, ph: a });
       }
     });
@@ -3307,11 +3316,11 @@ function updateSnakes(dt) {
 function hitSnake(s, amt) {
   s.hp -= amt; s.hurt = 0.18;
   floatText(s.x, s.y - 24, '-' + fmt(amt), '#ffd0a0', 14);
-  for (let i = 0; i < 3; i++) chip(s.x, s.y - 4, SNAKE_KINDS[s.k].body);
+  for (let i = 0; i < 3; i++) chip(s.x, s.y - 4, SNAKE_KINDS[0].body);
   if (s.hp > 0) return;
   snakes.splice(snakes.indexOf(s), 1); tally(); dropMeat('low', s.x, s.y);
   if (!s.den.ev && !snakes.some(o => o.den === s.den)) homeCleared('snake', s.den.key, SNAKE_RESPAWN); // the den rests, then is back at another place in its home area
-  for (let i = 0; i < 12; i++) chip(s.x + (Math.random() - .5) * 26, s.y - Math.random() * 10, i % 2 ? SNAKE_KINDS[s.k].body : SNAKE_KINDS[s.k].belly);
+  for (let i = 0; i < 12; i++) chip(s.x + (Math.random() - .5) * 26, s.y - Math.random() * 10, i % 2 ? SNAKE_KINDS[0].body : SNAKE_KINDS[0].belly);
   floatText(s.x, s.y - 40, '🐍 SNAKE DOWN!', '#ffe08a', 18);
   shake = Math.max(shake, 3);
 }
@@ -3350,8 +3359,7 @@ function wildHome(kx, ky) {
   const t = homeSite('wild', kx, ky, (cx, cy) => foeThreat(cx, cy) >= THREAT.WILD && !isCliff(cx, cy) && !isWater(cx, cy));
   if (!t) return null;
   t.sp = wildAt(t.cx, t.cy);
-  const sh = kindShares(foeThreat(t.cx, t.cy)), roll = hash(kx, ky, 113);
-  t.k = roll < sh[2] ? 2 : roll < sh[2] + sh[1] ? 1 : 0;
+  t.k = kindRoll(foeThreat(t.cx, t.cy), hash(kx, ky, 113));
   return t;
 }
 // A group's levels (foxes, warthogs): S.n (4) at threat 2, split by the levels' shares as a wolf pack is, plus one
@@ -3359,13 +3367,10 @@ function wildHome(kx, ky) {
 // recent low tier"), each extra one of the lowest level in the group, so the growing group fills out with the
 // weaker kind while the tougher kinds come in by their shares. (It was 3 at every threat.)
 function wildMix(n, th) {
-  const mix = wolfMix(n, th), extra = Math.max(0, Math.floor(th) - THREAT.WILD);
-  let low = 0; while (low < mix.length - 1 && !mix[low]) low++;
-  mix[low] += extra;
-  return mix;
+  return wolfMix(n + Math.max(0, Math.floor(th) - THREAT.WILD), th); // the group still grows by one a threat; each rolls its level
 }
 function newWild(sp, k, home, i = 0) {
-  const S = WILD[sp], a = i * 2.1 + hash(home.kx, home.ky, 117) * 7, hp = Math.round(S.hp * S.kinds[k].hp), r = S.n > 1 ? S.roam : 0;
+  const S = WILD[sp], a = i * 2.1 + hash(home.kx, home.ky, 117) * 7, hp = Math.round(S.hp * lvMul(k)), r = S.n > 1 ? S.roam : 0;
   return { sp, k, home, x: home.x + Math.cos(a) * r, y: home.y + Math.sin(a) * r, a, vx: 0, vy: 0, walk: Math.random() * 7, hp, mhp: hp, hurt: 0, biteCd: 0, bite: 0, target: null, ph: a, pr: r, roamT: 2 + Math.random() * 6 };
 }
 let wildScanT = 0;
@@ -3400,11 +3405,11 @@ function updateWilds(dt) {
       sp = d > 90 ? sp * 0.7 : d > 6 ? Math.min(sp, 45) : 0;
     }
     meleeStep(w, dt, S.step || (S.step = { list: wilds, gap: S.gap, rad: S.rad, pad: S.rad + 2, push: 30, acc: 6, wade: WOLF_WADE, turn: 8, stride: 0.07,
-      bite: (e, t) => { e.biteCd = ATK_CD; e.bite = 1; e.a = Math.atan2(t.y - e.y, t.x - e.x); hurtBeaver(t, S.dmg * S.kinds[e.k].dmg, e); } }), tx, ty, sp);
+      bite: (e, t) => { e.biteCd = ATK_CD; e.bite = 1; e.a = Math.atan2(t.y - e.y, t.x - e.x); hurtBeaver(t, S.dmg * lvMul(e.k), e); } }), tx, ty, sp);
   }
 }
 function hitWild(w, amt) {
-  const S = WILD[w.sp], K = S.kinds[w.k];
+  const S = WILD[w.sp], K = S.kinds[0];
   w.hp -= amt; w.hurt = 0.18;
   floatText(w.x, w.y - S.bar[1], '-' + fmt(amt), '#ffd0a0', 14);
   for (let i = 0; i < 3; i++) chip(w.x, w.y - 8, K.coat);
@@ -3418,7 +3423,7 @@ function hitWild(w, amt) {
 // Drawing: seen from above like the wolf, facing +x, each a shape of its own. K: the level's colours (coat, mid a
 // darker back, dark legs and markings, tip the pale parts), st the stride, b how far the bite has the head forward.
 function drawWild(w) {
-  const S = WILD[w.sp], K = S.kinds[w.k];
+  const S = WILD[w.sp], K = S.kinds[0];
   ctx.save();
   ctx.translate(w.x, w.y);
   ctx.scale(K.sc, K.sc);
@@ -3603,7 +3608,7 @@ const angDiff = (a, b) => { let d = (a - b) % (Math.PI * 2); if (d > Math.PI) d 
 const sightOf = () => HUNTER_SIGHT * (isNight() ? 0.7 : 1);
 const shooting = h => h.st === 'aim'; // it has a beaver in its sights
 function newHunter(c, i) {
-  const k = c.k || 0, hp = Math.round(HUNTER_HP * HUNTER_KINDS[k].hp);
+  const k = c.k || 0, hp = Math.round(HUNTER_HP * lvMul(k));
   const ang = i * Math.PI + hash(c.cx, c.cy, 83) * 3, seat = [c.x + Math.cos(ang) * 46, c.y + Math.sin(ang) * 30];
   return { camp: c, x: seat[0], y: seat[1], a: ang, base: ang, ph: Math.random() * 7, st: 'watch', t: 0, target: null,
     k, hp, mhp: hp, hurt: 0, post: seat, postT: 4 + Math.random() * 8, walk: 0, moving: false, lx: 0, ly: 0, locked: false, aimX: 0, aimY: 0 };
@@ -3638,7 +3643,7 @@ function fireMusket(h) {
   for (let i = 0; i < 8; i++) parts.push({ x: mx, y: my - 6, vx: ca * 60 + (Math.random() - .5) * 50, vy: sa * 60 - 30 - Math.random() * 30, life: 0.8, t: 0, c: i % 2 ? '#ddd' : '#aaa', s: 4 + Math.random() * 4 });
   floatText(mx, my - 30, 'BANG!', '#fff3b0', 15);
   if (Math.hypot(h.x - player.x, h.y - player.y) < 700) shake = Math.max(shake, 4);
-  if (hit) hurtBeaver(hit, MUSKET_DMG * HUNTER_KINDS[h.k || 0].dmg);
+  if (hit) hurtBeaver(hit, MUSKET_DMG * lvMul(h.k || 0));
 }
 function hitHunter(h, amt, from) {
   h.hp -= amt; h.hurt = 0.18;
@@ -5292,7 +5297,13 @@ function shadow(x, y, rx, ry, a) { ctx.fillStyle = `rgba(0,0,0,${a})`; ctx.begin
 // a health bar: a dark back w wide with `fill` px of it in col over it
 function hpBar(x, y, w, h, fill, col, back = '#0008') { ctx.fillStyle = back; ctx.fillRect(x, y, w, h); ctx.fillStyle = col; ctx.fillRect(x, y, fill, h); }
 // a foe's health bar, w wide and centred on it with its top at y; hidden until the foe is hurt
-function foeBar(f, y, w, h, col) { if (f.hp < f.mhp) hpBar(f.x - w / 2, y, w, h, w * Math.max(0, f.hp) / f.mhp, col); }
+function foeBar(f, y, w, h, col) {
+  if (f.hp < f.mhp) hpBar(f.x - w / 2, y, w, h, w * Math.max(0, f.hp) / f.mhp, col);
+  if (f.k !== undefined && !f.alpha) { // its level, so a level 3 wolf doesn't pass for the level 1 you just beat
+    ctx.font = 'bold 11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#000a';
+    outText('Lv' + lvMul(f.k), f.x, y - 3, f.k ? '#ffd27a' : '#e8e2d4');
+  }
+}
 // outlined text in col (set the font, lineWidth and strokeStyle first)
 function outText(s, x, y, col) { ctx.strokeText(s, x, y); ctx.fillStyle = col; ctx.fillText(s, x, y); }
 
@@ -5583,7 +5594,7 @@ function drawCliffDamage(cx, cy) {
 // a snake: a tapering body that ripples side to side as it slithers, lying in loose coils when still, head raised
 // and jaws open as it strikes; a forked tongue flicks now and then
 function drawSnake(s) {
-  const K = SNAKE_KINDS[s.k], N = 12, moving = Math.hypot(s.vx, s.vy) > 8;
+  const K = SNAKE_KINDS[0], N = 12, moving = Math.hypot(s.vx, s.vy) > 8;
   ctx.save();
   ctx.translate(s.x, s.y); ctx.scale(K.sc, K.sc);
   shadow(0, 4, 20, 7, 0.2);
@@ -5616,7 +5627,7 @@ const WOLF_STUCK = 4; // seconds a chasing wolf may make no headway before it co
 const WOLF_GO = 2.5, WOLF_FADE = 1; // a leaving wolf: seconds of walking away before it starts to fade, and the fade
 const wolfFade = w => w.leaving ? Math.max(0, Math.min(1, (WOLF_GO + WOLF_FADE - (w.leaveT || 0)) / WOLF_FADE)) : 1;
 function drawWolf(w) {
-  const K0 = WOLF_KINDS[w.k || 0], K = w.alpha ? { ...K0, ...ALPHA_LOOK, sc: K0.sc * ALPHA_SC } : K0; // (the alpha: black, and half as big again)
+  const K0 = WOLF_KINDS[0], K = w.alpha ? { ...K0, ...ALPHA_LOOK, sc: K0.sc * ALPHA_SC } : K0; // (the alpha: black, and half as big again)
   ctx.save();
   ctx.translate(w.x, w.y);
   ctx.scale(K.sc, K.sc);
@@ -5655,7 +5666,7 @@ function drawWolf(w) {
 }
 // glowing eyes, drawn over the night darkness
 function drawWolfEyes(w, alpha) {
-  const sc = WOLF_KINDS[w.k || 0].sc * (w.alpha ? ALPHA_SC : 1), hx = (19 + w.bite * 5) * sc, c = Math.cos(w.a), s = Math.sin(w.a);
+  const sc = WOLF_KINDS[0].sc * (w.alpha ? ALPHA_SC : 1), hx = (19 + w.bite * 5) * sc, c = Math.cos(w.a), s = Math.sin(w.a);
   const eye = `rgba(255,230,80,${alpha})`, glow = `rgba(255,230,80,${alpha * 0.25})`;
   for (const side of [-3.5 * sc, 3.5 * sc]) {
     const ex = w.x + c * (hx + 3 * sc) - s * side, ey = w.y - 6 * sc + s * (hx + 3 * sc) + c * side;
@@ -5665,7 +5676,7 @@ function drawWolfEyes(w, alpha) {
 }
 
 function drawEagle(e) {
-  const K = EAGLE_KINDS[e.k || 0], lift = e.alt * 70, sc = (0.9 + e.alt * 0.3) * K.sc;
+  const K = EAGLE_KINDS[0], lift = e.alt * 70, sc = (0.9 + e.alt * 0.3) * K.sc;
   ctx.save();
   ctx.translate(e.x, e.y - lift);
   ctx.rotate(e.a); ctx.scale(sc, sc);
@@ -5754,7 +5765,7 @@ function drawHunter(h) {
   const st = h.moving ? Math.sin(h.walk * 1.2) * 5 : 0;
   ctx.fillStyle = '#2e2418'; // boots
   ctx.beginPath(); ctx.ellipse(st, -8, 6, 4, 0, 0, 7); ctx.ellipse(-st, 8, 6, 4, 0, 0, 7); ctx.fill();
-  const HK = HUNTER_KINDS[h.k || 0], coat = h.hurt > 0 ? '#d0453a' : HK.coat;
+  const HK = HUNTER_KINDS[0], coat = h.hurt > 0 ? '#d0453a' : HK.coat;
   ctx.fillStyle = coat; ctx.beginPath(); ctx.ellipse(0, 0, 11, 17, 0, 0, 7); ctx.fill();          // shoulders / coat
   ctx.fillStyle = HK.vest; ctx.beginPath(); ctx.ellipse(-2, 0, 6, 13, 0, 0, 7); ctx.fill();         // vest
   // musket held forward
@@ -7056,7 +7067,7 @@ window.__beaver = {
   // enemies
   wilds, WILD, wildAt, wildHome, newWild, updateWilds, hitWild,
   snakes, SNAKE_KINDS, SNAKE_HP, SNAKE_DMG, snakeDen, snakeGroup, updateSnakes, hitSnake,
-  wolves, WOLF_KINDS, packSize, HUNTER_KINDS, kindRoll, wildMix, popNest, wolfMix, kindShares, KIND_X, EAGLE_KINDS, EAGLE_HP, EAGLE_DMG, spawnPack, zombies, spawnZombie, spawnHorde, eagles, eagleTerritory,
+  wolves, WOLF_KINDS, packSize, HUNTER_KINDS, kindRoll, wildMix, popNest, wolfMix, kindShares, KIND_X, lvMul, LV_BLEND, EAGLE_KINDS, EAGLE_HP, EAGLE_DMG, spawnPack, zombies, spawnZombie, spawnHorde, eagles, eagleTerritory,
   hunters, camps, shots, huntCamp, campClearing, hitHunter, hitEagle, fireMusket, razeCamp,
   // stranded beavers
   startRescue: () => startEvent('rescue'), endRescue: endEvent, get rescue() { return rescue; }, RESCUE_AGGRO,
