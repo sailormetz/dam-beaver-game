@@ -115,7 +115,7 @@ Threat numbers in this section are the ones the screen shows and the rings mark.
 | Oak | 1,000 | 8 | 2.8 (350 m) | 6 (1,105 m) |
 | Cedar | 1,500 | 13 | 4.27 (670 m) | 7.67 (1,595 m) |
 | Redwood | 2,100 | 21 | 5.73 (1,030 m) | 9.33 (2,095 m) |
-| Ancient | 2,800 | 34 | 7.2 (1,480 m) | 11 (2,665 m) |
+| Ancient | 2,800 | 34 | 7.2 (1,445 m) | 11 (2,665 m) |
 
 **Adding a kind keeps the ends fixed.** Cedar was the seventh, slotted between Oak and Redwood. The rule: Sapling and Ancient keep their stats and their places on the curve (home, and half the forest at threat 11); the kinds between are spread evenly and their stats re-read off the same curve. So the forest gets tougher with distance at the same pace, in finer steps. The next kind added should follow the same rule, unless it goes past the Ancient.
 
