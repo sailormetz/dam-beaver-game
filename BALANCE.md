@@ -217,21 +217,21 @@ Whole thing: 55,000.
 
 ## 5. Dams, canals and population
 
-**Every dam can be grown 3 times.**
+**Every dam can be grown 4 times, +1 room each.**
 
-| Dam | Build | Grow 1 | Grow 2 | Grow 3 | Total when full | Room it gives |
-|---|---|---|---|---|---|---|
-| Home dam | — (you start with it) | 50 | 200 | 500 | 750 | 4 to start + 6 = 10 |
-| 2nd dam | 1,000 | 500 | 500 | 500 | 2,500 | 4 + 6 = 10 |
-| 3rd dam | 2,000 | 1,000 | 1,000 | 1,000 | 5,000 | 10 |
-| 4th dam | 3,000 | 1,500 | 1,500 | 1,500 | 7,500 | 10 |
-| nth dam | 1,000 × (n − 1) | half of its build price, each | | | | 10 |
+| Dam | Build | Grow 1 | Grow 2 | Grow 3 | Grow 4 | Total when full | Room it gives |
+|---|---|---|---|---|---|---|---|
+| Home dam | — (you start with it) | 50 | 100 | 150 | 250 | 550 | 4 to start + 4 = 8 |
+| 2nd dam | 1,000 | 500 | 500 | 500 | 500 | 3,000 | 4 + 4 = 8 |
+| 3rd dam | 2,000 | 1,000 | 1,000 | 1,000 | 1,000 | 6,000 | 8 |
+| 4th dam | 3,000 | 1,500 | 1,500 | 1,500 | 1,500 | 9,000 | 8 |
+| nth dam | 1,000 × (n − 1) | half of its build price, each | | | | | 8 |
 
 | Rule | Value |
 |---|---|
 | Starting room | 4 beavers |
 | Each new dam | +4 room |
-| Each Grow | +2 room, +10% wood on loads dropped there (×1.1, ×1.2, ×1.3), ring 15% wider |
+| Each Grow | +1 room, +10% wood on loads dropped there (×1.1 to ×1.4), ring 15% wider |
 | Dam ring (safe zone) radius | 150 px × (1 + 0.15 × level) |
 | New dam must be | at least 12 cells (36 m) from another dam, on a canal you dug, on clear ground |
 | 🌊 Canal | 10 wood a step (a brush 2 to 3 cells wide) |

@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797664961;
+const BUILD = 1797708297;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -135,10 +135,10 @@ let mateDebt = [];                 // seconds left on each of those waits (decla
 const blasted = new Set();         // 'cx,cy' cliff cells the demolition crew blew up
 const CANAL_COST = 10, DAM_MIN_GAP = 12 * CELL;
 // Dam prices (the owner's, 2026-12-19): a new dam costs DAM_STEP (1,000) times its number: 1,000, 2,000, 3,000...
-// Every dam, the home dam too, can be grown DAM_GROWS (3) times. A built dam's Grows each cost GROW_PART (50%) of
-// what it cost to build (500, 500, 500 at the first); the home dam's are HOME_GROWS (50, 200, 500). (It was 2,000 +
+// Every dam, the home dam too, can be grown DAM_GROWS (4) times, 1 room each. A built dam's Grows each cost GROW_PART
+// (50%) of what it cost to build (500 each at the first); the home dam's are HOME_GROWS (50, 100, 150, 250). (It was 2,000 +
 // 3,000 a dam, 5 Grows rising to 1,000 under the next dam, and the home dam uncapped, tripling from 50.)
-const DAM_STEP = 1000, DAM_GROWS = 3, GROW_PART = 0.5, HOME_GROWS = [50, 200, 500];
+const DAM_STEP = 1000, DAM_GROWS = 4, GROW_PART = 0.5, HOME_GROWS = [50, 100, 150, 250];
 const damBuildCost = i => DAM_STEP * (i + 1);              // the i-th dam you build (0-based)
 const outpostCost = () => damBuildCost(outposts.length);
 // Growing up is bought with meat and takes time (the owner's; it cost wood before, and lilies before that):
@@ -982,7 +982,7 @@ const damMult = l => 1 + l * 0.1; // +10% wood on deposits a level (it was 20%; 
 // Room in the family: POP_BASE (4) to begin with, POP_DAM (4) for every dam you build, and POP_PER (2) for every Grow
 // at any dam. It was 2 + 6 a level; the owner cut it because a family grew far faster than the tools could matter
 // (15 workers in 5 minutes). A Grow gave 4 until the owner halved it: a new dam plus its first Grow was 8 beavers in an instant.
-const POP_BASE = 4, POP_DAM = 4, POP_PER = 2;
+const POP_BASE = 4, POP_DAM = 4, POP_PER = 1; // a Grow gives 1 (the owner's, 2026-12-19; it was 2)
 const popCap = () => POP_BASE + state.lv.dam * POP_PER + outposts.reduce((n, o) => n + POP_DAM + (o.lv - 1) * POP_PER, 0);
 // Fighters. Enemies don't scale with the family. Every fighter stat climbs its ladder in fixed steps (the owner's,
 // 2026-12-18): a level adds 10% of the starting value and a tier-up 50%, so each tier starts one whole base higher
