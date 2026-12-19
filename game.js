@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797715351;
+const BUILD = 1797715568;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -898,7 +898,7 @@ const TRACKS = [
     tiers: [['🍃', 'Leaf cloak'], ['🧣', 'Fur hood'], ['🥋', 'Padded jerkin'], ['🧤', 'Leather jerkin'], ['📌', 'Studded leather'], ['🦺', 'Brigandine'], ['🪶', 'Feather mantle'], ['🪶', 'Ranger cloak'], ['🪶', 'Shadow cloak'], ['🪶', 'Eagle mantle']] },
   // demolition beavers: one track. Only they break cliffs: the workers' Rock track (picks, hammers, drills) and
   // their chipping were removed when the owner asked for cliffs to be the demolition beavers' job alone.
-  { id: 'blast', job: 'demo', ic: '🧨', nm: 'Blast', p0: 100, // Chop's prices (the owner's)
+  { id: 'blast', job: 'demo', ic: '🧨', nm: 'Blast', p0: 100, st: 100, // Chop's prices (the owner's)
     tiers: [['🧨', 'Small dynamite'], ['🧱', 'TNT'], ['🛢️', 'Powder keg'], ['🧪', 'Nitro barrel'], ['💣', 'Mega bomb'], ['🚀', 'Rocket charge'], ['☄️', 'Mountain breaker'], ['🧨', 'Shaped charge'], ['💥', 'Quake charge'], ['☄️', 'Meteor charge']] },
 ];
 // number keys: the dam keeps 6, where it has always been; the archers' tracks come after it. 3 was the workers'
@@ -924,14 +924,15 @@ const lvBought = l => Math.floor(l / TIER_N) * TIER_L + l % TIER_N;        // le
 const ladX = l => 1 + LAD_LV * lvBought(l) + LAD_TIER * Math.floor(l / TIER_N);
 const ladAdd = (l, lv, tier) => lv * lvBought(l) + tier * Math.floor(l / TIER_N); // what a ladder's fixed steps have added by level l
 // PRICES (the owner's, 2026-12-19): tier T (1-based) has a base of pb x T; in tier 1 each level adds LAD_PRICE (10%)
-// of it (an intro price), from tier 2 on LAD_PRICE2 (20%). Only Blast keeps this now (p0 100): 110 ... 150, then 240,
-// 280 ... 400, 360 ... 600. Chop, Haul and the fighters' four are on the staircase below.
+// of it (an intro price), from tier 2 on LAD_PRICE2 (20%). No ladder uses it now (Blast was the last, until later on
+// 2026-12-19): every ladder is on the staircase below. It stays as levelCost's fallback.
 // (p0 stays on every ladder only because old-save refunds read it.)
 const LAD_PRICE2 = 0.2;
-// THE STAIRCASE (the owner's, 2026-12-19, for Chop, Haul and the fighters' four, which give st): the 50 levels are one
+// THE STAIRCASE (the owner's, 2026-12-19, for every ladder, which all give st; Blast joined later the same day): the 50 levels are one
 // staircase from the base st, each level costing the last plus LAD_STAIR (30) times its tier (1-based), so a new
 // tier's first level is always one step above the last tier's fifth. Chop and Haul (st 100): 130, 160 ... 250, tool
 // 1,250, then 310, 370 ... 550, tool 2,750, then 640 ... 1,000 ... up to 7,150 ... 8,350 at tier 10; 281,750 a ladder.
+// Blast (st 100) is the same.
 // The fighters' (st 200) take the same steps, 100 higher: 230 ... 350, tool 1,750 ... 291,250 a ladder. Tier k, level
 // s, in closed form: st + LAD_STAIR x (5 x k(k-1)/2 + k x s). (Before it, Chop and the fighters' had tier T start at
 // 100 x T, +20% of it a level: 79,000 a ladder.)
