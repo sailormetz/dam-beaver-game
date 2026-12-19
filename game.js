@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797712539;
+const BUILD = 1797715311;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1004,7 +1004,7 @@ const garbHp = (l = state.lv.garb) => BOW_HP + ladAdd(handLv('garb', l), 15, 75)
 // reload are its telegraph), a gator's grab, a demolition beaver's throw at a cliff, a worker's swing at a tree.
 // (Before: shots 1.5 s, wolf bites 1.3, zombie bites 1.2, clubs 1.1, wolverines 0.5, bears 1.6.)
 const ATK_CD = 1;
-const BOW_RANGE = 230, BOW_CD = ATK_CD, ARROW_SPEED = 640;
+const BOW_RANGE = 230, BOW_CD = ATK_CD, ARROW_SPEED = 640, SHOT_TRAIL = 46; // SHOT_TRAIL: px of pale streak drawn behind a shot
 const isFighter = b => b.job === 'warrior' || b.job === 'archer';
 const JOBS = ['idle', 'worker', 'warrior', 'archer', 'demo']; // the order jobs are saved in (new ones go on the end). A sixth row in an old save is its foragers: load() frees them
 const JOBS_FIRST = JOBS.slice(1).concat('idle'); // free kits last: the order the family is rebuilt in on load, and how growUp breaks a tie
@@ -6318,13 +6318,35 @@ function draw() {
       ctx.restore();
     }
   }
-  for (const s of arrows) { // archers' shots in flight: a slung stone, or an arrow with a pale fletching
-    if (s.stone) { ctx.fillStyle = '#8d8d95'; ctx.beginPath(); ctx.arc(s.x, s.y, 3, 0, 7); ctx.fill(); continue; }
-    const cx = Math.cos(s.a), cy = Math.sin(s.a);
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = '#6b4423'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(s.x - cx * 14, s.y - cy * 14); ctx.lineTo(s.x, s.y); ctx.stroke();
-    ctx.strokeStyle = '#f2ead8'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(s.x - cx * 14, s.y - cy * 14); ctx.lineTo(s.x - cx * 9, s.y - cy * 9); ctx.stroke();
-    ctx.fillStyle = '#dfe6ee'; ctx.beginPath(); ctx.arc(s.x + cx * 1.5, s.y + cy * 1.5, 2, 0, 7); ctx.fill();
+  // archers' shots in flight: a slung stone or an arrow, each with a pale streak behind it and a dark outline,
+  // so they read against any ground (the owner asked for them to be more visible).
+  ctx.lineCap = 'round';
+  for (const s of arrows) {
+    const cx = Math.cos(s.a), cy = Math.sin(s.a), tl = Math.min(SHOT_TRAIL, s.t * ARROW_SPEED);
+    if (tl > 4) { // the streak: fades from the shot back along its line
+      const g = ctx.createLinearGradient(s.x, s.y, s.x - cx * tl, s.y - cy * tl);
+      g.addColorStop(0, 'rgba(255,252,235,0.95)'); g.addColorStop(1, 'rgba(255,250,225,0)');
+      ctx.strokeStyle = g; ctx.lineWidth = s.stone ? 6 : 5;
+      ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - cx * tl, s.y - cy * tl); ctx.stroke();
+    }
+    if (s.stone) {
+      ctx.fillStyle = '#b4b4bc'; ctx.strokeStyle = '#26231f'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(s.x, s.y, 5.5, 0, 7); ctx.fill(); ctx.stroke();
+      continue;
+    }
+    const L = 22, bx = s.x - cx * L, by = s.y - cy * L, nx = -cy, ny = cx;
+    ctx.strokeStyle = '#1e140b'; ctx.lineWidth = 5; // outline
+    ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(s.x, s.y); ctx.stroke();
+    ctx.strokeStyle = '#c98a4b'; ctx.lineWidth = 2.5; // shaft
+    ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(s.x, s.y); ctx.stroke();
+    ctx.fillStyle = '#ff5a3c'; ctx.strokeStyle = '#1e140b'; ctx.lineWidth = 1.5; // fletching: two red vanes
+    for (const k of [1, -1]) {
+      ctx.beginPath(); ctx.moveTo(bx + cx * 2, by + cy * 2); ctx.lineTo(bx + cx * 9, by + cy * 9);
+      ctx.lineTo(bx + cx * 1 + nx * 5 * k, by + cy * 1 + ny * 5 * k); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    ctx.fillStyle = '#eef3f8'; // head: a bright point
+    ctx.beginPath(); ctx.moveTo(s.x + cx * 6, s.y + cy * 6); ctx.lineTo(s.x - cx * 2 + nx * 4, s.y - cy * 2 + ny * 4);
+    ctx.lineTo(s.x - cx * 2 - nx * 4, s.y - cy * 2 - ny * 4); ctx.closePath(); ctx.fill(); ctx.stroke();
   }
   for (const p of parts) {
     ctx.globalAlpha = 1 - p.t / p.life;
