@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797719621;
+const BUILD = 1797719870;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -852,11 +852,23 @@ function treeLook(t) {
   return st;
 }
 
+// THE DRAWN RIVER IS WIDER THAN ITS CELLS (the owner saw trees standing in it): it is a band 3 cells wide plus its
+// bank (14px) round a smooth line through riverXf, while isWater marks whole cells round that line rounded, so where
+// the line sits between cells, or slants, the band reaches into land cells and their trees stood in the water.
+// riverTree: is the trunk of cell (cx, cy)'s tree (where treeAt puts it) inside that band, RIVER_PAD px out?
+// treeAt, the stumps, the map and wasp nests all leave such a cell bare.
+const RIVER_PAD = 12;
+function riverTree(cx, cy) {
+  if (Math.abs(cx - riverXf(cy)) > 4) return false; // (the cheap test first: treeAt runs for every cell on screen)
+  const x = cx + 0.2 + hash(cx, cy, 2) * 0.6, v = cy + 0.2 + hash(cx, cy, 3) * 0.6 - 0.5; // the trunk, in cells; v: on the drawn line's own scale
+  const sl = (riverXf(v + 0.1) - riverXf(v - 0.1)) / 0.2; // how the line slants there: a slanting band is wider across
+  return Math.abs(x - riverXf(v) - 0.5) < (1.5 + (7 + RIVER_PAD) / CELL) * Math.hypot(1, sl);
+}
 function treeAt(cx, cy) {
   if (hash(cx, cy, 1) > TREE_DENSITY) return null; // first: the cheapest test, and it empties 1 cell in 5
   if (blasted.size && blasted.has(cx + ',' + cy)) return null; // rubble, not forest
   if (Math.abs(cx - START_CX) <= 1 && Math.abs(cy) <= 1) return null;
-  if (isWater(cx, cy) || coveClear(cx, cy)) return null;
+  if (isWater(cx, cy) || coveClear(cx, cy) || riverTree(cx, cy)) return null;
   if (isCliff(cx, cy)) return null;
   if (campClearing(cx, cy)) return null;
   const key = cx + ',' + cy;
@@ -1495,7 +1507,7 @@ function nestCell(kx, ky) {
   const B = homeSize('wasp'); let key = null;
   for (let i = 0; i < 40 && !key; i++) {
     const cx = Math.floor((kx + hash(kx * 31 + i, ky, 31)) * B), cy = Math.floor((ky + hash(kx, ky * 31 + i, 32)) * B);
-    if (hash(cx, cy, 1) <= TREE_DENSITY && treeKind(cx, cy) > 0 && !isWater(cx, cy) && !isCliff(cx, cy)) key = cx + ',' + cy;
+    if (hash(cx, cy, 1) <= TREE_DENSITY && treeKind(cx, cy) > 0 && !isWater(cx, cy) && !riverTree(cx, cy) && !isCliff(cx, cy)) key = cx + ',' + cy;
   }
   if (nestMemo.size > 20000) nestMemo.clear();
   nestMemo.set(mk, key);
@@ -6316,7 +6328,7 @@ function draw() {
   for (let cy = c0y; cy <= c1y; cy++) for (let cx = c0x; cx <= c1x; cx++) {
     const key = cx + ',' + cy;
     if (!state.felled.has(key)) continue;
-    if (hash(cx, cy, 1) > TREE_DENSITY || isWater(cx, cy)) continue;
+    if (hash(cx, cy, 1) > TREE_DENSITY || isWater(cx, cy) || riverTree(cx, cy)) continue;
     const x = (cx + 0.2 + hash(cx, cy, 2) * 0.6) * CELL, y = (cy + 0.2 + hash(cx, cy, 3) * 0.6) * CELL;
     const t = treeKind(cx, cy);
     const tw = TYPES[t].tw;
@@ -7015,7 +7027,7 @@ function mapCell(cx, cy) {
   const k = cx + ',' + cy, bl = blasted.size && blasted.has(k);
   const lv = bl ? -1 : rawCliff(cx, cy); // the raw rule: skip the memo so a big map doesn't flush it
   if (lv >= 0) return M_COL.cliff[lv];
-  if ((Math.abs(cx - START_CX) <= 1 && Math.abs(cy) <= 1) || hash(cx, cy, 1) > TREE_DENSITY || campClearing(cx, cy)) return bl ? M_COL.cleared : M_COL.open;
+  if ((Math.abs(cx - START_CX) <= 1 && Math.abs(cy) <= 1) || hash(cx, cy, 1) > TREE_DENSITY || riverTree(cx, cy) || campClearing(cx, cy)) return bl ? M_COL.cleared : M_COL.open;
   if (bl || state.felled.has(k)) return M_COL.cleared;
   return M_COL.tree[treeKind(cx, cy)];
 }
