@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797721509;
+const BUILD = 1797722351;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -82,9 +82,11 @@ function mixHex(a, b, t) { return '#' + [1, 3, 5].map(i => Math.round(parseInt(a
 // when enemies moved a ring in, and the two numbers confused; the switch moved no tree). Threat 1 is home (TREE_HOME)
 // out to the 200 m ring. The kinds are spread evenly from home to TREE_TOP (threat 11), where the Ancient is TREE_FULL
 // (half) of the forest: with seven kinds that is a kind every TREE_STEP = 1.67 points (Pine full at 2.67, Birch
-// 4.33, Oak 6, Cedar 7.67, Redwood 9.33, Ancient 11; each starts TREE_RAMP 2.5 before: Birch 1.83, Oak 3.5, Cedar
-// 5.17, Redwood 6.83, Ancient 8.5). A kind grows toward
-// its half steadily over the TREE_RAMP points before (1.5 steps), so the next kind is already creeping in while
+// 4.33, Oak 6, Cedar 7.67, Redwood 9.33, Ancient 11). Each starts TREE_RAMP 2.93 before its peak: Birch at TREE_FIRST
+// 1.4, Oak 3.07, Cedar 4.73, Redwood 6.4, Ancient 8.07 (the owner's, 2026-12-19: "higher tree levels appear sooner
+// and peak at the same point, so the variety is greater sooner and more gradual"; Birch first at 1.4 and every kind
+// after it the same 0.43 sooner. The ramp was 1.5 steps, 2.5, so Birch first came at 1.83). A kind grows toward
+// its half steadily over the TREE_RAMP points before (about 1.76 steps), so the next kind is already creeping in while
 // this one is still spreading. The other half is every smaller kind: working down from the biggest, each takes its
 // share of what the bigger ones left, and Saplings get the rest. Past TREE_TOP the mix is fixed. Pines are the
 // exception: they are PINE_HOME (20%) of the forest from the home dam on, and rise from there to half at their step.
@@ -93,7 +95,7 @@ function mixHex(a, b, t) { return '#' + [1, 3, 5].map(i => Math.round(parseInt(a
 // History, all the owner's calls: kinds at 1 / 2 / 4 / 6 over two points each with half Pines at home ("way too
 // many"); then one kind to each whole point of the curve ("too steep": small trees went too fast, big ones came too
 // soon); then six kinds 2 points apart, growing in over 3.
-const TREE_FULL = 0.5, TREE_HOME = 1, TREE_TOP = 11, TREE_STEP = (TREE_TOP - TREE_HOME) / (TYPES.length - 1), TREE_RAMP = TREE_STEP * 1.5, PINE_HOME = 0.2;
+const TREE_FULL = 0.5, TREE_HOME = 1, TREE_TOP = 11, TREE_STEP = (TREE_TOP - TREE_HOME) / (TYPES.length - 1), TREE_FIRST = 1.4, TREE_RAMP = TREE_HOME + 2 * TREE_STEP - TREE_FIRST, PINE_HOME = 0.2;
 function treeKind(cx, cy) {
   const th = foeThreat(cx, cy); let u = hash(cx, cy, 4); // the place's own threat (not threatCell): trees never change when the zone falls
   for (let k = TYPES.length - 1; k >= 1; k--) {
