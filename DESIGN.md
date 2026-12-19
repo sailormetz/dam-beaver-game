@@ -105,7 +105,7 @@ Wood is the primary resource. Loggers harvest it from trees, which come in types
 
 Any tool cuts any tree. There is no "this tree needs that tool" rule: the life of a tree alone makes the wrong tool impractical. **Stats (the owner's, 2026-12-18, to suit the linear ladders):** life 100 / 300 / 600 / 1,000 / 1,500 / 2,100 / 2,800 and wood the Fibonacci numbers 2 / 3 / 5 / 8 / 13 / 21 / 34, Sapling to Ancient. Wood per point of life now falls with size (0.02 for a Sapling, 0.012 for an Ancient); the older rule that bigger trees pay better per bite no longer holds, which is open. Wood standing in all the land out to the end of threat 1 is about 21,000, threat 3 about 250,000, threat 5 1.3 million, threat 10 22 million (measured).
 
-Threat numbers in this section are the ones the screen shows (enemies' threat). The code's tree knobs are on the land's own curve, which is one lower (`TREE_TOP` 10 is threat 11 here); see The threat curve.
+Threat numbers in this section are the ones the screen shows and the rings mark. Since 2026-12-19 the code's tree knobs use the same number (`TREE_TOP` 11); they used to be one lower.
 
 | Tree | Life | Wood | Starts at threat | Reaches its half at threat |
 |---|---|---|---|---|
@@ -192,7 +192,7 @@ Difficulty is a smooth curve with milestones on it, not fixed rings. One number,
 
 **The safe zone** (the owner's rework): a circle 160 m across (80 m from the start to its edge). While it stands nothing hostile spawns anywhere, wild females keep to the inside of it, and neither the player nor the family can walk out (beavers only chop and blast what is inside it): at the edge a popup offers "Stay safe" or "Venture forth". Venturing forth is what ends the zone, for good.
 
-**Threat 1 is everything inside the first circle (200 m) and has no line; threat 2 is the band from there to the next circle, and so on** (the owner's, 2026-12-16). Enemies go by that number. Before that date enemies went by the land's curve held at 1, so everything "from threat 2" began at 380 m; the owner had meant 200 m all along. Enemies were brought in one ring; trees and cliffs keep the land's own curve, one lower at the same place, so the landscape stayed where it was.
+**Threat 1 is everything inside the first circle (200 m) and has no line; threat 2 is the band from there to the next circle, and so on** (the owner's, 2026-12-16). Enemies go by that number. Before that date enemies went by the land's curve held at 1, so everything "from threat 2" began at 380 m; the owner had meant 200 m all along. Enemies were brought in one ring; trees and cliffs stayed where they were. **Since 2026-12-19 (the owner's) trees and cliffs read the same number too**, their milestones shifted up by one so nothing in the world moved: there is one threat number everywhere.
 
 | Knob | Does | Starting value |
 |---|---|---|
