@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797660931;
+const BUILD = 1797661629;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -5133,10 +5133,8 @@ function workerAI(b, dt, fan) {
     const tx = b.target.x - player.x, ty = b.target.y - player.y;
     if (state.felled.has(b.target.key) || b.hitT > 0 || Math.hypot(tx, ty) > FAN_LEASH + fan.r) { b.target = null; b.pickT = 0; } // look for the next one at once, no step back first
   }
-  // a new tree only once you've stood still a moment (fan.idle, 0.6s; the owner's, 2026-12-19): while you walk the
-  // crew holds the fan, and a tree it already has it finishes while that's inside the leash. (It used to start trees
-  // ahead of you while you walked, once back within 90px of its spot.)
-  if (!b.target && !(b.hitT > 0) && fan.idle && (b.pickT = (b.pickT || 0) - dt) <= 0) {
+  // (while you walk, a worker that's well out of place gets back to its spot before it starts another tree)
+  if (!b.target && !(b.hitT > 0) && !(player.moving && ds > 90) && (b.pickT = (b.pickT || 0) - dt) <= 0) {
     b.pickT = 0.2 + Math.random() * 0.15;
     if (b.skip && b.skip.size > 40) b.skip.clear();
     // fill a crew before starting a fresh tree (the owner's, 2026-12-18): the nearest tree to its spot that is
