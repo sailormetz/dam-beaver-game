@@ -272,6 +272,8 @@ Real play with fights, detours and waiting runs at roughly half the bench number
 
 ## Conventions and preferences
 
+- **Few words on screen (the owner's, 2026-12-19: popups were "so cluttered and unnecessary").** `floatText` is kept for: resource gains (+N over a felled tree, meat and ore picked up, loads stashed at a dam: the owner likes them), why a tap did nothing (`nag`, refusals), onboarding, fainting, rewards (tier-ups, births, grown-ups, event wins) and a few one-time notices, all short ("🦫 Room 12", "🌱 Teen grown", "♀ following (2)"). **Cut, don't bring back:** damage numbers on foes and kits (the player's own stay), "X DOWN!", "pack / horde beaten", "TIMBER!", "full!", "dropped", job labels on assign, nap / dig / sleep / wake notices, event loss and fade lines, spoiled / lost / crunch, per-level upgrade text. Enemy cries (SKREE, AWOOO, BZZZ, DODGE, ❗, Help!) are to become visuals, the owner's choice pending. A new popup must earn its place.
+
 - Keep it one HTML file plus one JS file, with no dependencies and no build step.
 - **The player leads and the beavers do everything.** The player's beaver is a pure leader: it doesn't chop, carry or fight and has one upgrade, its own health (`heart` in `UPS`, the owner's). Passive buffs to the family may come later, when the owner asks.
 - **Design toward `DESIGN.md`.** When a request touches something the vision describes, build it the vision's way, and say so when the request and the vision pull apart. When it touches an open question, ask rather than guess. Progression goes on the unit ladders as small steady levels with a big jump at each tier. No vehicles or loot until the owner asks (both are future ideas).

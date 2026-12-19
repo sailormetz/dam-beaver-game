@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797710261;
+const BUILD = 1797711872;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -564,7 +564,6 @@ function dropMeat(tier, x, y) {
   const [chance, n] = MEAT_DROP[tier];
   if (Math.random() >= chance) return;
   putMeat(x, y, n);
-  floatText(x, y - 62, `${MEAT_IC} +${n} meat dropped`, '#ffb3a0', 15);
 }
 // the nearest pile this logger could fetch: nobody's yet, inside the workers' leash of you (and the safe zone while it stands)
 function meatFor(b, reach) {
@@ -589,7 +588,7 @@ function updateMeat(dt) {
   for (let i = meats.length - 1; i >= 0; i--) {
     const m = meats[i];
     if (m.by && m.by.meatT !== m) m.by = null; // its logger died, was called off or went home
-    if ((m.t -= dt) <= 0) { if (m.by) m.by.meatT = null; meats.splice(i, 1); floatText(m.x, m.y - 20, `${MEAT_IC} spoiled`, '#b9a090', 13); }
+    if ((m.t -= dt) <= 0) { if (m.by) m.by.meatT = null; meats.splice(i, 1); }
   }
 }
 // one steak (the emoji), centred on x, y, size px, turned by rot
@@ -627,7 +626,7 @@ function dropOre(cx, cy, by) {
   let to = by && buddies.includes(by) && room(by) ? by : null;
   if (!to) for (const b of buddies) if (room(b) && (!to || Math.hypot(b.x - x, b.y - y) < Math.hypot(to.x - x, to.y - y))) to = b;
   if (to) to.ore = (to.ore || 0) + 1;
-  floatText(x, y - 54, to ? `+1 ${ORE_IC} ORE!` : `${ORE_IC} ore lost: nobody can carry it`, to ? '#bfe6ff' : '#ffb0a0', 18);
+  if (to) floatText(x, y - 54, `+1 ${ORE_IC}`, '#bfe6ff', 18);
 }
 // wear one cliff block down by amt (cliffHp() each); at 0 it turns to rubble for good (`who`: the beaver that gets its ore, if any drops)
 function chewCliff(cx, cy, amt, quake = 9, who) {
@@ -637,7 +636,6 @@ function chewCliff(cx, cy, amt, quake = 9, who) {
   if (d < cliffHp(cx, cy)) { cliffDmg.set(k, d); return; }
   openCliff(cx, cy);
   for (let i = 0; i < 26; i++) { const a = Math.random() * 7, v = 80 + Math.random() * 200; parts.push({ x: bx, y: by - 8, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 90, life: 0.6 + Math.random() * 0.5, t: 0, c: i % 3 ? '#8d8d92' : '#6e6e74', s: 3 + Math.random() * 6 }); }
-  floatText(bx, by - 30, '💥 CRUNCH!', '#ffd23f', 18);
   dropOre(cx, cy, who);
   shake = Math.max(shake, quake);
 }
@@ -1761,7 +1759,6 @@ function assign(job, dir, age = selAge) {
   const to = dir > 0 ? job : 'idle', f = b.hp / maxHpOf(b);
   state.fam[b.job]--; state.fam[to]++;
   b.job = to; b.target = null; b.hauling = false; b.rockT = null; b.hp = f * maxHpOf(b);
-  floatText(b.x, b.y - 30, to === 'warrior' ? '🗡️ warrior!' : to === 'archer' ? '🏹 archer!' : to === 'demo' ? '🧨 demolition!' : to === 'worker' ? '🪓 worker!' : '🏠 resting', to === 'warrior' ? '#ffb3a0' : to === 'archer' ? '#a8d8ff' : '#fff3a0', 13);
   refreshUI(); save();
 }
 // Growing up: GROW_N of one kind and GROW_MEAT meat become one of the next, for good, GROW_T seconds later. Free ones
@@ -2008,7 +2005,6 @@ function buyTrack(id) {
   state.wood -= c; state.lv[id]++;
   const [ic, nm] = tr.tiers[tierOf(id)];
   if (up) { floatText(player.x, player.y - 56, `${ic} NEW TIER: ${nm.toUpperCase()}!`, '#9bffb0', 21); shake = Math.max(shake, 6); }
-  else floatText(player.x, player.y - 50, `${ic} ${nm} ${stepOf(id)}/${TIER_L}`, '#ffe08a', 16);
   for (const b of buddies) b.hp += maxHpOf(b) - hpWas.get(b); // new armor or garb counts right away
   refreshUI(); save();
 }
@@ -2116,8 +2112,7 @@ function buy(u) {
     const d = curDam();
     if (d.main) state.lv.dam++; else d.ref.lv++;
     clearDamGround(allDams().find(q => damKey(q) === damKey(d))); // the bigger pond and cove may reach into a cliff
-    floatText(d.x, d.y - 20, 'DAM GROWS!', '#7fd3ff', 26);
-    floatText(d.x, d.y + 6, `🦫 Room for ${popCap()} beavers`, '#bfefff', 15);
+    floatText(d.x, d.y - 20, `🦫 Room ${popCap()}`, '#7fd3ff', 22);
     shake = Math.max(shake, 6);
   } else if (u.id === 'coat') {
     state.lv.coat++;
@@ -2285,7 +2280,6 @@ function setDigging(on) {
   if (on && !buildEl.classList.contains('open')) setBuild(true);
   if (on === digging) { refreshBuild(); return; }
   digging = on; digAt = '';
-  floatText(player.x, player.y - 44, on ? '🌊 Digging ON: walk to dig' : 'Digging off', on ? '#7fd3ff' : '#e8d4b0', 15);
   refreshBuild();
 }
 function updateDigging() {
@@ -2346,7 +2340,7 @@ function clearDamGround(d) {
   return n;
 }
 function digCanal(sp) {
-  if (sp.cost) { state.wood -= sp.cost; digAt = sp.cx + ',' + sp.cy; floatText(player.x, player.y - 34, '-' + sp.cost + ' 🪵', '#7fd3ff', 13); }
+  if (sp.cost) { state.wood -= sp.cost; digAt = sp.cx + ',' + sp.cy; }
   for (const [cx, cy] of sp.cells) {
     canals.add(cx + ',' + cy);
     for (let i = 0; i < 6; i++) chip((cx + 0.5) * CELL + (Math.random() - .5) * 40, (cy + 0.5) * CELL - Math.random() * 10, i % 2 ? '#7fc3ef' : '#8b6a3a');
@@ -2415,7 +2409,7 @@ function placeOutpost() {
   state.wood -= outpostCost();
   outposts.push({ cx: sp.cx, cy: sp.cy, x: sp.x, y: sp.y, lv: 1, pd: pondDir(sp.cx, sp.cy) });
   for (let i = 0; i < 30; i++) chip(sp.x + (Math.random() - .5) * 70, sp.y - Math.random() * 20, i % 2 ? '#8b5a2b' : '#e1b77e');
-  floatText(sp.x, sp.y - 50, `🦫 DAM ${outposts.length + 1} BUILT! +${POP_DAM} population`, '#7fffa0', 22);
+  floatText(sp.x, sp.y - 50, `🦫 Room ${popCap()}`, '#7fffa0', 22);
   shake = Math.max(shake, 6);
   refreshUI(); save();
 }
@@ -2468,7 +2462,7 @@ function updatePonds(dt) {
 function grownUp(g, d) {
   const c = lilyC(d), b = newKit(g.job, c.x + (Math.random() - .5) * 30, c.y + (Math.random() - .5) * 30, g.age + 1);
   state.fam[g.job]++; b.carry = Math.min(g.carry || 0, capOf(b));
-  const nm = AGES[g.age + 1][0], say = `🌱 ${g.age ? 'An' : 'A'} ${nm} has grown up at ${damName(d)}!`;
+  const nm = AGES[g.age + 1][0], say = `🌱 ${nm[0].toUpperCase() + nm.slice(1)} grown`;
   floatText(player.x, player.y - 60, say, '#9bffb0', 18);
   if (onScreen(b.x, b.y)) { for (let i = 0; i < 16; i++) chip(b.x + (Math.random() - .5) * 40, b.y - 10, i % 2 ? '#9bffb0' : '#ffe08a'); shake = Math.max(shake, 4); }
   refreshUI(); save();
@@ -2668,7 +2662,6 @@ function faint() {
   invulnUntil = now + 2.5;
   for (const b of buddies) { b.x = player.x + (Math.random() - .5) * 80; b.y = player.y + (Math.random() - .5) * 80; b.target = null; }
   for (const w of wolves) w.target = null;
-  floatText(player.x, player.y - 50, home.main ? 'woke up at the dam' : 'woke up at your outpost', '#fff3a0', 16);
 }
 
 // Sleep: only inside a dam's ring, only at night. It jumps the clock to SLEEP_LEFT seconds before dawn (the start of
@@ -2679,7 +2672,6 @@ const canSleep = () => isNight() && state.cycle < CYCLE - SLEEP_LEFT && inSafeZo
 function sleepNight() {
   if (!canSleep()) return;
   state.cycle = CYCLE - SLEEP_LEFT; nightSpawned = true; hordeTwo = true; packCd = PACK_EVERY;
-  floatText(player.x, player.y - 70, '😴 You sleep through the night...', '#c9d6ff', 18);
   save();
 }
 function updateCycle(dt) {
@@ -2687,8 +2679,7 @@ function updateCycle(dt) {
   state.cycle = (state.cycle + dt) % CYCLE;
   if (!warned && state.cycle >= DAY_LEN - TWILIGHT && state.cycle < DAY_LEN) {
     warned = true;
-    floatText(player.x, player.y - 80, '🌙 Night is falling... trees give ×1.5 wood till dawn', '#c9d6ff', 18);
-    if (WEATHER_ON && !state.storm && (state.day + 1) % STORM_EVERY === 0) floatText(player.x, player.y - 106, '🌩️ A storm rolls in at dawn, in whichever biome you\'re in', '#ffe08a', 17);
+    floatText(player.x, player.y - 80, `🌙 ×${NIGHT_WOOD} wood`, '#c9d6ff', 18);
   }
   const quiet = !state.ventured; // the safe zone still stands: no pack, no horde. Venture forth at night and they come then
   if (isNight() && !nightSpawned && !quiet) { if (state.cycle >= DAY_LEN + PACK_FIRST) { spawnPack(); packCd = PACK_EVERY; } } // the first pack, PACK_FIRST seconds into the night (the owner's) // (a horde rose at nightfall too, until the owner asked for one a night, at midnight)
@@ -2886,7 +2877,7 @@ function rescueEnd(saved) {
     for (const k of r.kits) { newKit('idle', k.x, k.y); state.fam.idle++; }
     floatText(r.x, r.y - 56, `🦫 RESCUED! ${r.kits.length} kits join the family`, '#7fffa0', 24);
     shake = Math.max(shake, 6); refreshUI();
-  } else floatText(player.x, player.y - 112, '💔 The cries for help have gone quiet...', '#c9d6ff', 18);
+  }
 }
 function rescueUpdate(dt) {
   const r = rescue; if (!r) return false;
@@ -2925,7 +2916,7 @@ function groveWolf(k, hp) {
   newWolf(k, grove.x + Math.cos(a) * 90, grove.y + Math.sin(a) * 90, a, grove);
   if (hp) wolves[wolves.length - 1].hp = hp;
 }
-function groveEnd() { const g = grove; for (const w of wolves) if (w.guard === g) { w.guard = null; w.leaving = true; } grove = null; floatText(player.x, player.y - 112, '✨ The grove\'s glow fades with the night', '#c9d6ff', 18); }
+function groveEnd() { const g = grove; for (const w of wolves) if (w.guard === g) { w.guard = null; w.leaving = true; } grove = null; }
 function groveGround() {
   const g = grove, p = 0.5 + 0.5 * Math.sin(now * 1.6);
   const gr = ctx.createRadialGradient(g.x, g.y, GROVE_R * 0.2, g.x, g.y, GROVE_R);
@@ -2977,7 +2968,7 @@ function veinStart() {
   return false;
 }
 function veinUpdate(dt) { if ((vein.t -= dt) <= 0) { vein.t = 1; if (!veinBlocks(vein.cx, vein.cy)) return true; } }
-function veinEnd(won) { vein = null; floatText(player.x, player.y - 112, won ? '💎 The vein is mined out!' : '💎 The vein\'s glint is gone with the night', won ? '#7fffa0' : '#c9d6ff', 18); }
+function veinEnd(won) { vein = null; if (won) floatText(player.x, player.y - 112, '💎 The vein is mined out!', '#7fffa0', 18); }
 function veinOver() { // twinkles on the blocks still standing
   const v = vein;
   for (let ox = -VEIN_R; ox <= VEIN_R; ox++) for (let oy = -VEIN_R; oy <= VEIN_R; oy++) {
@@ -3000,7 +2991,7 @@ function bloodStart() {
   bloodMoon = true;
   return true;
 }
-function bloodEnd() { bloodMoon = false; floatText(player.x, player.y - 112, '🩸 The blood moon sets', '#c9d6ff', 18); }
+function bloodEnd() { bloodMoon = false; }
 function bloodKill(w) {
   const n = Math.round(eventWood(BLOOD_WOOD, threatAt(w.x, w.y)) * lvMul(w.k || 0));
   giveWood(n); let txt = `+${fmt(n)} 🪵`;
@@ -3048,7 +3039,7 @@ function lostEnd(won) {
     leavers.push({ x: L.x, y: L.y, a: Math.atan2(L.y - player.y, L.x - player.x), walk: 0, moving: true, chomp: 0, bow: true, t: 0 });
     floatText(L.x, L.y - 56, '💕 FREED! She leaves you a kit', '#7fffa0', 22);
     shake = Math.max(shake, 5); refreshUI();
-  } else floatText(player.x, player.y - 112, '💔 The cornered female is gone...', '#c9d6ff', 18);
+  }
 }
 const lostSave = () => ({ x: lostF.x, y: lostF.y, s: snakes.filter(s => s.den === lostF.den).map(s => [s.k, Math.ceil(s.hp)]) });
 function lostRestore(d) {
@@ -3100,7 +3091,7 @@ function alphaEnd(won) {
     giveWood(wood); state.ore += ore;
     floatText(player.x, player.y - 112, `👑 THE ALPHA IS DEAD! +${fmt(wood)} 🪵 +${ore} ${ORE_IC}`, '#7fffa0', 22);
     shake = Math.max(shake, 10); refreshUI();
-  } else floatText(player.x, player.y - 112, '🐺 The alpha slips away with the dawn', '#c9d6ff', 18);
+  }
 }
 const alphaSave = () => { const g = wolves.filter(w => w.guard === alphaEv), a = g.find(w => w.alpha); return { x: alphaEv.x, y: alphaEv.y, a: a ? [a.k, Math.ceil(a.hp)] : 0, w: g.filter(w => !w.alpha).map(w => [w.k, Math.ceil(w.hp)]) }; };
 function alphaRestore(d) {
@@ -3154,7 +3145,6 @@ function hurtBeaver(t, amt, src) {
   if (t === player) { hurtPlayer(amt); return; }
   t.hp -= amt;
   t.hitT = HIT_T;
-  floatText(t.x, t.y - 26, '-' + amt, '#ff5a4a', 14);
   if (t.job === 'archer' && src) t.backT = ARCHER_BACK;
   if (t.hp <= 0) killKit(t);
   else if (RETREAT_HURT && !t.down && t.hp <= maxHpOf(t) * WOUNDED) { // off: nobody limps home any more, see RETREAT_HURT
@@ -3256,7 +3246,6 @@ function updateEagles(dt) {
 }
 function hitEagle(e, amt) {
   e.hp -= amt; e.hurt = 0.18;
-  floatText(e.x, e.y - 30, '-' + fmt(amt), '#ffd0a0', 14);
   for (let i = 0; i < 4; i++) chip(e.x, e.y - 10, i % 2 ? '#5a3b1f' : '#f2eee0');
   // A hit does NOT stop a swoop (the owner's rule: no complicated mechanics, things just attack). It used to send the
   // eagle back up, so any fighter in reach cancelled every dive.
@@ -3264,7 +3253,6 @@ function hitEagle(e, amt) {
   eagles.splice(eagles.indexOf(e), 1); tally(); dropMeat('mid', e.x, e.y);
   homeCleared('eagle', e.key, EAGLE_RESPAWN); // its home rests, then it is back at another place in it
   for (let i = 0; i < 18; i++) chip(e.x + (Math.random() - .5) * 40, e.y - Math.random() * 20, i % 3 ? '#5a3b1f' : '#f2eee0');
-  floatText(e.x, e.y - 50, '🦅 EAGLE DOWN!', '#ffe08a', 22);
   shake = Math.max(shake, 6);
 }
 
@@ -3324,13 +3312,11 @@ function updateSnakes(dt) {
 }
 function hitSnake(s, amt) {
   s.hp -= amt; s.hurt = 0.18;
-  floatText(s.x, s.y - 24, '-' + fmt(amt), '#ffd0a0', 14);
   for (let i = 0; i < 3; i++) chip(s.x, s.y - 4, SNAKE_KINDS[0].body);
   if (s.hp > 0) return;
   snakes.splice(snakes.indexOf(s), 1); tally(); dropMeat('low', s.x, s.y);
   if (!s.den.ev && !snakes.some(o => o.den === s.den)) homeCleared('snake', s.den.key, SNAKE_RESPAWN); // the den rests, then is back at another place in its home area
   for (let i = 0; i < 12; i++) chip(s.x + (Math.random() - .5) * 26, s.y - Math.random() * 10, i % 2 ? SNAKE_KINDS[0].body : SNAKE_KINDS[0].belly);
-  floatText(s.x, s.y - 40, '🐍 SNAKE DOWN!', '#ffe08a', 18);
   shake = Math.max(shake, 3);
 }
 
@@ -3420,13 +3406,11 @@ function updateWilds(dt) {
 function hitWild(w, amt) {
   const S = WILD[w.sp], K = S.kinds[0];
   w.hp -= amt; w.hurt = 0.18;
-  floatText(w.x, w.y - S.bar[1], '-' + fmt(amt), '#ffd0a0', 14);
   for (let i = 0; i < 3; i++) chip(w.x, w.y - 8, K.coat);
   if (w.hp > 0) return;
   wilds.splice(wilds.indexOf(w), 1); tally(); dropMeat(S.n > 1 ? 'low' : 'high', w.x, w.y); // packs low, the solos high
   if (!wilds.some(o => o.home === w.home)) homeCleared('wild', w.home.key, WILD_RESPAWN); // the home rests, then is at another place in its area
   for (let i = 0; i < 14; i++) chip(w.x + (Math.random() - .5) * 30, w.y - Math.random() * 14, i % 2 ? K.coat : K.tip);
-  floatText(w.x, w.y - S.bar[1] - 14, S.icon + ' ' + S.nm + ' DOWN!', '#ffe08a', 18);
   shake = Math.max(shake, 3);
 }
 // Drawing: seen from above like the wolf, facing +x, each a shape of its own. K: the level's colours (coat, mid a
@@ -3538,15 +3522,12 @@ function drawMoose(w, K, st, b, coat) {
 }
 function hitWolf(w, amt) {
   w.hp -= amt; w.hurt = 0.18;
-  floatText(w.x, w.y - 30, '-' + fmt(amt), '#ffd0a0', 14);
   for (let i = 0; i < 3; i++) chip(w.x, w.y - 8, '#7a7e88');
   if (w.hp > 0) return;
   wolves.splice(wolves.indexOf(w), 1); tally(); dropMeat('low', w.x, w.y);
   if (bloodMoon && !w.guard) bloodKill(w);
   for (let i = 0; i < 14; i++) chip(w.x + (Math.random() - .5) * 30, w.y - Math.random() * 14, i % 2 ? '#7a7e88' : '#d8dae0');
-  floatText(w.x, w.y - 44, '🐺 WOLF DOWN!', '#ffe08a', 20);
   shake = Math.max(shake, 5);
-  if (!w.guard && !wolves.some(o => !o.leaving && !o.guard) && isNight()) floatText(player.x, player.y - 90, '🗡️ The pack is beaten!', '#fff3a0', 22);
 }
 
 // ---------- hunters ----------
@@ -3609,7 +3590,6 @@ function razeCamp(c) {
   homeCleared('hunter', c.key, CAMP_RESPAWN);
   for (let i = 0; i < 40; i++) { const a = Math.random() * 7, v = 40 + Math.random() * 160; parts.push({ x: c.x + (Math.random() - .5) * 40, y: c.y - 20, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 100, life: 0.8 + Math.random() * 0.6, t: 0, c: i % 3 ? '#ff8a3d' : '#ffd23f', s: 3 + Math.random() * 5 }); }
   floatText(c.x, c.y - 80, '🔥 CAMP DESTROYED!', '#ffb347', 24);
-  floatText(c.x, c.y - 56, 'hunters will set up somewhere new', '#fff3dc', 14);
   shake = Math.max(shake, 8);
   save();
 }
@@ -3656,7 +3636,6 @@ function fireMusket(h) {
 }
 function hitHunter(h, amt, from) {
   h.hp -= amt; h.hurt = 0.18;
-  floatText(h.x, h.y - 40, '-' + fmt(amt), '#ffd0a0', 14);
   for (let i = 0; i < 3; i++) chip(h.x, h.y - 10, '#c0392b');
   if (!shooting(h)) alertCamp(h, from);
   else if (!h.locked) h.target = from; // turn on whoever is hitting them (but a locked shot goes where the lane showed)
@@ -3665,7 +3644,6 @@ function hitHunter(h, amt, from) {
   h.camp.hunters.splice(h.camp.hunters.indexOf(h), 1);
   if (!h.camp.hunters.length) razeCamp(h.camp);
   for (let i = 0; i < 16; i++) chip(h.x + (Math.random() - .5) * 30, h.y - Math.random() * 20, i % 2 ? '#4b5a32' : '#e07a1f');
-  floatText(h.x, h.y - 60, '🎯 HUNTER DOWN!', '#ffe08a', 22);
   shake = Math.max(shake, 6);
 }
 let campScanT = 0;
@@ -4223,7 +4201,7 @@ function hitFoe(f, amt, from, air) {
   else if (beasts.includes(f)) hitBeast(f, amt);
   else if (wasps.includes(f)) splat(f);
 }
-function splat(w) { wasps.splice(wasps.indexOf(w), 1); tally(); floatText(w.x, w.y - 10, 'splat!', '#ffe14d', 13); } // any hit kills a wasp
+function splat(w) { wasps.splice(wasps.indexOf(w), 1); tally(); } // any hit kills a wasp
 
 // ---------- zombies ----------
 // Zombies are the one enemy with a single kind (the owner's, 2026-12-17: levels were tried and taken out the same day).
@@ -4259,13 +4237,10 @@ function hitZombie(z, amt) {
   z.hp -= amt; z.hurt = 0.18;
   // no knockback: a horde is fought from one side, so every jab shoved it the same way and the whole fight slid
   // away from the player, sometimes off the screen (the owner saw it). Zombies are heavy: they just take the hit.
-  floatText(z.x, z.y - 32, '-' + fmt(amt), '#d4f5a8', 13);
   for (let i = 0; i < 2; i++) chip(z.x, z.y - 8, '#6f8a5a');
   if (z.hp > 0) return;
   zombies.splice(zombies.indexOf(z), 1); tally();
   for (let i = 0; i < 12; i++) chip(z.x + (Math.random() - .5) * 26, z.y - Math.random() * 14, i % 2 ? '#6f8a5a' : '#4a5a3a');
-  if (Math.random() < 0.4) floatText(z.x, z.y - 44, '🧟 down!', '#d4f5a8', 15);
-  if (z.night && !zombies.some(o => o.night) && isNight()) floatText(player.x, player.y - 90, '🗡️ The horde is beaten!', '#fff3a0', 22);
 }
 const ZOMBIE_REACH = MELEE; // the same reach as everyone
 // A zombie stops and bites once its prey is in reach, like every melee foe (meleeStep). It used to need 26px, nearer
@@ -4351,8 +4326,6 @@ function startStorm(k) {
   state.storm = { k, t: STORM_LEN };
   stormSpawnCd = 3; stormNext = 2;
   const S = STORMS[k];
-  floatText(player.x, player.y - 110, `${S.ic} ${S.nm.toUpperCase()} hits ${S.where}!`, '#ffe08a', 24);
-  floatText(player.x, player.y - 82, `${BEAST[S.foe].ic} ${S.foe}s are out · it lasts ${STORM_LEN} seconds · leave the region to escape`, '#fff3dc', 14);
   shake = Math.max(shake, 6);
   save();
 }
@@ -4362,7 +4335,6 @@ function endStorm() {
   state.storm = null;
   for (const e of beasts) e.leaving = true;
   strikes.length = 0; topples.length = 0;
-  floatText(player.x, player.y - 100, `☀️ The ${S.nm.toLowerCase()} has passed`, '#fff3a0', 20);
   save();
 }
 function spawnBeast(kind, x, y) {
@@ -4384,7 +4356,6 @@ function stormSpawn() {
     if (stormCell(cx, cy) < 0.5 || isCliff(cx, cy) || inSafeZone(x, y) || damWithin(x, y, 120)) continue;
     if (kind === 'gator' ? !isWater(cx, cy) : isWater(cx, cy)) continue;
     for (let i = 0; i < n; i++) spawnBeast(kind, x + (Math.random() - .5) * 70, y + (Math.random() - .5) * 70);
-    if (kind !== 'gator') floatText(player.x, player.y - 90, `${B.ic} ${n > 1 ? n + ' ' + kind + 's' : 'A ' + kind} in the storm!`, '#ffd0a0', 18);
     return;
   }
 }
@@ -4502,7 +4473,7 @@ function hitBeast(e, amt) {
     const back = Math.round(e.loot * 1.5);
     state.wood += back;
     floatText(e.x, e.y - 50, `🦝 caught! +${fmt(back)} 🪵 back to the stash (+50%)`, '#7fffa0', 17);
-  } else floatText(e.x, e.y - 46, `${BEAST[e.kind].ic} ${e.kind} down!`, '#fff3a0', 16);
+  }
   refreshUI();
 }
 function release(e) {
@@ -4806,7 +4777,7 @@ function updateMate(dt) {
         m.st = 'follow'; m.heart = 2;
         mateDebt.push(MATE_RESPAWN); // her place in the wild stays empty for a while
         const n = byState('follow').length;
-        floatText(m.x, m.y - 44, n > 1 ? `💕 She likes you too! (${n} following)` : '💕 She likes you! Lead her home', '#ff9ecf', 17);
+        floatText(m.x, m.y - 44, `♀ following (${n})`, '#ff9ecf', 17);
         refreshUI(); save();
       }
     } else if (m.st === 'follow') {
@@ -4837,7 +4808,7 @@ function updateMate(dt) {
         m.st = 'nest'; m.t = 0; [m.nx, m.ny] = nestSpot(home, taken);
         const room = nestHasRoom(m), quick = home.main && state.quick < QUICK_KITS && room;
         if (quick) { state.quick++; m.t = GESTATION; }
-        floatText(home.x, home.y - 60 - taken * 22, quick ? `🪺 She's nesting! A kit right away` : !room ? `🪺 She'll wait: her kit starts when there's room` : taken ? `🪺 Nest #${taken + 1}! More kits on the way` : `🪺 She's nesting! A kit in ${GESTATION} seconds`, '#ff9ecf', 20);
+        floatText(home.x, home.y - 60 - taken * 22, room ? '🪺 nesting' : '🪺 waiting for room', '#ff9ecf', 20);
         refreshUI(); save();
       }
     } else if (m.st === 'nest') {
@@ -4854,7 +4825,6 @@ function birth(m) {
   for (let i = 0; i < LITTER; i++) { newKit('idle', m.x + (LITTER > 1 ? (i - (LITTER - 1) / 2) * 32 : 0), m.y + 10); state.fam.idle++; }
   state.mates++;
   floatText(m.x, m.y - 50, LITTER > 1 ? `🍼 ${LITTER} KITS BORN!` : '🍼 A KIT IS BORN!', '#ffe08a', 24);
-  floatText(m.x, m.y - 26, LITTER > 1 ? 'give them jobs in the Family panel' : 'give it a job in the Family panel', '#fff3dc', 14);
   for (let i = 0; i < 16; i++) chip(m.x + (Math.random() - .5) * 30, m.y - 10, i % 2 ? '#ff9ecf' : '#ffe08a');
   shake = Math.max(shake, 4);
   walkOff(m, Math.random() * 7);
@@ -4971,7 +4941,6 @@ function fell(t, dir, chained, by) {
   state.felledCount++;
   falling.push({ ...t, dir, t0: now, chained, by });
   if (gain + shared > 0) floatText(t.x, t.y - T.r * 2, '+' + fmt(Math.max(1, gain + shared)) + (night ? ' 🧺🌙' : ' 🧺'), chained ? '#ffb347' : '#ffe0b0', 13 + t.t * 3);
-  if (spilled > 0.5) floatText(t.x, t.y - T.r * 2 + 22, fmt(spilled) + ' dropped', '#ff8a6b', 13);
   shake = Math.max(shake, 2 + t.t * 1.5);
 }
 
@@ -4984,7 +4953,6 @@ function onFallLanded(f) {
     const cand = nearbyTrees(f.x + f.dir * CELL, f.y, CELL * 0.9).filter(t => t.t <= f.t + 1);
     if (cand.length) {
       fell(cand[0], f.dir, true, f.by);
-      if (Math.random() < 0.3) floatText(cand[0].x, cand[0].y - 60, 'TIMBER!', '#ffb347', 20);
     }
   }
 }
@@ -5102,7 +5070,7 @@ function workerAI(b, dt, fan) {
   // full: waddle to the nearest dam and stash it there
   const haulSp = HAUL_SPEED[b.age || 0]; // its pace to the dam and back, by age
   if (b.carry >= kcap - 0.001 || (b.meat || 0) >= meatCap(b) || (b.hauling && (b.carry > 0 || b.meat > 0))) { // (full of wood or of meat)
-    if (!b.hauling) { b.hauling = true; b.target = null; b.meatT = null; floatText(b.x, b.y - 34, '🧺 full!', '#ffe0b0', 12); }
+    if (!b.hauling) { b.hauling = true; b.target = null; b.meatT = null; }
     haulHome(b, haulSp, dt);
     return;
   }
@@ -6674,8 +6642,6 @@ function updateNap() {
   else if (napDam && Math.hypot(player.x - napDam.x, player.y - napDam.y) > napDam.r + NAP_OUT) napDam = null;
   if (was === !!napDam) return;
   for (const b of buddies) { b.target = null; b.pickT = 0; }
-  if (state.fam.worker || state.fam.warrior || state.fam.archer || state.fam.demo)
-    floatText(player.x, player.y - 40, napDam ? 'Family: nap time 💤' : 'Family: back to work! 🪓', napDam ? '#c9d6ff' : '#fff3a0', 16);
 }
 
 // ---------- night, dams and the joystick: drawing ----------
