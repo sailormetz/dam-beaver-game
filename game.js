@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797605504;
+const BUILD = 1797658165;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -56,20 +56,18 @@ function hash(x, y, s) {
 }
 
 // Tree kinds, smallest first. Each has fixed life and wood (any tool cuts any tree; the life alone makes the wrong
-// tool a bad idea: the owner refused a "this tree wants that tool" rule). Past the Pine each kind has about 3.5x the
-// life of the one before and 3.8x the wood, so a bigger tree pays more per bite as well as in total (the owner's
-// rule: going further must pay better). Which kind grows where is treeKind() below.
-// Cedar is the seventh kind, added between Oak and Redwood. The owner's rule for fitting it in: Sapling and Ancient
-// keep their stats, and the kinds between are re-read off the same curve the six made (in log scale, at sixths
-// instead of fifths). Before it: life 10 / 30 / 150 / 750 / 3,750 / 19,000, wood 2 / 6 / 22 / 80 / 300 / 1,080.
+// tool a bad idea: the owner refused a "this tree wants that tool" rule). Which kind grows where is treeKind() below.
+// THE OWNER'S NUMBERS (2026-12-18, for the linear ladders, where Chop does 10 a swing and +10 a tier): life 100,
+// 300, 600, 1,000, 1,500, 2,100, 2,800 (each step 100 more than the last) and wood on the Fibonacci line 2, 3, 5, 8,
+// 13, 21, 34. (Before: life 10 / 35 / 125 / 440 / 1,500 / 5,400 / 19,000, wood 2 / 13 / 45 / 170 / 630 / 2,500 / 9,500.)
 const TYPES = [
-  { name: 'Sapling', hp: 10,    wood: 2,    r: 13, leaf: '#6dbb4f', dark: '#4f9a3a', shape: 'round' },
-  { name: 'Pine',    hp: 35,    wood: 13,   r: 18, leaf: '#2f7d44', dark: '#235f33', shape: 'pine' },
-  { name: 'Birch',   hp: 125,   wood: 45,   r: 21, leaf: '#9ccf5e', dark: '#78ad40', shape: 'round', bark: '#e9e4d6' },
-  { name: 'Oak',     hp: 440,   wood: 170,  r: 26, leaf: '#3f8f35', dark: '#2e7128', shape: 'round', plumes: 5 },
-  { name: 'Cedar',   hp: 1500,  wood: 630,  r: 29, leaf: '#4c9488', dark: '#34706a', shape: 'pine', bark: '#6e5a48', flare: true },
-  { name: 'Redwood', hp: 5400,  wood: 2500, r: 33, leaf: '#2b6a3a', dark: '#1f4f2b', shape: 'pine', bark: '#8b3a1e' },
-  { name: 'Ancient', hp: 19000, wood: 9500, r: 46, leaf: '#1f5a4a', dark: '#153f34', shape: 'round', bark: '#4a3526' },
+  { name: 'Sapling', hp: 100,    wood: 2,    r: 13, leaf: '#6dbb4f', dark: '#4f9a3a', shape: 'round' },
+  { name: 'Pine',    hp: 300,    wood: 3,   r: 18, leaf: '#2f7d44', dark: '#235f33', shape: 'pine' },
+  { name: 'Birch',   hp: 600,   wood: 5,   r: 21, leaf: '#9ccf5e', dark: '#78ad40', shape: 'round', bark: '#e9e4d6' },
+  { name: 'Oak',     hp: 1000,   wood: 8,  r: 26, leaf: '#3f8f35', dark: '#2e7128', shape: 'round', plumes: 5 },
+  { name: 'Cedar',   hp: 1500,  wood: 13,  r: 29, leaf: '#4c9488', dark: '#34706a', shape: 'pine', bark: '#6e5a48', flare: true },
+  { name: 'Redwood', hp: 2100,  wood: 21, r: 33, leaf: '#2b6a3a', dark: '#1f4f2b', shape: 'pine', bark: '#8b3a1e' },
+  { name: 'Ancient', hp: 2800, wood: 34, r: 46, leaf: '#1f5a4a', dark: '#153f34', shape: 'round', bark: '#4a3526' },
 ];
 // Looks only (the owner's, settled on a design sheet): plumes 5 = the Oak's crown is five clumps in three layers, so
 // it doesn't read as a Birch; flare = the Cedar's trunk spreads a little at the foot; the Ancient's r is 46 (15% up
@@ -135,19 +133,16 @@ const MATE_RESPAWN = 90;           // seconds before a wild female you picked up
 const FORMTEST = /[?&]formtest\b/.test(location.search);
 let mateDebt = [];                 // seconds left on each of those waits (declared up here because load() fills it)
 const blasted = new Set();         // 'cx,cy' cliff cells the demolition crew blew up
-const CANAL_COST = 20, DAM_MIN_GAP = 12 * CELL;
+const CANAL_COST = 10, DAM_MIN_GAP = 12 * CELL;
 // Dam prices (the owner's, 2026-12-18): a new dam costs DAM_BASE (2,000) plus DAM_STEP (3,000) for each one built
-// before it: 2,000, 5,000, 8,000, 11,000 (it doubled). A built dam's first Grow costs GROW_START (30%) of what that dam
-// cost to build, and each one after adds GROW_ADD (10%) of it: 30%, 40%, 50%... (it was half, then 1.5x each). The
-// home dam has no build price and keeps its own: the first Grow HOME_GROW (50), tripling (HOME_G, beside damGrowCost).
-const DAM_BASE = 2000, DAM_STEP = 3000, HOME_GROW = 50, GROW_START = 0.3, GROW_ADD = 0.1;
+// before it: 2,000, 5,000, 8,000, 11,000 (it doubled). A built dam can be grown DAM_GROWS (5) times, like a tier's
+// five levels, so more room means a new dam further out (the owner's, 2026-12-18). Its first Grow costs GROW_START
+// (50%) of what it cost to build and the last GROW_UNDER (1,000) less than the next new dam, in even steps between:
+// the first built dam 1,000, 1,750, 2,500, 3,250, 4,000; the second 2,500 ... 7,000; the third 4,000 ... 10,000. The
+// home dam has no build price and no cap: the first Grow HOME_GROW (50), tripling (HOME_G, beside damGrowCost).
+const DAM_BASE = 2000, DAM_STEP = 3000, HOME_GROW = 50, GROW_START = 0.5, GROW_UNDER = 1000, DAM_GROWS = 5;
 const damBuildCost = i => DAM_BASE + DAM_STEP * i;          // the i-th dam you build (0-based)
 const outpostCost = () => damBuildCost(outposts.length);
-// Nurseries: beaver lodges built in a dam's pond. Each one raises a kit every NURSERY_T (5 minutes)
-// while there's room in the family for it; a dam holds 2 per level.
-const nurseries = [];              // { x, y, t } t = seconds toward the next kit
-const NURSERY_BASE = 5000, NURSERY_G = 1.35, NURSERY_PER_LV = 2, NURSERY_GAP = 64;
-const nurseryCost = () => Math.round(NURSERY_BASE * Math.pow(NURSERY_G, nurseries.length));
 // Growing up is bought with meat and takes time (the owner's; it cost wood before, and lilies before that):
 // GROW_N beavers of one age + GROW_MEAT[age] meat -> one of the next age, GROW_T seconds later. The
 // prices are flat: they never rise. Meanwhile the beavers are out of the family, in the lily pond of the dam where
@@ -873,115 +868,104 @@ function treeAt(cx, cy) {
 // Kits do everything: you only lead. Four jobs: workers, two kinds of fighter (warriors up close, archers from
 // range) and demolition beavers (dynamite for cliffs), each with long upgrade tracks.
 // A track's level l is the number of upgrades bought. Every TIER_N levels is a new tier: a better hand tool.
-// Every ladder is the same shape: 7 tiers of 5 levels. Only the first WOOD_TIERS (5) can be bought, with wood;
-// tiers 6-7 are named and shown locked, waiting for resources that don't exist yet (the owner's call: the best
-// tools should have to be earned with something new). `base` is the price of the first level-up (before UP_X) and
-// `up` the step into tier 2: see trackCost. Upgrades are meant to be expensive: a crew of 20 on big trees earns a lot.
+// Every ladder is the same shape: 10 tiers of 5 levels, all bought with wood (the owner's, 2026-12-18; it was 7
+// tiers with 6 and 7 locked for resources to come). `p0` is the ladder's base price: see trackCost.
 // A tier is its tool plus TIER_L (5) levels bought on top of it: a new tier starts at 0/5 (the owner's call: the
 // tier-up must not hand out a level), so a tier is TIER_N (6) values of l.
-const TIER_L = 5, TIER_N = TIER_L + 1, WOOD_TIERS = 5; // 5 since the owner asked for a fifth tier on every ladder (it was 4)
+const TIER_L = 5, TIER_N = TIER_L + 1, WOOD_TIERS = 10; // every tier of every ladder is bought with wood now (the owner's, 2026-12-18: 10 tiers on every ladder; it was 7, the first 5 for wood)
+const LOOK_T = T => Math.min(T, 6); // the tools drawn on a beaver stop at the seventh tier's look
 const TRACKS = [
-  // Chop's tier 1 is the owner's by hand: 100 for the first level (base 80 x UP_X; it was 50), then g1 1.5x each (100, 150,
-  // 225, 338, 507); Haul's and Blast's tier 1 still rise TRACK_G (10%).
-  { id: 'chop', job: 'worker', ic: '🪓', nm: 'Chop', base: 80, g1: 1.5,
-    tiers: [['🦷', 'Teeth'], ['🪨', 'Flint hatchet'], ['🪓', 'Bronze axe'], ['🪓', 'Iron axe'], ['🪚', 'Bow saw'], ['🪚', 'Crosscut saw'], ['⚙️', 'Chainsaw']] },
-  { id: 'haul', job: 'worker', ic: '🧺', nm: 'Haul', base: 75,
-    tiers: [['👝', 'Cheek pouch'], ['🧺', 'Bark basket'], ['🎒', 'Pack frame'], ['🪵', 'Travois'], ['🛒', 'Wheelbarrow'], ['🛞', 'Hand cart'], ['🛷', 'Log cart']] },
-  // Workers' health (the owner's): a modest ladder of 3 tiers only, 100 / 200 / 400 health (W_HP), 5 levels of 10% each
-  // as everywhere. The first level costs 300 (the owner's: base 240 x UP_X), rising 1.5x; the tier steps are Chop's (my
-  // choice: the owner gave none).
-  { id: 'coat', job: 'worker', ic: '🧥', nm: 'Health', base: 240, g1: 1.5,
-    tiers: [['🦫', 'Fur'], ['🧥', 'Thick coat'], ['🦺', 'Work vest']] },
-  // The fighters' four ladders follow Chop's formula exactly (the owner's rule): stats double each tier, a level adds
-  // 10%, tier 1 levels rise 1.5x in price, later tiers start at 30% of the step and rise 1.5x. The owner's prices:
-  // the first level 500 (base 400 x UP_X) and the step to tier 2 5,000, the same for weapons and armor.
-  { id: 'arms', job: 'warrior', ic: '🗡️', nm: 'Weapon', base: 400, g1: 1.5,
-    tiers: [['🥢', 'Sharpened stick'], ['🗡️', 'Wooden spear'], ['🗡️', 'Flint spear'], ['🔱', 'Bronze spear'], ['🔱', 'Iron pike'], ['⚔️', 'Steel pike'], ['🪓', 'Halberd']] },
-  { id: 'armor', job: 'warrior', ic: '🛡️', nm: 'Armor', base: 400, g1: 1.5,
-    tiers: [['🧥', 'Fur'], ['🦺', 'Hide vest'], ['🪵', 'Bark plate'], ['🥋', 'Boiled leather'], ['🔶', 'Bronze scale'], ['⛓️', 'Iron scale'], ['🛡️', 'Steel plate']] },
+  // p0 is the ladder's base price (see trackCost): Chop's is the owner's, 100, so its levels go 120, 140 ... and the
+  // step to tier 2 is 1,000. The other ladders' p0 is what their first level cost before the linear ladders (mine).
+  // Every ladder has 10 tiers, all bought with wood (the owner's, 2026-12-18). Every name past the seventh tier
+  // (and the Health ladder's past the third) is mine; on the beaver those tiers look like the seventh.
+  { id: 'chop', job: 'worker', ic: '🪓', nm: 'Chop', p0: 100,
+    tiers: [['🦷', 'Teeth'], ['🪨', 'Flint hatchet'], ['🪓', 'Bronze axe'], ['🪓', 'Iron axe'], ['🪚', 'Bow saw'], ['🪚', 'Crosscut saw'], ['⚙️', 'Chainsaw'],
+      ['⚙️', 'Pro chainsaw'], ['⚙️', 'Twin chainsaw'], ['🔥', 'Hot saw']] },
+  { id: 'haul', job: 'worker', ic: '🧺', nm: 'Haul', p0: 100,
+    tiers: [['👝', 'Cheek pouch'], ['🧺', 'Bark basket'], ['🎒', 'Pack frame'], ['🪵', 'Travois'], ['🛒', 'Wheelbarrow'], ['🛞', 'Hand cart'], ['🛷', 'Log cart'], ['🛞', 'Wagon'], ['🛞', 'Big wagon'], ['🛞', 'Freight wagon']] },
+  // The fighters' four ladders follow Chop's rule exactly (the owner's), from a base price of 500 (so the step to
+  // tier 2 is 5,000, as it was).
+  { id: 'arms', job: 'warrior', ic: '🗡️', nm: 'Weapon', p0: 500,
+    tiers: [['🥢', 'Sharpened stick'], ['🗡️', 'Wooden spear'], ['🗡️', 'Flint spear'], ['🔱', 'Bronze spear'], ['🔱', 'Iron pike'], ['⚔️', 'Steel pike'], ['🪓', 'Halberd'], ['⚔️', 'Glaive'], ['🔱', 'Steel trident'], ['🪓', 'Great halberd']] },
+  { id: 'armor', job: 'warrior', ic: '🛡️', nm: 'Armor', p0: 500,
+    tiers: [['🧥', 'Fur'], ['🦺', 'Hide vest'], ['🪵', 'Bark plate'], ['🥋', 'Boiled leather'], ['🔶', 'Bronze scale'], ['⛓️', 'Iron scale'], ['🛡️', 'Steel plate'], ['🛡️', 'Full plate'], ['🛡️', 'Knight plate'], ['🛡️', 'Tower plate']] },
   // archers: the same prices as the warriors' two tracks
-  { id: 'bow', job: 'archer', ic: '🏹', nm: 'Weapon', base: 400, g1: 1.5,
-    tiers: [['🪨', 'Sling'], ['🏹', 'Short bow'], ['🏹', 'Hunting bow'], ['🏹', 'Recurve bow'], ['🎯', 'Longbow'], ['🎯', 'Crossbow'], ['🎯', 'Arbalest']] },
-  { id: 'garb', job: 'archer', ic: '🧣', nm: 'Armor', base: 400, g1: 1.5,
-    tiers: [['🍃', 'Leaf cloak'], ['🧣', 'Fur hood'], ['🥋', 'Padded jerkin'], ['🧤', 'Leather jerkin'], ['📌', 'Studded leather'], ['🦺', 'Brigandine'], ['🪶', 'Feather mantle']] },
+  { id: 'bow', job: 'archer', ic: '🏹', nm: 'Weapon', p0: 500,
+    tiers: [['🪨', 'Sling'], ['🏹', 'Short bow'], ['🏹', 'Hunting bow'], ['🏹', 'Recurve bow'], ['🎯', 'Longbow'], ['🎯', 'Crossbow'], ['🎯', 'Arbalest'], ['🎯', 'Repeating crossbow'], ['🎯', 'Composite bow'], ['🎯', 'Great arbalest']] },
+  { id: 'garb', job: 'archer', ic: '🧣', nm: 'Armor', p0: 500,
+    tiers: [['🍃', 'Leaf cloak'], ['🧣', 'Fur hood'], ['🥋', 'Padded jerkin'], ['🧤', 'Leather jerkin'], ['📌', 'Studded leather'], ['🦺', 'Brigandine'], ['🪶', 'Feather mantle'], ['🪶', 'Ranger cloak'], ['🪶', 'Shadow cloak'], ['🪶', 'Eagle mantle']] },
   // demolition beavers: one track. Only they break cliffs: the workers' Rock track (picks, hammers, drills) and
   // their chipping were removed when the owner asked for cliffs to be the demolition beavers' job alone.
-  { id: 'blast', job: 'demo', ic: '🧨', nm: 'Blast', base: 160, g1: 1.5, // (the owner's: the first level 200 rising 1.5x, tier 2 for 2,000, then Chop's rules; it was 375 rising 10% and 5,000)
-    tiers: [['🧨', 'Small dynamite'], ['🧱', 'TNT'], ['🛢️', 'Powder keg'], ['🧪', 'Nitro barrel'], ['💣', 'Mega bomb'], ['🚀', 'Rocket charge'], ['☄️', 'Mountain breaker']] },
+  { id: 'blast', job: 'demo', ic: '🧨', nm: 'Blast', p0: 100, // Chop's prices (the owner's)
+    tiers: [['🧨', 'Small dynamite'], ['🧱', 'TNT'], ['🛢️', 'Powder keg'], ['🧪', 'Nitro barrel'], ['💣', 'Mega bomb'], ['🚀', 'Rocket charge'], ['☄️', 'Mountain breaker'], ['🧨', 'Shaped charge'], ['💥', 'Quake charge'], ['☄️', 'Meteor charge']] },
 ];
 // number keys: the dam keeps 6, where it has always been; the archers' tracks come after it. 3 was the workers'
 // Rock track; Blast took its place (the key that breaks cliffs), so 9 is unused
 const HOTKEYS = ['chop', 'haul', 'blast', 'arms', 'armor', 'dam', 'bow', 'garb', 'heart', 'coat']; // the tenth is the 0 key
 const keyOf = id => (HOTKEYS.indexOf(id) + 1) % 10;
 const TR = Object.fromEntries(TRACKS.map(t => [t.id, t]));
-const trackMax = id => Math.min(TR[id].tiers.length, WOOD_TIERS) * TIER_N - 1;  // the last level you can buy: tier 5 (WOOD_TIERS), 5/5
+const woodTiers = id => Math.min(TR[id].tiers.length, WOOD_TIERS); // how many of a ladder's tiers wood buys
+const trackMax = id => woodTiers(id) * TIER_N - 1;  // the last level you can buy: the last wood tier, 5/5
 const tierOf = (id, l = state.lv[id]) => Math.floor(l / TIER_N);
 const stepOf = (id, l = state.lv[id]) => l % TIER_N;
 const isTierUp = (id, l = state.lv[id]) => l % TIER_N === TIER_L && l < trackMax(id); // the next upgrade is a new tier
-// Price of going from level l to l + 1. Levels are cheap and tiers are steep (the owner's rule: a tier should be
-// something a bigger crew can't stand in for). The numbers are placeholders until the stats pass with trees and enemies.
-// Levels in tiers 2 and up (the owner's, 2026-12-18): the first costs LV_START (30%) of the step that bought the tier
-// and each one after adds LV_ADD (5%) of that first level, so 1, 1.05, 1.1, 1.15, 1.2 times it (it was 1.5x each).
-// Tier 1 has no step to take 30% of: its first level is UP_X x `base`, each one after the track's `g1` (1.5, on
-// Chop and the fighters' ladders) or else TRACK_G (10%) times the last.
-const TRACK_G = 1.1, UP_X = 1.25, LV_START = 0.3, LV_ADD = 0.05;
-// The tier steps, set by hand (the owner's, 2026-12-18): TIER_STEPS[id][T] is the price from tier T + 1 into T + 2.
-// The fifth number is the step into tier 6, which is locked (no wood buys it yet). Haul and Health take Chop's
-// (they always shared its step; my choice). Before: `up` x 6^T, then `up` x (T + 1) for a moment.
-const CHOP_STEPS = [1800, 5000, 10000, 16000, 23000], FIGHT_STEPS = [5000, 8000, 12000, 17000, 23000];
-const TIER_STEPS = { chop: CHOP_STEPS, haul: CHOP_STEPS, coat: CHOP_STEPS, arms: FIGHT_STEPS, armor: FIGHT_STEPS, bow: FIGHT_STEPS, garb: FIGHT_STEPS,
-  blast: [2000, 4000, 7000, 11000, 16000] };
-const tierUpCost = (id, T) => TIER_STEPS[id][T];                // from tier T (0-based) into the next
-const trackCost = (id, l = state.lv[id]) => {
-  const t = TR[id], T = tierOf(id, l), step = stepOf(id, l);
-  if (isTierUp(id, l)) return Math.ceil(tierUpCost(id, T));
-  return Math.ceil((T ? tierUpCost(id, T - 1) * LV_START * (1 + LV_ADD * step) : UP_X * t.base * Math.pow(t.g1 || TRACK_G, step)) - 1e-6); // - 1e-6: 1,500 x 1.1 is 1,650.0000001
-};
+// THE LINEAR LADDERS (the owner's, 2026-12-18).
+//   benefit: on most ladders a level adds LAD_LV (20%) of the ladder's base and a tier-up adds LAD_TIER (50%) of it,
+//            so at tier T (0-based), level s it is base x ladX = base x (1 + 0.2 x (5T + s) + 0.5T). Chop and the
+//            fighters' weapons are the owner's own steps instead: +1 damage a level and +5 a tier-up (ladAdd), so
+//            Chop (base 10) goes 10, 11 ... 15, then 20 ... 25, then 30 ... up to 100 ... 105 at tier 10.
+//   price:   tier T (1-based) has a base price of p0 x T; its levels cost that plus 10% of it each (LAD_PRICE), so
+//            1.1, 1.2 ... 1.5 x it, and the tier-up costs TIER_X (5) times the level before it. Chop (p0 100): 110,
+//            120, 130, 140, 150, tier 2 750, 220, 240 ... 300, tier 3 1,500, 330 ... 450, tier 4 2,250 ...
+const LAD_LV = 0.2, LAD_TIER = 0.5, LAD_PRICE = 0.1, TIER_X = 5;
+const lvBought = l => Math.floor(l / TIER_N) * TIER_L + l % TIER_N;        // levels bought on the ladder so far (tier-ups not counted)
+const ladX = l => 1 + LAD_LV * lvBought(l) + LAD_TIER * Math.floor(l / TIER_N);
+const ladAdd = (l, lv, tier) => lv * lvBought(l) + tier * Math.floor(l / TIER_N); // what a ladder's fixed steps have added by level l
+const levelCost = (id, T, s) => TR[id].p0 * (T + 1) * (1 + LAD_PRICE * s); // the s-th level (1 to 5) of tier T (0-based)
+const tierUpCost = (id, T) => TIER_X * levelCost(id, T, TIER_L);           // from tier T (0-based) into the next: 5x the level before it
+const trackCost = (id, l = state.lv[id]) => Math.round(isTierUp(id, l) ? tierUpCost(id, tierOf(id, l)) : levelCost(id, tierOf(id, l), stepOf(id, l) + 1));
+const UP_X = 1.25; // only load()'s refunds for very old saves read it now
 const handLv = (id, l = state.lv[id]) => Math.min(l, trackMax(id));
-const W_HP = [100, 200, 400], workerHp = (l = state.lv.coat) => { l = handLv('coat', l); return Math.round(W_HP[Math.floor(l / TIER_N)] * (1 + 0.1 * (l % TIER_N))); }; // a worker's health by its Health ladder (W_HP[0] is BUDDY_HP)
-// What a level is worth, on every ladder: LV_X (10%) of the tier's starting value, added each level (not compounded),
-// so a tier at 5/5 is 1.5x its start: Chop goes 1, 1.1 ... 1.5, then 2, 2.2 ... 3. The owner's rule; it was 15% compounding
-// (2x a tier), which made cheap levels far too strong.
-const LV_X = 0.1, lvX = l => 1 + LV_X * (l % TIER_N);
-// Chop, per hand tier: [damage a swing, seconds a swing, trees a swing]. A level adds LV_X of the tier's damage.
-// Chop doubles each tier (the owner's rule: 1, 2, 4, 8, 16; with levels worth 10% each a tier ends at 1.5x its
-// start, so the next tool is 1.33x the last one fully levelled). It was 1 / 3 / 7 / 25 / 60 and "smoking trees" by the
-// end of tier 2. No tier hits more than one tree a swing any more. Tiers 6 and 7 are locked placeholders.
-const CHOP = [[1, 0.45, 1], [2, 0.45, 1], [4, 0.45, 1], [8, 0.45, 1], [16, 0.45, 1], [32, 0.45, 1], [64, 0.45, 1]];
-const chopHand = (l = state.lv.chop) => { l = handLv('chop', l); const c = CHOP[Math.floor(l / TIER_N)]; return { dmg: c[0] * lvX(l), cd: c[1], n: c[2] }; };
+// Workers' health (the owner's, 2026-12-18): not a ladder but COAT_N (7) upgrades with no levels, each adding
+// COAT_ADD (100) health and costing COAT_COST (2,000) x its number: 2,000, 4,000 ... 14,000 (56,000 in all), so 100 -> 800.
+// It is in UPS (bought with buy()), shown in the Workers section. state.lv.coat = how many are bought.
+const W_HP = 100, COAT_N = 7, COAT_ADD = 100, COAT_COST = 2000;
+const workerHp = (l = state.lv.coat) => W_HP + COAT_ADD * Math.min(l, COAT_N); // W_HP is BUDDY_HP
+const coatCost = l => COAT_COST * (l + 1);
+// Chop: [damage a swing, seconds a swing, trees a swing]. Damage is CHOP_DMG (10, the owner's base), +1 a level and +5 a tier.
+const CHOP_DMG = 10, CHOP_CD = 0.45;
+const chopHand = (l = state.lv.chop) => ({ dmg: CHOP_DMG + ladAdd(handLv('chop', l), 1, 5), cd: CHOP_CD, n: 1 }); // +1 a level, +5 a tier (the owner's)
 const kitDmg = l => chopHand(l).dmg;
 const timberChance = () => 0.03 * tierOf('chop');                             // a felled tree knocks the next one over: 3% a Chop tier
-// Haul, per hand tier: what one worker carries.
-const HAUL = [40, 80, 160, 320, 640, 1280, 2560]; // the owner's: a kit carries 40 at the start (20 before), each tier double
-// The owner's (2026-12-17): base 20, each tier double the last, and a tier's five levels add 50% of its start
-// together (lvX, 10% a level, as on Chop), so 5/5 is 1.5x and the next tier new is 2x.
-const kitCap = (l = state.lv.haul) => { l = handLv('haul', l); return Math.round(HAUL[Math.floor(l / TIER_N)] * lvX(l)); };
+// Haul: what one worker carries, HAUL (10, the owner's) +1 a level and +5 a tier, as Chop: 10 ... 15, 20 ... 25 ... 105.
+const HAUL = 10;
+const kitCap = (l = state.lv.haul) => HAUL + ladAdd(handLv('haul', l), 1, 5);
 // The haul: a worker with a full load goes to the dam, and comes back to the crew after dumping it, at HAUL_SPEED,
 // by age (kits, teens, adults), the same both ways. There is no slowdown for the load any
 // more (BURDEN, the wheelbarrow's "half the slowdown" and the separate RETURN_X speeds were removed: the owner
 // wanted drop-offs and returns fast and equal, for more action).
 const HAUL_SPEED = [260, 350, 430]; // px/s by age, to the dam and back: what the old 1.5 / 2 / 2.5 x a kit's 173 gave, held when the base speeds were re-cut
-// Blast, per tier: cliff damage one stick of dynamite does, × the thrower's age; a level adds LV_X of it, as on every
-// ladder, and each tier doubles the last (the owner's numbers: 5, 10, 20; 40 and on are that rule carried on). A low
-// block has CLIFF_HP 1,000 and higher ones 2,000 and 4,000, so a kit with no upgrades needs 200 throws. (It was 20
-// against 100: "I can just put 10 kits on demo and blow up anything".)
+// Blast: cliff damage one throw does, × the thrower's age: BLAST_DMG (10, the owner's), +1 a level and +5 a tier as
+// Chop (10 -> 105). A low block has CLIFF_HP 1,000.
 // Spill, per tier (the owner's: none, 25%, 50%; 75% and 100% carry the step on): that share of a throw's damage also
-// goes into each cliff block sharing a side with the one it hits (my reading of "spill": up to four blocks). What a
-// throw has left over when its block breaks is lost.
-const BLAST_DMG = [5, 10, 20, 40, 80, 160, 320], BLAST_SPILL = [0, 0.25, 0.5, 0.75, 1, 1, 1];
-const blastSpill = (l = state.lv.blast) => BLAST_SPILL[Math.floor(handLv('blast', l) / TIER_N)];
-const demoDmg = (l = state.lv.blast) => { l = handLv('blast', l); return BLAST_DMG[Math.floor(l / TIER_N)] * lvX(l); };
+// goes into each cliff block sharing a side with the one it hits. What a throw has left over when its block breaks is lost.
+const BLAST_DMG = 10, BLAST_SPILL = [0, 0.25, 0.5, 0.75, 1, 1, 1];
+const blastSpill = (l = state.lv.blast) => BLAST_SPILL[LOOK_T(Math.floor(handLv('blast', l) / TIER_N))];
+const demoDmg = (l = state.lv.blast) => BLAST_DMG + ladAdd(handLv('blast', l), 1, 5);
 const fmtT = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; // seconds as m:ss, rounded down (countdowns)
-// Your own health (the owner's upgrade, the leader's only one): HEART_TIERS 5 tiers and no levels, the one you
-// start with included, so 4 to buy. Each doubles your health (100, 200, 400, 800, 1,600) and costs 3× the last
-// (2,000, 6,000, 18,000, 54,000). state.lv.heart = tiers bought (0 to 4), saved with the other levels.
-const HEART_TIERS = 5, HEART_X = 2, HEART_COST = 2000, HEART_G = 3;
-const maxHp = (l = state.lv.heart) => MAX_HP * Math.pow(HEART_X, l); // your top health
-const heartCost = l => HEART_COST * Math.pow(HEART_G, l);
+// Your own health (the owner's upgrade, the leader's only one; 2026-12-18): HEART_N 10 levels, each adding
+// HEART_ADD 50 to your MAX_HP (200 → 700), the first costing HEART_COST 1,000 and each after 1,000 more
+// (1,000, 2,000 ... 10,000; 55,000 in all). state.lv.heart = levels bought (0 to 10), saved with the other levels.
+// (It was 5 tiers, each doubling your health and costing 3x the last.)
+const HEART_N = 10, HEART_ADD = 50, HEART_COST = 1000, HEART_TIERS = HEART_N + 1;
+const maxHp = (l = state.lv.heart) => MAX_HP + HEART_ADD * Math.min(l, HEART_N); // your top health
+const heartCost = l => HEART_COST * (l + 1);
 // Upgrades that aren't a kit track: the dam you stand in, and your own health (the old Zoomies speed upgrade is gone, see SPEED)
 const UPS = [
   { id: 'dam',    ic: '🏗️', nm: 'Grow the Dam',  ds: l => `This dam: +${POP_PER} population · wood ×${damMult(l).toFixed(1)} → ×${damMult(l + 1).toFixed(1)}`, max: 9999 }, // its price: damGrowCost
-  { id: 'heart',  ic: '❤️', nm: 'Your Health',   ds: l => `${fmt(maxHp(l))} HP → ${fmt(maxHp(l + 1))} HP`, max: HEART_TIERS - 1 },
+  { id: 'coat',   ic: '🧥', nm: 'Worker Health', ds: l => `Workers ${fmt(workerHp(l))} HP → ${fmt(workerHp(l + 1))} HP`, max: COAT_N },
+  { id: 'heart',  ic: '❤️', nm: 'Your Health',   ds: l => `${fmt(maxHp(l))} HP → ${fmt(maxHp(l + 1))} HP`, max: HEART_N },
 ];
 const dmgStr = d => d < 100 ? d.toFixed(1) : fmt(d);
 const damMult = l => 1 + l * 0.1; // +10% wood on deposits a level (it was 20%; the owner's number)
@@ -991,31 +975,18 @@ const damMult = l => 1 + l * 0.1; // +10% wood on deposits a level (it was 20%; 
 // (15 workers in 5 minutes). A Grow gave 4 until the owner halved it: a new dam plus its first Grow was 8 beavers in an instant.
 const POP_BASE = 4, POP_DAM = 4, POP_PER = 2;
 const popCap = () => POP_BASE + state.lv.dam * POP_PER + outposts.reduce((n, o) => n + POP_DAM + (o.lv - 1) * POP_PER, 0);
-// Fighters. Enemies don't scale with the family. Both kinds are cut from one baseline (F_DMG and F_HP below),
-// pulled hard in opposite directions so that which one you raise matters:
-//   warriors are the wall:   WAR_DMG 1× the damage, WAR_HP 1.5× the health (a kit starts at 10 a jab, 150 HP)
-//   archers are the damage:  BOW_DMG 2× the damage, BOW_HP 0.5× the health (a kit starts at 20 a shot, 50 HP)
-// So an archer hits twice as hard as a warrior and has a third of the health, level for level.
-const WAR_DMG = 1, WAR_HP = 1.5, BOW_DMG = 2, BOW_HP = 0.625; /* the owner's: a kit archer 125 HP (it was 0.5, 100) */ // WAR_DMG was 0.7 until the owner's base stats
-// The baseline by tier (the start of each), a level adding LV_X of it like every other ladder. They were straight
-// lines (10 + 2 a level + 5 a tier; 80 + 12 + 30); the tiers are spaced so 5/5 of one stays under the next.
-// THE BASE STATS ARE THE OWNER'S, whole numbers to build from: a kit worker (any unit that isn't a fighter) has 100
-// health; a kit warrior 150 health and 10 damage; a kit archer 50 health and 20 damage; a brown wolf 150 health and
-// 20 damage (a wolf is meant to be deadlier than a kit warrior). Tiers and maturity scale these. (Before: workers
-// 45; warriors 120 and 7; archers 40 and 20; wolves 120 and 15.)
-// Each tier doubles the last, as Chop does (the owner's rule; they were 10/20/35/60/100 and 100/200/350/600/1000).
-// The fighters' four ladders were cut on 2026-12-17 (the owner's balance pass): health (Armor, Garb) and damage
-// (Arms, Bows) are both x1.5 a tier (they doubled: 200 / 400 / 800 / 1,600 / 3,200 and 10 / 20 / 40 / 80 / 160), and a
-// level adds F_LV_X 5% of the tier's start (10% on every other ladder), so 5/5 is 1.25x. So a fighter tier is
-// x2.25 fight strength (damage x health), the same as one enemy kind step.
-const F_DMG = [0, 1, 2, 3, 4, 5, 6].map(t => 10 * Math.pow(1.5, t)), F_HP = [0, 1, 2, 3, 4, 5, 6].map(t => 200 * Math.pow(1.5, t)); // (health was doubled everywhere on 2026-12-16, see BUDDY_HP)
-const F_LV_X = 0.05, fLvX = l => 1 + F_LV_X * (l % TIER_N);
-const baseDmg = l => F_DMG[Math.floor(l / TIER_N)] * fLvX(l), baseHp = l => F_HP[Math.floor(l / TIER_N)] * fLvX(l);
+// Fighters. Enemies don't scale with the family. Every fighter stat climbs its ladder in fixed steps (the owner's,
+// 2026-12-18): a level adds 10% of the starting value and a tier-up 50%, so each tier starts one whole base higher
+// and health keeps pace with damage (a warrior's health is always 30x its jab, an archer's 7.5x its shot):
+//   warriors are the wall:   a jab 10, +1 a level, +5 a tier (10 -> 105); health WAR_HP 300, +30 / +150 (300 -> 3,150)
+//   archers are the damage:  a shot twice the jab, +2 / +10 (20 -> 210); health BOW_HP 150, +15 / +75 (150 -> 1,575)
+const F_DMG = 10, WAR_DMG = 1, BOW_DMG = 2, WAR_HP = 300, BOW_HP = 150;
 const n1 = v => +v.toFixed(1);
-const spearDmg = (l = state.lv.arms) => n1(WAR_DMG * baseDmg(handLv('arms', l)));
-const armorHp = (l = state.lv.armor) => Math.round(WAR_HP * baseHp(handLv('armor', l)));
-const bowDmg = (l = state.lv.bow) => n1(BOW_DMG * baseDmg(handLv('bow', l)));
-const garbHp = (l = state.lv.garb) => Math.round(BOW_HP * baseHp(handLv('garb', l)));
+// The weapons are the owner's own steps, as Chop's: +1 damage a level and +5 a tier-up from 10 a jab; a shot is twice a jab
+const spearDmg = (l = state.lv.arms) => WAR_DMG * F_DMG + ladAdd(handLv('arms', l), 1, 5);
+const armorHp = (l = state.lv.armor) => WAR_HP + ladAdd(handLv('armor', l), 30, 150);
+const bowDmg = (l = state.lv.bow) => BOW_DMG * (F_DMG + ladAdd(handLv('bow', l), 1, 5)); // +2 a level, +10 a tier: always twice the warrior's jab at the same upgrades (the owner's)
+const garbHp = (l = state.lv.garb) => BOW_HP + ladAdd(handLv('garb', l), 15, 75);
 // Archers stand off and shoot: anything within BOW_RANGE and in a clear line (cliffs block it), one arrow every
 // BOW_CD seconds, flying at ARROW_SPEED. Arrows reach an eagle at any height, and one shot drops a wasp (the owner asked for archers to shoot them; they used to ignore wasps).
 // ONE ATTACK RATE (the owner's rule, to make balance easy to ballpark): every attack in the game lands once a
@@ -1153,8 +1124,13 @@ const cliffDmg = new Map();                                 // 'cx,cy' → damag
 // The home dam breaks the pattern on purpose (the owner's call): its Grows triple (HOME_G), since 1.5x made it
 // far too cheap for too long. A built dam starts at lv 1, so its first Grow is GROW_START of its price.
 const HOME_G = 3;
-const damGrowCost = d => Math.ceil(d.main ? HOME_GROW * Math.pow(HOME_G, d.lv) : damBuildCost(outposts.indexOf(d.ref)) * (GROW_START + GROW_ADD * (d.lv - 1)) - 1e-6);
-const cost = u => u.id === 'dam' ? damGrowCost(curDam()) : heartCost(state.lv.heart); // the dam you're standing in, or your next tier of health
+function damGrowCost(d) {
+  if (d.main) return Math.ceil(HOME_GROW * Math.pow(HOME_G, d.lv) - 1e-6);
+  const i = outposts.indexOf(d.ref), b = damBuildCost(i), first = b * GROW_START, last = damBuildCost(i + 1) - GROW_UNDER;
+  return Math.round(first + (last - first) * (d.lv - 1) / (DAM_GROWS - 1)); // a built dam starts at lv 1
+}
+const damFull = d => !d.main && d.lv >= 1 + DAM_GROWS; // a built dam that has had all its Grows
+const cost = u => u.id === 'dam' ? damGrowCost(curDam()) : u.id === 'coat' ? coatCost(state.lv.coat) : heartCost(state.lv.heart); // the dam you're standing in, or your next tier of health
 
 const state = {
   wood: 0, ore: 0, meat: 0, total: 0, felledCount: 0, hp: 200, cycle: 0,
@@ -1201,10 +1177,9 @@ const DAY_LEN = 180, NIGHT_LEN = 180, CYCLE = DAY_LEN + NIGHT_LEN, TWILIGHT = 7,
 const SLOW_SP = 150, MED_SP = 180, FAST_SP = 200;
 const SPEED = 210;
 const KIT_SPEED = SLOW_SP, FIGHTER_SPEED = MED_SP, MATE_SPEED = SPEED;
-const NURSERY_T = 300;       // a nursery's kit takes 5 minutes
 // HEALTH WAS DOUBLED FOR EVERY BEAVER AND EVERY ENEMY on 2026-12-16 (the owner: battles "end so soon before I know
 // what's going on"), and no damage was changed, so a fight is the same fight at half the pace. The numbers doubled:
-// BUDDY_HP, W_HP, F_HP, MAX_HP (you), WOLF_HP, SNAKE_HP, ZOMBIE_HP, EAGLE_HP, HUNTER_HP, WILD's and BEAST's hp, and
+// BUDDY_HP, W_HP, WAR_HP, BOW_HP, MAX_HP (you), WOLF_HP, SNAKE_HP, ZOMBIE_HP, EAGLE_HP, HUNTER_HP, WILD's and BEAST's hp, and
 // with them a kit's healing at a dam (50 a second) and what makes a gator let go (120). Wasps still die in one hit.
 const WOLF_DMG = 20, WOLF_BITE_CD = ATK_CD, WOLF_SPEED = MED_SP, PACK = 3, PACK_EVERY = 60, PACK_FIRST = 10, BUDDY_HP = 100; /* the owner's, 2026-12-17 (200 since health was doubled) */ // PACK + 1 for each whole threat level: 5 throughout threat 1 (the owner's; it was 3 + 1), 6 in threat 2
 const WOUNDED = 0.5; // a kit at or below half HP limps home to heal (dormant while RETREAT_HURT is off); at 0 it dies for good
@@ -1455,10 +1430,19 @@ function homesNear(kind, r, f) {
 // may this home's enemy come out now? Near enough to matter, not in view, and not while its home rests
 const homeReady = (kind, t, r) => !homeResting(kind, t.key) && Math.hypot(t.x - player.x, t.y - player.y) < r && !onScreen(t.x, t.y, 160);
 // the share of each level at this threat, weakest first (they add up to 1)
+// ENEMY LEVELS (the owner's, 2026-12-18): an enemy's level multiplies its base health and damage (level 2 double,
+// level 3 triple...), as the fighters' ladders grow by a whole base each tier. Level k + 1 is stored as e.k = k.
+// Which levels a place sends goes by its whole threat T: threat 1 (the growth ring) is all level 1; from threat 2
+// on, LV_BLEND gives levels T - 2, T - 1, T and T + 1 (10 / 30 / 50 / 10%), a level under 1 counting as level 1
+// (so threat 2 is 40% level 1, 50% level 2, 10% level 3). The colours (gray, white) no longer mean anything:
+// every enemy is drawn as its first kind until they become their own enemy types.
+const LV_BLEND = [[-2, 0.1], [-1, 0.3], [0, 0.5], [1, 0.1]];
+const lvMul = k => k + 1;
 function kindShares(th) {
-  const out = KIND_AT.map(() => 0); let left = 1;
-  for (let k = KIND_AT.length - 1; k > 0; k--) { out[k] = Math.min(left, Math.max(0, Math.min(1, (th - THREAT[KIND_AT[k]]) / THREAT.RAMP))); left -= out[k]; }
-  out[0] = left;
+  const T = Math.max(1, Math.floor(th)), out = [];
+  if (T === 1) return [1];
+  for (const [d, f] of LV_BLEND) { const k = Math.max(0, T + d - 1); out[k] = (out[k] || 0) + f; }
+  for (let k = 0; k < out.length; k++) out[k] = out[k] || 0;
   return out;
 }
 // Kinds of wolf, weakest first. Each has fixed stats (kindX of WOLF_HP / WOLF_DMG) and its own coat and size,
@@ -1471,11 +1455,11 @@ const WOLF_KINDS = [
 // how many of each kind in a pack of n at this threat: the toughest kind takes its share first
 // one level for a whole home (an eagle's territory, a hunter camp): a fixed roll against the levels'
 // shares at the threat of that place, so it never changes
-function kindRoll(th, roll) { const sh = kindShares(th); return roll < sh[2] ? 2 : roll < sh[2] + sh[1] ? 1 : 0; }
+function kindRoll(th, roll) { const sh = kindShares(th); let c = 0; for (let k = 0; k < sh.length; k++) if (roll < (c += sh[k])) return k; return sh.length - 1; }
+// how many of each level in a group of n at this threat: each member rolls its own level
 function wolfMix(n, th) {
-  const sh = kindShares(th), out = sh.map(() => 0); let left = n;
-  for (let k = sh.length - 1; k > 0; k--) { out[k] = Math.min(left, Math.round(n * sh[k])); left -= out[k]; }
-  out[0] = left;
+  const sh = kindShares(th), out = sh.map(() => 0);
+  for (let i = 0; i < n; i++) out[kindRoll(th, Math.random())]++;
   return out;
 }
 // Kinds of eagle, the same three levels: a brown eagle (white head), a gray one and a white one, each bigger. An
@@ -1575,7 +1559,7 @@ function load() {
         for (const k of bd.x || []) blasted.add(k);
         for (const [k, d] of bd.h || []) cliffDmg.set(k, d); // damage on blocks still standing (saved since blocks got 10x the health)
         for (const [cx, cy, lv, px, py] of bd.d || []) outposts.push({ cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL, lv: lv || 1, pd: px === undefined ? pondDir(cx, cy) : [px, py] });
-        for (const [x, y, t] of bd.n || []) nurseries.push({ x, y, t: t || 0 });
+        // (an older save's `n`, its nurseries, is ignored: nurseries were removed on 2026-12-18, the owner's)
         // fisheries are gone (lily ponds replaced them): their wood comes back, once (`f` is never written again)
         (bd.f || []).forEach((_, i) => { fisheryRefund += Math.round(800 * Math.pow(1.6, i)); });
         // (`l`, the lily ponds' stock and foragers, is ignored and never written again)
@@ -1626,7 +1610,7 @@ function load() {
       let back = 0;
       for (const t of TRACKS) {
         const o = Math.max(0, Math.min(19, lv[t.id] | 0)), n = Math.floor(o / 5) * TIER_N + o % 5;
-        for (let l = 0; l < o; l++) back += Math.ceil(1.25 * t.base * (l % 5 === 4 ? Math.pow(8, Math.floor(l / 5) + 1) * 6 : Math.pow(8, Math.floor(l / 5)) * Math.pow(1.1, l % 5)));
+        for (let l = 0; l < o; l++) back += Math.ceil(1.25 * (t.p0 / UP_X) * (l % 5 === 4 ? Math.pow(8, Math.floor(l / 5) + 1) * 6 : Math.pow(8, Math.floor(l / 5)) * Math.pow(1.1, l % 5)));
         for (let l = 0; l < n; l++) back -= trackCost(t.id, l);
         lv[t.id] = n;
       }
@@ -1634,7 +1618,8 @@ function load() {
     }
     for (const t of TRACKS) state.lv[t.id] = Math.max(0, Math.min(trackMax(t.id), lv[t.id] | 0));
     state.lv.dam = Math.max(0, lv.dam | 0);
-    state.lv.heart = Math.max(0, Math.min(HEART_TIERS - 1, lv.heart | 0)); // (a save from before the health upgrade has none)
+    state.lv.coat = Math.max(0, Math.min(COAT_N, lv.coat | 0));
+    state.lv.heart = Math.max(0, Math.min(HEART_N, lv.heart | 0)); // (a save from before the health upgrade has none)
     const fam = s.fam || {};
     // fa: a row per job, in JOBS order, of [kits, teens, adults]. A save without it (before growing up) is all
     // kits, and one from before archers, demolition beavers or foragers has no row for them (none of that kind).
@@ -1692,7 +1677,7 @@ function save() {
     fem: state.females.map(f => [SAVE_FEM.indexOf(f.st), Math.round(f.x), Math.round(f.y), Math.round(f.t || 0)]), fd: mateDebt.map(t => Math.ceil(t)), px: Math.round(state.px), py: Math.round(state.py),
   })));
   // beavers growing up always tick, so this is written every save
-  try { localStorage.setItem('db3_build', JSON.stringify({ c: [...canals], x: [...blasted], h: [...cliffDmg].map(([k, d]) => [k, Math.round(d * 10) / 10]), d: outposts.map(o => [o.cx, o.cy, o.lv, o.pd[0], o.pd[1]]), n: nurseries.map(n => [Math.round(n.x), Math.round(n.y), Math.round(n.t)]), nm: [...damNames], g: growing.map(g => [g.key, g.age, JOBS.indexOf(g.job), Math.round(g.t), r(g.carry)]) })); } catch (e) {}
+  try { localStorage.setItem('db3_build', JSON.stringify({ c: [...canals], x: [...blasted], h: [...cliffDmg].map(([k, d]) => [k, Math.round(d * 10) / 10]), d: outposts.map(o => [o.cx, o.cy, o.lv, o.pd[0], o.pd[1]]), nm: [...damNames], g: growing.map(g => [g.key, g.age, JOBS.indexOf(g.job), Math.round(g.t), r(g.carry)]) })); } catch (e) {}
   saveEvent();
   if (homesDirty) { // (a home's timer runs while it is dirty, so this is written until every one has run out)
     const out = {}; let ticking = false;
@@ -1809,7 +1794,7 @@ const keys = {};
 const panelKey = fam => { if (!panelOpen() || panelEl.classList.contains('famMode') !== fam) openUpgrades(fam); else setPanel(true); };
 // what a key does, by its lower-case name (the number keys buy upgrades: HOTKEYS)
 const KEY_DO = {
-  u: () => panelKey(false), g: () => panelKey(true), z: sleepNight, b: toggleBuild, c: () => setDigging(!digging), v: placeOutpost, n: placeNursery,
+  u: () => panelKey(false), g: () => panelKey(true), z: sleepNight, b: toggleBuild, c: () => setDigging(!digging), v: placeOutpost,
   q: () => assign('worker', 1), e: () => assign('warrior', 1), r: () => assign('archer', 1), t: () => assign('demo', 1), f: cycleStance,
 };
 window.addEventListener('keydown', e => {
@@ -1894,7 +1879,7 @@ function refreshStats() {
   const A3 = f => [0, 1, 2].map(a => f({ age: a }, a));
   const c = chopHand();
   const units = [
-    ['worker', '🪓 Workers', `${TR.chop.tiers[tierOf('chop')][1]} ${stepOf('chop')}/${TIER_L} · ${TR.haul.tiers[tierOf('haul')][1]} ${stepOf('haul')}/${TIER_L} · ${TR.coat.tiers[tierOf('coat')][1]} ${stepOf('coat')}/${TIER_L}`, [
+    ['worker', '🪓 Workers', `${TR.chop.tiers[tierOf('chop')][1]} ${stepOf('chop')}/${TIER_L} · ${TR.haul.tiers[tierOf('haul')][1]} ${stepOf('haul')}/${TIER_L} · Health ${state.lv.coat}/${COAT_N}`, [
       ['Health', A3(b => Math.round(workerHp() * ageHp(b)))],
       ['Chop a swing' + (c.n > 1 ? ` (${c.n} trees)` : ''), A3(b => n1(c.dmg * ageX(b)))],
       ['A swing every', A3(b => sec(c.cd / ageSpd(b)))],
@@ -1973,7 +1958,6 @@ function trackDesc(id, l) {
   const T = tierOf(id, l);
   if (id === 'chop') { const c = chopHand(l); return `${dmgStr(c.dmg)} dmg a swing${c.n > 1 ? ` · ${c.n} trees at once` : ''}${c.cd < 0.4 ? ' · fast' : ''}`; }
   if (id === 'haul') return `each worker carries ${fmt(kitCap(l))}`;
-  if (id === 'coat') return `workers have ${workerHp(l)} HP`;
   if (id === 'arms') return `jab ${spearDmg(l)} dmg`;
   if (id === 'armor') return `warriors have ${armorHp(l)} HP`;
   if (id === 'bow') return `${T ? 'arrow' : 'stone'} ${bowDmg(l)} dmg, from range`;
@@ -1985,7 +1969,6 @@ function trackDesc(id, l) {
 const TRACK_UI = {
   chop: ['Tree cutting power', 'Chop', l => chopHand(l).dmg],
   haul: ['Wood carried', 'Haul', l => kitCap(l)],
-  coat: ['Worker health', 'HP', l => workerHp(l)],
   arms: ['Spear damage', 'Dmg', l => spearDmg(l)],
   armor: ['Warrior health', 'HP', l => armorHp(l)],
   bow: ['Shot damage', 'Dmg', l => bowDmg(l)],
@@ -2070,7 +2053,7 @@ function refreshTracks(safeNow) {
     c.$ic.textContent = ic;
     c.$now.textContent = trackDesc(id, l);
     c.$lv.textContent = `${st}/${TIER_L}`;
-    c.$ladder.innerHTML = tr.tiers.map((t, k) => `<span class="${k >= WOOD_TIERS ? 'lock' : k < T ? 'done' : k === T ? 'cur' : ''}" title="${t[1]}">${k >= WOOD_TIERS ? '🔒' : t[0]}</span>`).join('');
+    c.$ladder.innerHTML = tr.tiers.map((t, k) => `<span class="${k >= woodTiers(tr.id) ? 'lock' : k < T ? 'done' : k === T ? 'cur' : ''}" title="${t[1]}">${k >= woodTiers(tr.id) ? '🔒' : t[0]}</span>`).join('');
     c.pips.forEach((p, k) => p.classList.toggle('on', k < st));
     c.$buy.classList.toggle('grow', up);
     if (maxed) { c.$bNm.textContent = 'Maxed'; c.$bDs.textContent = nx ? `🔒 ${nx[1]} needs a new resource` : ''; }
@@ -2085,7 +2068,7 @@ const btns = UPS.map(u => {
   b.className = 'up';
   b.innerHTML = `<span class="ic">${u.ic}</span><span><div class="nm">${u.nm} <span class="lv"></span></div><div class="ds"></div></span><span><div class="cost"></div><div class="key">[${keyOf(u.id)}]</div></span>`;
   b.onclick = () => buy(u);
-  (u.id === 'dam' ? secDam : secYou).appendChild(b);
+  (u.id === 'dam' ? secDam : u.id === 'coat' ? secWork : secYou).appendChild(b);
   return { u, b, $lv: b.querySelector('.lv'), $ds: b.querySelector('.ds'), $cost: b.querySelector('.cost') };
 });
 // The Family & Upgrades panel only opens inside a dam's safe ring (the Family and Upgrades buttons, or G / U),
@@ -2116,7 +2099,7 @@ $('pClose').onclick = () => setPanel(true); // always on screen, in thumb reach
 setPanel(true);
 function buy(u) {
   const l = lvOf(u);
-  if (l >= u.max) return;
+  if (l >= u.max || (u.id === 'dam' && damFull(curDam()))) return;
   if (!inSafeZone(player.x, player.y)) return nag('🔒 Upgrades only in a safe zone');
   const c = cost(u);
   if (state.wood < c) return;
@@ -2128,6 +2111,9 @@ function buy(u) {
     floatText(d.x, d.y - 20, 'DAM GROWS!', '#7fd3ff', 26);
     floatText(d.x, d.y + 6, `🦫 Room for ${popCap()} beavers`, '#bfefff', 15);
     shake = Math.max(shake, 6);
+  } else if (u.id === 'coat') {
+    state.lv.coat++;
+    floatText(player.x, player.y - 70, `🧥 Workers ${fmt(workerHp())} health!`, '#9fd0ff', 22);
   } else {
     state.lv.heart++; player.hp = maxHp(); // your health: the new tier comes full
     floatText(player.x, player.y - 70, `❤️ ${fmt(maxHp())} health!`, '#ff9eb0', 22);
@@ -2142,9 +2128,9 @@ function refreshUI() {
   const safeNow = inSafeZone(player.x, player.y);
   if (!safeNow && panelOpen()) setPanel(true);
   for (const { u, b, $lv, $ds, $cost } of btns) {
-    const l = lvOf(u), maxed = l >= u.max, c = cost(u);
-    $lv.textContent = u.id === 'heart' ? `Tier ${l + 1}/${HEART_TIERS}` : l ? `Lv${l}` : '';
-    $ds.textContent = !maxed ? u.ds(l) : u.id === 'heart' ? `${fmt(maxHp())} HP · MAXED` : 'MAXED';
+    const l = lvOf(u), maxed = l >= u.max || (u.id === 'dam' && damFull(curDam())), c = cost(u);
+    $lv.textContent = u.id === 'heart' ? `${l}/${HEART_N}` : u.id === 'coat' ? `${l}/${COAT_N}` : l ? `Lv${l}` : '';
+    $ds.textContent = !maxed ? u.ds(l) : u.id === 'heart' ? `${fmt(maxHp())} HP · MAXED` : u.id === 'coat' ? `Workers ${fmt(workerHp())} HP · MAXED` : u.id === 'dam' ? `Fully grown (${DAM_GROWS}/${DAM_GROWS}): build a new dam for more room` : 'MAXED';
     $cost.textContent = maxed ? '—' : '🪵' + fmt(c);
     b.disabled = maxed || state.wood < c || !safeNow;
   }
@@ -2173,7 +2159,7 @@ function refreshUI() {
   const canBuy = job => trackCards.filter(c => c.tr.job === job && !c.$buy.disabled).length;
   badge('fam', 0, ` ${fs} / ${capN} 🦫`);
   $('famFree').textContent = state.fam.idle ? `${state.fam.idle} free` : '';
-  badge('work', canBuy('worker'));
+  badge('work', canBuy('worker') + btns.filter(x => x.u.id === 'coat' && !x.b.disabled).length);
   badge('fight', canBuy('warrior'));
   badge('arch', canBuy('archer'));
   badge('demo', canBuy('demo'));
@@ -2425,51 +2411,6 @@ function placeOutpost() {
   shake = Math.max(shake, 6);
   refreshUI(); save();
 }
-// ---------- nursery ----------
-const nurseriesAt = d => nurseries.filter(n => Math.hypot(n.x - d.x, n.y - d.y) < d.r);
-// a lodge goes where you're standing, inside a dam's circle, off the dam itself and its lily pond
-function pondSpot() {
-  const x = player.x, y = player.y, d = damAt(x, y), spot = { x, y, ok: false, d };
-  if (!d) { spot.why = "Stand inside a dam's circle"; return spot; }
-  const cap = NURSERY_PER_LV * d.lv, have = nurseriesAt(d).length, price = nurseryCost();
-  // the dam's logs, across the lower half of the circle
-  const rx = x - d.x, ry = y - d.y;
-  const onDam = Math.abs(rx) < damWidth(d.lv) / 2 + 26 && ry > damLogTop(d) - 34 && ry < damLogY(d) + 40;
-  const lc = lilyC(d);
-  if (have >= cap) spot.why = cap ? `This Lv${d.lv} dam holds ${cap}: grow it for more` : 'Grow this dam to Lv1 first';
-  else if (Math.hypot(rx, ry) > d.r - 40) spot.why = 'Move further into the pond';
-  else if (onDam) spot.why = 'Move off the dam itself';
-  else if (Math.hypot(x - lc.x, y - lc.y) < lilyR(d.lv) + 30) spot.why = 'Move off the lily pond';
-  else if (nurseries.some(n => Math.hypot(n.x - x, n.y - y) < NURSERY_GAP)) spot.why = 'Too close to a nursery';
-  else if (state.wood < price) spot.why = `Need ${fmt(price)} 🪵 in stash (${have}/${cap} here)`;
-  else { spot.ok = true; spot.why = `A kit every 5 minutes, here (${have}/${cap} at this dam)`; }
-  return spot;
-}
-const nurserySpot = () => pondSpot();
-function placeNursery() {
-  const sp = nurserySpot();
-  if (!sp.ok) { floatText(player.x, player.y - 44, sp.why, '#ff8a6b', 14); return; }
-  state.wood -= nurseryCost();
-  nurseries.push({ x: sp.x, y: sp.y, t: 0 });
-  for (let i = 0; i < 24; i++) chip(sp.x + (Math.random() - .5) * 50, sp.y - Math.random() * 20, i % 2 ? '#7a4b25' : '#a07850');
-  floatText(sp.x, sp.y - 54, '🛖 NURSERY BUILT! A kit every 5 minutes', '#ffe08a', 20);
-  shake = Math.max(shake, 5);
-  refreshUI(); save();
-}
-function updateNurseries(dt) {
-  let room = famRoom();
-  for (const n of nurseries) {
-    n.full = room <= 0;
-    if (n.full) { n.t = Math.min(n.t, NURSERY_T); continue; }
-    n.t += dt;
-    if (n.t < NURSERY_T) continue;
-    n.t = 0; room--;
-    newKit('idle', n.x, n.y + 24); state.fam.idle++;
-    floatText(n.x, n.y - 56, '🍼 A KIT FROM THE NURSERY!', '#ffe08a', 20);
-    for (let i = 0; i < 14; i++) chip(n.x + (Math.random() - .5) * 30, n.y - 14, i % 2 ? '#ff9ecf' : '#ffe08a');
-    refreshUI(); save();
-  }
-}
 // ---------- lily ponds ----------
 // where a dam's lily pond is: its cove on the bank (coveOf), which is part of the safe zone
 function lilyC(d) { return coveOf(d); } // a declaration: syncBuddies runs before this section
@@ -2616,35 +2557,9 @@ function lilySprites(d, sprites) {
     } });
   }
 }
-function drawNursery(n, ghost) {
-  const { x, y } = n;
-  ctx.save();
-  if (ghost) ctx.globalAlpha = 0.5;
-  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(x, y + 6, 34, 11, 0, 0, 7); ctx.fill();
-  // a mound of sticks and mud
-  ctx.fillStyle = '#6b4423'; ctx.beginPath(); ctx.ellipse(x, y, 31, 24, 0, Math.PI, 0); ctx.lineTo(x + 31, y + 4); ctx.lineTo(x - 31, y + 4); ctx.fill();
-  ctx.fillStyle = '#8b5a2b'; ctx.beginPath(); ctx.ellipse(x, y - 2, 25, 19, 0, Math.PI, 0); ctx.fill();
-  ctx.strokeStyle = '#4a2c14'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
-  for (let i = 0; i < 9; i++) {
-    const a = Math.PI + (i + 0.5) / 9 * Math.PI, a2 = a + (i % 2 ? 0.5 : -0.5);
-    ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * 12, y + Math.sin(a) * 9); ctx.lineTo(x + Math.cos(a2) * 30, y - 2 + Math.sin(a2) * 23); ctx.stroke();
-  }
-  ctx.fillStyle = '#2a180b'; ctx.beginPath(); ctx.ellipse(x, y + 2, 8, 7, 0, Math.PI, 0); ctx.fill();
-  ctx.restore();
-  if (ghost) return;
-  if (Math.hypot(player.x - x, player.y - y) > 520) return;
-  // progress ring and time to the next kit
-  const f = Math.min(1, n.t / NURSERY_T);
-  ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.arc(x, y - 44, 11, 0, 7); ctx.stroke();
-  ctx.strokeStyle = n.full ? '#7fd3ff' : '#ffd23f'; ctx.beginPath(); ctx.arc(x, y - 44, 11, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); ctx.stroke();
-  ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🍼', x, y - 43); ctx.textBaseline = 'alphabetic';
-  const lbl = n.full ? '🦫 no room: grow a dam' : fmtT(NURSERY_T - n.t);
-  ctx.font = '900 11px Trebuchet MS, sans-serif'; ctx.lineWidth = 3; ctx.strokeStyle = '#3b2412';
-  outText(lbl, x, y - 62, n.full ? '#7fd3ff' : '#fff3dc');
-}
 const booms = []; // explosion flashes
 const BOOM_R = [20, 34, 50, 68, 88, 108, 128]; // by Blast tier: a small pop for the small dynamite, bigger with each tool
-const $digTag = $('digTag'), $bCanal = $('bCanal'), $bDam = $('bDam'), $bNursery = $('bNursery');
+const $digTag = $('digTag'), $bCanal = $('bCanal'), $bDam = $('bDam'); // #bNursery stays in the page, hidden, for an older game.js
 function setBuild(open) {
   buildEl.classList.toggle('open', open);
   // digging keeps running with the menu collapsed so you can see where you walk; the Build button shows it's on
@@ -2657,7 +2572,6 @@ function toggleBuild() { setBuild(!buildEl.classList.contains('open')); }
 $('buildBtn').onclick = toggleBuild;
 $bCanal.onclick = () => setDigging(!digging);
 $bDam.onclick = placeOutpost;
-$bNursery.onclick = placeNursery;
 function refreshBuild() {
   buildEl.classList.toggle('digging', digging);
   $digTag.textContent = digging ? '🌊 Digging' : '';
@@ -2669,9 +2583,6 @@ function refreshBuild() {
   $bCanal.querySelector('.ds').textContent = digging ? (c.ok ? 'Digging…' : c.why) : state.wood < CANAL_COST ? `Need ${CANAL_COST} 🪵 in stash` : 'Tap, then walk from the water';
   $bDam.classList.toggle('no', !d.ok); $bDam.querySelector('.ds').textContent = d.why;
   $bDam.querySelector('.cost').textContent = '🪵' + fmt(outpostCost());
-  const n = nurserySpot();
-  $bNursery.classList.toggle('no', !n.ok); $bNursery.querySelector('.ds').textContent = n.why;
-  $bNursery.querySelector('.cost').textContent = '🪵' + fmt(nurseryCost());
 }
 // placement preview while the build menu is open
 function drawBuildGhost() {
@@ -2684,12 +2595,6 @@ function drawBuildGhost() {
     ctx.beginPath(); ctx.arc(player.x, player.y, DIG_R * CELL, 0, 7); ctx.fill(); ctx.stroke(); ctx.setLineDash([]); // the brush
   }
   if (!open) return; // menu collapsed: only the canal brush is shown
-  const ns = nurserySpot();
-  if (ns.d) { // where a lodge would go
-    ctx.strokeStyle = ns.ok ? 'rgba(127,255,160,0.8)' : 'rgba(255,138,107,0.7)'; ctx.lineWidth = 2; ctx.setLineDash([4, 6]);
-    ctx.beginPath(); ctx.arc(ns.x, ns.y, NURSERY_GAP / 2, 0, 7); ctx.stroke(); ctx.setLineDash([]);
-    if (ns.ok) drawNursery(ns, true);
-  }
   const d = outpostSpot();
   if (canals.has(d.cx + ',' + d.cy)) { // the new dam's pond and cove, and a red ring on whatever is in the way
     ctx.strokeStyle = d.ok ? 'rgba(127,255,160,0.7)' : 'rgba(255,138,107,0.6)'; ctx.lineWidth = 2; ctx.setLineDash([3, 8]);
@@ -2798,7 +2703,7 @@ function updateCycle(dt) {
 
 // A wolf of kind k (WOLF_KINDS). orbit: where on its circle it starts (a guard's circle is round the stranded kits).
 function newWolf(k, x, y, orbit, guard) {
-  const hp = Math.round(WOLF_HP * WOLF_KINDS[k].hp);
+  const hp = Math.round(WOLF_HP * lvMul(k));
   const w = { k, x, y, vx: 0, vy: 0, a: 0, walk: 0, hp, mhp: hp, hurt: 0, target: null, biteCd: 0, orbit, leaving: false, bite: 0 };
   if (guard) w.guard = guard;
   wolves.push(w);
@@ -2814,7 +2719,7 @@ function spawnPack() {
     top = k;
     newWolf(k, cx + (Math.random() - .5) * 90, cy + (Math.random() - .5) * 90, Math.random() * 7);
   }
-  if (top > 0) floatText(player.x, player.y - 112, WOLF_KINDS[top].nm + 's!', '#ffd0a0', 18);
+  if (top > 0) floatText(player.x, player.y - 112, `Wolves up to level ${top + 1}!`, '#ffd0a0', 18);
   floatText(player.x, player.y - 80, '🐺 AWOOOOO!', '#c9d6ff', 26);
   shake = Math.max(shake, 6);
 }
@@ -3089,7 +2994,7 @@ function bloodStart() {
 }
 function bloodEnd() { bloodMoon = false; floatText(player.x, player.y - 112, '🩸 The blood moon sets', '#c9d6ff', 18); }
 function bloodKill(w) {
-  const n = Math.round(eventWood(BLOOD_WOOD, threatAt(w.x, w.y)) * WOLF_KINDS[w.k || 0].hp);
+  const n = Math.round(eventWood(BLOOD_WOOD, threatAt(w.x, w.y)) * lvMul(w.k || 0));
   giveWood(n); let txt = `+${fmt(n)} 🪵`;
   if (Math.random() < BLOOD_ORE) { state.ore++; txt += ` +1 ${ORE_IC}`; }
   floatText(w.x, w.y - 64, txt, '#ffd0c0', 16); refreshUI();
@@ -3111,7 +3016,7 @@ function lostCamp(x, y) {
   lostF = { x, y, den, cryT: 0, f: { job: 'idle', age: 2, st: 'event', x, y, a: Math.PI, walk: 0, moving: false, chomp: 0, jab: 0, carry: 0, logs: 0, down: false, bow: true } };
 }
 function lostSnake(k, hp, i) {
-  const D = lostF.den, a = i * 2.4, top = Math.round(SNAKE_HP * SNAKE_KINDS[k].hp);
+  const D = lostF.den, a = i * 2.4, top = Math.round(SNAKE_HP * lvMul(k));
   snakes.push({ k, den: D, x: D.x + Math.cos(a) * 26, y: D.y + Math.sin(a) * 20, a, vx: 0, vy: 0, walk: Math.random() * 7, hp: hp || top, mhp: top, hurt: 0, biteCd: 0, bite: 0, target: null, ph: a });
 }
 function lostStart() {
@@ -3160,7 +3065,7 @@ const ALPHA_M = 110, ALPHA_HP = 5, ALPHA_DMG = 2, ALPHA_SC = 1.5, ALPHA_WOOD = 1
 const ALPHA_LOOK = { nm: 'Alpha', dark: '#101016', mid: '#1c1c26', coat: '#2c2c38', tip: '#8d8da0', hurt: '#ff8a7a' };
 let alphaEv = null; // { x, y } (the guards' camp)
 function alphaWolf(k, hp) {
-  const a = Math.random() * 7, top = Math.round(WOLF_HP * WOLF_KINDS[k].hp * ALPHA_HP);
+  const a = Math.random() * 7, top = Math.round(WOLF_HP * lvMul(k) * ALPHA_HP);
   newWolf(k, alphaEv.x + Math.cos(a) * 40, alphaEv.y + Math.sin(a) * 40, a, alphaEv);
   const w = wolves[wolves.length - 1]; w.alpha = true; w.mhp = top; w.hp = hp || top;
 }
@@ -3230,7 +3135,7 @@ function damWithin(x, y, pad) { return allDams().some(d => Math.hypot(d.x - x, d
 
 function biteBeaver(w, t) {
   w.biteCd = WOLF_BITE_CD; w.bite = 1;
-  hurtBeaver(t, Math.round(WOLF_DMG * WOLF_KINDS[w.k || 0].dmg * (w.alpha ? ALPHA_DMG : 1)), w);
+  hurtBeaver(t, Math.round(WOLF_DMG * lvMul(w.k || 0) * (w.alpha ? ALPHA_DMG : 1)), w);
 }
 // src: whoever did it, when the caller says (a bite or a club: it makes a hit archer give ground, see archerAI).
 // A hit beaver's tail blinks red for HIT_T seconds, and each new hit restarts the count (b.hitT). The owner's: with a
@@ -3286,7 +3191,7 @@ function updateEagles(dt) {
       const t = eagleTerritory(kx, ky);
       if (!t || eagles.some(e => e.key === t.key) || !homeReady('eagle', t, HOME_IN)) return;
       if (damWithin(t.x, t.y, 260)) return; // dams scare them off
-      const a = Math.random() * 7, ehp = Math.round(EAGLE_HP * EAGLE_KINDS[t.k].hp);
+      const a = Math.random() * 7, ehp = Math.round(EAGLE_HP * lvMul(t.k));
       eagles.push({ k: t.k, key: t.key, hx: t.x, hy: t.y, x: t.x + Math.cos(a) * 150, y: t.y + Math.sin(a) * 150, ang: a, a: 0, alt: 1,
         st: 'circle', target: null, cd: 0, hp: ehp, mhp: ehp, hurt: 0, t: 0, vx: 0, vy: 0, flap: Math.random() * 7 });
     });
@@ -3317,7 +3222,7 @@ function updateEagles(dt) {
       gx = T.x; gy = T.y; sp = 430;
       e.alt = Math.min(1, d / 140);
       if (d < 24) {
-        hurtBeaver(T, Math.round(EAGLE_DMG * EAGLE_KINDS[e.k || 0].dmg));
+        hurtBeaver(T, Math.round(EAGLE_DMG * lvMul(e.k || 0)));
         shake = Math.max(shake, 6);
         e.st = 'perch'; e.t = 0; e.vx *= 0.1; e.vy *= 0.1; // lands on its prey for a moment
       } else if (e.t > 1.4) { e.st = 'climb'; e.t = 0; }
@@ -3377,7 +3282,7 @@ const SNAKE_KINDS = [
 ].map((s, k) => ({ ...s, hp: kindX(k), dmg: kindX(k) }));
 const snakes = [];
 const SNAKE_STEP = { list: snakes, gap: SNAKE_GAP, rad: 10, pad: 12, push: 30, acc: 6, wade: 1, turn: 10, stride: 0.06,
-  bite: (s, t) => { s.biteCd = SNAKE_BITE_CD; s.bite = 1; s.a = Math.atan2(t.y - s.y, t.x - s.x); hurtBeaver(t, SNAKE_DMG * SNAKE_KINDS[s.k].dmg, s); } };
+  bite: (s, t) => { s.biteCd = SNAKE_BITE_CD; s.bite = 1; s.a = Math.atan2(t.y - s.y, t.x - s.x); hurtBeaver(t, SNAKE_DMG * lvMul(s.k), s); } };
 const snakeDen = (kx, ky) => homeSite('snake', kx, ky, (cx, cy) => !isCliff(cx, cy) && !isWater(cx, cy));
 let snakeScanT = 0;
 function updateSnakes(dt) {
@@ -3391,7 +3296,7 @@ function updateSnakes(dt) {
       const th = threatCell(den.cx, den.cy), mix = wolfMix(snakeGroup(th), th);
       let i = 0;
       for (let k = 0; k < mix.length; k++) for (let j = 0; j < mix[k]; j++, i++) {
-        const a = i * 2.4 + hash(kx, ky, 93) * 7, hp = Math.round(SNAKE_HP * SNAKE_KINDS[k].hp);
+        const a = i * 2.4 + hash(kx, ky, 93) * 7, hp = Math.round(SNAKE_HP * lvMul(k));
         snakes.push({ k, den, x: den.x + Math.cos(a) * 26, y: den.y + Math.sin(a) * 20, a, vx: 0, vy: 0, walk: Math.random() * 7, hp, mhp: hp, hurt: 0, biteCd: 0, bite: 0, target: null, ph: a });
       }
     });
@@ -3412,11 +3317,11 @@ function updateSnakes(dt) {
 function hitSnake(s, amt) {
   s.hp -= amt; s.hurt = 0.18;
   floatText(s.x, s.y - 24, '-' + fmt(amt), '#ffd0a0', 14);
-  for (let i = 0; i < 3; i++) chip(s.x, s.y - 4, SNAKE_KINDS[s.k].body);
+  for (let i = 0; i < 3; i++) chip(s.x, s.y - 4, SNAKE_KINDS[0].body);
   if (s.hp > 0) return;
   snakes.splice(snakes.indexOf(s), 1); tally(); dropMeat('low', s.x, s.y);
   if (!s.den.ev && !snakes.some(o => o.den === s.den)) homeCleared('snake', s.den.key, SNAKE_RESPAWN); // the den rests, then is back at another place in its home area
-  for (let i = 0; i < 12; i++) chip(s.x + (Math.random() - .5) * 26, s.y - Math.random() * 10, i % 2 ? SNAKE_KINDS[s.k].body : SNAKE_KINDS[s.k].belly);
+  for (let i = 0; i < 12; i++) chip(s.x + (Math.random() - .5) * 26, s.y - Math.random() * 10, i % 2 ? SNAKE_KINDS[0].body : SNAKE_KINDS[0].belly);
   floatText(s.x, s.y - 40, '🐍 SNAKE DOWN!', '#ffe08a', 18);
   shake = Math.max(shake, 3);
 }
@@ -3455,8 +3360,7 @@ function wildHome(kx, ky) {
   const t = homeSite('wild', kx, ky, (cx, cy) => foeThreat(cx, cy) >= THREAT.WILD && !isCliff(cx, cy) && !isWater(cx, cy));
   if (!t) return null;
   t.sp = wildAt(t.cx, t.cy);
-  const sh = kindShares(foeThreat(t.cx, t.cy)), roll = hash(kx, ky, 113);
-  t.k = roll < sh[2] ? 2 : roll < sh[2] + sh[1] ? 1 : 0;
+  t.k = kindRoll(foeThreat(t.cx, t.cy), hash(kx, ky, 113));
   return t;
 }
 // A group's levels (foxes, warthogs): S.n (4) at threat 2, split by the levels' shares as a wolf pack is, plus one
@@ -3464,13 +3368,10 @@ function wildHome(kx, ky) {
 // recent low tier"), each extra one of the lowest level in the group, so the growing group fills out with the
 // weaker kind while the tougher kinds come in by their shares. (It was 3 at every threat.)
 function wildMix(n, th) {
-  const mix = wolfMix(n, th), extra = Math.max(0, Math.floor(th) - THREAT.WILD);
-  let low = 0; while (low < mix.length - 1 && !mix[low]) low++;
-  mix[low] += extra;
-  return mix;
+  return wolfMix(n + Math.max(0, Math.floor(th) - THREAT.WILD), th); // the group still grows by one a threat; each rolls its level
 }
 function newWild(sp, k, home, i = 0) {
-  const S = WILD[sp], a = i * 2.1 + hash(home.kx, home.ky, 117) * 7, hp = Math.round(S.hp * S.kinds[k].hp), r = S.n > 1 ? S.roam : 0;
+  const S = WILD[sp], a = i * 2.1 + hash(home.kx, home.ky, 117) * 7, hp = Math.round(S.hp * lvMul(k)), r = S.n > 1 ? S.roam : 0;
   return { sp, k, home, x: home.x + Math.cos(a) * r, y: home.y + Math.sin(a) * r, a, vx: 0, vy: 0, walk: Math.random() * 7, hp, mhp: hp, hurt: 0, biteCd: 0, bite: 0, target: null, ph: a, pr: r, roamT: 2 + Math.random() * 6 };
 }
 let wildScanT = 0;
@@ -3505,11 +3406,11 @@ function updateWilds(dt) {
       sp = d > 90 ? sp * 0.7 : d > 6 ? Math.min(sp, 45) : 0;
     }
     meleeStep(w, dt, S.step || (S.step = { list: wilds, gap: S.gap, rad: S.rad, pad: S.rad + 2, push: 30, acc: 6, wade: WOLF_WADE, turn: 8, stride: 0.07,
-      bite: (e, t) => { e.biteCd = ATK_CD; e.bite = 1; e.a = Math.atan2(t.y - e.y, t.x - e.x); hurtBeaver(t, S.dmg * S.kinds[e.k].dmg, e); } }), tx, ty, sp);
+      bite: (e, t) => { e.biteCd = ATK_CD; e.bite = 1; e.a = Math.atan2(t.y - e.y, t.x - e.x); hurtBeaver(t, S.dmg * lvMul(e.k), e); } }), tx, ty, sp);
   }
 }
 function hitWild(w, amt) {
-  const S = WILD[w.sp], K = S.kinds[w.k];
+  const S = WILD[w.sp], K = S.kinds[0];
   w.hp -= amt; w.hurt = 0.18;
   floatText(w.x, w.y - S.bar[1], '-' + fmt(amt), '#ffd0a0', 14);
   for (let i = 0; i < 3; i++) chip(w.x, w.y - 8, K.coat);
@@ -3523,7 +3424,7 @@ function hitWild(w, amt) {
 // Drawing: seen from above like the wolf, facing +x, each a shape of its own. K: the level's colours (coat, mid a
 // darker back, dark legs and markings, tip the pale parts), st the stride, b how far the bite has the head forward.
 function drawWild(w) {
-  const S = WILD[w.sp], K = S.kinds[w.k];
+  const S = WILD[w.sp], K = S.kinds[0];
   ctx.save();
   ctx.translate(w.x, w.y);
   ctx.scale(K.sc, K.sc);
@@ -3708,7 +3609,7 @@ const angDiff = (a, b) => { let d = (a - b) % (Math.PI * 2); if (d > Math.PI) d 
 const sightOf = () => HUNTER_SIGHT * (isNight() ? 0.7 : 1);
 const shooting = h => h.st === 'aim'; // it has a beaver in its sights
 function newHunter(c, i) {
-  const k = c.k || 0, hp = Math.round(HUNTER_HP * HUNTER_KINDS[k].hp);
+  const k = c.k || 0, hp = Math.round(HUNTER_HP * lvMul(k));
   const ang = i * Math.PI + hash(c.cx, c.cy, 83) * 3, seat = [c.x + Math.cos(ang) * 46, c.y + Math.sin(ang) * 30];
   return { camp: c, x: seat[0], y: seat[1], a: ang, base: ang, ph: Math.random() * 7, st: 'watch', t: 0, target: null,
     k, hp, mhp: hp, hurt: 0, post: seat, postT: 4 + Math.random() * 8, walk: 0, moving: false, lx: 0, ly: 0, locked: false, aimX: 0, aimY: 0 };
@@ -3743,7 +3644,7 @@ function fireMusket(h) {
   for (let i = 0; i < 8; i++) parts.push({ x: mx, y: my - 6, vx: ca * 60 + (Math.random() - .5) * 50, vy: sa * 60 - 30 - Math.random() * 30, life: 0.8, t: 0, c: i % 2 ? '#ddd' : '#aaa', s: 4 + Math.random() * 4 });
   floatText(mx, my - 30, 'BANG!', '#fff3b0', 15);
   if (Math.hypot(h.x - player.x, h.y - player.y) < 700) shake = Math.max(shake, 4);
-  if (hit) hurtBeaver(hit, MUSKET_DMG * HUNTER_KINDS[h.k || 0].dmg);
+  if (hit) hurtBeaver(hit, MUSKET_DMG * lvMul(h.k || 0));
 }
 function hitHunter(h, amt, from) {
   h.hp -= amt; h.hurt = 0.18;
@@ -4217,7 +4118,7 @@ function demoAI(b, dt) {
       if (b.jabCd <= 0 && !doomed(t.key)) { // (no throw at a block that what's in the air will already open)
         const dmg = demoDmg() * ageX(b);
         b.jabCd = DEMO_CD / ageSpd(b); b.jab = 1;
-        dynas.push({ x0: b.x, y0: b.y - 10, x: b.x, y: b.y - 10, tx: t.x, ty: t.y, cx: t.cx, cy: t.cy, key: t.key, dmg, t: 0, sz: AGE_SC[b.age || 0], by: b, T: tierOf('blast') });
+        dynas.push({ x0: b.x, y0: b.y - 10, x: b.x, y: b.y - 10, tx: t.x, ty: t.y, cx: t.cx, cy: t.cy, key: t.key, dmg, t: 0, sz: AGE_SC[b.age || 0], by: b, T: LOOK_T(tierOf('blast')) });
         blastPend.set(t.key, (blastPend.get(t.key) || 0) + dmg);
       }
     }
@@ -5366,7 +5267,6 @@ function update(dt) {
   updateWilds(dt);
   updateHunters(dt);
   updateMate(dt);
-  updateNurseries(dt);
   updatePonds(dt);
   updateStorm(dt);
   updateDigging();
@@ -5398,7 +5298,13 @@ function shadow(x, y, rx, ry, a) { ctx.fillStyle = `rgba(0,0,0,${a})`; ctx.begin
 // a health bar: a dark back w wide with `fill` px of it in col over it
 function hpBar(x, y, w, h, fill, col, back = '#0008') { ctx.fillStyle = back; ctx.fillRect(x, y, w, h); ctx.fillStyle = col; ctx.fillRect(x, y, fill, h); }
 // a foe's health bar, w wide and centred on it with its top at y; hidden until the foe is hurt
-function foeBar(f, y, w, h, col) { if (f.hp < f.mhp) hpBar(f.x - w / 2, y, w, h, w * Math.max(0, f.hp) / f.mhp, col); }
+function foeBar(f, y, w, h, col) {
+  if (f.hp < f.mhp) hpBar(f.x - w / 2, y, w, h, w * Math.max(0, f.hp) / f.mhp, col);
+  if (f.k !== undefined && !f.alpha) { // its level, so a level 3 wolf doesn't pass for the level 1 you just beat
+    ctx.font = 'bold 11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#000a';
+    outText('Lv' + lvMul(f.k), f.x, y - 3, f.k ? '#ffd27a' : '#e8e2d4');
+  }
+}
 // outlined text in col (set the font, lineWidth and strokeStyle first)
 function outText(s, x, y, col) { ctx.strokeText(s, x, y); ctx.fillStyle = col; ctx.fillText(s, x, y); }
 
@@ -5689,7 +5595,7 @@ function drawCliffDamage(cx, cy) {
 // a snake: a tapering body that ripples side to side as it slithers, lying in loose coils when still, head raised
 // and jaws open as it strikes; a forked tongue flicks now and then
 function drawSnake(s) {
-  const K = SNAKE_KINDS[s.k], N = 12, moving = Math.hypot(s.vx, s.vy) > 8;
+  const K = SNAKE_KINDS[0], N = 12, moving = Math.hypot(s.vx, s.vy) > 8;
   ctx.save();
   ctx.translate(s.x, s.y); ctx.scale(K.sc, K.sc);
   shadow(0, 4, 20, 7, 0.2);
@@ -5722,7 +5628,7 @@ const WOLF_STUCK = 4; // seconds a chasing wolf may make no headway before it co
 const WOLF_GO = 2.5, WOLF_FADE = 1; // a leaving wolf: seconds of walking away before it starts to fade, and the fade
 const wolfFade = w => w.leaving ? Math.max(0, Math.min(1, (WOLF_GO + WOLF_FADE - (w.leaveT || 0)) / WOLF_FADE)) : 1;
 function drawWolf(w) {
-  const K0 = WOLF_KINDS[w.k || 0], K = w.alpha ? { ...K0, ...ALPHA_LOOK, sc: K0.sc * ALPHA_SC } : K0; // (the alpha: black, and half as big again)
+  const K0 = WOLF_KINDS[0], K = w.alpha ? { ...K0, ...ALPHA_LOOK, sc: K0.sc * ALPHA_SC } : K0; // (the alpha: black, and half as big again)
   ctx.save();
   ctx.translate(w.x, w.y);
   ctx.scale(K.sc, K.sc);
@@ -5761,7 +5667,7 @@ function drawWolf(w) {
 }
 // glowing eyes, drawn over the night darkness
 function drawWolfEyes(w, alpha) {
-  const sc = WOLF_KINDS[w.k || 0].sc * (w.alpha ? ALPHA_SC : 1), hx = (19 + w.bite * 5) * sc, c = Math.cos(w.a), s = Math.sin(w.a);
+  const sc = WOLF_KINDS[0].sc * (w.alpha ? ALPHA_SC : 1), hx = (19 + w.bite * 5) * sc, c = Math.cos(w.a), s = Math.sin(w.a);
   const eye = `rgba(255,230,80,${alpha})`, glow = `rgba(255,230,80,${alpha * 0.25})`;
   for (const side of [-3.5 * sc, 3.5 * sc]) {
     const ex = w.x + c * (hx + 3 * sc) - s * side, ey = w.y - 6 * sc + s * (hx + 3 * sc) + c * side;
@@ -5771,7 +5677,7 @@ function drawWolfEyes(w, alpha) {
 }
 
 function drawEagle(e) {
-  const K = EAGLE_KINDS[e.k || 0], lift = e.alt * 70, sc = (0.9 + e.alt * 0.3) * K.sc;
+  const K = EAGLE_KINDS[0], lift = e.alt * 70, sc = (0.9 + e.alt * 0.3) * K.sc;
   ctx.save();
   ctx.translate(e.x, e.y - lift);
   ctx.rotate(e.a); ctx.scale(sc, sc);
@@ -5860,7 +5766,7 @@ function drawHunter(h) {
   const st = h.moving ? Math.sin(h.walk * 1.2) * 5 : 0;
   ctx.fillStyle = '#2e2418'; // boots
   ctx.beginPath(); ctx.ellipse(st, -8, 6, 4, 0, 0, 7); ctx.ellipse(-st, 8, 6, 4, 0, 0, 7); ctx.fill();
-  const HK = HUNTER_KINDS[h.k || 0], coat = h.hurt > 0 ? '#d0453a' : HK.coat;
+  const HK = HUNTER_KINDS[0], coat = h.hurt > 0 ? '#d0453a' : HK.coat;
   ctx.fillStyle = coat; ctx.beginPath(); ctx.ellipse(0, 0, 11, 17, 0, 0, 7); ctx.fill();          // shoulders / coat
   ctx.fillStyle = HK.vest; ctx.beginPath(); ctx.ellipse(-2, 0, 6, 13, 0, 0, 7); ctx.fill();         // vest
   // musket held forward
@@ -6013,7 +5919,7 @@ function drawBeaver(b, scale, tint) {
     band('#3f8fe0');
     // what the workers have been given: something to carry wood in (Haul tier) and a tool (Chop tier), swung forward
     // on each chop
-    const hT = Math.floor(handLv('haul') / TIER_N), cT = Math.floor(handLv('chop') / TIER_N);
+    const hT = LOOK_T(Math.floor(handLv('haul') / TIER_N)), cT = LOOK_T(Math.floor(handLv('chop') / TIER_N));
     const ex = (b.chomp || 0) * 9;
     ctx.lineCap = 'round';
     if (hT === 1) { ctx.strokeStyle = '#d9b36a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(-5, 0, 11, 10, 0, 0, 7); ctx.stroke(); }   // bark basket
@@ -6051,7 +5957,7 @@ function drawBeaver(b, scale, tint) {
   }
   if (b.job === 'warrior') {
     // their Armor tier shows as a vest, their Arms tier as the spear
-    const aT = tierOf('armor'), sT = Math.floor(handLv('arms') / TIER_N);
+    const aT = LOOK_T(tierOf('armor')), sT = LOOK_T(Math.floor(handLv('arms') / TIER_N));
     if (aT >= 1) { ctx.fillStyle = ['', '#a8763e', '#6b4a2a', '#4a2f1c', '#c98a3c', '#8a8f98', '#c9d2dc'][aT]; ctx.beginPath(); ctx.roundRect(-13, -10, 18, 20, 5); ctx.fill(); if (aT >= 4) { ctx.strokeStyle = '#5a6068'; ctx.lineWidth = 1; for (const py of [-4, 3]) { ctx.beginPath(); ctx.moveTo(-13, py); ctx.lineTo(5, py); ctx.stroke(); } } }
     band('#d0453a'); // the warriors' red headband
     const ex = (b.jab || 0) * 14;
@@ -6067,7 +5973,7 @@ function drawBeaver(b, scale, tint) {
   if (b.job === 'archer') {
     // Garb tier shows as a cloak over the back and a hood (green at first, so archers never look like the
     // red-banded warriors); Bows tier as what's in hand: a sling, a short bow, a longbow. A quiver once they have a bow.
-    const gT = tierOf('garb'), wT = tierOf('bow'), col = ['#6f9a3c', '#b39468', '#8a6a48', '#6b4a2a', '#5a4434', '#4a4f5c', '#2f7a72'][gT];
+    const gT = LOOK_T(tierOf('garb')), wT = LOOK_T(tierOf('bow')), col = ['#6f9a3c', '#b39468', '#8a6a48', '#6b4a2a', '#5a4434', '#4a4f5c', '#2f7a72'][gT];
     ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect(-15, -9, 15 + gT, 18, 6); ctx.fill();
     if (gT >= 4) { ctx.fillStyle = gT === 6 ? '#e8f4f0' : '#c9b08a'; for (const [px, py] of [[-10, -5], [-10, 5], [-4, 0]]) { ctx.beginPath(); ctx.arc(px, py, 1.4, 0, 7); ctx.fill(); } }
     ctx.fillStyle = col; ctx.beginPath(); ctx.arc(hx - 2, 0, 9.5, Math.PI / 2, Math.PI * 1.5); ctx.fill();
@@ -6092,7 +5998,7 @@ function drawBeaver(b, scale, tint) {
   }
   if (b.job === 'demo') {
     // a hi-vis vest and a yellow hard hat, and what it's about to throw (drawCharge, by Blast tier)
-    const T = tierOf('blast');
+    const T = LOOK_T(tierOf('blast'));
     ctx.fillStyle = '#f08a24'; ctx.beginPath(); ctx.roundRect(-14, -9, 15, 18, 6); ctx.fill();
     ctx.fillStyle = '#ffe14d'; ctx.fillRect(-11, -9, 2.5, 18); ctx.fillRect(-5, -9, 2.5, 18);
     ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.arc(hx - 1, 0, 10, Math.PI / 2, Math.PI * 1.5); ctx.fill();
@@ -6316,7 +6222,6 @@ function draw() {
   for (const d of nearDams) drawCove(d);
   for (const d of nearDams) drawDam(d);
   drawStormGround(c0x, c1x, c0y, c1y);
-  for (const n of nurseries) if (Math.abs(n.x - player.x) < VW() && Math.abs(n.y - player.y) < VH()) drawNursery(n);
 
   // stumps
   for (let cy = c0y; cy <= c1y; cy++) for (let cx = c0x; cx <= c1x; cx++) {
@@ -7137,11 +7042,11 @@ window.__beaver = {
   // the world: trees, terrain, paths, wasp nests
   TYPES, TREE_CREW, NIGHT_WOOD, treeAt, treeKind, fell, biome, terrain, isCliff, isWater, findPath, clearLine, hasNest, popNest, nestCell, wasps, DENSITY, DENSITY_KM2, homes, homeSize, homeSite, homeGen, homeResting, homeCleared,
   // upgrades
-  HEART_TIERS, maxHp, heartCost, workerHp, W_HP, ORE_CHANCE, ORE_CAP, oreChance, dropOre, TRACKS, TR, UPS, TIER_L, TIER_N, TIER_STEPS, WOOD_TIERS, tierOf, stepOf, trackCost, trackMax, tierUpCost, trackDesc, buyTrack, buy,
+  HEART_TIERS, HEART_N, maxHp, heartCost, workerHp, W_HP, COAT_N, coatCost, ORE_CHANCE, ORE_CAP, oreChance, dropOre, TRACKS, TR, UPS, TIER_L, TIER_N, LAD_LV, LAD_TIER, LAD_PRICE, TIER_X, ladAdd, LOOK_T, ladX, lvBought, levelCost, WOOD_TIERS, tierOf, stepOf, trackCost, trackMax, tierUpCost, trackDesc, buyTrack, buy,
   chopHand, kitCap, kitDmg, capOf, maxHpOf,
   // the family: jobs, growing up, the fan, the nap, strategy
   newKit, addKits(n) { for (let i = 0; i < n; i++) { newKit('idle', player.x + (Math.random() - .5) * 60, player.y + (Math.random() - .5) * 60); state.fam.idle++; } refreshUI(); },
-  assign, restAll, roleN, famSize, popCap, POP_BASE, POP_PER, hurtBeaver, killKit, graves,
+  assign, restAll, roleN, famSize, popCap, damGrowCost, damFull, DAM_GROWS, POP_BASE, POP_PER, hurtBeaver, killKit, graves,
   fightsOff, growUp, ageN, setAge: a => { selAge = a; refreshUI(); }, ageSpd, AGE_X, AGE_HP, AGE_SPD, GROW_N, GROW_MEAT, GROW_T, meats, MEAT_DROP, MEAT_SPOIL, MEAT_CAP, meatCap, dropMeat, putMeat, updateMeat, growing, grownUp,
   workFan, fan: () => ({ a: fanA }), get napDam() { return napDam; }, setStance, cycleStance, STANCES,
   // fighters
@@ -7150,10 +7055,10 @@ window.__beaver = {
   demoAI, demoFocus, demoPick, tapBlock, blockAt, demoSlot, demoFan, get demoPin() { return demoPin; }, DEMO_LEAVE_M: 20, BOOM_R, demoDmg, blastSpill, BLAST_DMG, BLAST_SPILL, blastAt, dynas, blastPend, DEMO_RANGE, DEMO_CD, DEMO_SEEK, DEMO_LEAVE, DEMO_LEASH, CLIFF_HP, cliffHp, cliffLv, rawCliff, CLIFF_HIGH, chewCliff, cliffDmg, openCliff, blasted,
   // females and births
   spawnMate, mateFar, MATE_RESPAWN, get mateDebt() { return mateDebt; }, byState, nestRoom, nestHasRoom, LITTER, birth, leavers,
-  // dams, canals, water routes, nurseries
+  // dams, canals, water routes
   allDams, outposts, damAt, damZone, inSafeZone, damGrowCost, damBuildCost, outpostCost, outpostSpot, placeOutpost, damNames, damName, nameDam,
   canals, canalSpot, digCanal, setDigging, canalArt, DIG_R, CANAL_SEEK, waterDist, haulRoute,
-  nurseries, nurserySpot, placeNursery, nurseryCost,
+
   // lily ponds (where beavers grow up)
   ponds, pondOf, coveOf, inCove, lilyC, pondSize, updatePonds,
   // the safe zone and the threat curve
@@ -7163,7 +7068,7 @@ window.__beaver = {
   // enemies
   wilds, WILD, wildAt, wildHome, newWild, updateWilds, hitWild,
   snakes, SNAKE_KINDS, SNAKE_HP, SNAKE_DMG, snakeDen, snakeGroup, updateSnakes, hitSnake,
-  wolves, WOLF_KINDS, packSize, HUNTER_KINDS, kindRoll, wildMix, popNest, wolfMix, kindShares, KIND_X, EAGLE_KINDS, EAGLE_HP, EAGLE_DMG, spawnPack, zombies, spawnZombie, spawnHorde, eagles, eagleTerritory,
+  wolves, WOLF_KINDS, packSize, HUNTER_KINDS, kindRoll, wildMix, popNest, wolfMix, kindShares, KIND_X, lvMul, LV_BLEND, EAGLE_KINDS, EAGLE_HP, EAGLE_DMG, spawnPack, zombies, spawnZombie, spawnHorde, eagles, eagleTerritory,
   hunters, camps, shots, huntCamp, campClearing, hitHunter, hitEagle, fireMusket, razeCamp,
   // stranded beavers
   startRescue: () => startEvent('rescue'), endRescue: endEvent, get rescue() { return rescue; }, RESCUE_AGGRO,

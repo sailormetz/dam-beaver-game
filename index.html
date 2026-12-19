@@ -229,9 +229,9 @@
 </div>
 <div id="build">
   <div id="buildMenu">
-    <button class="up" id="bCanal"><span class="ic">🌊</span><span><div class="nm">Dig canal: OFF</div><div class="ds"></div></span><span><div class="cost">🪵20/step</div><div class="key">[C]</div></span></button>
+    <button class="up" id="bCanal"><span class="ic">🌊</span><span><div class="nm">Dig canal: OFF</div><div class="ds"></div></span><span><div class="cost">🪵10/step</div><div class="key">[C]</div></span></button>
     <button class="up" id="bDam"><span class="ic">🦫</span><span><div class="nm">New dam</div><div class="ds"></div></span><span><div class="cost"></div><div class="key">[V]</div></span></button>
-    <button class="up" id="bNursery"><span class="ic">🛖</span><span><div class="nm">Nursery</div><div class="ds"></div></span><span><div class="cost"></div><div class="key">[N]</div></span></button>
+    <button class="up" id="bNursery" hidden style="display:none"><span class="ic">🛖</span><span><div class="nm">Nursery</div><div class="ds"></div></span><span><div class="cost"></div><div class="key">[N]</div></span></button>
   </div>
   <button id="sleepBtn">😴 Sleep till dawn <span class="key">[Z]</span></button>
   <button id="famBtn">🦫 Family <span id="famFree"></span><span class="key">[G]</span></button>
@@ -265,12 +265,12 @@
     <li>🐝 avoid wasp nests · 🦅 steer clear of eagles · 🎯 stay out of hunters' vision cones</li>
     <li>💤 Step into a dam and the family follows you in to sleep; step out and they go back to work</li>
     <li>🐺 wolves come at night: hide inside a dam ring</li>
-    <li>🔨 Build: dig canals, new dams (shorter hauls), nurseries</li>
+    <li>🔨 Build: dig canals, new dams (shorter hauls)</li>
     <!-- weather is switched off for now (WEATHER_ON in game.js); put this line back with it:
     <li>🌩️ every 7th day a storm hits the biome you're in for 60 seconds: ❄️ blizzard (wolverines), ⛈️ thunder (bears), 🌫️ flood &amp; fog (gators), 🌬️ wind (raccoons). Walk out of the biome to escape it</li> -->
     <li>🧟 zombie hordes rise at night: slow but tough</li>
     <li>🗺️ the dam button above ? opens the map<span class="desk"> (or M)</span>: drag to pan, pinch<span class="desk"> or scroll</span> to zoom</li>
-    <li class="desk">Keys: Q/E/R/T worker/warrior/archer/demolition · 1/2 upgrade Chop/Haul · 0 workers' Health · 3 Blast · 4/5 warriors' Weapon/Armor · 6 dam · 7/8 archers' Weapon/Armor · F strategy · M map · B build · C canal · V dam · N nursery</li>
+    <li class="desk">Keys: Q/E/R/T worker/warrior/archer/demolition · 1/2 upgrade Chop/Haul · 0 workers' Health · 3 Blast · 4/5 warriors' Weapon/Armor · 6 dam · 7/8 archers' Weapon/Armor · F strategy · M map · B build · C canal · V dam</li>
   </ul>
   <button id="restart">🔄 Restart game</button>
 </div>
@@ -281,7 +281,7 @@
 // then keeps that pair for ten minutes and through tab restores. If they differ: reload fresh (a new address, so the
 // phone's cache is skipped), every few seconds, up to MAX times; after that run whatever came (__pageV = 0).
 (function () {
-  var V = 1797605504, KEY = 'db3_vtry', MAX = 8, tries = 0;
+  var V = 1797658165, KEY = 'db3_vtry', MAX = 8, tries = 0;
   try { tries = +sessionStorage.getItem(KEY) || 0; } catch (e) {}
   window.__pageV = tries < MAX ? V : 0;
   function ok() {
