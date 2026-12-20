@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797729144;
+const BUILD = 1797730065;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -143,7 +143,7 @@ function treeKind(cx, cy) {
   for (let k = TYPES.length - 1; k >= 2; k--) if (u < (c += treeBig[k])) return k; // the biggest first, as it always rolled
   return u < c + pine ? 1 : 0;
 }
-const TREE_DENSITY = 0.8; // the share of land cells that hold a tree (the owner's, 2026-12-19; 0.75 for a moment, 0.7 before, and 0.62 until the owner asked for 7 in 10)
+const TREE_DENSITY = 0.85; // the share of land cells that hold a tree (the owner's, 2026-12-19; 0.8 earlier that day, 0.75 for a moment, 0.7 before, and 0.62 until the owner asked for 7 in 10)
 
 const riverXf = (cy) => Math.sin(cy * 0.08) * 4 + Math.sin(cy * 0.023) * 9;
 
@@ -174,12 +174,13 @@ const FORMTEST = /[?&]formtest\b/.test(location.search);
 let mateDebt = [];                 // seconds left on each of those waits (declared up here because load() fills it)
 const blasted = new Set();         // 'cx,cy' cliff cells the demolition crew blew up
 const CANAL_COST = 10, DAM_MIN_GAP = 12 * CELL;
-// Dam prices (the owner's, 2026-12-19): a new dam costs DAM_STEP (1,500; 1,000 earlier the same day) times its number: 1,500, 3,000, 4,500...
+// Dam prices (the owner's, 2026-12-19): the first new dam costs DAM_FIRST 1,500 and each after it DAM_ADD (500) times
+// its place in line more than the one before: 1,500, 2,000, 3,000, 4,500, 6,500... (it was DAM_STEP 1,500 times its number)
 // Every dam, the home dam too, can be grown DAM_GROWS (4) times, 1 room each. A built dam's Grows each cost GROW_PART
 // (50%) of what it cost to build (750 each at the first); the home dam's are HOME_GROWS (50, 100, 150, 250). (It was 2,000 +
 // 3,000 a dam, 5 Grows rising to 1,000 under the next dam, and the home dam uncapped, tripling from 50.)
-const DAM_STEP = 1500, DAM_GROWS = 4, GROW_PART = 0.5, HOME_GROWS = [50, 100, 150, 250];
-const damBuildCost = i => DAM_STEP * (i + 1);              // the i-th dam you build (0-based)
+const DAM_FIRST = 1500, DAM_ADD = 500, DAM_GROWS = 4, GROW_PART = 0.5, HOME_GROWS = [50, 100, 150, 250];
+const damBuildCost = i => DAM_FIRST + DAM_ADD * i * (i + 1) / 2; // the i-th dam you build (0-based)
 const outpostCost = () => damBuildCost(outposts.length);
 // Growing up is bought with meat and takes time (the owner's; it cost wood before, and lilies before that):
 // GROW_N beavers of one age + GROW_MEAT[age] meat -> one of the next age, GROW_T seconds later. The
@@ -904,7 +905,7 @@ function riverTree(cx, cy) {
   return Math.abs(x - riverXf(v) - 0.5) < (1.5 + (7 + RIVER_PAD) / CELL) * Math.hypot(1, sl);
 }
 function treeAt(cx, cy) {
-  if (hash(cx, cy, 1) > TREE_DENSITY) return null; // first: the cheapest test, and it empties 1 cell in 5
+  if (hash(cx, cy, 1) > TREE_DENSITY) return null; // first: the cheapest test, and it empties about 1 cell in 7
   if (blasted.size && blasted.has(cx + ',' + cy)) return null; // rubble, not forest
   if (Math.abs(cx - START_CX) <= 1 && Math.abs(cy) <= 1) return null;
   if (isWater(cx, cy) || coveClear(cx, cy) || riverTree(cx, cy)) return null;
