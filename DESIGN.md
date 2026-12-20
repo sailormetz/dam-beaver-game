@@ -103,19 +103,19 @@ Wood is the primary resource. Loggers harvest it from trees, which come in types
 
 ## Trees
 
-Any tool cuts any tree. There is no "this tree needs that tool" rule: the life of a tree alone makes the wrong tool impractical. **Stats (the owner's, 2026-12-19):** life 100 / 300 / 550 / 850 / 1,200 / 1,600 / 2,050 (each step 50 more than the last) and wood 2 / 4 / 6 / 8 / 10 / 12 / 14, Sapling to Ancient. **Settled: wood per point of life falls with size, gently** (20 per 1,000 life for a Sapling down to 6.8 for an Ancient): with the same density everywhere, a square further out still holds more wood, and bigger and more mature crews make the bite cost matter less. Wood standing in each threat ring on its own (measured): threat 1 30k, 2 96k, 3 243k, 4 505k, 5 898k, 6 1.46M, 7 2.2M, 8 3.06M, 9 4.1M, 10 5.12M (it was 2.8 to 34 wood, Fibonacci, on life to 2,800).
+Any tool cuts any tree. There is no "this tree needs that tool" rule: the life of a tree alone makes the wrong tool impractical. **Stats (the owner's, 2026-12-19):** life 100 / 300 / 550 / 850 / 1,200 / 1,600 / 2,050 (each step 50 more than the last) and wood 3 / 5 / 8 / 11 / 14 / 17 / 20 (3, 5, then 3 more a kind), Sapling to Ancient. **Settled: wood per point of life falls with size, gently** (30 per 1,000 life for a Sapling, 16.7 for a Pine, down to 9.8 for an Ancient): with the same density everywhere, a square further out still holds more wood, and bigger and more mature crews make the bite cost matter less. Wood standing in each threat ring on its own (measured): threat 1 41k, 2 128k, 3 330k, 4 678k, 5 1.23M, 6 2.0M, 7 3.05M, 8 4.3M, 9 5.76M, 10 7.26M (2 / 4 … 14 for a moment the same day; it was 2.8 to 34 wood, Fibonacci, on life to 2,800).
 
 Threat numbers in this section are the ones the screen shows and the rings mark. Since 2026-12-19 the code's tree knobs use the same number (`TREE_TOP` 11); they used to be one lower.
 
 | Tree | Life | Wood | Starts at threat | Reaches its half at threat |
 |---|---|---|---|---|
-| Sapling | 100 | 2 | home | |
-| Pine | 300 | 4 | home, 20% in the safe zone and 30% from its edge (the owner's) | 2.6 (310 m), at 45% |
-| Birch | 550 | 6 | 1.4 (115 m) | 4.33 (670 m) |
-| Oak | 850 | 8 | 2.8 (350 m) | 6 (1,105 m) |
-| Cedar | 1,200 | 10 | 4.27 (670 m) | 7.67 (1,595 m) |
-| Redwood | 1,600 | 12 | 5.73 (1,030 m) | 9.33 (2,095 m) |
-| Ancient | 2,050 | 14 | 7.2 (1,445 m) | 11 (2,665 m) |
+| Sapling | 100 | 3 | home | |
+| Pine | 300 | 5 | home, 20% in the safe zone and 30% from its edge (the owner's) | 2.6 (310 m), at 45% |
+| Birch | 550 | 8 | 1.4 (115 m) | 4.33 (670 m) |
+| Oak | 850 | 11 | 2.8 (350 m) | 6 (1,105 m) |
+| Cedar | 1,200 | 14 | 4.27 (670 m) | 7.67 (1,595 m) |
+| Redwood | 1,600 | 17 | 5.73 (1,030 m) | 9.33 (2,095 m) |
+| Ancient | 2,050 | 20 | 7.2 (1,445 m) | 11 (2,665 m) |
 
 **Adding a kind keeps the ends fixed.** Cedar was the seventh, slotted between Oak and Redwood. The rule: Sapling and Ancient keep their stats and their places on the curve (home, and half the forest at threat 11); the kinds between are spread evenly and their stats re-read off the same curve. So the forest gets tougher with distance at the same pace, in finer steps. The next kind added should follow the same rule, unless it goes past the Ancient.
 
