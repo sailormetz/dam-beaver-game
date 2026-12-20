@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797728913;
+const BUILD = 1797729144;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -3410,12 +3410,12 @@ const WILD = {
 // is what sets it apart (it stands off and throws, never bites).
 const RODENT_HP = 400, RODENT_DMG = 40, ROCK_RANGE = 200, ROCK_FLY = 0.6, ROCK_HIT = 24, ROCK_ARC = 46;
 const rodentKinds = row => wildKinds([row, row, row]); // (every level is drawn as its first look now)
-const rodent = (biome, icon, nm, look, row) => ({ biome, n: 1, rock: true, meat: 'mid', hp: RODENT_HP, dmg: RODENT_DMG, speed: SLOW_SP, aggro: 230, leash: 400, rad: 8, gap: 22, roam: 22, bar: [24, 22], icon, nm, draw: drawRodent, look, kinds: rodentKinds(row) });
+const rodent = (biome, icon, nm, look, row) => ({ biome, n: 1, rock: true, meat: 'mid', hp: RODENT_HP, dmg: RODENT_DMG, speed: SLOW_SP, aggro: 230, leash: 400, rad: 10, gap: 26, roam: 22, bar: [30, 26], icon, nm, draw: drawRodent, look, kinds: rodentKinds(row) });
 Object.assign(WILD, {
-  marmot: rodent('N', '🐿️', 'MARMOT', { tail: 'bushy', mask: true, rock: '#9aa3ad', mound: '#e8edf2' }, ['Hoary marmot', 1.25, '#a09a8e', '#77716a', '#2e2a26', '#ece8de', '#ffd0c0']),
-  groundhog: rodent('W', '🐿️', 'GROUNDHOG', { tail: 'flat', rock: '#8a8178', mound: '#6e5236' }, ['Groundhog', 1.2, '#8a6236', '#6a4726', '#33231a', '#c9a77a', '#f0d8b8']),
-  agouti: rodent('S', '🐿️', 'AGOUTI', { tail: 'stub', rump: true, rock: '#6f7768', mound: '#3e3324' }, ['Agouti', 1.2, '#b8742c', '#6e401a', '#2c1c12', '#e0b070', '#f4e0b8']),
-  squirrel: rodent('E', '🐿️', 'GROUND SQUIRREL', { tail: 'plume', stripe: true, rock: '#b0603c', mound: '#b27a4e' }, ['Ground squirrel', 1.15, '#c9a06a', '#a57d4c', '#4a3622', '#f6eedc', '#f4e0b8']),
+  marmot: rodent('N', '🐿️', 'MARMOT', { tail: 'bushy', mask: true, rock: '#9aa3ad', mound: '#e8edf2' }, ['Hoary marmot', 1.35, '#a09a8e', '#77716a', '#2e2a26', '#ece8de', '#ffd0c0']),
+  groundhog: rodent('W', '🐿️', 'GROUNDHOG', { tail: 'flat', rock: '#8a8178', mound: '#6e5236' }, ['Groundhog', 1.3, '#8a6236', '#6a4726', '#33231a', '#c9a77a', '#f0d8b8']),
+  agouti: rodent('S', '🐿️', 'AGOUTI', { tail: 'stub', rump: true, rock: '#6f7768', mound: '#3e3324' }, ['Agouti', 1.3, '#b8742c', '#6e401a', '#2c1c12', '#e0b070', '#f4e0b8']),
+  squirrel: rodent('E', '🐿️', 'GROUND SQUIRREL', { tail: 'plume', stripe: true, rock: '#b0603c', mound: '#b27a4e' }, ['Ground squirrel', 1.2, '#c9a06a', '#a57d4c', '#4a3622', '#f6eedc', '#f4e0b8']),
 });
 const WILD_OF = { W: 'fox', E: 'hog', S: 'jaguar', N: 'moose' }, RODENT_OF = { W: 'groundhog', E: 'squirrel', S: 'agouti', N: 'marmot' };
 const wilds = [], rocks = []; // rocks: { x0, y0, tx, ty, t, arc, dmg, by, col } lobbed by the rodents
@@ -3639,33 +3639,92 @@ function drawMoose(w, K, st, b, coat) {
   ctx.fillStyle = K.mid; blob(hx + 14, 0, 6.5, 6.5); // the heavy muzzle
   ctx.fillStyle = '#111'; blob(hx + 18, -2.4, 1.3, 1.3); blob(hx + 18, 2.4, 1.3, 1.3); blob(hx + 1, -5, 1.2, 1.2); blob(hx + 1, 5, 1.2, 1.2);
 }
-// a ground rodent: a plump round body, a round head with small round ears, and a different tail a biome (L.tail:
-// 'bushy' the marmot's, 'flat' the groundhog's, 'stub' the agouti's, 'plume' the ground squirrel's), with the
-// marmot's dark face (L.mask), the agouti's dark rump (L.rump) and the squirrel's white side stripe (L.stripe).
-// Outlined, so the pale ones show on snow and sand. When it throws (b), a forepaw comes up and forward.
+// a ground rodent, from above like the wolf, facing +x: a pear of a body (narrow shoulders, wide haunches) with big
+// hind feet showing at the sides, a blunt wedge of a head with round ears and a pale muzzle, whiskers, and a tail of
+// its own (L.tail). L.mask: the marmot's black-and-white face and silver mantle; L.rump: the agouti's long legs, slim
+// body and dark rump; L.stripe: the squirrel's white side stripes. Everything outlined in its dark, so the pale ones
+// show on snow and sand. Throwing (b), a forepaw comes up with the next rock in it.
 function drawRodent(w, K, st, b, coat) {
-  const L = WILD[w.sp].look;
-  shadow(0, 4, 15, 6, 0.22);
-  ctx.translate(0, -4); ctx.rotate(w.a);
-  ctx.fillStyle = K.dark; // feet
-  ctx.fillRect(-8 + st * 0.6, -8, 4, 2.6); ctx.fillRect(-8 - st * 0.6, 5.4, 4, 2.6);
-  const tw = Math.sin(w.walk * 0.5) * 3;
-  ctx.strokeStyle = K.dark; ctx.lineWidth = 1.2;
-  if (L.tail === 'plume') { ctx.fillStyle = K.mid; blob(-19, tw, 11, 6, tw * 0.04); ctx.fillStyle = K.tip; blob(-26, tw * 1.3, 4, 3.6); }
-  else if (L.tail === 'bushy') { ctx.fillStyle = K.dark; blob(-15, tw * 0.6, 6.5, 4.2); }
-  else if (L.tail === 'flat') { ctx.fillStyle = K.mid; blob(-14, tw * 0.5, 5.5, 3); }
-  ctx.fillStyle = coat; ctx.beginPath(); ctx.ellipse(-1, 0, 12, 9, 0, 0, 7); ctx.fill(); ctx.stroke();
-  if (L.rump) { ctx.fillStyle = K.mid; blob(-7, 0, 5.5, 7.2); }
-  if (L.stripe) { ctx.fillStyle = K.tip; blob(-1, -5.2, 7.5, 1.4); blob(-1, 5.2, 7.5, 1.4); }
-  if (L.mask) { ctx.fillStyle = K.tip; blob(3, 0, 5, 7); } // the marmot's pale mantle
-  const hx = 11 + b * 1.5;
-  ctx.fillStyle = K.dark; blob(hx - 3, -5.5, 2.2, 2.2); blob(hx - 3, 5.5, 2.2, 2.2); // round ears
-  ctx.fillStyle = K.coat; ctx.beginPath(); ctx.ellipse(hx, 0, 6.5, 6, 0, 0, 7); ctx.fill(); ctx.stroke();
-  if (L.mask) { ctx.fillStyle = K.dark; blob(hx + 2.5, 0, 3.5, 4.4); }
-  ctx.fillStyle = K.tip; blob(hx + 5, 0, 2.6, 2.8); // muzzle
-  ctx.fillStyle = '#111'; blob(hx + 7.2, 0, 1.2, 1.2); blob(hx + 1, -3.4, 1.1, 1.1); blob(hx + 1, 3.4, 1.1, 1.1);
-  ctx.fillStyle = K.dark; blob(hx - 1 + b * 6, -6.5 - b * 2, 2.4, 2); // the throwing paw
-  if (w.throwing && w.biteCd < 0.65) { ctx.fillStyle = L.rock; ctx.strokeStyle = '#1f1b17'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(hx - 4, -9, 3.2, 0, 7); ctx.fill(); ctx.stroke(); } // the next rock, held ready
+  const L = WILD[w.sp].look, D = K.dark, slim = L.rump ? 0.82 : 1, leg = L.rump ? 2.5 : 0;
+  const tw = Math.sin(w.walk * 0.5) * 4, s2 = st * 0.55;
+  shadow(0, 6, 22, 10 * slim, 0.24);
+  ctx.translate(0, -6); ctx.rotate(w.a);
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.strokeStyle = D; ctx.lineWidth = 1.4;
+  const ink = () => { ctx.fill(); ctx.stroke(); };
+  // the tail, under the body
+  const tail = (len, wid, col, end) => {
+    const x0 = -14, x1 = x0 - len, y1 = tw * len / 14;
+    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x0, -wid * 0.7);
+    ctx.quadraticCurveTo(x0 - len * 0.5, -wid * 1.15 + y1 * 0.4, x1, y1 - wid * end);
+    ctx.quadraticCurveTo(x1 - wid * 1.1, y1, x1, y1 + wid * end);
+    ctx.quadraticCurveTo(x0 - len * 0.5, wid * 1.15 + y1 * 0.4, x0, wid * 0.7); ink();
+    return y1;
+  };
+  if (L.tail === 'bushy') { const y = tail(15, 5.5, K.mid, 0.9); ctx.fillStyle = D; blob(-27, y, 4.5, 4.2); }
+  else if (L.tail === 'flat') tail(11, 4.2, K.mid, 0.75);
+  else if (L.tail === 'stub') { ctx.fillStyle = D; blob(-17.5, tw * 0.15, 3, 2.4); }
+  else if (L.tail === 'plume') {
+    const y = tail(24, 6.5, K.tip, 0.8); // a pale fringe round a darker middle with a black line down it
+    ctx.fillStyle = K.mid; ctx.beginPath(); ctx.moveTo(-14, -3.4);
+    ctx.quadraticCurveTo(-25, -5 + y * 0.4, -35, y - 2.4); ctx.quadraticCurveTo(-38, y, -35, y + 2.4);
+    ctx.quadraticCurveTo(-25, 5 + y * 0.4, -14, 3.4); ctx.fill();
+    ctx.strokeStyle = D; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-16, 0); ctx.quadraticCurveTo(-25, y * 0.4, -34, y); ctx.stroke(); ctx.lineWidth = 1.4;
+  }
+  // feet: big hind feet at the haunches, small forepaws at the shoulders (the agouti's on longer legs)
+  ctx.fillStyle = D;
+  for (const s of [-1, 1]) {
+    const hy = s * (10.5 + leg) * slim, fy = s * (7.5 + leg) * slim;
+    if (leg) { ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(-7, s * 6); ctx.lineTo(-7 + s * s2, hy); ctx.moveTo(8, s * 4.5); ctx.lineTo(8 - s * s2, fy); ctx.stroke(); ctx.lineWidth = 1.4; }
+    blob(-6 + s * s2, hy, 5, 2.6, 0.1 * s);
+    if (!(s < 0 && b > 0.05)) blob(9 - s * s2, fy, 2.8, 2);
+  }
+  // the body: a pear, haunches behind, shoulders in front
+  ctx.save(); ctx.scale(1, slim);
+  const body = new Path2D();
+  body.moveTo(15, 0);
+  body.bezierCurveTo(15, -7, 8, -9.5, 0, -11);
+  body.bezierCurveTo(-9, -12.5, -17, -9, -17, 0);
+  body.bezierCurveTo(-17, 9, -9, 12.5, 0, 11);
+  body.bezierCurveTo(8, 9.5, 15, 7, 15, 0);
+  ctx.fillStyle = coat; ctx.fill(body); ctx.stroke(body);
+  ctx.save(); ctx.clip(body);
+  ctx.globalAlpha = 0.55; ctx.fillStyle = K.mid; blob(-3, 0, 15, 6.5); ctx.globalAlpha = 1; // the darker back, soft
+  if (L.rump) { ctx.fillStyle = D; blob(-13, 0, 6, 11); ctx.fillStyle = K.mid; blob(-9, 0, 6, 10); }
+  if (L.mask) { ctx.globalAlpha = 0.45; ctx.fillStyle = K.tip; blob(8, 0, 11, 13); ctx.globalAlpha = 1; } // the silver mantle over the shoulders
+  if (L.stripe) { // a white stripe down each side, edged dark
+    for (const s of [-1, 1]) { ctx.fillStyle = D; blob(-1, s * 7.6, 11, 1.4); ctx.fillStyle = K.tip; blob(-1, s * 6.4, 11, 1.4); }
+  }
+  ctx.restore(); ctx.restore();
+  // the throwing arm, raised forward with the next rock in its paw
+  if (b > 0.05 || w.throwing) {
+    const px = 12 + b * 7, py = -9 * slim - b * 3;
+    ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(8, -6 * slim); ctx.lineTo(px, py); ctx.stroke(); ctx.lineWidth = 1.4;
+    ctx.fillStyle = D; blob(px, py, 2.6, 2.2);
+    if (w.throwing && w.biteCd < 0.65) { ctx.fillStyle = L.rock; ctx.strokeStyle = '#1f1b17'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(px + 1.5, py - 2.5, 4, 0, 7); ink(); ctx.strokeStyle = D; ctx.lineWidth = 1.4; }
+  }
+  // the head: a blunt wedge, round at the back, a pale muzzle in front
+  const hx = 18 + b * 1.5;
+  ctx.fillStyle = D; for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(hx - 3.5, s * 6.2, 3, 0, 7); ink(); }
+  ctx.fillStyle = '#c98f7a'; blob(hx - 3.2, -6, 1.5, 1.5); blob(hx - 3.2, 6, 1.5, 1.5);
+  const head = new Path2D();
+  head.moveTo(hx - 6, 0);
+  head.bezierCurveTo(hx - 6, -8, hx + 3, -8, hx + 7, -4.5);
+  head.quadraticCurveTo(hx + 11, -2.5, hx + 11, 0);
+  head.quadraticCurveTo(hx + 11, 2.5, hx + 7, 4.5);
+  head.bezierCurveTo(hx + 3, 8, hx - 6, 8, hx - 6, 0);
+  ctx.fillStyle = K.coat; ctx.fill(head); ctx.stroke(head);
+  ctx.save(); ctx.clip(head);
+  if (L.mask) { ctx.fillStyle = D; blob(hx + 1, 0, 6, 8); ctx.fillStyle = K.tip; blob(hx + 9, 0, 3.6, 4.4); blob(hx + 6, -4.5, 2.2, 1.6); blob(hx + 6, 4.5, 2.2, 1.6); } // black face, white nose and cheeks
+  else { ctx.fillStyle = K.mid; blob(hx - 2, 0, 5, 2.4); ctx.fillStyle = K.tip; blob(hx + 8.5, 0, 3.8, 4.2); }
+  if (L.stripe) { ctx.fillStyle = K.tip; blob(hx + 2.5, -4, 2.2, 1.2); blob(hx + 2.5, 4, 2.2, 1.2); } // pale eye rings
+  ctx.restore();
+  ctx.fillStyle = '#111'; blob(hx + 2.5, -4, 1.6, 1.4); blob(hx + 2.5, 4, 1.6, 1.4);
+  ctx.fillStyle = '#fff'; blob(hx + 3, -4.4, 0.5, 0.5); blob(hx + 3, 3.6, 0.5, 0.5);
+  ctx.fillStyle = '#2a1712'; blob(hx + 10.6, 0, 1.4, 1.8); // nose
+  ctx.strokeStyle = 'rgba(25,18,14,0.55)'; ctx.lineWidth = 0.6; // whiskers
+  ctx.beginPath();
+  for (const s of [-1, 1]) { ctx.moveTo(hx + 9, s * 2); ctx.lineTo(hx + 15, s * 6.5); ctx.moveTo(hx + 9, s * 2.5); ctx.lineTo(hx + 13.5, s * 8.5); }
+  ctx.stroke();
 }
 // a rodent's burrow: a ring of dug earth round a dark hole, at its home (drawn on the ground under everything)
 function drawBurrow(h, L) {
