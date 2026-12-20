@@ -69,17 +69,17 @@ Workers can't break rock: cliffs are the demolition beavers' job alone. There ar
 
 ## Trees
 
-Eight land squares in ten hold a tree. There are seven kinds, and **any tool cuts any of them**: nothing is locked, but the bigger kinds take far longer. Their wood follows the Fibonacci numbers.
+About 8.5 land squares in ten hold a tree. There are seven kinds, and **any tool cuts any of them**: nothing is locked, but the bigger kinds take far longer. Wood goes up 2 a kind and life by a step 50 bigger each kind, so a big tree gives more wood but less for each bite (an Ancient a third of a Sapling's).
 
 | Tree | Life | Wood | First appears | At its most common around |
 |---|---|---|---|---|
 | Sapling | 100 | 2 | home | the safe zone (8 trees in 10; 7 in 10 just outside it); then thinning alongside the Pines, a little fewer than them |
-| Pine | 300 | 3 | home (2 trees in 10 in the safe zone, 3 just outside it) | threat 2.6 (310 m), 45% |
-| Birch | 600 | 5 | threat 1.4 (115 m) | threat 4.2 (650 m), 45% |
-| Oak | 1,000 | 8 | threat 2.8 (350 m) | threat 5.7 (1,030 m), 45% |
-| Cedar | 1,500 | 13 | threat 4.3 (670 m) | threat 7.2 (1,445 m), 45% |
-| Redwood | 2,100 | 21 | threat 5.7 (1,030 m) | threat 9.3 (2,095 m), 45% |
-| Ancient | 2,800 | 34 | threat 7.2 (1,445 m) | threat 11 (2,665 m) and beyond, 45% |
+| Pine | 300 | 4 | home (2 trees in 10 in the safe zone, 3 just outside it) | threat 2.6 (310 m), 45% |
+| Birch | 550 | 6 | threat 1.4 (115 m) | threat 4.2 (650 m), 45% |
+| Oak | 850 | 8 | threat 2.8 (350 m) | threat 5.7 (1,030 m), 45% |
+| Cedar | 1,200 | 10 | threat 4.3 (670 m) | threat 7.2 (1,445 m), 45% |
+| Redwood | 1,600 | 12 | threat 5.7 (1,030 m) | threat 9.3 (2,095 m), 45% |
+| Ancient | 2,050 | 14 | threat 7.2 (1,445 m) | threat 11 (2,665 m) and beyond, 45% |
 
 **The forest changes slowly.** A new kind starts as the odd tree, slowly at first and then faster, and spreads over three to four points of threat (the bigger the kind, the longer) until it is 45% of the forest. Once the Pines have peaked, Saplings and Pines thin out together, Saplings a tenth fewer than Pines. The next kind starts creeping in before it has finished, and the smaller kinds thin out but never disappear. Measured mixes (Sapling / Pine / Birch / Oak / Cedar / Redwood / Ancient, in %):
 
