@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797724098;
+const BUILD = 1797725080;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -94,7 +94,8 @@ function mixHex(a, b, t) { return '#' + [1, 3, 5].map(i => Math.round(parseInt(a
 //    left, and so on down to the Birch. TREE_F is SOLVED AT LOAD so each kind's own peak in the forest is exactly
 //    TREE_PEAK 45% (the Ancient's 45% is where it stays past threat 11; it was 50%).
 //  - Pines peak at 45% too, and Saplings and Pines go down together (the owner: "they should maintain a closer
-//    proportion as they diminish... say a 10% difference"): Pines rise in a straight line from PINE_HOME 20% at home
+//    proportion as they diminish... say a 10% difference"): Pines rise in a straight line from PINE_HOME 30% at home
+//    (the owner's, 2026-12-19: 70 / 30 right outside the safe zone; threat is 1 all through it, so inside too; was 20%)
 //    to TREE_PEAK at PINE_PEAK_AT, and Saplings have the rest; from there on Saplings are TREE_RATIO 0.9 of the Pines
 //    and the two share what the big kinds leave. PINE_PEAK_AT is solved at load: where the big kinds have left just
 //    enough for 45% of Pines and 0.9 x that of Saplings (threat 2.6). The big kinds share TREE_ROOM 96% at most, so
@@ -107,7 +108,7 @@ function mixHex(a, b, t) { return '#' + [1, 3, 5].map(i => Math.round(parseInt(a
 // many"); then one kind to each whole point of the curve ("too steep"); then six kinds 2 points apart, growing in
 // over 3; then seven, each growing in over 2.5 points to half of what the bigger ones left; then (2026-12-19) Birch
 // from 1.4 and the rest 0.43 sooner; then this.
-const TREE_HOME = 1, TREE_TOP = 11, TREE_STEP = (TREE_TOP - TREE_HOME) / (TYPES.length - 1), PINE_HOME = 0.2;
+const TREE_HOME = 1, TREE_TOP = 11, TREE_STEP = (TREE_TOP - TREE_HOME) / (TYPES.length - 1), PINE_HOME = 0.3;
 const TREE_FIRST = 1.4, TREE_OAK = 2.8, TREE_LEAD = 0.2, TREE_EASE = 1.5, TREE_PEAK = 0.45, TREE_RATIO = 0.9, TREE_ROOM = 0.96;
 const treeFull = k => TREE_HOME + k * TREE_STEP;
 const TREE_START = [0, 0, TREE_FIRST, TREE_OAK];

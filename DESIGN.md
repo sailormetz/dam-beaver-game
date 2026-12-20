@@ -110,7 +110,7 @@ Threat numbers in this section are the ones the screen shows and the rings mark.
 | Tree | Life | Wood | Starts at threat | Reaches its half at threat |
 |---|---|---|---|---|
 | Sapling | 100 | 2 | home | |
-| Pine | 300 | 3 | home, at 20% | 2.6 (310 m), at 45% |
+| Pine | 300 | 3 | home, at 30% (the owner's; was 20%) | 2.6 (310 m), at 45% |
 | Birch | 600 | 5 | 1.4 (115 m) | 4.33 (670 m) |
 | Oak | 1,000 | 8 | 2.8 (350 m) | 6 (1,105 m) |
 | Cedar | 1,500 | 13 | 4.27 (670 m) | 7.67 (1,595 m) |
@@ -121,7 +121,7 @@ Threat numbers in this section are the ones the screen shows and the rings mark.
 
 **The mix changes slowly.** The knobs: the top (threat 11, where the biggest kind is half the forest); the kinds sit evenly below it, a step of 1.67 apart with seven; each grows in over a ramp that lengthens with the kind: the Birch from 1.4, the Oak from 2.8, and each bigger kind 0.2 sooner again relative to its step (Cedar 4.27, Redwood 5.73, Ancient 7.2; ramps 2.93, 3.2, 3.4, 3.6, 3.8 points; the owner's, 2026-12-19, for more variety sooner and a more gradual change; it was 2.5 points for every kind, Birch at 1.83), so the next kind is creeping in while this one is still spreading; **every kind from the Birch up peaks at 45% of the forest** (the owner's, the same day; the Ancient's 45% is where it stays, it was 50%), and so do Pines (at threat 2.6, where the big kinds leave just room for it); each big kind rises slowly at first (its way along its ramp to the power 1.5), so the Birch is only 7% at threat 2; once the Pines have peaked, Saplings are 0.9 of the Pines and the two thin out together (the owner's: a 10% difference); the big kinds take at most 96%, so Saplings and Pines never fall under about 2.5%; Pines start at 20% from the home dam. Working down from the biggest kind, each takes its share of what the bigger ones left, and Saplings get the rest.  Past threat 11 the mix is fixed.
 
-Measured (Sapling / Pine / Birch / Oak / Cedar / Redwood / Ancient %): home 79/21; where threat 2 begins (200 m) 58/36/7; threat 2.6 41/44/15; threat 3 (380 m) 35/42/22/1; threat 4 (600 m) 21/24/41/14; threat 5 (840 m) 13/15/35/31/6; threat 7 (1,390 m) 5/6/11/28/38/12; threat 9 (2,000 m) 3/3/4/10/25/41/15; threat 11 (2,665 m) and beyond 2.5/3/2/5/13/30/45.
+Measured (Sapling / Pine / Birch / Oak / Cedar / Redwood / Ancient %): home and the safe zone's edge 70/30; where threat 2 begins (200 m) 54/39/7; threat 2.6 41/44/15; threat 3 (380 m) 35/42/22/1; threat 4 (600 m) 21/24/41/14; threat 5 (840 m) 13/15/35/31/6; threat 7 (1,390 m) 5/6/11/28/38/12; threat 9 (2,000 m) 3/3/4/10/25/41/15; threat 11 (2,665 m) and beyond 2.5/3/2/5/13/30/45.
 
 Earlier versions, rejected or replaced (in the land's old numbering, one lower than today's threat): kinds arriving at 1 / 2 / 4 / 6 with half Pines at home; one kind to each whole point; six kinds 2 points apart.
 
