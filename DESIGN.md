@@ -265,7 +265,7 @@ Names differ in places: the code and the game's own screens still say **worker**
 | Stranded beavers | A first form, the owner's rescue event, now the first entry in the bank of events, beside five more night events (Moonlit grove, Blood moon, The lost female, Ore vein, The alpha; no day events yet, on the owner's word) (a 40% roll each sunset, a 20% roll each dawn, then a weighted pick by rarity: see the README): as the sun goes down, 2 kits cry for help 100 m from the player, held by a wolf pack sized for that spot. Kill the pack before morning and the kits join as free kits; otherwise they're gone. | Only this one event: none found by exploring, no groups or other sizes, no other ways of helping, always kits. |
 | Population from dams, 1 a beaver | Built: 4, plus 4 for each dam built and 1 for each Grow. Every dam grows 4 times: the home dam for 50 / 100 / 150 / 250, a built dam for half its price each. A new dam costs 1,500, then 2,000, 3,000, 4,500, 6,500… (each jump 500 more than the last). Canals 10 wood a step. (2026-12-19, the owner's.) | Still to be judged in play. |
 | Wood, then more resources | Wood, ore (nothing costs it yet) and meat, which pays for growing up (lilies and foragers were tried and removed). | Iron and ether, later. |
-| Dam does seven things | Built, and a dam level also multiplies the wood deposited there. Nothing else is built in a dam's zone now; canals go anywhere that touches water, and a new dam must sit on a canal. | Build zone for other buildings. |
+| Dam does seven things | Built. A dam level no longer multiplies the wood deposited there (removed 2026-12-19, the owner's). Nothing else is built in a dam's zone now; canals go anywhere that touches water, and a new dam must sit on a canal. | Build zone for other buildings. |
 | Canals are roads with a speed boost | Canals are water: everyone swims 60% faster in any water, and wolves slow down. Dug with a round brush centred on the player (2 to 3 cells wide) and drawn as smooth curves; no upgrades. | Upgrades. (Haulers already take canals and other water home when it's quicker than walking.) |
 | Watch towers | Not built. | All of it. |
 | Building upgrades | Dams only (built dams capped at 5 Grows). | Canals, nurseries, towers. |
@@ -315,7 +315,7 @@ Answers get written into the sections above, and the question is deleted.
 
 17. Towers: can they go anywhere, or only near a dam? Do enemies attack them? Is there a limit per dam?
 18. Do enemies ever attack other buildings?
-19. Does a dam level still multiply deposited wood?
+19. ~~Does a dam level still multiply deposited wood?~~ Settled 2026-12-19: no, the bonus was removed.
 
 **Resources and saving**
 

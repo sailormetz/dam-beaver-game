@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797737779;
+const BUILD = 1797743663;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1030,12 +1030,11 @@ const maxHp = (l = state.lv.heart) => MAX_HP + HEART_ADD * Math.min(l, HEART_N);
 const heartCost = l => HEART_COST * (l + 1);
 // Upgrades that aren't a kit track: the dam you stand in, and your own health (the old Zoomies speed upgrade is gone, see SPEED)
 const UPS = [
-  { id: 'dam',    ic: '🏗️', nm: 'Grow the Dam',  ds: l => `This dam: +${POP_PER} population · wood ×${damMult(l).toFixed(1)} → ×${damMult(l + 1).toFixed(1)}`, max: 9999 }, // its price: damGrowCost
+  { id: 'dam',    ic: '🏗️', nm: 'Grow the Dam',  ds: l => `This dam: +${POP_PER} population`, max: 9999 }, // its price: damGrowCost
   { id: 'coat',   ic: '🧥', nm: 'Worker Health', ds: l => `Workers ${fmt(workerHp(l))} HP → ${fmt(workerHp(l + 1))} HP`, max: COAT_N },
   { id: 'heart',  ic: '❤️', nm: 'Your Health',   ds: l => `${fmt(maxHp(l))} HP → ${fmt(maxHp(l + 1))} HP`, max: HEART_N },
 ];
 const dmgStr = d => d < 100 ? d.toFixed(1) : fmt(d);
-const damMult = l => 1 + l * 0.1; // +10% wood on deposits a level (it was 20%; the owner's number)
 // Family: a bigger dam means a bigger pond and room for more beavers (like AoE houses).
 // Room in the family: POP_BASE (4) to begin with, POP_DAM (4) for every dam you build, and POP_PER (2) for every Grow
 // at any dam. It was 2 + 6 a level; the owner cut it because a family grew far faster than the tools could matter
@@ -5406,7 +5405,7 @@ function update(dt) {
     const b = buddies[bi], dd = damAt(b.x, b.y); // the dam whose ring (or cove) it is in, if any
     if (FORMTEST) { formMove(b, dt); continue; } // the formation test: everyone just holds its place
     if (b.carry > 0 && dd) {
-      const paid = b.carry * damMult(dd.lv);
+      const paid = b.carry; // no dam bonus (the owner's, 2026-12-19)
       state.wood += paid; state.total += paid; b.carry = 0;
       if (b.hauling) b.back = true; // dumped: now it runs back to the crew (HAUL_SPEED)
       floatText(b.x, b.y - 36, '+' + fmt(Math.max(1, paid)) + ' 🪵', '#7fffa0', 15);
