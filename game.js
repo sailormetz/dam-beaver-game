@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797875929;
+const BUILD = 1797877240;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1176,7 +1176,18 @@ function foeApart(e, list, gap, dt, rad, ok) {
 // (slower in water, C.wade), steps off its own kind and off beavers (foeApart), stays out of dams' rings and faces
 // its prey. C: { list, gap, rad, pad, push, acc (how fast it changes speed), wade, turn (0: face its way at once),
 // stride, ok(o) (others of its kind that count, and whether it counts itself), wob(e) (a lurch, radians), bite(e, t) }.
+// In Retreat a foe's lock goes stale (the owner's, 2026-12-21): every RETREAT_REPICK seconds it switches to the
+// nearest beaver (or you) when one is RETREAT_MARGIN px nearer than the one it was after. Locked, a pack ran on top
+// of a fleeing family for nothing: a wolf (180) never catches the beaver it picked, while stragglers it ran over
+// (measured: in reach of some beaver 47% of the time, of its own 1.7%) were safe. Outside Retreat the lock holds, so
+// warriors still pull aggro.
+const RETREAT_REPICK = 0.4, RETREAT_MARGIN = 20;
 function meleeStep(e, dt, C, tx, ty, sp) {
+  if (state.stance === 'retreat' && e.target && (!C.ok || C.ok(e)) && (e.repickT = (e.repickT || 0) - dt) <= 0) {
+    e.repickT = RETREAT_REPICK;
+    const n = nearestTarget(beaverTargets(), e.x, e.y, Math.hypot(e.target.x - e.x, e.target.y - e.y) - RETREAT_MARGIN);
+    if (n) e.target = n;
+  }
   const t = C.ok && !C.ok(e) ? null : e.target; // (a leaving wolf is after nobody)
   if (t) {
     tx = t.x; ty = t.y;
