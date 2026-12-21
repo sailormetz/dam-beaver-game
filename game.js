@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797881355;
+const BUILD = 1797881670;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1036,7 +1036,7 @@ const kitCap = (l = state.lv.haul) => HAUL + ladAdd(handLv('haul', l), 1, 4);
 // by age (kits, teens, adults), the same both ways. There is no slowdown for the load any
 // more (BURDEN, the wheelbarrow's "half the slowdown" and the separate RETURN_X speeds were removed: the owner
 // wanted drop-offs and returns fast and equal, for more action).
-const HAUL_SPEED = [260, 350, 430]; // px/s by age, to the dam and back: what the old 1.5 / 2 / 2.5 x a kit's 173 gave, held when the base speeds were re-cut
+const HAUL_SPEED = [300, 350, 430]; // px/s by age, to the dam and back: the kit's 300 is the owner's (2026-12-21, was 260); teen and adult are what the old 2 / 2.5 x a kit's 173 gave
 // Blast: cliff damage one throw does, × the thrower's age: BLAST_DMG (10, the owner's), +1 a level and +5 a tier as
 // Chop (10 -> 105). A low block has CLIFF_HP 1,000.
 // Spill, per tier (the owner's: none, 25%, 50%; 75% and 100% carry the step on): that share of a throw's damage also
