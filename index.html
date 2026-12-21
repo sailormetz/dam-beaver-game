@@ -238,7 +238,8 @@
   .kRow .em { font-size: 30px; }
   .kRow .kNm { flex: 1; min-width: 0; font: 800 17px var(--font); text-shadow: var(--sh); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .kRow .kN { width: 38px; text-align: center; font: 800 26px var(--font); color: var(--gold); text-shadow: var(--sh); }
-  .kB { flex: none; width: 48px; height: 46px; border: 2.5px solid var(--ink); border-radius: 12px; background: var(--btn); box-shadow: var(--btnSh); font: 800 28px/1 var(--font); text-shadow: var(--sh); }
+  /* centred with its 6px raised shadow: the gap above the button equals the gap under the shadow (the owner's); 40 tall in the 56px desktop row, 46 in the phone's 62, a 5px gap in both */
+  .kB { flex: none; width: 48px; height: 40px; margin-bottom: 6px; border: 2.5px solid var(--ink); border-radius: 12px; background: var(--btn); box-shadow: var(--btnSh); font: 800 28px/1 var(--font); text-shadow: var(--sh); }
   .kB.plus { background: var(--green); }
   .kB:disabled, .kAll:disabled { cursor: default; }
   .kAll .em { margin-right: 6px; }
@@ -319,6 +320,7 @@
     .pane.fam { gap: 11px; }
     .kRows { gap: 7px; }
     .kRow { height: 62px; }
+    .kB { height: 46px; }
     #map, #help { left: 6px; right: 6px; width: auto; margin-left: 0; top: 36px; bottom: max(40px, env(safe-area-inset-bottom)); }
   }
   @media (max-width: 380px) {
@@ -454,7 +456,7 @@
 // then keeps that pair for ten minutes and through tab restores. If they differ: reload fresh (a new address, so the
 // phone's cache is skipped), every few seconds, up to MAX times; after that run whatever came (__pageV = 0).
 (function () {
-  var V = 1797834011, KEY = 'db3_vtry', MAX = 8, tries = 0;
+  var V = 1797834183, KEY = 'db3_vtry', MAX = 8, tries = 0;
   try { tries = +sessionStorage.getItem(KEY) || 0; } catch (e) {}
   window.__pageV = tries < MAX ? V : 0;
   function ok() {
