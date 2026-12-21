@@ -209,7 +209,7 @@
 <div id="hud">
   <div id="top">
     <svg id="ring" viewBox="0 0 46 46"><circle class="bg" cx="23" cy="23" r="19"/><circle class="arc" id="ringArc" cx="23" cy="23" r="19"/><text id="ringIc" x="23" y="24">☀️</text></svg>
-    <div><div id="res"><span id="wood">🪵 0</span><span id="ore" title="Ore: a rare drop from blasted cliff blocks">🪨 0</span><span id="meat" title="Meat: animals drop it, loggers carry it home, beavers grow up on it">🥩 0</span></div><div id="trees"><span id="treeN">🌲 0</span> · <span id="famHud">🦫 0/4</span><span id="famBrk" title="On a job: workers · demolition · warriors · archers"></span><span id="fishHud" style="display:none"></span></div><div id="tally">☠️ 0 killed · 🪦 0 lost</div></div>
+    <div><div id="res"><span id="wood">🪵 0</span><span id="ore" title="Ore: a rare drop from blasted cliff blocks">🪨 0</span><span id="meat" title="Meat: animals drop it, loggers carry it home, beavers grow up on it">🥩 0</span></div><div id="trees"><span id="treeN">🌲 0</span> · <span id="famHud">🦫 0/3</span><span id="famBrk" title="On a job: workers · demolition · warriors · archers"></span><span id="fishHud" style="display:none"></span></div><div id="tally">☠️ 0 killed · 🪦 0 lost</div></div>
   </div>
   <div class="bar" id="hp" title="Health"><span>❤️</span><div class="track"><div class="fill" id="hpFill"></div></div></div>
   <div class="bar" id="carry" title="What your workers are carrying"><span>🧺</span><div class="track"><div class="fill" id="carryFill"></div></div></div>
@@ -281,7 +281,7 @@
 // then keeps that pair for ten minutes and through tab restores. If they differ: reload fresh (a new address, so the
 // phone's cache is skipped), every few seconds, up to MAX times; after that run whatever came (__pageV = 0).
 (function () {
-  var V = 1797813843, KEY = 'db3_vtry', MAX = 8, tries = 0;
+  var V = 1797814038, KEY = 'db3_vtry', MAX = 8, tries = 0;
   try { tries = +sessionStorage.getItem(KEY) || 0; } catch (e) {}
   window.__pageV = tries < MAX ? V : 0;
   function ok() {

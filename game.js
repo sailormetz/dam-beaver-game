@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797813843;
+const BUILD = 1797814038;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1036,10 +1036,10 @@ const UPS = [
 ];
 const dmgStr = d => d < 100 ? d.toFixed(1) : fmt(d);
 // Family: a bigger dam means a bigger pond and room for more beavers (like AoE houses).
-// Room in the family: POP_BASE (4) to begin with, POP_DAM (3; 4 until the owner's cut, 2026-12-20) for every dam you build, and POP_PER (1) for every Grow
+// Room in the family: POP_BASE (3; 4 until the owner's cut, 2026-12-20) to begin with, POP_DAM (3; 4 until the owner's cut, 2026-12-20) for every dam you build, and POP_PER (1) for every Grow
 // at any dam. It was 2 + 6 a level; the owner cut it because a family grew far faster than the tools could matter
 // (15 workers in 5 minutes). A Grow gave 4 until the owner halved it: a new dam plus its first Grow was 8 beavers in an instant.
-const POP_BASE = 4, POP_DAM = 3, POP_PER = 1; // a Grow gives 1 (the owner's, 2026-12-19; it was 2)
+const POP_BASE = 3, POP_DAM = 3, POP_PER = 1; // a Grow gives 1 (the owner's, 2026-12-19; it was 2)
 const popCap = () => POP_BASE + state.lv.dam * POP_PER + outposts.reduce((n, o) => n + POP_DAM + (o.lv - 1) * POP_PER, 0);
 // Fighters. Enemies don't scale with the family. Every fighter stat climbs its ladder in fixed steps (the owner's,
 // 2026-12-18): a level adds 10% of the starting value and a tier-up 40% (4 levels' worth; 50% until the owner's change,
@@ -1247,7 +1247,7 @@ const WOLF_DMG = 25, WOLF_BITE_CD = ATK_CD, WOLF_SPEED = MED_SP, PACK = 3, PACK_
 const WOUNDED = 0.5; // a kit at or below half HP limps home to heal (dormant while RETREAT_HURT is off); at 0 it dies for good
 // The first QUICK_KITS females of a game give their kit the moment they nest, so a new family starts at once (the
 // owner asked). It's counted for the whole game, not per dam: a new dam's first females wait like any others.
-const QUICK_KITS = 4; // 4 since the owner raised it from 2 (a whole starting family at once), and only at the home dam
+const QUICK_KITS = 3; // the starting room (POP_BASE): 4 from the owner's raise from 2 (a whole starting family at once) until room fell to 3, 2026-12-20, and only at the home dam
 const WOLF_HP = 350, JAB_CD = ATK_CD, GESTATION = 45; // seconds a nesting female is pregnant (the owner cut it from 120 to 80, then to 45)
 const famSize = () => { let n = growing.length * GROW_N; for (const j of JOBS) n += state.fam[j]; return n; }; // beavers growing up in a pond still take their places
 // Growing up: GROW_N kits become one teen, GROW_N teens one adult, for good, freeing GROW_N - 1 places in the
