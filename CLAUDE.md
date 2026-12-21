@@ -26,7 +26,7 @@ The entries further down were written for `dam-beaver` and describe ladders, tre
 
 ## ENEMY BASE STATS (2026-12-19, the owner's: "Enemies are too easy"; this wins over every enemy figure below)
 
-Level 1, health / damage: wolf `WOLF_HP` 350 / `WOLF_DMG` 25 (was 300 / 20), snake 200 / `SNAKE_DMG` 25 (was 10), eagle 600 / `EAGLE_DMG` 250 a dive (200 until 2026-12-20; 150 before), rodent `RODENT_HP` 400 / `RODENT_DMG` 40 a rock (was 300 / 20), fox 250 / 40 (was 200 / 30), warthog 1,200 / 20 (was 10), jaguar 900 / 120 (was 70), moose 1,800 / 40 (unchanged), hunter 800 / 70 a shot (unchanged), zombie `ZOMBIE_HP` 500 / `ZOMBIE_DMG` 5 (was 400 / 3). Levels still multiply both (`lvMul`). No fights re-measured. **Eagles are density rank 2 now** (`DENSITY.eagle`, 40 a km², homes 158 m a side; was 3, 70 a km², 120 m), the owner's, so their territories all moved once.
+Level 1, health / damage: wolf `WOLF_HP` 350 / `WOLF_DMG` 25 (was 300 / 20), snake 200 / `SNAKE_DMG` 25 (was 10), eagle `EAGLE_HP` 700 (600 until 2026-12-20) / `EAGLE_DMG` 250 a dive (200 until 2026-12-20; 150 before), rodent `RODENT_HP` 400 / `RODENT_DMG` 40 a rock (was 300 / 20), fox 250 / 40 (was 200 / 30), warthog 1,200 / 20 (was 10), jaguar 900 / 120 (was 70), moose 1,800 / 40 (unchanged), hunter 800 / 70 a shot (unchanged), zombie `ZOMBIE_HP` 500 / `ZOMBIE_DMG` 5 (was 400 / 3). Levels still multiply both (`lvMul`). No fights re-measured. **Eagles are density rank 2 now** (`DENSITY.eagle`, 40 a km², homes 158 m a side; was 3, 70 a km², 120 m), the owner's, so their territories all moved once.
 
 ## ONE THREAT NUMBER (2026-12-19, the owner's, branch `threat-on-screen`): trees and cliffs read `foeThreat`, the number on screen and on the rings, like everything else.
 

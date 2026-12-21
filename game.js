@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797819061;
+const BUILD = 1797819123;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1284,7 +1284,7 @@ const jabDmg = () => spearDmg();
 // Eagles: always out, day and night. Each one owns a territory and circles over it; get too close
 // and it dive-bombs you (or any beaver). Tougher than wolves: more HP, bigger hits, and spears only
 // reach it when it swoops low.
-const EAGLE_HP = 600, EAGLE_DMG = 250, /* the owner's, 2026-12-20 (200 before; 120 before that, 80 before health was doubled) */ /* the owner's: solo, so strong; a dive almost one-shots a kit worker (they were 260 and 25) */ EAGLE_EVERY = 3, /* seconds between dives; 2 until the owner asked for 3 */ EAGLE_AGGRO = 165, EAGLE_LEASH = 520, EAGLE_RESPAWN = 240;
+const EAGLE_HP = 700, EAGLE_DMG = 250, /* the owner's, 2026-12-20 (200 before; 120 before that, 80 before health was doubled) */ /* the owner's: solo, so strong; a dive almost one-shots a kit worker (they were 260 and 25) */ EAGLE_EVERY = 3, /* seconds between dives; 2 until the owner asked for 3 */ EAGLE_AGGRO = 165, EAGLE_LEASH = 520, EAGLE_RESPAWN = 240;
 const eagles = [];
 let nightSpawned = false, warned = false, hordeTwo = false, packCd = 0;
 const isNight = () => state.cycle >= DAY_LEN;
