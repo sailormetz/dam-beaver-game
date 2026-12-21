@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797820786;
+const BUILD = 1797821066;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -582,7 +582,7 @@ function openCliff(cx, cy) {
 // dies may leave a pile of meat where it fell. NO TIERS ANY MORE (the owner's, 2026-12-20): each enemy has its own
 // MEAT_DROP [chance, pieces] as makes sense. A PACK ANIMAL rolls a chance for 1 piece, a better chance for a tougher
 // one (snake, fox, wolf 50%; warthog 75%, over three times a wolf's health); A SOLO always drops, more pieces for a
-// harder fight (hawk 1, rodent 2, eagle and jaguar 3, moose 4, the alpha wolf 5). The numbers are mine, accepted.
+// harder fight (hawk 1, rodent 1, eagle and jaguar 3, moose 4, the alpha wolf 5). The numbers are mine, accepted.
 // SCALED BY LEVEL (the owner's, the same day): the drop's worth (chance x pieces) is multiplied by the enemy's level
 // multiplier (lvMul: x1.5 at level 2, x2 at 3 ...), so meat keeps pace with how tough it is; the whole part always
 // falls and the leftover fraction is the chance of one more piece (a level 2 mid drops 1 or 2, half and half). The
@@ -595,7 +595,7 @@ function openCliff(cx, cy) {
 const MEAT_IC = '🥩', MEAT_SPOIL = 60, MEAT_CAP = 4;
 const MEAT_DROP = {
   snake: [0.5, 1], fox: [0.5, 1], wolf: [0.5, 1], hog: [0.75, 1],                         // packs: a chance of 1, per member
-  hawk: [1, 1], rodent: [1, 2], eagle: [1, 3], jaguar: [1, 3], moose: [1, 4], alpha: [1, 5], // solos: always, by the fight
+  hawk: [1, 1], rodent: [1, 1], eagle: [1, 3], jaguar: [1, 3], moose: [1, 4], alpha: [1, 5], // solos: always, by the fight
 };
 const meats = []; // piles on the ground: {x, y, n pieces, t secs left, by: the logger coming for it, no: loggers that can't reach it}
 const meatCap = b => Math.round(MEAT_CAP * ageX(b));
@@ -3241,7 +3241,7 @@ function killKit(b) {
 // dive every `every` seconds, perch and climb; a spear reaches them only low, arrows at any height. BIRD holds what
 // differs. A hawk is from threat 1 (once ventured) and stays everywhere; an eagle from threat 2. Hawk numbers: the
 // owner's damage and pace (60 every 2s), the rest mine (health 150, lock-on 130, leash 360, common, meat low).
-const HAWK_HP = 150, HAWK_DMG = 40, HAWK_EVERY = 2, HAWK_AGGRO = 130, HAWK_LEASH = 360, HAWK_RESPAWN = 240;
+const HAWK_HP = 200, HAWK_DMG = 70, HAWK_EVERY = 2, HAWK_AGGRO = 130, HAWK_LEASH = 360, HAWK_RESPAWN = 240;
 const BIRD = {
   eagle: { hp: EAGLE_HP, dmg: EAGLE_DMG, every: EAGLE_EVERY, aggro: EAGLE_AGGRO, leash: EAGLE_LEASH, respawn: EAGLE_RESPAWN, meat: 'eagle', seed: 73, ring: 150, from: () => THREAT.EAGLE },
   hawk:  { hp: HAWK_HP,  dmg: HAWK_DMG,  every: HAWK_EVERY,  aggro: HAWK_AGGRO,  leash: HAWK_LEASH,  respawn: HAWK_RESPAWN,  meat: 'hawk',  seed: 77, ring: 110, from: () => THREAT.HAWK },
