@@ -4,12 +4,16 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <title>Dam Beaver</title>
-<!-- The wood-style HUD and menus (the owner's design set, 2026-12-20). Rubik is the design's font; without the network
-     the page falls back to Trebuchet and nothing else changes. -->
+<!-- The wood-style HUD and menus (the owner's design set, 2026-12-20). Rubik is the design's font; the HUD's numbers are
+     Sofia Sans Condensed 800 and the menus' numbers Sofia Sans (the owner's, 2026-12-21). Without the network the page
+     falls back to Trebuchet and nothing else changes. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;600;700;800&family=Sofia+Sans+Condensed:wght@800&display=swap" rel="stylesheet">
 <style>
+  /* the menus' numbers: Sofia Sans for digits and . , / % only, Rubik for the rest. A face of its own with a narrow
+     unicode-range (no space), so Rubik stays the first font and sets every line's height */
+  @font-face { font-family: Num; font-style: normal; font-weight: 500 900; font-display: swap; src: url(https://fonts.gstatic.com/s/sofiasans/v20/Yq6R-LCVXSLy9uPBwlATrOF6kjouQb4.woff2) format('woff2'); unicode-range: U+0025, U+002C, U+002E-0039; }
   :root {
     --ink: #3b2412; --deep: #2a180b; --cream: #fff3dc; --gold: #ffd98a; --muted: #d8c8a8; --bad: #ff8a73;
     --wood: #5b3a1e; --woodHd: #4a2e16; --card: #664324; --btn: #8a5a2e; --tabs: #533419; --tabOff: #4e3119;
@@ -17,7 +21,9 @@
     --sh: 0 2px 0 #3b2412; --btnSh: inset 0 2px 0 rgba(255,255,255,.18), 0 6px 0 #2a180b;
     --grain: repeating-linear-gradient(90deg, rgba(0,0,0,.05) 0 2px, transparent 2px 9px, rgba(255,255,255,.025) 9px 11px, transparent 11px 23px);
     --stripe: repeating-linear-gradient(135deg, rgba(42,24,11,.55) 0 8px, rgba(42,24,11,.4) 8px 16px);
-    --font: Rubik, "Trebuchet MS", system-ui, sans-serif;
+    --font: Num, Rubik, "Trebuchet MS", system-ui, sans-serif;
+    --hud: "Sofia Sans Condensed", "Arial Narrow", sans-serif; /* the HUD's numbers */
+    --uFill: rgba(138,90,46,.75); --uSh: inset 0 2px 0 rgba(255,255,255,.135), 0 5px 0 #2a180b; /* the HUD's solid buttons: 75% fill, 5px raised */
     --em: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
     --bot: max(10px, env(safe-area-inset-bottom));
   }
@@ -32,30 +38,30 @@
   .em { font-family: var(--em); font-style: normal; text-shadow: none; line-height: 1; flex: none; }
   .hidden { display: none !important; }
 
-  /* ---------- the HUD card (top left) ---------- */
-  #hud { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 10px; z-index: 5; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; pointer-events: none; }
-  #card { background: var(--glass); border: 2.5px solid var(--ink); border-radius: 16px; padding: 8px 12px 10px 8px; display: flex; flex-direction: column; gap: 7px; min-width: 225px; }
-  .hRow { display: flex; align-items: center; gap: 10px; }
-  #ring { width: 38px; height: 38px; flex: none; display: block; }
+  /* ---------- the HUD card (top left; the owner's "solid buttons" tuner, 2026-12-21: 35% underlay, no border) ---------- */
+  #hud { position: fixed; top: max(8px, env(safe-area-inset-top)); left: 8px; z-index: 5; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; pointer-events: none; }
+  #card { background: rgba(59,36,18,.35); border-radius: 12px; padding: 7px 11px 8px 7px; display: flex; flex-direction: column; gap: 5px; }
+  .hRow { display: flex; align-items: center; gap: 8px; }
+  #ring { width: 32px; height: 32px; flex: none; display: block; }
   #ring .bg { fill: var(--deep); stroke: var(--ink); stroke-width: 8; }
   #ring .arc { fill: none; stroke: #ffcf5a; stroke-width: 5; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke .6s; }
   #ring text { font-size: 21px; text-anchor: middle; dominant-baseline: central; font-family: var(--em); }
   #ring.dusk { animation: pulse .7s infinite alternate; }
   @keyframes pulse { to { transform: scale(1.1); } }
-  .res { display: inline-flex; align-items: center; gap: 4px; }
-  .res .em { font-size: 22px; }
-  .res b { font: 800 19px var(--font); text-shadow: var(--sh); white-space: nowrap; }
-  .hp { gap: 7px; padding-left: 4px; }
-  .hp .em { font-size: 15px; }
-  .track { flex: 1; height: 10px; border-radius: 99px; background: var(--deep); border: 2px solid var(--ink); overflow: hidden; }
+  .res { display: inline-flex; align-items: center; gap: 3px; }
+  .res .em { font-size: 18px; }
+  .res b { font: 800 19px/1 var(--hud); font-variant-numeric: tabular-nums; text-shadow: var(--sh); white-space: nowrap; }
+  .hp { gap: 5px; padding-left: 3px; }
+  .hp .em { font-size: 12px; }
+  .track { flex: 1; height: 8px; border-radius: 99px; background: var(--deep); border: 1.5px solid var(--ink); overflow: hidden; }
   .fill { height: 100%; width: 0; transition: width .15s, background .3s; }
   #hpFill { background: #ff6b8a; width: 100%; }
-  #hpN { font: 800 12px var(--font); min-width: 24px; text-shadow: var(--sh); }
-  #crew { gap: 7px; padding: 0 0 0 4px; border: 0; background: none; pointer-events: auto; width: 100%; text-align: left; }
-  #crew .em { font-size: 17px; }
-  #famHud { font: 800 14px var(--font); white-space: nowrap; text-shadow: var(--sh); }
-  #famBrk { flex: 1; display: flex; gap: 2px; height: 19px; border-radius: 6px; overflow: hidden; background: var(--ink); border: 2px solid var(--ink); min-width: 60px; }
-  #famBrk span { min-width: 18px; display: flex; align-items: center; justify-content: center; color: var(--deep); font: 800 11px var(--font); }
+  #hpN { font: 800 12px var(--hud); font-variant-numeric: tabular-nums; text-shadow: var(--sh); }
+  #crew { gap: 5px; padding: 0 0 0 3px; border: 0; background: none; pointer-events: auto; width: 100%; text-align: left; }
+  #crew .em { font-size: 14px; }
+  #famHud { font: 800 15px var(--hud); font-variant-numeric: tabular-nums; white-space: nowrap; text-shadow: var(--sh); }
+  #famBrk { flex: 1; display: flex; gap: 1.5px; height: 16px; border-radius: 5px; overflow: hidden; background: var(--ink); border: 1.5px solid var(--ink); }
+  #famBrk span { min-width: 14px; display: flex; align-items: center; justify-content: center; color: var(--deep); font: 800 11px var(--hud); font-variant-numeric: tabular-nums; }
   #storm { display: inline-block; max-width: 260px; padding: 4px 9px; border-radius: 10px; background: #3b2412cc; color: #ffe08a; font: 800 12px var(--font); line-height: 1.25; }
   #storm.in { background: #8a2a1ccc; color: var(--cream); }
   #sleepBtn { display: none; pointer-events: auto; height: 48px; align-items: center; gap: 8px; padding: 0 16px 0 12px; border-radius: 14px; border: 2.5px solid var(--ink); background: #3a4a8a; color: #e6ecff; box-shadow: 0 4px 0 #141a3a; }
@@ -64,35 +70,39 @@
   body.canSleep #sleepBtn { display: flex; }
 
   /* ---------- the minimap and where you are (top right) ---------- */
-  #nav { position: fixed; top: max(10px, env(safe-area-inset-top)); right: 10px; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-  #mapBtn { width: 56px; height: 56px; border-radius: 12px; overflow: hidden; border: 3px solid var(--ink); box-shadow: inset 0 0 0 2px var(--btn), 0 3px 0 var(--deep); background: var(--deep); display: block; }
-  #miniCv { width: 100%; height: 100%; display: block; border-radius: 9px; }
+  #nav { position: fixed; top: max(10px, env(safe-area-inset-top)); right: 10px; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 9px; }
+  #mapBtn { width: 62px; height: 62px; border-radius: 14px; overflow: hidden; border: 2.5px solid var(--ink); box-shadow: 0 5px 0 var(--deep); background: var(--uFill); background-clip: padding-box; display: block; }
+  #miniCv { width: 100%; height: 100%; display: block; }
   .chip { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 99px; background: var(--glass); border: 2px solid var(--ink); font: 800 11px var(--font); text-shadow: var(--sh); white-space: nowrap; pointer-events: none; }
-  #where { display: none; } /* the owner's, 2026-12-21: no distance pill under the map; kept in the page for game.js */
+  #where { display: none; } /* the owner's, 2026-12-21: no distance tag under the map (their tuner has one); kept in the page for game.js */
   #threatTx:empty { display: none; }
   .chip .em { font-size: 11px; }
   #mapWhere .em { font-size: 15px; }
-  #threatTx { font-size: 10px; opacity: .85; position: absolute; right: 0; top: 100%; margin-top: 4px; } /* a test aid, not in the design: kept out of the column's width */
+  #threatTx { font: 800 10px var(--font); opacity: .85; position: absolute; right: 0; top: 100%; margin-top: 4px; } /* a test aid, not in the design: kept out of the column's width */
 
-  /* ---------- the dock (bottom left): build menu, the dam's two buttons, Build and the strategy ---------- */
-  #build { position: fixed; left: 10px; width: 460px; max-width: calc(100vw - 20px); bottom: var(--bot); z-index: 6; display: flex; flex-direction: column; gap: 10px; }
+  /* ---------- the dock: build menu and the dam's two buttons (bottom left), Build (bottom left) and the strategy (bottom right) ---------- */
+  #build { position: fixed; left: 10px; right: 10px; bottom: calc(var(--bot) + 5px); z-index: 6; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+  #build > * { pointer-events: auto; }
   .glass { background: var(--glass); border: 2.5px solid var(--ink); border-radius: 16px; }
-  #dockRow { display: flex; gap: 10px; align-items: stretch; }
-  #buildBtn { position: relative; flex: none; width: 62px; border-radius: 16px; background: var(--glass); border: 2.5px solid var(--ink); display: flex; align-items: center; justify-content: center; }
+  #dockRow { display: flex; justify-content: space-between; align-items: stretch; pointer-events: none !important; }
+  #dockRow > * { pointer-events: auto; }
+  #buildBtn, #stanceBtn { border: 2.5px solid var(--ink); border-radius: 16px; background: var(--uFill); background-clip: padding-box; box-shadow: var(--uSh); }
+  #buildBtn { position: relative; flex: none; width: 62px; display: flex; align-items: center; justify-content: center; }
   #buildBtn .em { font-size: 28px; }
-  #build.open #buildBtn { border-color: var(--gold); background: var(--btn); }
+  /* open: solid, with the gold edge of a chosen button in the menus (the owner's) */
+  #build.open #buildBtn { border-color: var(--gold); background-color: var(--btn); box-shadow: inset 0 2px 0 rgba(255,255,255,.18), 0 5px 0 var(--deep); }
   #digTag { display: none; position: absolute; top: -9px; right: -7px; min-width: 24px; height: 24px; padding: 0 4px; border-radius: 99px; background: #2f7fb8; border: 2px solid #bfefff; font-size: 13px; place-items: center; }
   #build.digging #digTag { display: grid; }
   #build.digging:not(.open) #buildBtn { background: #2f7fb8; border-color: #bfefff; animation: digPulse 1.2s ease-in-out infinite; }
   @keyframes digPulse { 50% { box-shadow: 0 0 16px #7fd3ff; } }
-  #stanceBtn { flex: 1; min-width: 0; padding: 4px; display: flex; gap: 3px; }
-  #stanceBtn .sIc, #stanceBtn .sNm, #stanceBtn .sDs { display: none; } /* kept for an older game.js */
-  #stanceBtn button { flex: 1; min-width: 0; height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 12px; border: 2.5px solid transparent; background: transparent; }
-  #stanceBtn button .em { font-size: 18px; }
-  #stanceBtn button b { font: 800 12px var(--font); text-shadow: var(--sh); }
-  #stanceBtn button.on { border-color: var(--ink); background: var(--green); }
-  #stanceBtn button.on[data-s="defensive"] { background: var(--amber); }
-  #stanceBtn button.on[data-s="retreat"] { background: var(--red); }
+  /* the strategy: one button, a tap moves it on (Natural, Defensive, Retreat), its colour with it (the owner's: Defensive yellow, Retreat red) */
+  #stanceBtn { flex: none; width: 124px; height: 63px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+  #stanceBtn.defensive { background-color: rgba(201,154,38,.85); }
+  #stanceBtn.retreat { background-color: rgba(184,69,47,.85); }
+  #stanceBtn b { font: 800 15px var(--font); text-shadow: var(--sh); }
+  #stanceBtn .dots { display: flex; gap: 3px; }
+  #stanceBtn .dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--cream); opacity: .4; }
+  #stanceBtn .dots i.on { opacity: 1; }
   #damRow { display: none; gap: 10px; }
   body.safe #damRow { display: flex; }
   #build.open #damRow { display: none; }
@@ -101,7 +111,8 @@
   #damRow button b { font: 800 15px var(--font); text-shadow: var(--sh); }
   .badge { position: absolute; top: -9px; right: -6px; min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 99px; background: var(--gold); border: 2px solid var(--ink); color: var(--deep); font: 800 12px/1 var(--font); display: flex; align-items: center; justify-content: center; pointer-events: none; }
   .badge:empty { display: none; }
-  #buildMenu { display: none; flex-direction: column; overflow: hidden; margin-right: -5px; } /* the design's menu is 460 inside its border, the dock 460 in all */
+  #buildMenu { display: none; flex-direction: column; overflow: hidden; width: 460px; align-self: flex-start; } /* the design's menu is 460 inside its border */
+  #damRow { width: 460px; align-self: flex-start; }
   #build.open #buildMenu { display: flex; }
   .bHead { display: flex; align-items: center; gap: 8px; padding: 10px 14px 4px; }
   .bHead .em { font-size: 20px; }
@@ -311,8 +322,7 @@
   .key { display: none; } /* the design shows no key hints: How to play lists the keys (desktop only) */
   /* phones: the dock runs edge to edge and the menus fill the screen */
   @media (max-width: 520px) {
-    #build { right: 10px; width: auto; }
-    #buildMenu { margin-right: 0; }
+    #buildMenu, #damRow { width: auto; align-self: stretch; }
     .modal { inset: 6px; width: auto; margin-left: 0; bottom: max(6px, env(safe-area-inset-bottom)); }
     #venture .vBox { left: 18px; right: 18px; width: auto; margin-left: 0; top: 32%; }
     #panel, #panel.famMode { top: 6px; bottom: max(6px, env(safe-area-inset-bottom)); }
@@ -326,9 +336,6 @@
   @media (max-width: 380px) {
     .mHead h2 { font-size: 17px; letter-spacing: .06em; }
     .mHead .mRes { gap: 6px; font-size: 13px; }
-    #card { min-width: 0; }
-    .res b { font-size: 17px; }
-    .hRow { gap: 8px; }
     .uTab b { font-size: 13px; }
     .uTab button { gap: 5px; padding-left: 6px; }
   }
@@ -339,7 +346,7 @@
 <div id="hud">
   <section id="card" aria-label="Resources, health and family">
     <div class="hRow">
-      <svg id="ring" viewBox="0 0 50 50" role="img"><circle class="bg" cx="25" cy="25" r="20"/><circle class="arc" id="ringArc" cx="25" cy="25" r="20"/><text id="ringIc" x="25" y="26">☀️</text></svg>
+      <svg id="ring" viewBox="0 0 50 50" role="img"><circle class="bg" cx="25" cy="25" r="20"/><circle class="arc" id="ringArc" cx="25" cy="25" r="20"/><text id="ringIc" x="25" y="25">☀️</text></svg>
       <span class="res" title="Wood"><i class="em">🪵</i><b id="wood">0</b></span>
       <span class="res" title="Ore: a rare drop from blasted cliff blocks"><i class="em">🪨</i><b id="ore">0</b></span>
       <span class="res" title="Meat: animals drop it, loggers carry it home, beavers grow up on it"><i class="em">🥩</i><b id="meat">0</b></span>
@@ -389,12 +396,7 @@
   </div>
   <div id="dockRow">
     <button id="buildBtn" aria-label="Build" title="Build [B]"><i class="em">🪚</i><span id="digTag" class="em"></span></button>
-    <div id="stanceBtn" class="glass natural" role="group" aria-label="Strategy">
-      <button data-s="natural" aria-pressed="true"><i class="em">🌿</i><b>Natural</b></button>
-      <button data-s="defensive" aria-pressed="false"><i class="em">🛡️</i><b>Defensive</b></button>
-      <button data-s="retreat" aria-pressed="false"><i class="em">🏃</i><b>Retreat</b></button>
-      <span class="sIc"></span><span class="sNm"></span><span class="sDs"></span>
-    </div>
+    <button id="stanceBtn" class="natural" aria-label="Strategy: Natural. Tap to change" title="Strategy [F]"><b class="sNm">Natural</b><span class="dots" aria-hidden="true"><i class="on"></i><i></i><i></i></span></button>
   </div>
 </div>
 <div id="map" class="modal hidden" role="dialog" aria-label="Map">
@@ -456,7 +458,7 @@
 // then keeps that pair for ten minutes and through tab restores. If they differ: reload fresh (a new address, so the
 // phone's cache is skipped), every few seconds, up to MAX times; after that run whatever came (__pageV = 0).
 (function () {
-  var V = 1797834183, KEY = 'db3_vtry', MAX = 8, tries = 0;
+  var V = 1797874110, KEY = 'db3_vtry', MAX = 8, tries = 0;
   try { tries = +sessionStorage.getItem(KEY) || 0; } catch (e) {}
   window.__pageV = tries < MAX ? V : 0;
   function ok() {

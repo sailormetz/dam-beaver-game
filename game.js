@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797834183;
+const BUILD = 1797874110;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -453,12 +453,16 @@ function setStance(id) {
   refreshStance(); save();
 }
 const cycleStance = () => setStance(STANCES[(STANCES.findIndex(m => m.id === state.stance) + 1) % STANCES.length].id);
-// The strategy is a bar of three buttons at the bottom (the wood-style HUD, 2026-12-20): tap the one you want. F still
-// cycles them. (It was one button that cycled on every tap.)
+// The strategy is one button at the bottom right (the owner's solid-buttons HUD, 2026-12-21): its name over three
+// dots, a tap moves it on, as F does, and its colour follows (Natural wood, Defensive yellow, Retreat red, by class).
+// (For a day it was a bar of three buttons.)
 function refreshStance() {
   const el = document.getElementById('stanceBtn'), m = STANCES.find(x => x.id === state.stance) || STANCES[0];
   if (!el) return;
-  for (const b of el.querySelectorAll('button[data-s]')) { const on = b.dataset.s === m.id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.title = STANCES.find(x => x.id === b.dataset.s).ds; }
+  for (const x of STANCES) el.classList.toggle(x.id, x === m);
+  const nm = el.querySelector('.sNm'); if (nm) nm.textContent = m.nm;
+  el.querySelectorAll('.dots i').forEach((d, k) => d.classList.toggle('on', STANCES[k] === m));
+  el.setAttribute('aria-label', `Strategy: ${m.nm}, ${m.ds}. Tap to change`);
 }
 
 // ---------- the work fan ----------
@@ -7428,7 +7432,7 @@ if (famSize() === 0 && !state.females.some(f => f.st !== 'wild')) setTimeout(() 
 requestAnimationFrame(frame);
 
 // the strategy button (wired down here because refreshStance() reads `state`, which is declared after the strategy section)
-for (const b of document.querySelectorAll('#stanceBtn button[data-s]')) b.onclick = () => setStance(b.dataset.s);
+$('stanceBtn').onclick = cycleStance;
 refreshStance();
 
 // ---------- debug hook ----------
