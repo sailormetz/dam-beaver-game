@@ -64,13 +64,13 @@
   #famBrk span { min-width: 14px; display: flex; align-items: center; justify-content: center; color: var(--deep); font: 800 11px var(--hud); font-variant-numeric: tabular-nums; }
   #storm { display: inline-block; max-width: 260px; padding: 4px 9px; border-radius: 10px; background: #3b2412cc; color: #ffe08a; font: 800 12px var(--font); line-height: 1.25; }
   #storm.in { background: #8a2a1ccc; color: var(--cream); }
-  #sleepBtn { display: none; pointer-events: auto; height: 48px; align-items: center; gap: 8px; padding: 0 16px 0 12px; border-radius: 14px; border: 2.5px solid var(--ink); background: #3a4a8a; color: #e6ecff; box-shadow: 0 4px 0 #141a3a; }
+  #sleepBtn { display: none; pointer-events: auto; height: 48px; align-items: center; gap: 8px; padding: 0 16px 0 12px; border-radius: 14px; border: 2.5px solid var(--ink); background: rgba(58,74,138,.75); background-clip: padding-box; color: #e6ecff; box-shadow: inset 0 2px 0 rgba(255,255,255,.135), 0 5px 0 #141a3a; }
   #sleepBtn .em { font-size: 22px; }
   #sleepBtn b { font: 800 15px var(--font); text-shadow: var(--sh); }
   body.canSleep #sleepBtn { display: flex; }
 
   /* ---------- the minimap and where you are (top right) ---------- */
-  #nav { position: fixed; top: max(10px, env(safe-area-inset-top)); right: 10px; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 9px; }
+  #nav { position: fixed; top: max(8px, env(safe-area-inset-top)); right: 8px; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 9px; }
   #mapBtn { width: 62px; height: 62px; border-radius: 14px; overflow: hidden; border: 2.5px solid var(--ink); box-shadow: 0 5px 0 var(--deep); background: var(--uFill); background-clip: padding-box; display: block; }
   #miniCv { width: 100%; height: 100%; display: block; }
   .chip { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 99px; background: var(--glass); border: 2px solid var(--ink); font: 800 11px var(--font); text-shadow: var(--sh); white-space: nowrap; pointer-events: none; }
@@ -97,6 +97,7 @@
   @keyframes digPulse { 50% { box-shadow: 0 0 16px #7fd3ff; } }
   /* the strategy: one button, a tap moves it on (Natural, Defensive, Retreat), its colour with it (the owner's: Defensive yellow, Retreat red) */
   #stanceBtn { flex: none; width: 124px; height: 63px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+  #stanceBtn.natural { background-color: rgba(63,143,53,.85); }
   #stanceBtn.defensive { background-color: rgba(201,154,38,.85); }
   #stanceBtn.retreat { background-color: rgba(184,69,47,.85); }
   #stanceBtn b { font: 800 15px var(--font); text-shadow: var(--sh); }
@@ -106,7 +107,7 @@
   #damRow { display: none; gap: 10px; }
   body.safe #damRow { display: flex; }
   #build.open #damRow { display: none; }
-  #damRow button { position: relative; flex: 1; height: 56px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 14px; border: 2.5px solid var(--ink); background: #6b4220; box-shadow: 0 4px 0 var(--deep); }
+  #damRow button { position: relative; flex: 1; height: 56px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 14px; border: 2.5px solid var(--ink); background: rgba(107,66,32,.75); background-clip: padding-box; box-shadow: var(--uSh); } /* the HUD's solid buttons: 75% face, solid border, 5px raise */
   #damRow button .em { font-size: 24px; }
   #damRow button b { font: 800 15px var(--font); text-shadow: var(--sh); }
   .badge { position: absolute; top: -9px; right: -6px; min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 99px; background: var(--gold); border: 2px solid var(--ink); color: var(--deep); font: 800 12px/1 var(--font); display: flex; align-items: center; justify-content: center; pointer-events: none; }
@@ -458,7 +459,7 @@
 // then keeps that pair for ten minutes and through tab restores. If they differ: reload fresh (a new address, so the
 // phone's cache is skipped), every few seconds, up to MAX times; after that run whatever came (__pageV = 0).
 (function () {
-  var V = 1797874110, KEY = 'db3_vtry', MAX = 8, tries = 0;
+  var V = 1797874693, KEY = 'db3_vtry', MAX = 8, tries = 0;
   try { tries = +sessionStorage.getItem(KEY) || 0; } catch (e) {}
   window.__pageV = tries < MAX ? V : 0;
   function ok() {

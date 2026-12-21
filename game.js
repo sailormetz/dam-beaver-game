@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797874110;
+const BUILD = 1797874693;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -2267,7 +2267,7 @@ const RING_C = 2 * Math.PI * 20;
 // the menus' header writes big numbers short, as the design does: 1.2K, 12K, 1.2M
 function fmtS(n) {
   n = Math.floor(n);
-  if (n < 1000) return '' + n;
+  if (n < 10000) return '' + n; // in full up to 9999 (the owner's), then 10K, 12.4K …
   const u = ['K', 'M', 'B', 'T']; let i = -1, v = n;
   while (v >= 1000 && i < u.length - 1) { v /= 1000; i++; }
   return (v < 100 ? Math.floor(v * 10) / 10 : Math.floor(v)) + u[i];
