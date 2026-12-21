@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797881051;
+const BUILD = 1797881229;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -2406,11 +2406,11 @@ restartBtn.onclick = e => {
 // must be even around the player at all times; it used to be the cell you stood on plus one beside it, which put
 // you in one half of it). Every dry, tree-free, rock-free cell whose centre is within DIG_R cells of you becomes
 // canal, as long as it is joined to water (directly, or through the other cells of the brush), so canals still
-// always branch off the river. The canal comes out 2 to 3 cells wide and you are never more than a quarter of a
-// cell off its middle. The price is still CANAL_COST a step: it is charged once for each cell YOU stand in while
+// always branch off the river. Walked in a straight line along the grid the canal comes out 3 cells wide wherever
+// you are in the cell (at 1.25 it was 2 or 3 by where you walked, the owner saw it bounce). The price is still CANAL_COST a step: it is charged once for each cell YOU stand in while
 // anything is dug (`digAt`), however many cells the brush takes there.
 let digging = false, digAt = '';
-const DIG_R = 1.25;
+const DIG_R = 1.5; // the owner's, 2026-12-21: 1.25 dug 2 or 3 wide by where you walked in the cell; 1.5 digs 3 on a straight line
 function canalSpot() {
   const fx = player.x / CELL, fy = player.y / CELL, cx = Math.floor(fx), cy = Math.floor(fy), R = Math.ceil(DIG_R);
   const spot = { cx, cy, ok: false, why: '', cells: [], cost: digAt === cx + ',' + cy ? 0 : CANAL_COST };
