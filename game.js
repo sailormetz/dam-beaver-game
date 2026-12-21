@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797819026;
+const BUILD = 1797819061;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1459,7 +1459,7 @@ const KIND_X = 1.5, KIND_AT = [null, 'GRAY', 'WHITE'], kindX = k => Math.pow(KIN
 // Changing a DENSITY_KM2 number or an enemy's level is safe at any time: it re-cuts that enemy's squares, so its
 // places all move once and its saved records point at other squares (harmless: at worst something comes back early).
 const DENSITY_KM2 = [0, 20, 40, 70, 120, 200, 400, 800];
-const DENSITY = { hunter: 2, eagle: 2, hawk: 3, snake: 4, wasp: 5, wild: 3, rodent: 3 }; // rare-ish camps, eagles here and there, snakes in many places, wasps all over; the rock-throwing rodents common
+const DENSITY = { hunter: 2, eagle: 2, hawk: 4, snake: 4, wasp: 5, wild: 3, rodent: 3 }; // rare-ish camps, eagles here and there, snakes in many places, wasps all over; the rock-throwing rodents common
 const HOME_SEED = { hunter: 80, eagle: 70, hawk: 75, snake: 90, wasp: 30, wild: 110, rodent: 120 };
 const homeSize = kind => Math.sqrt(1e6 / DENSITY_KM2[DENSITY[kind]]) / M_PER_CELL; // a home area's side, in cells
 const homeGen = (kind, key) => { const r = homes[kind].get(key); return r ? r.g : 0; };
