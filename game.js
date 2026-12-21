@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797880362;
+const BUILD = 1797881051;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -609,8 +609,9 @@ function openCliff(cx, cy) {
 // beaver that dies drops what it carried where it died, with a fresh timer. Piles and carried meat aren't saved.
 const MEAT_IC = '🥩', MEAT_SPOIL = 60, MEAT_CAP = 4;
 const MEAT_DROP = {
-  snake: [0.5, 1], fox: [0.5, 1], wolf: [0.5, 1], hog: [0.75, 1],                         // packs: a chance of 1, per member
-  hawk: [1, 1], rodent: [1, 1], eagle: [1, 3], jaguar: [1, 3], moose: [1, 4], alpha: [1, 5], // solos: always, by the fight
+  // (the owner's, 2026-12-21: too much meat before threat 2; packs were 50%, hawks and rodents always)
+  snake: [0.33, 1], fox: [0.33, 1], wolf: [0.33, 1], hog: [0.75, 1],                      // packs: a chance of 1, per member
+  hawk: [0.75, 1], rodent: [0.75, 1], eagle: [1, 3], jaguar: [1, 3], moose: [1, 4], alpha: [1, 5], // solos: always, by the fight
 };
 const meats = []; // piles on the ground: {x, y, n pieces, t secs left, by: the logger coming for it, no: loggers that can't reach it}
 const meatCap = b => Math.round(MEAT_CAP * ageX(b));
