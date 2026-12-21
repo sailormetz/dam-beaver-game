@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797743663;
+const BUILD = 1797813516;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1036,21 +1036,21 @@ const UPS = [
 ];
 const dmgStr = d => d < 100 ? d.toFixed(1) : fmt(d);
 // Family: a bigger dam means a bigger pond and room for more beavers (like AoE houses).
-// Room in the family: POP_BASE (4) to begin with, POP_DAM (4) for every dam you build, and POP_PER (2) for every Grow
+// Room in the family: POP_BASE (4) to begin with, POP_DAM (3; 4 until the owner's cut, 2026-12-20) for every dam you build, and POP_PER (1) for every Grow
 // at any dam. It was 2 + 6 a level; the owner cut it because a family grew far faster than the tools could matter
 // (15 workers in 5 minutes). A Grow gave 4 until the owner halved it: a new dam plus its first Grow was 8 beavers in an instant.
-const POP_BASE = 4, POP_DAM = 4, POP_PER = 1; // a Grow gives 1 (the owner's, 2026-12-19; it was 2)
+const POP_BASE = 4, POP_DAM = 3, POP_PER = 1; // a Grow gives 1 (the owner's, 2026-12-19; it was 2)
 const popCap = () => POP_BASE + state.lv.dam * POP_PER + outposts.reduce((n, o) => n + POP_DAM + (o.lv - 1) * POP_PER, 0);
 // Fighters. Enemies don't scale with the family. Every fighter stat climbs its ladder in fixed steps (the owner's,
 // 2026-12-18): a level adds 10% of the starting value and a tier-up 50%, so each tier starts one whole base higher
-// and health keeps pace with damage (a warrior's health is always 30x its jab, an archer's 7.5x its shot):
-//   warriors are the wall:   a jab 10, +1 a level, +5 a tier (10 -> 105); health WAR_HP 300, +30 / +150 (300 -> 3,150)
+// and health keeps pace with damage (a warrior's health is always 25x its jab, an archer's 7.5x its shot):
+//   warriors are the wall:   a jab 10, +1 a level, +5 a tier (10 -> 105); health WAR_HP 250, +25 / +125 (250 -> 2,625; 300 until the owner's cut, 2026-12-20)
 //   archers are the damage:  a shot twice the jab, +2 / +10 (20 -> 210); health BOW_HP 150, +15 / +75 (150 -> 1,575)
-const F_DMG = 10, WAR_DMG = 1, BOW_DMG = 2, WAR_HP = 300, BOW_HP = 150;
+const F_DMG = 10, WAR_DMG = 1, BOW_DMG = 2, WAR_HP = 250, BOW_HP = 150;
 const n1 = v => +v.toFixed(1);
 // The weapons are the owner's own steps, as Chop's: +1 damage a level and +5 a tier-up from 10 a jab; a shot is twice a jab
 const spearDmg = (l = state.lv.arms) => WAR_DMG * F_DMG + ladAdd(handLv('arms', l), 1, 5);
-const armorHp = (l = state.lv.armor) => WAR_HP + ladAdd(handLv('armor', l), 30, 150);
+const armorHp = (l = state.lv.armor) => WAR_HP + ladAdd(handLv('armor', l), 25, 125);
 const bowDmg = (l = state.lv.bow) => BOW_DMG * (F_DMG + ladAdd(handLv('bow', l), 1, 5)); // +2 a level, +10 a tier: always twice the warrior's jab at the same upgrades (the owner's)
 const garbHp = (l = state.lv.garb) => BOW_HP + ladAdd(handLv('garb', l), 15, 75);
 // Archers stand off and shoot: anything within BOW_RANGE and in a clear line (cliffs block it), one arrow every
