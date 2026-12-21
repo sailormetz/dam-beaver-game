@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797818499;
+const BUILD = 1797819026;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -3233,7 +3233,7 @@ function killKit(b) {
 // dive every `every` seconds, perch and climb; a spear reaches them only low, arrows at any height. BIRD holds what
 // differs. A hawk is from threat 1 (once ventured) and stays everywhere; an eagle from threat 2. Hawk numbers: the
 // owner's damage and pace (60 every 2s), the rest mine (health 150, lock-on 130, leash 360, common, meat low).
-const HAWK_HP = 150, HAWK_DMG = 60, HAWK_EVERY = 2, HAWK_AGGRO = 130, HAWK_LEASH = 360, HAWK_RESPAWN = 240;
+const HAWK_HP = 150, HAWK_DMG = 40, HAWK_EVERY = 2, HAWK_AGGRO = 130, HAWK_LEASH = 360, HAWK_RESPAWN = 240;
 const BIRD = {
   eagle: { hp: EAGLE_HP, dmg: EAGLE_DMG, every: EAGLE_EVERY, aggro: EAGLE_AGGRO, leash: EAGLE_LEASH, respawn: EAGLE_RESPAWN, meat: 'high', seed: 73, ring: 150, from: () => THREAT.EAGLE },
   hawk:  { hp: HAWK_HP,  dmg: HAWK_DMG,  every: HAWK_EVERY,  aggro: HAWK_AGGRO,  leash: HAWK_LEASH,  respawn: HAWK_RESPAWN,  meat: 'low',  seed: 77, ring: 110, from: () => THREAT.HAWK },
