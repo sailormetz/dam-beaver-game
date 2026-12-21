@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797814346;
+const BUILD = 1797817110;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1493,21 +1493,22 @@ function homesNear(kind, r, f) {
 // may this home's enemy come out now? Near enough to matter, not in view, and not while its home rests
 const homeReady = (kind, t, r) => !homeResting(kind, t.key) && Math.hypot(t.x - player.x, t.y - player.y) < r && !onScreen(t.x, t.y, 160);
 // the share of each level at this threat, weakest first (they add up to 1)
-// ENEMY LEVELS (the owner's, 2026-12-18): an enemy's level multiplies its base health and damage (level 2 double,
-// level 3 triple...), as the fighters' ladders grow by a whole base each tier. Level k + 1 is stored as e.k = k.
-// Which levels a place sends goes by its whole threat T: threat 1 (the growth ring) is all level 1; from threat 2
-// on, LV_BLEND gives levels T - 2, T - 1, T and T + 1 (10 / 30 / 50 / 10%), a level under 1 counting as level 1
-// (so threat 2 is 40% level 1, 50% level 2, 10% level 3). THE TOP LEVEL, T + 1, ONLY PAST HALFWAY (the owner's,
-// 2026-12-20: a level 3 eagle at the very start of threat 2 "would take forever to surmount"): until the threat is
-// T.5 its 10% goes to level T (so early threat 2 is 40% level 1, 60% level 2). The colours (gray, white) no longer mean anything:
-// every enemy is drawn as its first kind until they become their own enemy types.
-const LV_BLEND = [[-2, 0.1], [-1, 0.3], [0, 0.5], [1, 0.1]], LV_TOP_FROM = 0.5; // T + 1 from T.5 on
-const lvMul = k => k + 1;
+// ENEMY LEVELS (the owner's, 2026-12-20; this replaced whole-base levels and LV_BLEND's 10 / 30 / 50 / 10 by whole
+// threat). A level adds LV_STEP (half) of the enemy's base health and damage: level 1 x1, 2 x1.5, 3 x2 ... 20 x10.5,
+// so a step up is one beaver tier's five levels' worth, not a doubling. Level k + 1 is stored as e.k = k.
+// Which levels a place sends: threat 1 is all level 1. From threat 2 the MAIN level rises one every half threat,
+// 2 at threat 2.0, 3 at 2.5, 4 at 3.0 ... 19 at 10.5 (mainLevel), and a place sends LV_BLEND around it: one below
+// 50%, the main level 40%, one above 10%. THE ONE ABOVE ONLY IN THE SECOND HALF OF A THREAT (the owner's, after a
+// level 3 eagle at the very start of threat 2): in the first half its 10% goes to the main level (50 / 50). So the
+// toughest thing in threat T is level 2T, and only past T.5. Levels aren't capped: past threat 10 they go on.
+// Every enemy is drawn as its first kind; a "Lv" tag shows the level.
+const LV_STEP = 0.5, LV_BLEND = [[-1, 0.5], [0, 0.4], [1, 0.1]], LV_TOP_FROM = 0.5;
+const lvMul = k => 1 + LV_STEP * k;
+const mainLevel = th => th < 2 ? 1 : 2 + Math.floor((th - 2) * 2);
 function kindShares(th) {
-  const T = Math.max(1, Math.floor(th)), out = [];
-  if (T === 1) return [1];
-  const early = th - T < LV_TOP_FROM; // the first half of the threat: no T + 1 yet
-  for (const [d, f] of LV_BLEND) { const k = Math.max(0, T + Math.min(d, early ? 0 : d) - 1); out[k] = (out[k] || 0) + f; }
+  if (th < 2) return [1];
+  const M = mainLevel(th), early = th - Math.floor(th) < LV_TOP_FROM, out = [];
+  for (const [d, f] of LV_BLEND) { const k = Math.max(0, M + Math.min(d, early ? 0 : d) - 1); out[k] = (out[k] || 0) + f; }
   for (let k = 0; k < out.length; k++) out[k] = out[k] || 0;
   return out;
 }
@@ -5497,7 +5498,7 @@ function foeBar(f, y, w, h, col) {
   if (f.hp < f.mhp) hpBar(f.x - w / 2, y, w, h, w * Math.max(0, f.hp) / f.mhp, col);
   if (f.k !== undefined && !f.alpha) { // its level, so a level 3 wolf doesn't pass for the level 1 you just beat
     ctx.font = '900 15px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#000b';
-    outText('Lv' + lvMul(f.k), f.x, y - 4, f.k ? '#ffd27a' : '#e8e2d4');
+    outText('Lv' + (f.k + 1), f.x, y - 4, f.k ? '#ffd27a' : '#e8e2d4');
   }
 }
 // outlined text in col (set the font, lineWidth and strokeStyle first)
@@ -7330,7 +7331,7 @@ window.__beaver = {
   // enemies
   wilds, WILD, wildAt, wildHome, newWild, updateWilds, hitWild, rocks, RODENT_OF, rodentHome, throwRock, updateRocks, RODENT_HP, RODENT_DMG, ROCK_RANGE,
   snakes, SNAKE_KINDS, SNAKE_HP, SNAKE_DMG, snakeDen, snakeGroup, updateSnakes, hitSnake,
-  wolves, WOLF_KINDS, packSize, HUNTER_KINDS, kindRoll, wildMix, popNest, wolfMix, kindShares, KIND_X, lvMul, LV_BLEND, EAGLE_KINDS, EAGLE_HP, EAGLE_DMG, spawnPack, zombies, spawnZombie, spawnHorde, eagles, eagleTerritory,
+  wolves, WOLF_KINDS, packSize, HUNTER_KINDS, kindRoll, wildMix, popNest, wolfMix, kindShares, KIND_X, lvMul, LV_BLEND, LV_STEP, mainLevel, EAGLE_KINDS, EAGLE_HP, EAGLE_DMG, spawnPack, zombies, spawnZombie, spawnHorde, eagles, eagleTerritory,
   hunters, camps, shots, huntCamp, campClearing, hitHunter, hitEagle, fireMusket, razeCamp,
   // stranded beavers
   startRescue: () => startEvent('rescue'), endRescue: endEvent, get rescue() { return rescue; }, RESCUE_AGGRO,
