@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797881670;
+const BUILD = 1797882171;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -372,46 +372,86 @@ function cliffPush(e, rad) {
 }
 
 // ---------- water routes ----------
-// Hauling workers swim home when that's quicker (the owner asked for them to follow canals). waterDist() is a map
-// of every water cell joined to a dam (ponds, canals, the river) -> how many cells of swimming it is from the
-// nearest dam, flooded out from all dams at once, so following it downhill leads to the dam that is nearest by
-// water. It is rebuilt only when a canal is dug or a dam is built or grown. WATER_MAX stops the river flooding for ever.
-// A worker with a full load looks at every such cell within CANAL_SEEK cells of itself (wide on purpose, so it finds
-// a canal a good way off) and compares walking to it and swimming the rest (water is SWIM times faster) with walking
-// straight to the nearest dam; it takes the water only when that is quicker.
-const CANAL_SEEK = 14, WATER_MAX = 160;
+// Hauling workers swim when that's quicker (the owner asked for them to follow canals), both ways: home with a load
+// and back to the crew after stashing it. waterDist() is a map of every water cell joined to a dam (ponds, canals,
+// the river) -> px of swimming to the nearest dam, flooded out from all dams at once over 8 neighbours (a diagonal
+// step only where both side cells are water, as a beaver swims), so following it downhill leads to the dam that is
+// nearest by water. It is rebuilt only when a canal is dug or a dam is built or grown. WATER_MAX stops the river
+// flooding for ever. (It used to count side steps only, so a canal dug at an angle, a staircase of cells, looked up to
+// 40% longer than it is: at 30 degrees swimming looked barely quicker than walking, and workers walked beside it.)
+// A worker looks at every such cell within CANAL_SEEK cells of itself and compares walking to the nearest point of
+// it and swimming the rest (water is SWIM times faster) with walking straight; it takes the water only when quicker.
+const CANAL_SEEK = 14, WATER_MAX = 160, WATER_IN = 10; // WATER_IN: px into the cell it walks to, so it is in the water
 const NEAR4 = [[1, 0], [-1, 0], [0, 1], [0, -1]], NEAR8 = [...NEAR4, [1, 1], [1, -1], [-1, 1], [-1, -1]]; // a cell's neighbours: sides, then corners
+const DIAG = CELL * Math.SQRT2;
+// a small binary heap of [cost, ...] for the water searches
+function heapPush(h, e) { h.push(e); let i = h.length - 1; while (i) { const p = (i - 1) >> 1; if (h[p][0] <= e[0]) break; h[i] = h[p]; i = p; } h[i] = e; }
+function heapPop(h) {
+  const top = h[0], e = h.pop();
+  if (h.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= h.length) break; if (c + 1 < h.length && h[c + 1][0] < h[c][0]) c++; if (h[c][0] >= e[0]) break; h[i] = h[c]; i = c; } h[i] = e; }
+  return top;
+}
+// the water cells next to (cx, cy) a beaver can swim to, and the px of each step
+function swimSteps(cx, cy, has, f) {
+  for (const [dx, dy] of NEAR8) {
+    const x = cx + dx, y = cy + dy;
+    if (!has(x, y)) continue;
+    if (dx && dy && (!has(cx + dx, cy) || !has(cx, cy + dy))) continue; // no cutting a corner of dry land
+    f(x, y, dx && dy ? DIAG : CELL);
+  }
+}
 let waterMap = new Map(), waterKey = '';
 function waterDist() {
   const dams = allDams(), key = canals.size + '|' + dams.map(d => d.cx + ',' + d.cy + ',' + d.lv).join(';');
   if (key === waterKey) return waterMap;
   waterKey = key; waterMap = new Map();
-  let q = [];
-  for (const d of dams) { waterMap.set(d.cx + ',' + d.cy, 0); q.push([d.cx, d.cy, d.cx, d.cy]); }
-  for (let n = 1; q.length; n++) {
-    const nq = [];
-    for (const [cx, cy, ox, oy] of q) for (const [dx, dy] of NEAR4) {
-      const x = cx + dx, y = cy + dy, k = x + ',' + y;
-      if (waterMap.has(k) || Math.abs(x - ox) > WATER_MAX || Math.abs(y - oy) > WATER_MAX || !isWater(x, y)) continue; // (a water cell is never a cliff: see terrain)
-      waterMap.set(k, n); nq.push([x, y, ox, oy]);
-    }
-    q = nq;
+  const h = [], org = new Map();
+  for (const d of dams) { const k = d.cx + ',' + d.cy; waterMap.set(k, 0); org.set(k, d); heapPush(h, [0, d.cx, d.cy]); }
+  const wet = (x, y) => isWater(x, y); // (a water cell is never a cliff: see terrain)
+  while (h.length) {
+    const [c, cx, cy] = heapPop(h), k0 = cx + ',' + cy;
+    if (c > waterMap.get(k0)) continue;
+    const o = org.get(k0);
+    swimSteps(cx, cy, wet, (x, y, w) => {
+      if (Math.abs(x - o.cx) > WATER_MAX || Math.abs(y - o.cy) > WATER_MAX) return;
+      const k = x + ',' + y, n = c + w, was = waterMap.get(k);
+      if (was !== undefined && was <= n) return;
+      waterMap.set(k, n); org.set(k, o); heapPush(h, [n, x, y]);
+    });
   }
   return waterMap;
 }
-// the water cell this worker should make for, or null when walking straight to the nearest dam is as quick
+// the nearest point of cell (cx, cy) to (x, y), WATER_IN px inside it
+function cellNear(cx, cy, x, y) {
+  const x0 = cx * CELL + WATER_IN, x1 = (cx + 1) * CELL - WATER_IN, y0 = cy * CELL + WATER_IN, y1 = (cy + 1) * CELL - WATER_IN;
+  return [Math.max(x0, Math.min(x1, x)), Math.max(y0, Math.min(y1, y))];
+}
+// the water cell this worker should make for ([cx, cy]), or null when walking straight to the nearest dam is as quick
 function haulRoute(b) {
   const m = waterDist(), hd = nearestDam(b.x, b.y), cx = Math.floor(b.x / CELL), cy = Math.floor(b.y / CELL);
   let best = Math.hypot(hd.x - b.x, hd.y - b.y) - 30, cell = null; // 30px in hand, so it doesn't flip between the two
   for (let dy = -CANAL_SEEK; dy <= CANAL_SEEK; dy++) for (let dx = -CANAL_SEEK; dx <= CANAL_SEEK; dx++) {
     const wd = m.get((cx + dx) + ',' + (cy + dy));
     if (wd === undefined) continue;
-    const x = (cx + dx + 0.5) * CELL, y = (cy + dy + 0.5) * CELL;
+    const [x, y] = cellNear(cx + dx, cy + dy, b.x, b.y);
     if (!inZone(x, y)) continue; // (no water beyond the safe zone's edge while it stands)
-    const c = Math.hypot(x - b.x, y - b.y) + wd * CELL / SWIM;
+    const c = Math.hypot(x - b.x, y - b.y) + wd / SWIM;
     if (c < best) { best = c; cell = [cx + dx, cy + dy]; }
   }
   return cell;
+}
+// in the water, a path of cells: aim for the farthest of the next few that it can swim to in a straight line, so it
+// cuts across a canal's staircase of cells instead of zigzagging from cell centre to cell centre
+function swimAhead(b, path, i, has) {
+  let tx = (path[i][0] + 0.5) * CELL, ty = (path[i][1] + 0.5) * CELL;
+  for (let j = i + 1; j < path.length && j <= i + 4; j++) {
+    const x = (path[j][0] + 0.5) * CELL, y = (path[j][1] + 0.5) * CELL, d = Math.hypot(x - b.x, y - b.y), n = Math.ceil(d / 14);
+    let ok = true;
+    for (let s = 1; s < n && ok; s++) { const px = b.x + (x - b.x) * s / n, py = b.y + (y - b.y) * s / n; ok = has(Math.floor(px / CELL), Math.floor(py / CELL)); }
+    if (!ok) break;
+    tx = x; ty = y;
+  }
+  return [tx, ty];
 }
 // one frame of carrying a load home: by water when haulRoute says so, else straight to the nearest dam
 function haulHome(b, sp, dt) {
@@ -420,17 +460,75 @@ function haulHome(b, sp, dt) {
   const hd = nearestDam(b.x, b.y);
   if (!b.route) return kitWalk(b, hd.x, hd.y, sp, dt, 0);
   const m = waterDist(), cx = Math.floor(b.x / CELL), cy = Math.floor(b.y / CELL), here = m.get(cx + ',' + cy);
-  if (here === undefined) return kitWalk(b, (b.route[0] + 0.5) * CELL, (b.route[1] + 0.5) * CELL, sp, dt, 0); // on land: make for the water
+  if (here === undefined) { const [x, y] = cellNear(b.route[0], b.route[1], b.x, b.y); return kitWalk(b, x, y, sp, dt, 0); } // on land: make for the water
   if (here === 0) return kitWalk(b, hd.x, hd.y, sp, dt, 0);
-  // in the water: swim to the neighbouring cell that is nearest a dam (diagonals only where both sides are water)
-  let bn = here, nx = cx, ny = cy;
-  for (const [dx, dy] of NEAR8) {
-    const v = m.get((cx + dx) + ',' + (cy + dy));
-    if (v === undefined || v >= bn) continue;
-    if (dx && dy && (!m.has((cx + dx) + ',' + cy) || !m.has(cx + ',' + (cy + dy)))) continue;
-    bn = v; nx = cx + dx; ny = cy + dy;
+  // in the water: downhill to the dam, a few cells ahead at a time
+  const path = [[cx, cy]];
+  for (let k = 0, x = cx, y = cy, v = here; k < 5; k++) {
+    let bn = v, nx = x, ny = y;
+    swimSteps(x, y, (a, c) => m.has(a + ',' + c), (a, c) => { const w = m.get(a + ',' + c); if (w < bn) { bn = w; nx = a; ny = c; } });
+    if (bn >= v) break;
+    path.push([nx, ny]); x = nx; y = ny; v = bn;
+    if (!v) break;
   }
-  return kitWalk(b, (nx + 0.5) * CELL, (ny + 0.5) * CELL, sp, dt, 0);
+  const [tx, ty] = swimAhead(b, path, Math.min(1, path.length - 1), (a, c) => m.has(a + ',' + c));
+  return kitWalk(b, tx, ty, sp, dt, 0);
+}
+// The run back to the crew after stashing a load (b.back): the same choice the other way. A search over the water
+// from every water cell near the worker (each starting at the walk to it) to the cells near where it is going, each
+// finishing with the walk out to it; it swims when that beats walking straight. Re-planned every 1.2s, as its goal
+// (its fan spot or its tree) moves with you. Returns false when it should just walk.
+const BACK_MAX = 6000; // water cells looked at, at most
+function backRoute(b, gx, gy) {
+  const m = waterDist(), bx = Math.floor(b.x / CELL), by = Math.floor(b.y / CELL), gcx = Math.floor(gx / CELL), gcy = Math.floor(gy / CELL);
+  const x0 = Math.min(bx, gcx) - CANAL_SEEK, x1 = Math.max(bx, gcx) + CANAL_SEEK, y0 = Math.min(by, gcy) - CANAL_SEEK, y1 = Math.max(by, gcy) + CANAL_SEEK;
+  const has = (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1 && m.has(x + ',' + y);
+  const cost = new Map(), from = new Map(), h = [];
+  for (let dy = -CANAL_SEEK; dy <= CANAL_SEEK; dy++) for (let dx = -CANAL_SEEK; dx <= CANAL_SEEK; dx++) {
+    const x = bx + dx, y = by + dy;
+    if (!has(x, y)) continue;
+    const [px, py] = cellNear(x, y, b.x, b.y);
+    if (!inZone(px, py)) continue;
+    const c = Math.hypot(px - b.x, py - b.y), k = x + ',' + y;
+    cost.set(k, c); heapPush(h, [c, x, y]);
+  }
+  let best = Math.hypot(gx - b.x, gy - b.y) - 30, end = null, n = 0; // 30px in hand, as on the way home
+  while (h.length && n < BACK_MAX) {
+    const [c, cx, cy] = heapPop(h), k0 = cx + ',' + cy;
+    if (c > cost.get(k0)) continue;
+    if (c >= best) break; // nothing cheaper is left
+    n++;
+    if (Math.abs(cx - gcx) <= CANAL_SEEK && Math.abs(cy - gcy) <= CANAL_SEEK) {
+      const [px, py] = cellNear(cx, cy, gx, gy), t = c + Math.hypot(gx - px, gy - py);
+      if (t < best) { best = t; end = k0; }
+    }
+    swimSteps(cx, cy, has, (x, y, w) => {
+      const k = x + ',' + y, nc = c + w / SWIM, was = cost.get(k);
+      if (was !== undefined && was <= nc) return;
+      cost.set(k, nc); from.set(k, k0); heapPush(h, [nc, x, y]);
+    });
+  }
+  if (!end) return null;
+  const path = [];
+  for (let k = end; k; k = from.get(k)) { const [x, y] = k.split(',').map(Number); path.push([x, y]); }
+  return path.reverse();
+}
+function backByWater(b, gx, gy, sp, dt) {
+  b.bT = (b.bT || 0) - dt;
+  if (b.bT <= 0) { b.bPath = backRoute(b, gx, gy); b.bT = 1.2; }
+  const p = b.bPath;
+  if (!p) return false;
+  const cx = Math.floor(b.x / CELL), cy = Math.floor(b.y / CELL);
+  let i = -1;
+  for (let j = p.length - 1; j >= 0; j--) if (p[j][0] === cx && p[j][1] === cy) { i = j; break; }
+  if (i === p.length - 1) { b.bPath = null; return false; } // at the far end of the water: walk out to the crew
+  if (i < 0) {
+    if (isWater(cx, cy)) { b.bT = 0; } // in some other water (pushed off the path): plan again next frame
+    const [x, y] = cellNear(p[0][0], p[0][1], b.x, b.y);
+    kitWalk(b, x, y, sp, dt, 0); return true; // on land: make for the water
+  }
+  const m = waterDist(), [tx, ty] = swimAhead(b, p, i + 1, (x, y) => m.has(x + ',' + y));
+  kitWalk(b, tx, ty, sp, dt, 0); return true;
 }
 
 // ---------- strategy ----------
@@ -5462,6 +5560,12 @@ function workerAI(b, dt, fan) {
     }
     if (best) { b.target = best; b.treeSlot = treeSlot(b, best); fan.claim.set(best.key, (fan.claim.get(best.key) || 0) + 1); }
   }
+  // back from a dam with nothing in its paws: by water when that's quicker, to its tree or its fan spot
+  if (b.back) {
+    let gx = slot.x, gy = slot.y;
+    if (b.target) { gx = b.target.x; gy = b.target.y; }
+    if (backByWater(b, gx, gy, wsp, dt)) return;
+  } else b.bPath = null;
   const walking = b.moving; // (for the smooth following below: was it walking last frame)
   b.moving = false;
   if (b.target) {
@@ -5536,13 +5640,13 @@ function update(dt) {
     if (b.carry > 0 && dd) {
       const paid = b.carry; // no dam bonus (the owner's, 2026-12-19)
       state.wood += paid; state.total += paid; b.carry = 0;
-      if (b.hauling) b.back = true; // dumped: now it runs back to the crew (HAUL_SPEED)
+      if (b.hauling) { b.back = true; b.bT = 0; } // dumped: now it runs back to the crew (HAUL_SPEED), by water if quicker
       floatText(b.x, b.y - 36, '+' + fmt(Math.max(1, paid)) + ' 🪵', '#7fffa0', 15);
       for (let i = 0; i < 6; i++) chip(b.x + (Math.random() - .5) * 20, b.y - 6, i % 2 ? '#8b5a2b' : '#e1b77e');
     }
     if (b.meat > 0 && dd) { // meat too
       state.meat += b.meat;
-      if (b.hauling) b.back = true;
+      if (b.hauling) { b.back = true; b.bT = 0; }
       floatText(b.x, b.y - 50, `+${b.meat} ${MEAT_IC} meat`, '#ffb3a0', 15);
       b.meat = 0;
     }
@@ -7491,7 +7595,7 @@ window.__beaver = {
   spawnMate, mateFar, MATE_RESPAWN, get mateDebt() { return mateDebt; }, byState, nestRoom, nestHasRoom, LITTER, birth, leavers,
   // dams, canals, water routes
   allDams, outposts, damAt, damZone, inSafeZone, damGrowCost, damBuildCost, outpostCost, outpostSpot, placeOutpost, damNames, damName, nameDam,
-  canals, canalSpot, digCanal, setDigging, canalArt, DIG_R, CANAL_SEEK, waterDist, haulRoute,
+  canals, canalSpot, digCanal, setDigging, canalArt, DIG_R, CANAL_SEEK, waterDist, haulRoute, backRoute,
 
   // lily ponds (where beavers grow up)
   ponds, pondOf, coveOf, inCove, lilyC, pondSize, updatePonds,
