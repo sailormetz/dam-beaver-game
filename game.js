@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797881229;
+const BUILD = 1797881355;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -73,12 +73,12 @@ function hash(x, y, s) {
 // before: 100 / 300 / 550 / 850 / 1,200 / 1,600 / 2,050).
 const TYPES = [
   { name: 'Sapling', hp: 100,    wood: 3,    r: 13, leaf: '#6dbb4f', dark: '#4f9a3a', shape: 'round' },
-  { name: 'Pine',    hp: 300,    wood: 6,   r: 18, leaf: '#2f7d44', dark: '#235f33', shape: 'pine' },
-  { name: 'Birch',   hp: 550,   wood: 9,   r: 21, leaf: '#9ccf5e', dark: '#78ad40', shape: 'round', bark: '#e9e4d6' },
-  { name: 'Oak',     hp: 850,   wood: 12,  r: 26, leaf: '#3f8f35', dark: '#2e7128', shape: 'round', plumes: 5 },
-  { name: 'Cedar',   hp: 1200,  wood: 15,  r: 29, leaf: '#4c9488', dark: '#34706a', shape: 'pine', bark: '#6e5a48', flare: true },
-  { name: 'Redwood', hp: 1600,  wood: 18, r: 33, leaf: '#2b6a3a', dark: '#1f4f2b', shape: 'pine', bark: '#8b3a1e' },
-  { name: 'Ancient', hp: 2050, wood: 21, r: 46, leaf: '#1f5a4a', dark: '#153f34', shape: 'round', bark: '#4a3526' },
+  { name: 'Pine',    hp: 300,    wood: 7,   r: 18, leaf: '#2f7d44', dark: '#235f33', shape: 'pine' },
+  { name: 'Birch',   hp: 550,   wood: 11,  r: 21, leaf: '#9ccf5e', dark: '#78ad40', shape: 'round', bark: '#e9e4d6' },
+  { name: 'Oak',     hp: 850,   wood: 15,  r: 26, leaf: '#3f8f35', dark: '#2e7128', shape: 'round', plumes: 5 },
+  { name: 'Cedar',   hp: 1200,  wood: 19,  r: 29, leaf: '#4c9488', dark: '#34706a', shape: 'pine', bark: '#6e5a48', flare: true },
+  { name: 'Redwood', hp: 1600,  wood: 23, r: 33, leaf: '#2b6a3a', dark: '#1f4f2b', shape: 'pine', bark: '#8b3a1e' },
+  { name: 'Ancient', hp: 2050, wood: 27, r: 46, leaf: '#1f5a4a', dark: '#153f34', shape: 'round', bark: '#4a3526' },
 ];
 // Looks only (the owner's, settled on a design sheet): plumes 5 = the Oak's crown is five clumps in three layers, so
 // it doesn't read as a Birch; flare = the Cedar's trunk spreads a little at the foot; the Ancient's r is 46 (15% up
