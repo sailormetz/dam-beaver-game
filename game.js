@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797882371;
+const BUILD = 1797885297;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -284,20 +284,24 @@ const terrainMemo = new Map(); // cell → 0 open ground, else the cliff block's
 // Cliffs differ by direction past CLIFF_FROM cells from the start (inside it the world is as it always was, everywhere).
 // The owner's, settled on a design sheet (cliff-preview.html, with its own copy of these rules and of drawCliff):
 //   W  the old cliffs: thin ridges that wind and branch, short and long (about 1 cell in 10)
-//   N  the same, plus mountain ranges that grow in by CLIFF_FULL: thick massifs with passes, highest along the spine (16 in 100)
+//   N  long ridges (2026-12-21, the owner's: "mid to long lengths, with only a subtle wind", far fewer, and the only land
+//      with three heights): one ridge to most squares of CLIFF_NORTH.tile cells, a gently bending band 2 or so cells
+//      thick, 9 to 22 cells long, tapering at the ends, its spine rising first; full in number by threat 3 and no more after
 //   E  mesas: separate flat-topped plateaus on open plain, each one height, and the odd pile of boulders (11 in 100)
 //   S  short rocks, never a wall: no piece longer than 8 cells (5 in 100)
 // A block has one of three heights (CLIFF_HP × 1, 2, 4), and higher ones come in slowly with the threat of the
 // place (foeThreat, the number on screen and on the rings), as tree kinds do.
-const CLIFF_FROM = 200 / 3, CLIFF_FULL = 600 / 3;
-const CLIFF_RANGE = { size: 24, thick: 0.15, pass: 14, cut: 0.64 };            // north: the ranges' noise scale, how thick they get, the passes' scale and how often they cut
+const CLIFF_FROM = 200 / 3;
+// north: the square a ridge is centred in, the share of squares with one at threat 2 and from threat 3 on, its length,
+// its half-thickness (cells), how far it bends either side and over how much of its length one bend runs
+const CLIFF_NORTH = { tile: 16, at2: 0.3, full: 0.55, len: [9, 22], half: [0.8, 1.25], bend: [0.5, 1.4], wave: [0.9, 1.6] };
 const CLIFF_ROCKS = { dR: -0.17, dG: -0.09, tile: 10 };                        // south: looser cut-offs (the rocks keep little of it) and the square a rock lives in
 const CLIFF_MESA = { tile: 20, some: 0.85, min: 2.6, max: 5.6, pile: 0.5 };    // east: the square a mesa lives in, the share that have one, its half-width, the share of the rest with boulders
 const clamp01 = v => Math.max(0, Math.min(1, v));
 // how high the blocks stand, by threat (th): the share at the second height or more, and the share at the third
 const CLIFF_HIGH = {
-  N: th => [Math.min(0.85, 0.25 * (th - 3)), Math.min(0.4, (th - 5) / 15)],     // from threat 3, half at 5, where the third height starts too
-  W: th => [Math.min(0.8, 0.5 * (th - 3) / 3), Math.min(0.2, 0.1 * (th - 9))],  // from 3, half at 6; the third only deep, from 9
+  N: th => [Math.min(0.65, 0.65 * (th - 2)), Math.min(0.3, 0.3 * (th - 2.5))],   // the only land with a third height: second or more from threat 2, 65% by 3; third from 2.5, 30% by 3.5; no more after (2026-12-21)
+  W: th => [Math.min(0.8, 0.5 * (th - 3) / 3), 0],                              // from 3, half at 6; never the third (the owner's: only the north has it)
   E: th => [Math.min(0.75, 0.125 * (th - 3)), 0],                               // from 3; a whole mesa is one height, most of them tall by 9
   S: th => [Math.min(0.3, 0.075 * (th - 5)), 0],                                // low: from threat 5, never past 3 in 10
 };
@@ -308,6 +312,29 @@ function tileShape(cx, cy, T, seed, rMin, rMax, pow) {
   const fx = T - 2 - 2 * rx, fy = T - 2 - 2 * ry; // room to move the middle about
   const ox = cx - tx * T + 0.5 - (1 + rx + hash(tx, ty, seed) * fx), oy = cy - ty * T + 0.5 - (1 + ry + hash(tx, ty, seed + 1) * fy);
   return Math.abs(ox / rx) ** pow + Math.abs(oy / ry) ** pow < 0.65 + hash(cx, cy, seed + 4) * 0.35;
+}
+// the north's ridges: how far up the heights this cell comes (0 the edge, 1 the spine), or -1 when it isn't in one
+function northRidge(cx, cy, th) {
+  const C = CLIFF_NORTH, T = C.tile, tx0 = Math.floor(cx / T), ty0 = Math.floor(cy / T);
+  const some = C.at2 + (C.full - C.at2) * clamp01(th - 2); // full in number by threat 3, never more
+  const lerp = (r, h) => r[0] + h * (r[1] - r[0]);
+  let best = -1;
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+    const tx = tx0 + i, ty = ty0 + j;
+    if (hash(tx, ty, 90) >= some) continue;
+    const mx = (tx + 0.15 + 0.7 * hash(tx, ty, 91)) * T, my = (ty + 0.15 + 0.7 * hash(tx, ty, 92)) * T;
+    const a = hash(tx, ty, 93) * Math.PI, ca = Math.cos(a), sa = Math.sin(a);
+    const L = lerp(C.len, hash(tx, ty, 94)), hw = lerp(C.half, hash(tx, ty, 95));
+    const amp = lerp(C.bend, hash(tx, ty, 96)), wl = L * lerp(C.wave, hash(tx, ty, 97)), ph = hash(tx, ty, 98) * 6.283;
+    const ox = cx + 0.5 - mx, oy = cy + 0.5 - my, u = ox * ca + oy * sa;
+    if (Math.abs(u) > L / 2) continue;
+    const v = -ox * sa + oy * ca - amp * Math.sin(6.283 * u / wl + ph); // a gentle bend, never a wiggle
+    const end = clamp01((L / 2 - Math.abs(u)) / 3); // the last 3 cells taper to a point
+    const half = hw * (0.45 + 0.55 * Math.sqrt(end)) + (hash(cx, cy, 99) - 0.5) * 0.3; // a ragged edge
+    if (Math.abs(v) >= half) continue;
+    best = Math.max(best, (1 - Math.abs(v) / half) * (0.5 + 0.5 * end));
+  }
+  return best;
 }
 // the world's own cliffs, before water and blasting: -1 open ground, else the block's height level 0, 1 or 2
 function rawCliff(cx, cy) {
@@ -322,17 +349,15 @@ function rawCliff(cx, cy) {
     else { if (roll > CLIFF_MESA.some + (1 - CLIFF_MESA.some) * CLIFF_MESA.pile || !tileShape(cx, cy, T, 66, 1, 1.9, 2)) return -1; m = 0; }
   } else {
     // thin winding ridges of noise, broken up by a second noise so there are always ways around
+    if (far && w.N > 0.5) { m = northRidge(cx, cy, foeThreat(cx, cy)); if (m < 0) return -1; }
+    else {
     const k = Math.min(1, (d - 10) / 110), rocks = far && w.S > 0.5;
     const R = 0.98 - 0.075 * k + (rocks ? CLIFF_ROCKS.dR : 0), G = 0.55 - 0.17 * k + (rocks ? CLIFF_ROCKS.dG : 0);
     const n = vnoise(cx / 11, cy / 11, 40), ridge = 1 - Math.abs(2 * n - 1), gap = vnoise(cx / 6, cy / 6, 41);
     m = -1;
     if (ridge > R && gap > G && (!rocks || tileShape(cx, cy, CLIFF_ROCKS.tile, 46, 1.3, 3.5, 2))) m = (ridge - R) / (1 - R) * Math.min(1, (gap - G) / 0.05);
-    if (far && w.N > 0) { // the ranges, growing in with distance and with how northern the land is
-      let kb = clamp01((d - CLIFF_FROM) / (CLIFF_FULL - CLIFF_FROM)); kb = kb * kb * (3 - 2 * kb);
-      const R2 = 1 - CLIFF_RANGE.thick * kb * w.N, n2 = vnoise(cx / CLIFF_RANGE.size, cy / CLIFF_RANGE.size, 47), ridge2 = 1 - Math.abs(2 * n2 - 1);
-      if (ridge2 > R2 && vnoise(cx / CLIFF_RANGE.pass, cy / CLIFF_RANGE.pass, 48) > CLIFF_RANGE.cut) m = Math.max(m, (ridge2 - R2) / (1 - R2));
-    }
     if (m < 0) return -1;
+    }
   }
   const th = foeThreat(cx, cy);
   if (th < 2) return 0; // threat 1 (inside the 200 m ring, CLIFF_FROM): every block is low
