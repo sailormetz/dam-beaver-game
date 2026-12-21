@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797813688;
+const BUILD = 1797813843;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1002,12 +1002,12 @@ const workerHp = (l = state.lv.coat) => W_HP + COAT_ADD * Math.min(l, COAT_N); /
 const coatCost = l => COAT_COST * (l + 1);
 // Chop: [damage a swing, seconds a swing, trees a swing]. Damage is CHOP_DMG (10, the owner's base), +1 a level and +5 a tier.
 const CHOP_DMG = 10, CHOP_CD = 0.45;
-const chopHand = (l = state.lv.chop) => ({ dmg: CHOP_DMG + ladAdd(handLv('chop', l), 1, 5), cd: CHOP_CD, n: 1 }); // +1 a level, +5 a tier (the owner's)
+const chopHand = (l = state.lv.chop) => ({ dmg: CHOP_DMG + ladAdd(handLv('chop', l), 1, 4), cd: CHOP_CD, n: 1 }); // +1 a level, +4 a tier (the owner's, 2026-12-20; was +5)
 const kitDmg = l => chopHand(l).dmg;
 const timberChance = () => 0.03 * tierOf('chop');                             // a felled tree knocks the next one over: 3% a Chop tier
 // Haul: what one worker carries, HAUL (10, the owner's) +1 a level and +5 a tier, as Chop: 10 ... 15, 20 ... 25 ... 105.
 const HAUL = 10;
-const kitCap = (l = state.lv.haul) => HAUL + ladAdd(handLv('haul', l), 1, 5);
+const kitCap = (l = state.lv.haul) => HAUL + ladAdd(handLv('haul', l), 1, 4);
 // The haul: a worker with a full load goes to the dam, and comes back to the crew after dumping it, at HAUL_SPEED,
 // by age (kits, teens, adults), the same both ways. There is no slowdown for the load any
 // more (BURDEN, the wheelbarrow's "half the slowdown" and the separate RETURN_X speeds were removed: the owner
@@ -1019,7 +1019,7 @@ const HAUL_SPEED = [260, 350, 430]; // px/s by age, to the dam and back: what th
 // goes into each cliff block sharing a side with the one it hits. What a throw has left over when its block breaks is lost.
 const BLAST_DMG = 10, BLAST_SPILL = [0, 0.25, 0.5, 0.75, 1, 1, 1];
 const blastSpill = (l = state.lv.blast) => BLAST_SPILL[LOOK_T(Math.floor(handLv('blast', l) / TIER_N))];
-const demoDmg = (l = state.lv.blast) => BLAST_DMG + ladAdd(handLv('blast', l), 1, 5);
+const demoDmg = (l = state.lv.blast) => BLAST_DMG + ladAdd(handLv('blast', l), 1, 4);
 const fmtT = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; // seconds as m:ss, rounded down (countdowns)
 // Your own health (the owner's upgrade, the leader's only one; 2026-12-18): HEART_N 10 levels, each adding
 // HEART_ADD 50 to your MAX_HP (200 → 700), the first costing HEART_COST 1,000 and each after 1,000 more
@@ -1042,16 +1042,16 @@ const dmgStr = d => d < 100 ? d.toFixed(1) : fmt(d);
 const POP_BASE = 4, POP_DAM = 3, POP_PER = 1; // a Grow gives 1 (the owner's, 2026-12-19; it was 2)
 const popCap = () => POP_BASE + state.lv.dam * POP_PER + outposts.reduce((n, o) => n + POP_DAM + (o.lv - 1) * POP_PER, 0);
 // Fighters. Enemies don't scale with the family. Every fighter stat climbs its ladder in fixed steps (the owner's,
-// 2026-12-18): a level adds 10% of the starting value and a tier-up 50%, so each tier starts one whole base higher
-// and health keeps pace with damage (a warrior's health is always 25x its jab, an archer's 7.5x its shot):
-//   warriors are the wall:   a jab 10, +1 a level, +5 a tier (10 -> 105); health WAR_HP 250, +25 / +100 (250 -> 2,400; 300 / +150 until the owner's cut, 2026-12-20: a health tier-up is 4 levels' worth, not 5)
-//   archers are the damage:  a shot twice the jab, +2 / +10 (20 -> 210); health BOW_HP 150, +15 / +60 (150 -> 1,440; +75 until 2026-12-20)
+// 2026-12-18): a level adds 10% of the starting value and a tier-up 40% (4 levels' worth; 50% until the owner's change,
+// 2026-12-20), on every ladder, so health keeps pace with damage (a warrior's health is always 25x its jab, an archer's 7.5x its shot):
+//   warriors are the wall:   a jab 10, +1 a level, +4 a tier (10 -> 96); health WAR_HP 250, +25 / +100 (250 -> 2,400; 300 until the owner's cut, 2026-12-20)
+//   archers are the damage:  a shot twice the jab, +2 / +8 (20 -> 192); health BOW_HP 150, +15 / +60 (150 -> 1,440)
 const F_DMG = 10, WAR_DMG = 1, BOW_DMG = 2, WAR_HP = 250, BOW_HP = 150;
 const n1 = v => +v.toFixed(1);
-// The weapons are the owner's own steps, as Chop's: +1 damage a level and +5 a tier-up from 10 a jab; a shot is twice a jab
-const spearDmg = (l = state.lv.arms) => WAR_DMG * F_DMG + ladAdd(handLv('arms', l), 1, 5);
+// The weapons are the owner's own steps, as Chop's: +1 damage a level and +4 a tier-up from 10 a jab; a shot is twice a jab
+const spearDmg = (l = state.lv.arms) => WAR_DMG * F_DMG + ladAdd(handLv('arms', l), 1, 4);
 const armorHp = (l = state.lv.armor) => WAR_HP + ladAdd(handLv('armor', l), 25, 100);
-const bowDmg = (l = state.lv.bow) => BOW_DMG * (F_DMG + ladAdd(handLv('bow', l), 1, 5)); // +2 a level, +10 a tier: always twice the warrior's jab at the same upgrades (the owner's)
+const bowDmg = (l = state.lv.bow) => BOW_DMG * (F_DMG + ladAdd(handLv('bow', l), 1, 4)); // +2 a level, +8 a tier: always twice the warrior's jab at the same upgrades (the owner's)
 const garbHp = (l = state.lv.garb) => BOW_HP + ladAdd(handLv('garb', l), 15, 60);
 // Archers stand off and shoot: anything within BOW_RANGE and in a clear line (cliffs block it), one arrow every
 // BOW_CD seconds, flying at ARROW_SPEED. Arrows reach an eagle at any height, and one shot drops a wasp (the owner asked for archers to shoot them; they used to ignore wasps).
