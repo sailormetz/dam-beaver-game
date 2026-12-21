@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797882171;
+const BUILD = 1797882371;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -3738,6 +3738,50 @@ function updateRocks(dt) {
     for (let k = 0; k < 4; k++) chip(r.tx + (Math.random() - .5) * 14, r.ty - 2, k % 2 ? r.col : '#d9cdb4');
   }
 }
+// ---------- melee hits ----------
+// A warrior's jab (the owner's, 2026-12-21: "more pronounced", a bigger spear and "some small blood spatter"):
+// jabExt(b) is how far the spear is out, 0 to 1: out fast over the first JAB_OUT of the 0.25s jab, then back.
+// Each jab that lands throws BLOOD_N drops from the near side of the foe, away from the warrior, in a short arc;
+// they land as small stains that fade over BLOOD_STAIN seconds. Zombies bleed green. Not saved.
+const JAB_REACH = 22, JAB_LUNGE = 6, JAB_OUT = 0.3, BLOOD_N = 9, BLOOD_STAIN = 1.6, BLOOD_MAX = 400;
+function jabExt(b) {
+  const j = b.jab || 0;
+  if (j <= 0) return 0;
+  const p = 1 - j; // 0 at the hit, 1 when the jab is over
+  if (p < JAB_OUT) { const u = p / JAB_OUT; return 1 - (1 - u) * (1 - u); } // out, fast
+  const u = (p - JAB_OUT) / (1 - JAB_OUT); return 1 - u * u * (3 - 2 * u); // back, eased
+}
+const bloods = []; // {x, y, z, vx, vy, vz, r, c, t (secs on the ground, -1 while flying)}
+function bloodSpray(foe, from) {
+  const a = Math.atan2(foe.y - from.y, foe.x - from.x), c = zombies.includes(foe) ? ['#5f7d2a', '#3f5a1a'] : ['#b3121b', '#7a0a10'];
+  const x = foe.x - Math.cos(a) * 8, y = foe.y - Math.sin(a) * 8;
+  for (let i = 0; i < BLOOD_N; i++) {
+    const da = a + (Math.random() - 0.5) * 1.6, sp = 30 + Math.random() * 80;
+    bloods.push({ x, y, z: 8 + Math.random() * 8, vx: Math.cos(da) * sp, vy: Math.sin(da) * sp, vz: 30 + Math.random() * 60, r: 1.2 + Math.random() * 1.8, c: c[i % 2], t: -1 });
+  }
+  if (bloods.length > BLOOD_MAX) bloods.splice(0, bloods.length - BLOOD_MAX);
+}
+function updateBlood(dt) {
+  for (let i = bloods.length - 1; i >= 0; i--) {
+    const d = bloods[i];
+    if (d.t >= 0) { if ((d.t += dt) > BLOOD_STAIN) bloods.splice(i, 1); continue; }
+    d.x += d.vx * dt; d.y += d.vy * dt; d.vz -= 420 * dt; d.z += d.vz * dt;
+    if (d.z <= 0) { d.z = 0; d.t = 0; d.r *= 1.35; }
+  }
+}
+function drawBloodStains() { // on the ground, under the sprites
+  for (const d of bloods) if (d.t >= 0) {
+    ctx.globalAlpha = 0.75 * (1 - d.t / BLOOD_STAIN); ctx.fillStyle = d.c;
+    ctx.beginPath(); ctx.ellipse(d.x, d.y, d.r, d.r * 0.65, 0, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+function drawBloodDrops() { // in the air, over the sprites
+  for (const d of bloods) if (d.t < 0) {
+    ctx.fillStyle = d.c;
+    ctx.beginPath(); ctx.arc(d.x, d.y - d.z, d.r, 0, 7); ctx.fill();
+  }
+}
 // in flight: the rock over its shadow, and a red ring on the spot it will land, filling in as it comes down
 function drawRocks() {
   for (const r of rocks) {
@@ -4341,7 +4385,7 @@ function warriorAI(b, dt) {
         && (wasp || !(foe.guardT > now))) { // no gang-jabbing: one jab per FOE_GUARD per foe
       b.jabCd = JAB_CD / ageSpd(b); b.jab = 1;
       if (wasp) splat(foe);
-      else { foe.guardT = now + FOE_GUARD; hitFoe(foe, jabDmg() * ageX(b), b); }
+      else { foe.guardT = now + FOE_GUARD; bloodSpray(foe, b); hitFoe(foe, jabDmg() * ageX(b), b); }
     }
   }
   if (Math.hypot(b.x - player.x, b.y - player.y) > 800) rejoin(b);
@@ -5684,6 +5728,7 @@ function update(dt) {
   updateZombies(dt);
   updateArrows(dt);
   updateRocks(dt);
+  updateBlood(dt);
   updateDynas(dt);
   tickHomes(dt);
   updateEagles(dt);
@@ -6302,6 +6347,7 @@ function drawBeaver(b, scale, tint) {
   ctx.rotate(b.a);
   ctx.scale(scale, scale);
   if (b.eat && b.chomp > 0) ctx.translate(Math.sin(b.chomp * Math.PI) * 6, 0); // it ducks forward at the lily on each bite
+  if (b.job === 'warrior' && b.jab > 0) ctx.translate(jabExt(b) * JAB_LUNGE, 0); // the jab: it lunges in behind the spear
   const body = tint || '#8b5a2b', dark = '#5e3a1a';
   // tail
   const tailWag = b.moving ? Math.sin(b.walk * 0.7) * 0.25 : 0;
@@ -6393,15 +6439,28 @@ function drawBeaver(b, scale, tint) {
     const aT = LOOK_T(tierOf('armor')), sT = LOOK_T(Math.floor(handLv('arms') / TIER_N));
     if (aT >= 1) { ctx.fillStyle = ['', '#a8763e', '#6b4a2a', '#4a2f1c', '#c98a3c', '#8a8f98', '#c9d2dc'][aT]; ctx.beginPath(); ctx.roundRect(-13, -10, 18, 20, 5); ctx.fill(); if (aT >= 4) { ctx.strokeStyle = '#5a6068'; ctx.lineWidth = 1; for (const py of [-4, 3]) { ctx.beginPath(); ctx.moveTo(-13, py); ctx.lineTo(5, py); ctx.stroke(); } } }
     band('#d0453a'); // the warriors' red headband
-    const ex = (b.jab || 0) * 14;
+    // the jab (the owner's, 2026-12-21: the old 14px slide wasn't enough): b.jab runs 1 -> 0 over 0.25s from the
+    // hit. The spear shoots out JAB_REACH px in the first JAB_OUT of it, tilting in toward the foe's middle, and
+    // eases back; the body lunges JAB_LUNGE px with it (drawBeaver), and a pale streak trails the head.
+    const ext = jabExt(b), tilt = -0.2 * ext, ex = ext * JAB_REACH;
+    ctx.save(); ctx.translate(-6, 15); ctx.rotate(tilt); ctx.translate(6, -15);
     ctx.lineCap = 'round';
-    // sharpened stick (short, just a point), wooden spear (fire-hardened tip), flint spear, bronze spear, then pikes (longer, bright head)
-    const tipX = sT >= 4 ? 38 : sT === 0 ? 24 : 30;
-    ctx.strokeStyle = '#7a4b25'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(-18 + ex, 15); ctx.lineTo(tipX + ex, 15); ctx.stroke();
+    // sharpened stick (short, just a point), wooden spear (fire-hardened tip), flint spear, bronze spear, then pikes
+    // (longer, bright head). Drawn 1.25x the old size (the owner's: "a bit bigger").
+    const tipX = sT >= 4 ? 46 : sT === 0 ? 30 : 37;
+    ctx.strokeStyle = '#3a2418'; ctx.lineWidth = 5.6;
+    ctx.beginPath(); ctx.moveTo(-22 + ex, 15); ctx.lineTo(tipX + ex, 15); ctx.stroke();
+    ctx.strokeStyle = '#8a5a2e'; ctx.lineWidth = 3.8;
+    ctx.beginPath(); ctx.moveTo(-22 + ex, 15); ctx.lineTo(tipX + ex, 15); ctx.stroke();
+    const hw = sT === 0 ? 2.2 : 5.2, hl = sT === 0 ? 9 : sT >= 4 ? 19 : 14;
+    if (ext > 0.35) { // a streak behind the head while it is out
+      ctx.strokeStyle = `rgba(255,248,230,${0.55 * ext})`; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(tipX + ex - 22 * ext, 15); ctx.lineTo(tipX + ex + hl * 0.5, 15); ctx.stroke();
+    }
     ctx.fillStyle = ['#7a4b25', '#5e3a1a', '#4a4a55', '#c98a3c', '#dfe6ee', '#dfe6ee', '#dfe6ee'][sT];
-    const hw = sT === 0 ? 1.6 : 4, hl = sT === 0 ? 7 : sT >= 4 ? 15 : 11;
-    ctx.beginPath(); ctx.moveTo(tipX - 1 + ex, 15 - hw); ctx.lineTo(tipX + hl + ex, 15); ctx.lineTo(tipX - 1 + ex, 15 + hw); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#2a1a10'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(tipX - 1 + ex, 15 - hw); ctx.lineTo(tipX + hl + ex, 15); ctx.lineTo(tipX - 1 + ex, 15 + hw); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
   }
   if (b.job === 'archer') {
     // Garb tier shows as a cloak over the back and a hood (green at first, so archers never look like the
@@ -6683,6 +6742,7 @@ function draw() {
 
   drawThreatRings();
   drawEagleMarks();
+  drawBloodStains();
   if (event && event.ev.ground) event.ev.ground();
   // y-sorted sprites
   const sprites = [];
@@ -6804,6 +6864,7 @@ function draw() {
     ctx.lineTo(s.x - cx * 2 - nx * 4, s.y - cy * 2 - ny * 4); ctx.closePath(); ctx.fill(); ctx.stroke();
   }
   drawRocks(); // the rodents' rocks
+  drawBloodDrops();
   for (const p of parts) {
     ctx.globalAlpha = 1 - p.t / p.life;
     ctx.fillStyle = p.c; ctx.fillRect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s);
@@ -7588,7 +7649,7 @@ window.__beaver = {
   fightsOff, edgePulse, pulses, PULSE_WOLF, PULSE_HORDE, growUp, ageN, setAge: a => { selAge = a; refreshUI(); }, ageSpd, AGE_X, AGE_HP, AGE_SPD, GROW_N, GROW_MEAT, GROW_T, meats, MEAT_DROP, MEAT_SPOIL, MEAT_CAP, meatCap, dropMeat, putMeat, updateMeat, growing, grownUp,
   workFan, fan: () => ({ a: fanA }), get napDam() { return napDam; }, setStance, cycleStance, STANCES,
   // fighters
-  pickFoe, assignFighters, foeScan, CHASE_OFF, jabDmg, spearDmg, armorHp, bowDmg, garbHp, archerAI, arrows, foesNear, hitFoe,
+  bloods, bloodSpray, jabExt, JAB_REACH, JAB_LUNGE, pickFoe, assignFighters, foeScan, CHASE_OFF, jabDmg, spearDmg, armorHp, bowDmg, garbHp, archerAI, arrows, foesNear, hitFoe,
   // demolition and cliffs
   demoAI, demoFocus, demoPick, tapBlock, blockAt, demoSlot, demoFan, get demoPin() { return demoPin; }, DEMO_LEAVE_M: 20, BOOM_R, demoDmg, blastSpill, BLAST_DMG, BLAST_SPILL, blastAt, dynas, blastPend, DEMO_RANGE, DEMO_CD, DEMO_SEEK, DEMO_LEAVE, DEMO_LEASH, CLIFF_HP, cliffHp, cliffLv, rawCliff, CLIFF_HIGH, chewCliff, cliffDmg, openCliff, blasted,
   // females and births
