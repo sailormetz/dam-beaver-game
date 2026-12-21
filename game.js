@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797877686;
+const BUILD = 1797880362;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1562,11 +1562,16 @@ const homeReady = (kind, t, r) => !homeResting(kind, t.key) && Math.hypot(t.x - 
 // 3 eagle at the very start of threat 2): in the first half its 10% goes to the main level. A level under 1 counts as
 // level 1. So the toughest thing in threat T is a level 2T solo, only past T.5. Levels aren't capped past threat 10.
 // Every enemy is drawn as its first kind; a "Lv" tag shows the level.
-const LV_STEP = 0.5, LV_PACK = [[-2, 0.2], [-1, 0.5], [0, 0.3]], LV_SOLO = [[-1, 0.35], [0, 0.55], [1, 0.1]], LV_TOP_FROM = 0.5;
+// RE-CUT 2026-12-21 (the owner's, after 21 beavers swept threat 2's foxes): solos one below 30%, main 60%, one above
+// 10% (30 / 70 in a threat's first half; were 35 / 55 / 10). Packs keep 20 / 50 / 30 except in threat 2.0-2.4,
+// which is level 1 / 2 at LV_PACK_T2 50 / 50 (it was 70 / 30 there).
+const LV_PACK_T2 = [0.5, 0.5];
+const LV_STEP = 0.5, LV_PACK = [[-2, 0.2], [-1, 0.5], [0, 0.3]], LV_SOLO = [[-1, 0.3], [0, 0.6], [1, 0.1]], LV_TOP_FROM = 0.5;
 const lvMul = k => 1 + LV_STEP * k;
 const mainLevel = th => th < 2 ? 1 : 2 + Math.floor((th - 2) * 2);
 function kindShares(th, blend = LV_SOLO) {
   if (th < 2) return [1];
+  if (blend === LV_PACK && th < 2.5) return LV_PACK_T2.slice();
   const M = mainLevel(th), early = th - Math.floor(th) < LV_TOP_FROM, out = [];
   for (const [d, f] of blend) { const k = Math.max(0, M + Math.min(d, early ? 0 : d) - 1); out[k] = (out[k] || 0) + f; }
   for (let k = 0; k < out.length; k++) out[k] = out[k] || 0;
