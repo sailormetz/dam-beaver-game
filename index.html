@@ -20,7 +20,7 @@
     --green: #3f8f35; --amber: #b8862b; --red: #b8452f; --glass: rgba(59,36,18,.5);
     --sh: 0 2px 0 #3b2412; --btnSh: inset 0 2px 0 rgba(255,255,255,.18), 0 6px 0 #2a180b;
     --grain: repeating-linear-gradient(90deg, rgba(0,0,0,.05) 0 2px, transparent 2px 9px, rgba(255,255,255,.025) 9px 11px, transparent 11px 23px);
-    --stripe: repeating-linear-gradient(135deg, rgba(42,24,11,.55) 0 8px, rgba(42,24,11,.4) 8px 16px);
+    --off: #4a3e34; --offTx: #c2b39b; /* a button that can't be pressed, whatever the reason: one deep grey-brown face (the owner's, 2026-12-21; it was striped) */
     --font: Num, Rubik, "Trebuchet MS", system-ui, sans-serif;
     --hud: "Sofia Sans Condensed", "Arial Narrow", sans-serif; /* the HUD's numbers */
     --uFill: rgba(138,90,46,.75); --uSh: inset 0 2px 0 rgba(255,255,255,.135), 0 5px 0 #2a180b; /* the HUD's solid buttons: 75% fill, 5px raised */
@@ -107,7 +107,7 @@
   #damRow { display: none; gap: 10px; }
   body.safe #damRow { display: flex; }
   #build.open #damRow { display: none; }
-  #damRow button { position: relative; flex: 1; height: 56px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 14px; border: 2.5px solid var(--ink); background: rgba(107,66,32,.75); background-clip: padding-box; box-shadow: var(--uSh); } /* the HUD's solid buttons: 75% face, solid border, 5px raise */
+  #damRow button { position: relative; flex: 1; height: 56px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 14px; border: 2.5px solid var(--ink); background: var(--uFill); background-clip: padding-box; box-shadow: var(--uSh); } /* the HUD's solid buttons: 75% face, solid border, 5px raise */
   #damRow button .em { font-size: 24px; }
   #damRow button b { font: 800 15px var(--font); text-shadow: var(--sh); }
   .badge { position: absolute; top: -9px; right: -6px; min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 99px; background: var(--gold); border: 2px solid var(--ink); color: var(--deep); font: 800 12px/1 var(--font); display: flex; align-items: center; justify-content: center; pointer-events: none; }
@@ -131,11 +131,7 @@
   .bItem .bCost small { font: 700 12px var(--font); color: var(--muted); margin-top: 3px; }
   .bItem.on { background: #2f7fb8; box-shadow: inset 0 2px 0 rgba(255,255,255,.18), 0 6px 0 #1b3b52, 0 0 14px #7fd3ffaa; }
   .bItem.on .ds { color: #e6f6ff; }
-  .bItem.no::before, .buy.no::before, .kGrow.no::before { content: ''; position: absolute; inset: 0; border-radius: 10px; background: var(--stripe); pointer-events: none; }
-  .bItem.no > * { position: relative; }
-  .bItem.no .bIc { opacity: .5; }
-  .bItem.no .nm { opacity: .7; }
-  .bItem.no .ds { color: #ffd0c2; font-weight: 700; }
+  .bItem.no .ds { color: #ffc2b2; font-weight: 700; }
 
   /* ---------- modals: one look for Family, Upgrades, the map and How to play ---------- */
   #shade { position: fixed; inset: 0; z-index: 15; background: rgba(20,12,6,.35); display: none; }
@@ -150,7 +146,7 @@
   .mHead .mRes { margin-left: auto; display: flex; align-items: center; gap: 8px; font: 700 14px var(--font); text-shadow: var(--sh); white-space: nowrap; }
   .mHead .mRes span { display: flex; align-items: center; gap: 3px; }
   .mHead .mRes .em { font-size: 15px; }
-  .xBtn { flex: none; width: 46px; height: 46px; border: 2.5px solid var(--ink); border-radius: 12px; background: #8b5a2b; box-shadow: var(--btnSh); font: 800 22px/1 var(--font); text-shadow: var(--sh); }
+  .xBtn { flex: none; width: 46px; height: 46px; border: 2.5px solid var(--ink); border-radius: 12px; background: var(--btn); box-shadow: var(--btnSh); font: 800 22px/1 var(--font); text-shadow: var(--sh); }
   .xBtn.gold { color: var(--gold); }
   .mHead .push { margin-left: auto; }
   #panel.famMode #pWood { visibility: hidden; }
@@ -202,8 +198,8 @@
   .buy .bCost { margin-left: auto; display: flex; align-items: center; gap: 5px; font: 800 17px var(--font); white-space: nowrap; }
   .buy .bCost .em { font-size: 18px; }
   .buy.no { cursor: default; }
-  .buy.no .bMain { opacity: .75; font-size: 16px; }
-  .buy.no .bWhy, .buy.no .bCost { color: var(--bad); }
+  .buy.no .bMain { font-size: 16px; }
+  .buy.no .bWhy { color: #ffc2b2; }
   .buy.tier:not(.no) { box-shadow: var(--btnSh), 0 0 14px #9bffb0aa; border-color: #b8ffcb; }
   .buy.max { background: var(--btn); }
   .buy.max .bWhy, .buy.max .bCost { color: var(--muted); }
@@ -231,7 +227,7 @@
   .fCol .em { font-size: 18px; }
   .fCol b { font: 800 18px var(--font); text-shadow: var(--sh); }
   .fCol small { font: 800 10px var(--font); letter-spacing: .06em; color: var(--muted); }
-  .fCol i { align-self: stretch; margin: 0 3px; height: 5px; border-radius: 3px; box-shadow: 0 0 0 1.5px var(--ink); }
+  .fCol > i { align-self: stretch; margin: 0 3px; height: 5px; border-radius: 3px; box-shadow: 0 0 0 1.5px var(--ink); }
   .kAges { display: flex; gap: 6px; }
   .kAge { flex: 1; min-width: 0; height: 58px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 4px; border: 2px solid var(--ink); border-radius: 12px; background: var(--tabOff); box-shadow: inset 0 2px 0 rgba(255,255,255,.12), 0 6px 0 var(--deep); }
   .kAge.on { background: var(--btn); border-color: var(--gold); box-shadow: var(--btnSh); }
@@ -242,8 +238,7 @@
   .kFree > b { min-width: 44px; text-align: center; font: 800 42px/1 var(--font); color: var(--muted); text-shadow: 0 3px 0 var(--ink); }
   .kFree.has > b { color: var(--gold); text-shadow: 0 3px 0 var(--ink), 0 0 14px rgba(255,210,63,.35); }
   .kFree span { display: flex; flex-direction: column; gap: 2px; line-height: 1.15; }
-  .kFree span b { font: 800 19px var(--font); text-shadow: var(--sh); }
-  .kFree span small { font: 600 13px var(--font); color: var(--muted); }
+  .kFree span b { font: 800 24px var(--font); text-shadow: var(--sh); } /* the label alone, larger (the owner's, 2026-12-21: no hint under it) */
   .kRows { display: flex; flex-direction: column; gap: 6px; }
   .kRow { position: relative; overflow: hidden; display: flex; align-items: center; gap: 10px; height: 56px; flex: none; padding: 0 8px 0 20px; border: 2px solid var(--ink); border-radius: 14px; background: var(--card); }
   .kRow .strip { position: absolute; left: 0; top: 0; bottom: 0; width: 9px; box-shadow: 1.5px 0 0 var(--ink); }
@@ -262,8 +257,10 @@
   .kGrow .gMain .em { font-size: 22px; }
   .kGrow .gWhy { font: 700 12px var(--font); color: var(--muted); text-align: center; }
   .kGrow .gWhy:empty { display: none; }
-  .kGrow.no .gMain { opacity: .75; }
-  .kGrow.no .gWhy { color: var(--bad); }
+  .kGrow.no .gWhy { color: #ffc2b2; }
+  /* can't be pressed, for any reason: the one grey-brown face, muted text and greyed icons, the same raise */
+  .bItem.no, .buy.no, .kGrow.no, .kB:disabled, .kAll:disabled { background: var(--off); border-color: var(--ink); color: var(--offTx); box-shadow: inset 0 2px 0 rgba(255,255,255,.07), 0 6px 0 var(--deep); }
+  .bItem.no .em, .buy.no .em, .kGrow.no .em, .kAll:disabled .em { filter: grayscale(.75); opacity: .75; }
   .kGrow.arm { background: #c0562b; }
   .kGrow.arm .gWhy { color: var(--cream); }
   .famNote { font: 600 12px/1.35 var(--font); color: #ffcfe6; text-align: center; }
@@ -459,7 +456,7 @@
 // then keeps that pair for ten minutes and through tab restores. If they differ: reload fresh (a new address, so the
 // phone's cache is skipped), every few seconds, up to MAX times; after that run whatever came (__pageV = 0).
 (function () {
-  var V = 1797874693, KEY = 'db3_vtry', MAX = 8, tries = 0;
+  var V = 1797875692, KEY = 'db3_vtry', MAX = 8, tries = 0;
   try { tries = +sessionStorage.getItem(KEY) || 0; } catch (e) {}
   window.__pageV = tries < MAX ? V : 0;
   function ok() {

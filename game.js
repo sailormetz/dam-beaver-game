@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797874693;
+const BUILD = 1797875692;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -27,13 +27,22 @@ window.addEventListener('resize', resize); resize();
 const noZoom = e => e.preventDefault();
 for (const ev of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) document.addEventListener(ev, noZoom, { passive: false });
 document.addEventListener('touchmove', e => { if (e.touches.length > 1 || (e.scale && e.scale !== 1)) e.preventDefault(); }, { passive: false });
-let lastTouchEnd = 0;
+let lastTouchEnd = 0, madeClick = null; // madeClick: the button we clicked for a fast second tap, and when
 document.addEventListener('touchend', e => {
   // a second tap within 300ms is iOS's double-tap zoom; keep buttons working by clicking them ourselves
   const t = performance.now();
-  if (t - lastTouchEnd < 300 && e.cancelable) { e.preventDefault(); const b = e.target.closest && e.target.closest('button'); if (b && !b.disabled) b.click(); }
+  madeClick = null;
+  if (t - lastTouchEnd < 300 && e.cancelable) { e.preventDefault(); const b = e.target.closest && e.target.closest('button'); if (b && !b.disabled) { madeClick = { b, t }; b.click(); } }
   lastTouchEnd = t;
 }, { passive: false });
+// ...and some phones send their own click after that tap anyway, so one tap counted twice (the owner saw a fast
+// double tap on the strategy go Natural → Defensive → Natural: three steps). A real click on a button we have just
+// clicked for that tap is dropped: only that tap's, before the next touch ends.
+document.addEventListener('click', e => {
+  const m = madeClick; if (!m || !e.isTrusted) return;
+  madeClick = null;
+  if (e.target.closest && e.target.closest('button') === m.b && performance.now() - m.t < 800) { e.preventDefault(); e.stopImmediatePropagation(); }
+}, true);
 // if the page got zoomed anyway (an older browser), snap it back by re-applying the viewport tag
 if (window.visualViewport) visualViewport.addEventListener('resize', () => {
   if (visualViewport.scale > 1.01) {
@@ -1850,7 +1859,7 @@ function assign(job, dir, age = selAge) {
   let b;
   if (dir > 0) {
     b = onFoot('idle', age)[0];
-    if (!b) return nag(state.fam.idle ? `🍼 No free ${AGES[age][1]}: pick another kind in the 🦫 Family tabs` : '🍼 No free kits: lead a female ♀ home, or free some with −');
+    if (!b) return nag(`🍼 No free ${state.fam.idle ? AGES[age][1] : 'kits'}`);
   } else {
     b = onFoot(job, age)[0];
     if (!b) return;
@@ -1869,11 +1878,11 @@ const ageNm = (n, age) => AGES[age][n === 1 ? 0 : 1]; // '1 kit', '4 kits'
 function growUp(age = selAge) {
   if (age >= 2) return;
   const pool = JOBS.flatMap(j => onFoot(j, age));
-  if (pool.length < GROW_N) return nag(`🌱 It takes ${GROW_N} ${ageNm(GROW_N, age)} to raise ${age ? 'an' : 'a'} ${AGES[age + 1][0]} (you have ${pool.length})`);
-  if (!inSafeZone(player.x, player.y)) return nag('🔒 Beavers grow up at a dam');
-  if (pondBusy(damKey(curDam())) >= POND_MAX) return nag(`🌱 This pond is full: ${POND_MAX} are growing up here already`);
+  if (pool.length < GROW_N) return nag(`🌱 Not enough ${ageNm(2, age)}`);
+  if (!inSafeZone(player.x, player.y)) return nag('🔒 Must be at a dam');
+  if (pondBusy(damKey(curDam())) >= POND_MAX) return nag('🌱 Pond is full');
   const price = GROW_MEAT[age];
-  if (state.meat < price) return nag(`${MEAT_IC} Raising ${age ? 'an' : 'a'} ${AGES[age + 1][0]} costs ${price} meat (you have ${state.meat})`);
+  if (state.meat < price) return nag(`${MEAT_IC} Not enough meat`);
   state.meat -= price;
   const gone = pool.slice(0, GROW_N), n = perJob(() => 0);
   let carry = 0;
@@ -2118,7 +2127,7 @@ famPane.innerHTML = `<div class="dTab fTab" role="table" aria-label="Family by j
     ${AGES.map((g, a) => `<div class="dRow">${['<span>' + g[2] + '</span>'].concat(FCOLS.map(([j]) => `<span id="fa_${j}_${a}"></span>`)).join('')}</div>`).join('')}
   </div>
   <div class="kAges" role="tablist">${AGES.map((g, a) => `<button class="kAge" data-a="${a}" role="tab"><i class="em" style="font-size:${[16, 21, 26][a]}px">🦫</i><span><b>${g[2]}</b><small></small></span></button>`).join('')}</div>
-  <div class="kFree" role="status"><b id="kFree">0</b><span><b id="kFreeLb">Free kits</b><small id="kFreeHint"></small></span></div>
+  <div class="kFree" role="status"><b id="kFree">0</b><span><b id="kFreeLb">Free kits</b></span></div>
   <div class="kRows">${KJOBS.map(k => `<div class="kRow" id="kr_${k.j}"><span class="strip" style="background:${k.col}"></span><i class="em">${k.ic}</i><span class="kNm">${k.nm} <span class="key">[${k.key}]</span></span><b class="kN"></b>
     <button class="kB" data-j="${k.j}" data-d="-1" aria-label="Free one of the ${k.nm}">−</button><button class="kB plus" data-j="${k.j}" data-d="1" aria-label="Add one to the ${k.nm}">+</button></div>`).join('')}
     <button class="kAll" id="kAll"><i class="em">🔄</i>Reset all kits</button></div>
@@ -2142,7 +2151,7 @@ $('kAll').onclick = restAll;
 function buyTrack(id) {
   const tr = TR[id], l = state.lv[id];
   if (l >= trackMax(id)) return;
-  if (!inSafeZone(player.x, player.y)) return nag('🔒 Upgrades only in a safe zone');
+  if (!inSafeZone(player.x, player.y)) return nag('🔒 Must be at a dam');
   const c = trackCost(id, l);
   if (state.wood < c) return;
   const up = isTierUp(id, l), hpWas = new Map(buddies.map(b => [b, maxHpOf(b)]));
@@ -2166,7 +2175,6 @@ function refreshKits(fs, capN) {
   });
   $('kFree').textContent = free;
   $('kFreeLb').textContent = `Free ${nm(free)}`;
-  $('kFreeHint').textContent = free ? 'Assign them a job below' : fs ? `Lead a female ♀ home for more` : 'No kits yet: lead a female ♀ to a dam';
   $kFree.classList.toggle('has', free > 0);
   for (const { k, row, $n, $minus, $plus } of kRows) {
     const n = ageN(k.j, selAge);
@@ -2186,9 +2194,9 @@ function refreshKits(fs, capN) {
     if ($gMain.dataset.h !== main) { $gMain.dataset.h = main; $gMain.innerHTML = main; }
     $kGrow.classList.toggle('no', no);
     $kGrow.classList.toggle('arm', armed && !no);
-    $gWhy.textContent = full ? `This dam's pond is full: ${POND_MAX} are growing up here`
-      : have < GROW_N ? `You have ${have} ${nm(have)}`
-      : short ? `Need more meat: you have ${state.meat} of ${fc}`
+    $gWhy.textContent = full ? 'Pond is full'
+      : have < GROW_N ? `Not enough ${nm(2)}`
+      : short ? 'Not enough meat'
       : armed ? `⚠️ Tap again: this can't be undone` : '';
   }
   $('kAll').disabled = !KJOBS.some(k => roleN(k.j));
@@ -2204,8 +2212,8 @@ function refreshTracks(safeNow) {
     if (c.$ladder.dataset.h !== lad) { c.$ladder.dataset.h = lad; c.$ladder.innerHTML = lad; }
     c.pips.forEach((p, k) => p.classList.toggle('on', k < st));
     const ok = !maxed && state.wood >= price && safeNow;
-    if (maxed) setBuy(c, 'Maxed', nx ? `🔒 ${nx[1]} needs a new resource` : `${tr.tiers[T][1]}: the last tool`, 0, false, true);
-    else setBuy(c, trackStep(id, l), up ? `New tool: ${nx[0]} ${nx[1]}` : ok ? '' : 'Need more wood', price, ok, false, up);
+    if (maxed) setBuy(c, 'Maxed', nx ? '🔒 Locked' : 'Last tool', 0, false, true);
+    else setBuy(c, trackStep(id, l), up ? `New tool: ${nx[0]} ${nx[1]}` : ok ? '' : 'Not enough wood', price, ok, false, up);
     if (up && !ok && !maxed) c.$why.textContent = `New tool: ${nx[1]} · need more wood`;
   }
 }
@@ -2222,7 +2230,7 @@ function setPanel(hidden) {
 // it the tabs and the open tab's page.
 function openUpgrades(fam) {
   fam = fam === true;
-  if (!inSafeZone(player.x, player.y)) return nag(fam ? '🔒 Walk into a dam ring to manage the family' : '🔒 Walk into a dam ring to upgrade');
+  if (!inSafeZone(player.x, player.y)) return nag('🔒 Must be at a dam');
   panelEl.classList.toggle('famMode', fam);
   $('pTitle').textContent = fam ? 'Family' : 'Upgrades'; $('pIc').textContent = fam ? '🦫' : '🛠️';
   upsEl.scrollTop = 0;
@@ -2242,7 +2250,7 @@ setPanel(true);
 function buy(u) {
   const l = lvOf(u);
   if (l >= u.max || (u.id === 'dam' && damFull(curDam()))) return;
-  if (!inSafeZone(player.x, player.y)) return nag('🔒 Upgrades only in a safe zone');
+  if (!inSafeZone(player.x, player.y)) return nag('🔒 Must be at a dam');
   const c = cost(u);
   if (state.wood < c) return;
   state.wood -= c;
@@ -2283,8 +2291,8 @@ function refreshUI() {
     levelTx(c, U.lv(l), U.n);
     c.pips.forEach((p, k) => p.classList.toggle('on', k < U.lv(l)));
     if (u.id === 'dam') { const h = `Grow the Dam <small>${damName(d)}</small>`; if (c.$nm.dataset.h !== h) { c.$nm.dataset.h = h; c.$nm.innerHTML = h; } }
-    if (maxed) setBuy(c, 'Maxed', u.id === 'dam' ? 'Fully grown: build a new dam for more room' : '', 0, false, true);
-    else setBuy(c, U.step(l), ok ? '' : 'Need more wood', price, ok, false);
+    if (maxed) setBuy(c, 'Maxed', u.id === 'dam' ? 'Fully grown' : '', 0, false, true);
+    else setBuy(c, U.step(l), ok ? '' : 'Not enough wood', price, ok, false);
   }
   refreshTracks(safeNow);
   refreshBuild();
@@ -2401,13 +2409,13 @@ function canalSpot() {
       if (wet(x + 1, y) || wet(x - 1, y) || wet(x, y + 1) || wet(x, y - 1)) { got.add(x + ',' + y); spot.cells.push([x, y]); grew = true; }
     }
   }
-  if (!spot.cells.length) spot.why = cand.length ? 'Stand next to water' : isCliff(cx, cy) ? "Can't dig rock" : treeAt(cx, cy) ? 'Fell the tree here first' : 'Walk onto the bank';
-  else if (state.wood < spot.cost) spot.why = `Need ${CANAL_COST} 🪵 in stash`;
+  if (!spot.cells.length) spot.why = cand.length ? 'Must be by water' : isCliff(cx, cy) || treeAt(cx, cy) ? 'Land must be clear' : 'Must be on land';
+  else if (state.wood < spot.cost) spot.why = 'Not enough wood';
   else { spot.ok = true; spot.why = 'Digs around you'; }
   return spot;
 }
 function setDigging(on) {
-  if (on && state.wood < CANAL_COST) { floatText(player.x, player.y - 44, `Need ${CANAL_COST} 🪵 in stash`, '#ff8a6b', 14); on = false; }
+  if (on && state.wood < CANAL_COST) { floatText(player.x, player.y - 44, 'Not enough wood', '#ff8a6b', 14); on = false; }
   if (on && !buildEl.classList.contains('open')) setBuild(true);
   if (on === digging) { refreshBuild(); return; }
   digging = on; digAt = '';
@@ -2431,13 +2439,12 @@ function outpostSpot() {
   }
   const spot = best || { cx: pcx, cy: pcy, x: (pcx + 0.5) * CELL, y: (pcy + 0.5) * CELL };
   spot.ok = false;
-  if (!best) spot.why = 'Stand by your canal';
-  else if (allDams().some(d => Math.hypot(d.x - spot.x, d.y - spot.y) < DAM_MIN_GAP)) spot.why = 'Too close to another dam';
+  if (!best) spot.why = 'Must be in water';
+  else if (allDams().some(d => Math.hypot(d.x - spot.x, d.y - spot.y) < DAM_MIN_GAP)) spot.why = 'Too close to a dam';
   else if ((spot.block = damBlockers(spot)).length) {
-    const b = spot.block, n = k => b.filter(q => q.k === k).length, c = n('cliff'), t = n('tree'), f = n('foe');
-    spot.why = f ? '⚠️ Enemies in the way' : [c && `🪨 ${c} cliff${c > 1 ? 's' : ''}`, t && `🌲 ${t} tree${t > 1 ? 's' : ''}`].filter(Boolean).join(' and ') + ' in the way: needs clear ground';
+    spot.why = spot.block.some(q => q.k === 'foe') ? '⚠️ Enemies nearby' : 'Land must be clear';
   }
-  else if (state.wood < outpostCost()) spot.why = `Need ${fmt(outpostCost())} 🪵 in stash`;
+  else if (state.wood < outpostCost()) spot.why = 'Not enough wood';
   else { spot.ok = true; spot.why = `A new Lv1 dam: drop-off, safe, +${POP_DAM} population`; }
   return spot;
 }
@@ -2716,7 +2723,7 @@ function refreshBuild() {
   $bCanal.classList.toggle('on', digging);
   $bCanal.classList.toggle('no', shortC);
   $bCanal.querySelector('.nm').textContent = digging ? 'Digging: tap to stop' : 'Dig canal';
-  $bCanal.querySelector('.ds').textContent = digging ? (c.ok ? 'Walk from the water' : c.why) : shortC ? `📍 Need ${CANAL_COST} 🪵 in stash` : 'Tap, then walk from the water';
+  $bCanal.querySelector('.ds').textContent = digging ? (c.ok ? 'Walk from the water' : c.why) : shortC ? '📍 Not enough wood' : 'Tap, then walk from the water';
   $bDam.classList.toggle('no', !d.ok);
   $bDam.querySelector('.ds').textContent = d.ok || !/^[A-Z]/.test(d.why) ? d.why : '📍 ' + d.why; // (a reason that starts with its own icon keeps it)
   const dc = `<i class="em">🪵</i>${fmtP(outpostCost())}`, $dc = $bDam.querySelector('.cost');
@@ -2727,7 +2734,7 @@ function drawBuildGhost() {
   const open = buildEl.classList.contains('open');
   if (!open && !digging) return;
   if (digging) { // the brush: always shown while digging is on (cells are dug the moment it reaches them), red when wood is short
-    const short = canalSpot().why.startsWith('Need');
+    const short = canalSpot().why === 'Not enough wood';
     ctx.strokeStyle = short ? 'rgba(255,138,107,0.9)' : 'rgba(127,211,255,0.75)'; ctx.fillStyle = short ? 'rgba(255,138,107,0.15)' : 'rgba(127,211,255,0.12)';
     ctx.lineWidth = 3; ctx.setLineDash([6, 6]);
     ctx.beginPath(); ctx.arc(player.x, player.y, DIG_R * CELL, 0, 7); ctx.fill(); ctx.stroke(); ctx.setLineDash([]); // the brush
@@ -2735,8 +2742,13 @@ function drawBuildGhost() {
   if (!open) return; // menu collapsed: only the canal brush is shown
   const d = outpostSpot();
   if (canals.has(d.cx + ',' + d.cy)) { // the new dam's pond and cove, and a red ring on whatever is in the way
-    ctx.strokeStyle = d.ok ? 'rgba(127,255,160,0.7)' : 'rgba(255,138,107,0.6)'; ctx.lineWidth = 2; ctx.setLineDash([3, 8]);
-    ctx.stroke(zoneOutline({ cx: d.cx, cy: d.cy, x: d.x, y: d.y, lv: 1, r: damZone(1) })); ctx.setLineDash([]);
+    // drawn to be seen (the owner's, 2026-12-21: the thin dotted line was hard to make out): a tinted footprint, a dark
+    // edge under a thick bright dashed line that crawls, green where it can go and red where it can't
+    const z = zoneOutline({ cx: d.cx, cy: d.cy, x: d.x, y: d.y, lv: 1, r: damZone(1) }), pulse = 0.75 + 0.25 * Math.sin(now * 5);
+    ctx.fillStyle = d.ok ? `rgba(127,255,160,${0.16 * pulse})` : `rgba(255,110,90,${0.16 * pulse})`; ctx.fill(z);
+    ctx.strokeStyle = 'rgba(42,24,11,0.55)'; ctx.lineWidth = 7; ctx.stroke(z);
+    ctx.strokeStyle = d.ok ? 'rgba(150,255,175,0.95)' : 'rgba(255,120,95,0.95)'; ctx.lineWidth = 4; ctx.setLineDash([14, 9]); ctx.lineDashOffset = -now * 30;
+    ctx.stroke(z); ctx.setLineDash([]); ctx.lineDashOffset = 0;
     ctx.strokeStyle = 'rgba(255,90,70,0.85)'; ctx.lineWidth = 3;
     for (const b of d.block || []) { ctx.beginPath(); ctx.arc(b.x, b.y - (b.k === 'tree' ? 10 : b.k === 'cliff' ? 8 : 0), b.k === 'cliff' ? 22 : 16, 0, 7); ctx.stroke(); }
   }
