@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797817110;
+const BUILD = 1797817986;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1497,18 +1497,21 @@ const homeReady = (kind, t, r) => !homeResting(kind, t.key) && Math.hypot(t.x - 
 // threat). A level adds LV_STEP (half) of the enemy's base health and damage: level 1 x1, 2 x1.5, 3 x2 ... 20 x10.5,
 // so a step up is one beaver tier's five levels' worth, not a doubling. Level k + 1 is stored as e.k = k.
 // Which levels a place sends: threat 1 is all level 1. From threat 2 the MAIN level rises one every half threat,
-// 2 at threat 2.0, 3 at 2.5, 4 at 3.0 ... 19 at 10.5 (mainLevel), and a place sends LV_BLEND around it: one below
-// 50%, the main level 40%, one above 10%. THE ONE ABOVE ONLY IN THE SECOND HALF OF A THREAT (the owner's, after a
-// level 3 eagle at the very start of threat 2): in the first half its 10% goes to the main level (50 / 50). So the
-// toughest thing in threat T is level 2T, and only past T.5. Levels aren't capped: past threat 10 they go on.
+// 2 at threat 2.0, 3 at 2.5, 4 at 3.0 ... 19 at 10.5 (mainLevel), and a place sends levels around it by its kind
+// (the owner's, 2026-12-20): PACKS (each member rolls: wolves, snakes, foxes, warthogs) LV_PACK, two below 20%, one
+// below 50%, the main level 30%, never above, since packs grow in number; SOLOS (one roll for a whole home: eagles,
+// jaguars, moose, rodents, hunter camps) LV_SOLO, one below 35%, the main level 55%, one above 10%, harder on purpose,
+// since the family grows to swamp them. THE ONE ABOVE ONLY IN THE SECOND HALF OF A THREAT (the owner's, after a level
+// 3 eagle at the very start of threat 2): in the first half its 10% goes to the main level. A level under 1 counts as
+// level 1. So the toughest thing in threat T is a level 2T solo, only past T.5. Levels aren't capped past threat 10.
 // Every enemy is drawn as its first kind; a "Lv" tag shows the level.
-const LV_STEP = 0.5, LV_BLEND = [[-1, 0.5], [0, 0.4], [1, 0.1]], LV_TOP_FROM = 0.5;
+const LV_STEP = 0.5, LV_PACK = [[-2, 0.2], [-1, 0.5], [0, 0.3]], LV_SOLO = [[-1, 0.35], [0, 0.55], [1, 0.1]], LV_TOP_FROM = 0.5;
 const lvMul = k => 1 + LV_STEP * k;
 const mainLevel = th => th < 2 ? 1 : 2 + Math.floor((th - 2) * 2);
-function kindShares(th) {
+function kindShares(th, blend = LV_SOLO) {
   if (th < 2) return [1];
   const M = mainLevel(th), early = th - Math.floor(th) < LV_TOP_FROM, out = [];
-  for (const [d, f] of LV_BLEND) { const k = Math.max(0, M + Math.min(d, early ? 0 : d) - 1); out[k] = (out[k] || 0) + f; }
+  for (const [d, f] of blend) { const k = Math.max(0, M + Math.min(d, early ? 0 : d) - 1); out[k] = (out[k] || 0) + f; }
   for (let k = 0; k < out.length; k++) out[k] = out[k] || 0;
   return out;
 }
@@ -1522,11 +1525,11 @@ const WOLF_KINDS = [
 // how many of each kind in a pack of n at this threat: the toughest kind takes its share first
 // one level for a whole home (an eagle's territory, a hunter camp): a fixed roll against the levels'
 // shares at the threat of that place, so it never changes
-function kindRoll(th, roll) { const sh = kindShares(th); let c = 0; for (let k = 0; k < sh.length; k++) if (roll < (c += sh[k])) return k; return sh.length - 1; }
+function kindRoll(th, roll, blend = LV_SOLO) { const sh = kindShares(th, blend); let c = 0; for (let k = 0; k < sh.length; k++) if (roll < (c += sh[k])) return k; return sh.length - 1; }
 // how many of each level in a group of n at this threat: each member rolls its own level
 function wolfMix(n, th) {
-  const sh = kindShares(th), out = sh.map(() => 0);
-  for (let i = 0; i < n; i++) out[kindRoll(th, Math.random())]++;
+  const sh = kindShares(th, LV_PACK), out = sh.map(() => 0);
+  for (let i = 0; i < n; i++) out[kindRoll(th, Math.random(), LV_PACK)]++;
   return out;
 }
 // Kinds of eagle, the same three levels: a brown eagle (white head), a gray one and a white one, each bigger. An
@@ -7331,7 +7334,7 @@ window.__beaver = {
   // enemies
   wilds, WILD, wildAt, wildHome, newWild, updateWilds, hitWild, rocks, RODENT_OF, rodentHome, throwRock, updateRocks, RODENT_HP, RODENT_DMG, ROCK_RANGE,
   snakes, SNAKE_KINDS, SNAKE_HP, SNAKE_DMG, snakeDen, snakeGroup, updateSnakes, hitSnake,
-  wolves, WOLF_KINDS, packSize, HUNTER_KINDS, kindRoll, wildMix, popNest, wolfMix, kindShares, KIND_X, lvMul, LV_BLEND, LV_STEP, mainLevel, EAGLE_KINDS, EAGLE_HP, EAGLE_DMG, spawnPack, zombies, spawnZombie, spawnHorde, eagles, eagleTerritory,
+  wolves, WOLF_KINDS, packSize, HUNTER_KINDS, kindRoll, wildMix, popNest, wolfMix, kindShares, KIND_X, lvMul, LV_PACK, LV_SOLO, LV_STEP, mainLevel, EAGLE_KINDS, EAGLE_HP, EAGLE_DMG, spawnPack, zombies, spawnZombie, spawnHorde, eagles, eagleTerritory,
   hunters, camps, shots, huntCamp, campClearing, hitHunter, hitEagle, fireMusket, razeCamp,
   // stranded beavers
   startRescue: () => startEvent('rescue'), endRescue: endEvent, get rescue() { return rescue; }, RESCUE_AGGRO,
