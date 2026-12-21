@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797820175;
+const BUILD = 1797820786;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -579,21 +579,24 @@ function openCliff(cx, cy) {
 }
 // ---------- meat ----------
 // The owner's: beavers eat meat, and growing up is paid in it (GROW_MEAT), so combat pays for maturity. An animal that
-// dies may leave a pile of meat where it fell, by its tier (MEAT_DROP: [chance, pieces]; the owner's, 2026-12-20):
-//   low  = every pack animal (wolves, snakes, foxes, warthogs) and the hawk: 1 in 2 drops 1 (1 in 4 before)
-//   mid  = the rock-throwing rodents: always 1 (1 in 2 dropped 2 before)
-//   high = the hard solos (eagle, jaguar, moose): always 3
+// dies may leave a pile of meat where it fell. NO TIERS ANY MORE (the owner's, 2026-12-20): each enemy has its own
+// MEAT_DROP [chance, pieces] as makes sense. A PACK ANIMAL rolls a chance for 1 piece, a better chance for a tougher
+// one (snake, fox, wolf 50%; warthog 75%, over three times a wolf's health); A SOLO always drops, more pieces for a
+// harder fight (hawk 1, rodent 2, eagle and jaguar 3, moose 4, the alpha wolf 5). The numbers are mine, accepted.
 // SCALED BY LEVEL (the owner's, the same day): the drop's worth (chance x pieces) is multiplied by the enemy's level
 // multiplier (lvMul: x1.5 at level 2, x2 at 3 ...), so meat keeps pace with how tough it is; the whole part always
 // falls and the leftover fraction is the chance of one more piece (a level 2 mid drops 1 or 2, half and half). The
-// owner's first idea was +1 piece every 2 levels; this matches it for low and mid at odd levels and keeps high
-// solos worth 3x a mid kill. Meat is always whole.
+// owner's first idea was +1 piece every 2 levels; this matches it for 1-piece drops at odd levels and keeps the big
+// solos' lead at every level. Meat is always whole. A new enemy needs an entry here and a dropMeat call where it dies.
 // Zombies, hunters and wasps drop none. A pile spoils MEAT_SPOIL seconds after it lands. Only loggers pick it up, and
 // only in Natural (never in Defensive or Retreat); each carries meatCap(b) (MEAT_CAP x its age's load multiple: 4 / 6
 // / 8, my numbers) beside its wood, runs home when full, and any beaver's meat is stashed inside a dam's ring. A
 // beaver that dies drops what it carried where it died, with a fresh timer. Piles and carried meat aren't saved.
 const MEAT_IC = '🥩', MEAT_SPOIL = 60, MEAT_CAP = 4;
-const MEAT_DROP = { low: [0.5, 1], mid: [1, 1], high: [1, 3] };
+const MEAT_DROP = {
+  snake: [0.5, 1], fox: [0.5, 1], wolf: [0.5, 1], hog: [0.75, 1],                         // packs: a chance of 1, per member
+  hawk: [1, 1], rodent: [1, 2], eagle: [1, 3], jaguar: [1, 3], moose: [1, 4], alpha: [1, 5], // solos: always, by the fight
+};
 const meats = []; // piles on the ground: {x, y, n pieces, t secs left, by: the logger coming for it, no: loggers that can't reach it}
 const meatCap = b => Math.round(MEAT_CAP * ageX(b));
 function putMeat(x, y, n) {
@@ -604,8 +607,8 @@ function putMeat(x, y, n) {
   }
   meats.push({ x, y, n, t: MEAT_SPOIL, by: null, no: null });
 }
-function dropMeat(tier, x, y, k = 0) {
-  const [chance, n] = MEAT_DROP[tier], v = chance * n * lvMul(k || 0);
+function dropMeat(id, x, y, k = 0) {
+  const [chance, n] = MEAT_DROP[id], v = chance * n * lvMul(k || 0);
   const got = Math.floor(v) + (Math.random() < v - Math.floor(v) ? 1 : 0);
   if (got > 0) putMeat(x, y, got);
 }
@@ -3240,8 +3243,8 @@ function killKit(b) {
 // owner's damage and pace (60 every 2s), the rest mine (health 150, lock-on 130, leash 360, common, meat low).
 const HAWK_HP = 150, HAWK_DMG = 40, HAWK_EVERY = 2, HAWK_AGGRO = 130, HAWK_LEASH = 360, HAWK_RESPAWN = 240;
 const BIRD = {
-  eagle: { hp: EAGLE_HP, dmg: EAGLE_DMG, every: EAGLE_EVERY, aggro: EAGLE_AGGRO, leash: EAGLE_LEASH, respawn: EAGLE_RESPAWN, meat: 'high', seed: 73, ring: 150, from: () => THREAT.EAGLE },
-  hawk:  { hp: HAWK_HP,  dmg: HAWK_DMG,  every: HAWK_EVERY,  aggro: HAWK_AGGRO,  leash: HAWK_LEASH,  respawn: HAWK_RESPAWN,  meat: 'low',  seed: 77, ring: 110, from: () => THREAT.HAWK },
+  eagle: { hp: EAGLE_HP, dmg: EAGLE_DMG, every: EAGLE_EVERY, aggro: EAGLE_AGGRO, leash: EAGLE_LEASH, respawn: EAGLE_RESPAWN, meat: 'eagle', seed: 73, ring: 150, from: () => THREAT.EAGLE },
+  hawk:  { hp: HAWK_HP,  dmg: HAWK_DMG,  every: HAWK_EVERY,  aggro: HAWK_AGGRO,  leash: HAWK_LEASH,  respawn: HAWK_RESPAWN,  meat: 'hawk',  seed: 77, ring: 110, from: () => THREAT.HAWK },
 };
 // A bird's territory is its home area's place (see enemy density): one to an area, none before threat BIRD.from
 // (eagles: the owner's, 2026-12-20; they were from PEACE_EAGLE, 138 m, inside threat 1), and it moves within the area each time the bird is killed.
@@ -3397,7 +3400,7 @@ function hitSnake(s, amt) {
   s.hp -= amt; s.hurt = 0.18;
   for (let i = 0; i < 3; i++) chip(s.x, s.y - 4, SNAKE_KINDS[0].body);
   if (s.hp > 0) return;
-  snakes.splice(snakes.indexOf(s), 1); tally(); dropMeat('low', s.x, s.y, s.k);
+  snakes.splice(snakes.indexOf(s), 1); tally(); dropMeat('snake', s.x, s.y, s.k);
   if (!s.den.ev && !snakes.some(o => o.den === s.den)) homeCleared('snake', s.den.key, SNAKE_RESPAWN); // the den rests, then is back at another place in its home area
   for (let i = 0; i < 12; i++) chip(s.x + (Math.random() - .5) * 26, s.y - Math.random() * 10, i % 2 ? SNAKE_KINDS[0].body : SNAKE_KINDS[0].belly);
   shake = Math.max(shake, 3);
@@ -3442,7 +3445,7 @@ const WILD = {
 // is what sets it apart (it stands off and throws, never bites).
 const RODENT_HP = 400, RODENT_DMG = 40, ROCK_RANGE = 200, ROCK_FLY = 0.6, ROCK_HIT = 24, ROCK_ARC = 46;
 const rodentKinds = row => wildKinds([row, row, row]); // (every level is drawn as its first look now)
-const rodent = (biome, icon, nm, look, row) => ({ biome, n: 1, rock: true, meat: 'mid', hp: RODENT_HP, dmg: RODENT_DMG, speed: SLOW_SP, aggro: 230, leash: 400, rad: 10, gap: 26, roam: 22, bar: [30, 26], icon, nm, draw: drawRodent, look, kinds: rodentKinds(row) });
+const rodent = (biome, icon, nm, look, row) => ({ biome, n: 1, rock: true, meat: 'rodent', hp: RODENT_HP, dmg: RODENT_DMG, speed: SLOW_SP, aggro: 230, leash: 400, rad: 10, gap: 26, roam: 22, bar: [30, 26], icon, nm, draw: drawRodent, look, kinds: rodentKinds(row) });
 Object.assign(WILD, {
   marmot: rodent('N', '🐿️', 'MARMOT', { tail: 'bushy', mask: true, rock: '#9aa3ad', mound: '#e8edf2' }, ['Hoary marmot', 1.35, '#a09a8e', '#77716a', '#2e2a26', '#ece8de', '#ffd0c0']),
   groundhog: rodent('W', '🐿️', 'GROUNDHOG', { tail: 'flat', rock: '#8a8178', mound: '#6e5236' }, ['Groundhog', 1.3, '#8a6236', '#6a4726', '#33231a', '#c9a77a', '#f0d8b8']),
@@ -3559,7 +3562,7 @@ function hitWild(w, amt) {
   w.hp -= amt; w.hurt = 0.18;
   for (let i = 0; i < 3; i++) chip(w.x, w.y - 8, K.coat);
   if (w.hp > 0) return;
-  wilds.splice(wilds.indexOf(w), 1); tally(); dropMeat(S.meat || (S.n > 1 ? 'low' : 'high'), w.x, w.y, w.k); // packs low, the solos high, rodents mid
+  wilds.splice(wilds.indexOf(w), 1); tally(); dropMeat(S.meat || w.sp, w.x, w.y, w.k); // its own MEAT_DROP (the rodents share one)
   if (!wilds.some(o => o.home === w.home)) homeCleared(w.home.kind, w.home.key, WILD_RESPAWN); // the home rests, then is at another place in its area
   for (let i = 0; i < 14; i++) chip(w.x + (Math.random() - .5) * 30, w.y - Math.random() * 14, i % 2 ? K.coat : K.tip);
   shake = Math.max(shake, 3);
@@ -3768,7 +3771,7 @@ function hitWolf(w, amt) {
   w.hp -= amt; w.hurt = 0.18;
   for (let i = 0; i < 3; i++) chip(w.x, w.y - 8, '#7a7e88');
   if (w.hp > 0) return;
-  wolves.splice(wolves.indexOf(w), 1); tally(); dropMeat('low', w.x, w.y, w.k);
+  wolves.splice(wolves.indexOf(w), 1); tally(); dropMeat(w.alpha ? 'alpha' : 'wolf', w.x, w.y, w.k);
   if (bloodMoon && !w.guard) bloodKill(w);
   for (let i = 0; i < 14; i++) chip(w.x + (Math.random() - .5) * 30, w.y - Math.random() * 14, i % 2 ? '#7a7e88' : '#d8dae0');
   shake = Math.max(shake, 5);
