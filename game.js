@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797887471;
+const BUILD = 1797888324;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -182,6 +182,10 @@ const MATE_RESPAWN = 90;           // seconds before a wild female you picked up
 // THE FORMATION TEST: the address ?formtest opens the real game as a test bench for formations (see `// ----------
 // formation test`). Declared up here because load() and save() check it: the test never reads or writes a save.
 const FORMTEST = /[?&]formtest\b/.test(location.search);
+// ?godview: a free camera over the world at the game's zoom, with no beaver, family, enemies or HUD (the owner's, to
+// look over the terrain; see the god's-eye view section). Like the formation test it neither reads nor writes the save.
+const GODVIEW = /[?&]godview\b/.test(location.search);
+const NOSAVE = FORMTEST || GODVIEW;
 let mateDebt = [];                 // seconds left on each of those waits (declared up here because load() fills it)
 const blasted = new Set();         // 'cx,cy' cliff cells the demolition crew blew up
 const CANAL_COST = 10, DAM_MIN_GAP = 12 * CELL;
@@ -1752,7 +1756,7 @@ const hasNest = t => { if (!(t.t > 0) || !state.ventured || nestPopped.has(t.key
 // ---------- save (browser cookies) ----------
 const COOKIE_AGE = 60 * 60 * 24 * 365 * 2; // 2 years
 function setCookie(name, val) {
-  if (FORMTEST) return; // (the formation test never writes a save)
+  if (NOSAVE) return; // (the formation test and the god's-eye view never write a save)
   document.cookie = `${name}=${val}; max-age=${COOKIE_AGE}; path=/; SameSite=Lax`;
 }
 function getCookie(name) {
@@ -1797,7 +1801,7 @@ const SAVE_STANCE = ['natural', 'defensive', 'retreat'], SAVE_FEM = ['wild', 'fo
 // what level l cost on the ladders before save v4 (10 levels a tier, 10% more each, the tenth 3x), for load()'s refunds
 const oldCost = (tiers, l, x) => Math.ceil(x * tiers[Math.floor(l / 10)] * Math.pow(1.1, l % 10) * (l % 10 === 9 ? 3 : 1));
 function load() {
-  if (FORMTEST) return; // the formation test starts from nothing and leaves the save alone
+  if (NOSAVE) return; // the formation test and the god's-eye view start from nothing and leave the save alone
   if (/[?&]reset\b/.test(location.search)) {
     delCookie('db3_save'); delCookie('db3_build_open');
     for (const k of ['db3_forest', 'db3_build', 'db3_camps', 'db3_homes', 'db3_secs', 'db3_event']) localStorage.removeItem(k);
@@ -1925,7 +1929,7 @@ function load() {
 }
 const roleN = j => state.fam[j]; // kits in a role
 function save() {
-  if (FORMTEST) return;
+  if (NOSAVE) return;
   const r = n => Math.round(n * 100) / 100;
   setCookie('db3_save', encodeURIComponent(JSON.stringify({
     v: 10, vf: state.ventured ? 1 : 0, wood: r(state.wood), or: state.ore, mt: state.meat, total: r(state.total), felledCount: state.felledCount,
@@ -3108,7 +3112,7 @@ function saveEvent() {
 }
 // (called on the script's last lines: the bank and everything an event sets up are declared by then)
 function loadEvent() {
-  if (FORMTEST) return;
+  if (NOSAVE) return;
   try {
     const d = JSON.parse(localStorage.getItem('db3_event') || 'null'); if (!d) return;
     eventRolled.n = d.n ?? -1; eventRolled.d = d.d ?? -1; eventLast = d.l || '';
@@ -6632,7 +6636,7 @@ function waterCol(pass, bi) {
 }
 
 // Camera zoom (< 1 = zoomed out). The world viewport is the screen size divided by ZOOM.
-const ZOOM = 0.82;
+let ZOOM = 0.82; // (the god's-eye view changes it; the game never does)
 const VW = () => W / ZOOM, VH = () => H / ZOOM;
 
 function draw() {
@@ -6822,7 +6826,7 @@ function draw() {
   }
   const hurtFlash = now - hurtT < 0.15 ? '#d0453a' : null;
   const blink = now < invulnUntil && Math.floor(now * 12) % 2 === 0;
-  if (!blink) sprites.push({ y: player.y, f: () => drawBeaver(player, 1, hurtFlash) });
+  if (!blink && !GODVIEW) sprites.push({ y: player.y, f: () => drawBeaver(player, 1, hurtFlash) });
   sprites.sort((a, b) => a.y - b.y);
   for (const s of sprites) s.f();
 
@@ -6928,6 +6932,7 @@ function draw() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   drawFightGlow();
   drawEdgePulses();
+  if (GODVIEW) return; // no arrows, banners or event names: just the land
   const leadingHer = byState('follow').length > 0;
   // the dam's arrow turns red and pulses while a female follows you (she nests at any dam, so it is still the nearest)
   const tgt = nearestDam(player.x, player.y);
@@ -7622,6 +7627,80 @@ function drawMini() {
   mini.restore();
 }
 
+// ---------- the god's-eye view ----------
+// ?godview (the owner's, 2026-12-21: "scan the whole map, no beaver, but from the view that the player would have"):
+// the camera is the player's position, moved freely through anything; update() never runs, so nothing spawns, moves
+// or is saved, and it is always day. Drag (mouse or finger) or WASD / arrow keys to move, Shift to go faster, the
+// wheel or − / + to zoom out and in, 🏠 to go back to the start, M or 🗺️ for the map. A corner readout gives the
+// distance from the start, the threat and the land under the middle of the screen.
+const GOD_SPEED = 900, GOD_FAST = 3, GOD_ZOOMS = [0.82, 0.6, 0.45, 0.33, 0.25]; // screen px/s; the zoom steps (0.82 is the game's)
+let godZi = 0, godDrag = null, $godTx = null;
+const godKeys = {};
+function godZoom(step) {
+  godZi = Math.max(0, Math.min(GOD_ZOOMS.length - 1, godZi + step)); ZOOM = GOD_ZOOMS[godZi];
+  $('godZ').textContent = Math.round(ZOOM / GOD_ZOOMS[0] * 100) + '%';
+}
+function godStart() {
+  state.ventured = true; // no safe-zone ring, and the threat reads as it does once ventured
+  document.body.classList.add('god');
+  const st = document.createElement('style');
+  st.textContent = `body.god > *:not(#c):not(#map):not(#shade):not(#help):not(#godUi):not(script) { display: none !important; }
+#godUi { position: fixed; left: 8px; top: 8px; z-index: 20; display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+  font: 800 15px var(--hud, sans-serif); color: #fff3dc; pointer-events: none; }
+#godTx { background: rgba(59,36,18,.72); padding: 8px 11px; border-radius: 12px; line-height: 1.35; font-variant-numeric: tabular-nums; }
+#godBtns { display: flex; gap: 6px; pointer-events: auto; }
+#godBtns button { min-width: 48px; height: 48px; border-radius: 12px; border: 2.5px solid #3b2412; background: #8a5a2e; color: #fff3dc;
+  font: 900 20px sans-serif; box-shadow: 0 4px 0 #3b2412; touch-action: manipulation; cursor: pointer; }
+body.god #map:not(.hidden) ~ #godUi, body.god #help:not(.hidden) ~ #godUi { display: none; }
+#godZ { align-self: center; background: rgba(59,36,18,.72); padding: 4px 8px; border-radius: 10px; font-size: 13px; }`;
+  document.head.appendChild(st);
+  const ui = document.createElement('div'); ui.id = 'godUi';
+  ui.innerHTML = `<div id="godTx"></div><div id="godBtns"><button id="godOut" aria-label="Zoom out">−</button><button id="godIn" aria-label="Zoom in">+</button>` +
+    `<button id="godHome" aria-label="Back to the start">🏠</button><button id="godMap" aria-label="Map">🗺️</button><span id="godZ">100%</span></div>`;
+  document.body.appendChild(ui); $godTx = $('godTx');
+  $('godOut').onclick = () => godZoom(1); $('godIn').onclick = () => godZoom(-1);
+  $('godHome').onclick = () => { player.x = 0; player.y = 0; };
+  $('godMap').onclick = () => setMap(true);
+  // keys: ours, ahead of the game's handler, so no hotkey buys, builds or opens anything (M and Esc still reach the map)
+  addEventListener('keydown', e => {
+    const k = e.key.toLowerCase();
+    if (k === 'm' || k === 'escape') return;
+    godKeys[k] = true; e.stopImmediatePropagation();
+    if (k === '-' || k === '_') godZoom(1); else if (k === '=' || k === '+') godZoom(-1);
+    if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+  }, true);
+  addEventListener('keyup', e => { godKeys[e.key.toLowerCase()] = false; }, true);
+  addEventListener('blur', () => { for (const k in godKeys) godKeys[k] = false; });
+  // drag the land: ahead of the game's joystick and taps, which never see the canvas here
+  cv.addEventListener('pointerdown', e => {
+    e.stopImmediatePropagation(); e.preventDefault();
+    if (godDrag) return;
+    godDrag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+  }, true);
+  cv.addEventListener('pointermove', e => {
+    e.stopImmediatePropagation();
+    if (!godDrag || e.pointerId !== godDrag.id) return;
+    player.x -= (e.clientX - godDrag.x) / ZOOM; player.y -= (e.clientY - godDrag.y) / ZOOM;
+    godDrag.x = e.clientX; godDrag.y = e.clientY;
+  }, true);
+  const end = e => { e.stopImmediatePropagation(); if (godDrag && e.pointerId === godDrag.id) godDrag = null; };
+  cv.addEventListener('pointerup', end, true); cv.addEventListener('pointercancel', end, true);
+  cv.addEventListener('wheel', e => { e.preventDefault(); godZoom(e.deltaY > 0 ? 1 : -1); }, { passive: false });
+}
+const GOD_LAND = { N: 'North (snow)', W: 'West (autumn)', S: 'South (rainforest)', E: 'East (savanna)' };
+function godStep(dt) {
+  state.cycle = 30; // always day
+  const sp = GOD_SPEED / ZOOM * (godKeys.shift ? GOD_FAST : 1) * dt;
+  const ax = (godKeys.d || godKeys.arrowright ? 1 : 0) - (godKeys.a || godKeys.arrowleft ? 1 : 0);
+  const ay = (godKeys.s || godKeys.arrowdown ? 1 : 0) - (godKeys.w || godKeys.arrowup ? 1 : 0);
+  if (ax || ay) { const n = Math.hypot(ax, ay); player.x += ax / n * sp; player.y += ay / n * sp; }
+  const cx = Math.floor(player.x / CELL), cy = Math.floor(player.y / CELL), d = Math.hypot(cx, cy);
+  const bd = biome(cx, cy).dir; let best = 'N'; for (const k of ['E', 'S', 'W']) if (bd[k] > bd[best]) best = k;
+  const land = d < BIOME_FROM ? 'Home woods' : GOD_LAND[best];
+  $godTx.innerHTML = `🏠 ${Math.round(d * M_PER_CELL).toLocaleString()} m<br>⚠️ threat ${foeThreat(cx, cy).toFixed(2)}<br>${land}`;
+}
+
 // ---------- loop ----------
 let last = performance.now(), miniLast = 0;
 function frame(t) {
@@ -7630,6 +7709,7 @@ function frame(t) {
   // ripple was drawn with a negative radius, which throws and stops this loop for good (seen in a throttled test page).
   const dt = Math.max(0, Math.min(0.05, (t - last) / 1000)); last = t;
   if (mapOpen) { drawMap(); requestAnimationFrame(frame); return; } // the world waits while you read the map
+  if (GODVIEW) { godStep(dt); draw(); requestAnimationFrame(frame); return; }
   update(dt);
   document.body.classList.toggle('safe', inSafeZone(player.x, player.y));
   document.body.classList.toggle('canSleep', canSleep());
@@ -7649,9 +7729,10 @@ setBuild(getCookie('db3_build_open') === '1');
 loadEvent(); // (an event that was running when the game was last saved)
 for (const d of allDams()) clearDamGround(d); // (dams built before ponds needed clear ground: no block over the water)
 if (FORMTEST) formTestStart();
+if (GODVIEW) godStart();
 refreshUI();
 // a new game starts with no family at all: point the player at the first thing to do
-if (famSize() === 0 && !state.females.some(f => f.st !== 'wild')) setTimeout(() => { if (famSize() === 0) floatText(player.x, player.y - 70, '💕 Follow a pink arrow: find a female', '#ff9ecf', 17); }, 1500);
+if (!GODVIEW && famSize() === 0 && !state.females.some(f => f.st !== 'wild')) setTimeout(() => { if (famSize() === 0) floatText(player.x, player.y - 70, '💕 Follow a pink arrow: find a female', '#ff9ecf', 17); }, 1500);
 requestAnimationFrame(frame);
 
 // the strategy button (wired down here because refreshStance() reads `state`, which is declared after the strategy section)
