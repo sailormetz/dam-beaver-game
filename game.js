@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797888324;
+const BUILD = 1797888843;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -299,7 +299,7 @@ const CLIFF_FROM = 200 / 3;
 // north: the square a ridge is centred in, the share of squares with one at threat 2 and from threat 4 on, its length,
 // its half-thickness (cells), how far it bends either side and over how much of its length one bend runs
 const CLIFF_NORTH = { tile: 16, at2: 0.315, full: 0.52, len: [12, 30], half: [1.0, 1.5], bend: [0.5, 1.4], wave: [0.9, 1.6] };
-const CLIFF_WEST = { size: 4, cut: 0.33 };                                     // west: a finer noise that breaks the winding ridges into pieces (2026-12-21, the owner's: more gaps); its scale and the share it opens
+const CLIFF_WEST = { size: 5, cut: 0.26 };                                     // west: a finer noise that breaks the winding ridges into pieces (2026-12-21, the owner's: more gaps); its scale and the share it opens
 const CLIFF_ROCKS = { dR: -0.17, dG: -0.09, tile: 10 };                        // south: looser cut-offs (the rocks keep little of it) and the square a rock lives in
 const CLIFF_MESA = { tile: 20, some: 0.85, min: 2.6, max: 5.6, size: Math.sqrt(0.8), pile: 0.5 }; // east: the square a mesa lives in, the share that have one, its half-width, a scale on that (2026-12-21, the owner's: a fifth less area, the same shape), the share of the rest with boulders
 const clamp01 = v => Math.max(0, Math.min(1, v));
