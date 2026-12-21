@@ -435,7 +435,7 @@
     </ul></section>
     <section><h3><i class="em">⚠️</i>Dangers</h3><ul>
       <li><i class="em">🌳</i><span>The woods around home are safe. Danger starts farther out.</span></li>
-      <li><i class="em">🐺</i><span>Wolves and 🧟 zombies come at night: hide inside a dam ring.</span></li>
+      <li><i class="em">🐺</i><span>Wolves come at night: hide inside a dam ring.</span></li>
       <li><i class="em">🐝</i><span>Avoid wasp nests, 🦅 eagles and 🎯 hunters' sight.</span></li>
       <!-- weather is switched off for now (WEATHER_ON in game.js); put this line back with it:
       <li><i class="em">🌩️</i><span>Every 7th day a storm hits your biome for 60 seconds. Walk out of the biome to escape.</span></li> -->
@@ -456,7 +456,7 @@
 // then keeps that pair for ten minutes and through tab restores. If they differ: reload fresh (a new address, so the
 // phone's cache is skipped), every few seconds, up to MAX times; after that run whatever came (__pageV = 0).
 (function () {
-  var V = 1797888843, KEY = 'db3_vtry', MAX = 8, tries = 0;
+  var V = 1797895790, KEY = 'db3_vtry', MAX = 8, tries = 0;
   try { tries = +sessionStorage.getItem(KEY) || 0; } catch (e) {}
   window.__pageV = tries < MAX ? V : 0;
   function ok() {

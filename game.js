@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797888843;
+const BUILD = 1797895790;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1407,12 +1407,12 @@ const KIT_SPEED = SLOW_SP, FIGHTER_SPEED = MED_SP, MATE_SPEED = SPEED;
 // what's going on"), and no damage was changed, so a fight is the same fight at half the pace. The numbers doubled:
 // BUDDY_HP, W_HP, WAR_HP, BOW_HP, MAX_HP (you), WOLF_HP, SNAKE_HP, ZOMBIE_HP, EAGLE_HP, HUNTER_HP, WILD's and BEAST's hp, and
 // with them a kit's healing at a dam (50 a second) and what makes a gator let go (120). Wasps still die in one hit.
-const WOLF_DMG = 25, WOLF_BITE_CD = ATK_CD, WOLF_SPEED = MED_SP, PACK = 3, PACK_EVERY = 60, PACK_FIRST = 10, BUDDY_HP = 100; /* the owner's, 2026-12-17 (200 since health was doubled) */ // PACK + 1 for each whole threat level: 5 throughout threat 1 (the owner's; it was 3 + 1), 6 in threat 2
+const WOLF_DMG = 20, /* the owner's, 2026-12-21 (25 before) */ WOLF_BITE_CD = ATK_CD, WOLF_SPEED = MED_SP, PACK = 1, /* the owner's, 2026-12-21: 3 wolves in threat 1 (PACK 3, so 5, before) */ PACK_EVERY = 60, PACK_FIRST = 10, BUDDY_HP = 100; /* the owner's, 2026-12-17 (200 since health was doubled) */ // PACK + 1 for each whole threat level: 5 throughout threat 1 (the owner's; it was 3 + 1), 6 in threat 2
 const WOUNDED = 0.5; // a kit at or below half HP limps home to heal (dormant while RETREAT_HURT is off); at 0 it dies for good
 // The first QUICK_KITS females of a game give their kit the moment they nest, so a new family starts at once (the
 // owner asked). It's counted for the whole game, not per dam: a new dam's first females wait like any others.
 const QUICK_KITS = 3; // the starting room (POP_BASE): 4 from the owner's raise from 2 (a whole starting family at once) until room fell to 3, 2026-12-20, and only at the home dam
-const WOLF_HP = 350, JAB_CD = ATK_CD, GESTATION = 45; // seconds a nesting female is pregnant (the owner cut it from 120 to 80, then to 45)
+const WOLF_HP = 300, /* the owner's, 2026-12-21 (350 before) */ JAB_CD = ATK_CD, GESTATION = 45; // seconds a nesting female is pregnant (the owner cut it from 120 to 80, then to 45)
 const famSize = () => { let n = growing.length * GROW_N; for (const j of JOBS) n += state.fam[j]; return n; }; // beavers growing up in a pond still take their places
 // Growing up: GROW_N kits become one teen, GROW_N teens one adult, for good, freeing GROW_N - 1 places in the
 // population (GROW_N 1 since 2026-12-18, the owner's: one kit is one teen, so no places are freed; it was 4, 3 tried once). b.age: 0 kit, 1 teen, 2 adult.
@@ -1460,7 +1460,7 @@ const jabDmg = () => spearDmg();
 // Night wolves and zombies are the fourth tier: they see anywhere and never give up (only death, a dam's ring or dawn).
 // Everything lets go of prey that reaches a dam's ring. A new placed enemy takes one of these, not numbers of its own.
 const SENSE = { predator: { see: 300, leash: 600 }, territorial: { see: 200, leash: 420 }, grazer: { see: 120, leash: 280 } };
-const EAGLE_HP = 700, EAGLE_DMG = 250, /* the owner's, 2026-12-20 (200 before; 120 before that, 80 before health was doubled) */ /* the owner's: solo, so strong; a dive almost one-shots a kit worker (they were 260 and 25) */ EAGLE_EVERY = 3, /* seconds between dives; 2 until the owner asked for 3 */ EAGLE_AGGRO = SENSE.predator.see, EAGLE_LEASH = SENSE.predator.leash, /* 165 / 520 before the tiers */ EAGLE_RESPAWN = 240;
+const EAGLE_HP = 400, EAGLE_DMG = 200, /* the owner's, 2026-12-21: a fragile beast that one-shots a lot; levels multiply it from its first appearance (700 / 250 before) */ /* the owner's, 2026-12-20 (200 before; 120 before that, 80 before health was doubled) */ /* the owner's: solo, so strong; a dive almost one-shots a kit worker (they were 260 and 25) */ EAGLE_EVERY = 3, /* seconds between dives; 2 until the owner asked for 3 */ EAGLE_AGGRO = SENSE.predator.see, EAGLE_LEASH = SENSE.predator.leash, /* 165 / 520 before the tiers */ EAGLE_RESPAWN = 240;
 const eagles = [];
 let nightSpawned = false, warned = false, hordeTwo = false, packCd = 0;
 const isNight = () => state.cycle >= DAY_LEN;
@@ -1570,8 +1570,8 @@ try {
 // the world moved). landThreat (0 at the safe zone's edge, 1 at 200 m) is only the curve foeThreat is built on.
 // threatCell is foeThreat once you have ventured forth (nothing hostile exists before that).
 const foeThreat = (cx, cy) => 1 + landThreat(cx, cy);
-// a wolf pack's size at threat th: PACK + WOLF a whole level, so 5 in threat 1 (the owner's), 7 in 2, 9 in 3 (the owner's
-// 2026-12-17: +2 a level; it was PACK 4 + floor(th), +1 a level)
+// a wolf pack's size at threat th: PACK + WOLF a whole level, so 3 in threat 1, 5 in 2, 7 in 3 (the owner's, 2026-12-21;
+// it was 5 / 7 / 9; 2026-12-17: +2 a level; before that PACK 4 + floor(th), +1 a level)
 const packSize = th => PACK + THREAT.WOLF * Math.floor(th);
 const landThreat = (cx, cy) => { const d = Math.hypot(cx, cy) - THREAT.SAFE; return d <= 0 ? 0 : Math.pow(d / THREAT.SPAN, THREAT.CURVE); };
 const threatCell = (cx, cy) => state.ventured ? foeThreat(cx, cy) : 0;
@@ -2984,7 +2984,7 @@ function updateCycle(dt) {
     if (wolves.some(w => !w.leaving && !w.guard)) packCd = PACK_EVERY;
     else if ((packCd -= dt) <= 0) { spawnPack(); packCd = PACK_EVERY; }
   }
-  if (state.cycle >= DAY_LEN + NIGHT_LEN / 2 && !hordeTwo) { hordeTwo = true; if (!quiet) spawnHorde(); } // the night's one horde, at exactly midnight (hordeTwo: it has come, or been slept through)
+  if (state.cycle >= DAY_LEN + NIGHT_LEN / 2 && !hordeTwo) { hordeTwo = true; if (!quiet && ZOMBIES_ON) spawnHorde(); } // the night's one horde, at exactly midnight (hordeTwo: it has come, or been slept through)
   if (wasNight && !isNight()) {
     nightSpawned = false; warned = false; hordeTwo = false;
     state.day++;
@@ -3464,7 +3464,7 @@ function killKit(b) {
 // dive every `every` seconds, perch and climb; a spear reaches them only low, arrows at any height. BIRD holds what
 // differs. A hawk is from threat 1 (once ventured) and stays everywhere; an eagle from threat 2. Hawk numbers: the
 // owner's damage and pace (60 every 2s), the rest mine (health 150, lock-on 130, leash 360, common, meat low).
-const HAWK_HP = 200, HAWK_DMG = 70, HAWK_EVERY = 2, HAWK_AGGRO = SENSE.predator.see, HAWK_LEASH = SENSE.predator.leash, HAWK_RESPAWN = 240;
+const HAWK_HP = 150, /* the owner's, 2026-12-21 (200 before) */ HAWK_DMG = 70, HAWK_EVERY = 2, HAWK_AGGRO = SENSE.predator.see, HAWK_LEASH = SENSE.predator.leash, HAWK_RESPAWN = 240;
 const BIRD = {
   eagle: { hp: EAGLE_HP, dmg: EAGLE_DMG, every: EAGLE_EVERY, aggro: EAGLE_AGGRO, leash: EAGLE_LEASH, respawn: EAGLE_RESPAWN, meat: 'eagle', seed: 73, ring: 150, from: () => THREAT.EAGLE },
   hawk:  { hp: HAWK_HP,  dmg: HAWK_DMG,  every: HAWK_EVERY,  aggro: HAWK_AGGRO,  leash: HAWK_LEASH,  respawn: HAWK_RESPAWN,  meat: 'hawk',  seed: 77, ring: 110, from: () => THREAT.HAWK },
@@ -3577,7 +3577,7 @@ function hitEagle(e, amt) {
 // any beaver, so you can outrun them), letting go past SNAKE_LEASH from their den. Kill a den's last snake and it
 // rests for SNAKE_RESPAWN seconds and then is somewhere else in its home area; a den you leave half-killed fills up
 // again, where it was, once you're far away.
-const SNAKE_HP = 200, SNAKE_DMG = 25, SNAKE_BITE_CD = ATK_CD, SNAKE_SPEED = SLOW_SP;
+const SNAKE_HP = 150, /* the owner's, 2026-12-21 (200 before) */ SNAKE_DMG = 25, SNAKE_BITE_CD = ATK_CD, SNAKE_SPEED = SLOW_SP;
 const SNAKE_AGGRO = SENSE.territorial.see, SNAKE_LEASH = SENSE.territorial.leash, /* 170 / 420 before the tiers */ SNAKE_RESPAWN = 240, SNAKE_PER = 0.5;
 const snakeGroup = th => Math.round(1.5 + SNAKE_PER * th); // 2 in threat 1, +1 for every 2 points
 const SNAKE_KINDS = [
@@ -3645,13 +3645,13 @@ function hitSnake(s, amt) {
 const WILD_RESPAWN = 240;
 const wildKinds = rows => rows.map(([nm, sc, coat, mid, dark, tip, hurt], k) => ({ nm, sc, coat, mid, dark, tip, hurt, hp: kindX(k), dmg: kindX(k) }));
 const WILD = {
-  fox: { biome: 'W', n: 4, hp: 250, dmg: 40, speed: MED_SP, aggro: SENSE.predator.see, leash: SENSE.predator.leash, rad: 9, gap: 24, roam: 34, bar: [26, 26], icon: '🦊', nm: 'FOX', draw: drawFox,
+  fox: { biome: 'W', n: 3, hp: 150, dmg: 50, /* the owner's, 2026-12-21: groups of 3, 150 / 50 (4 of 250 / 40 before) */ speed: MED_SP, aggro: SENSE.predator.see, leash: SENSE.predator.leash, rad: 9, gap: 24, roam: 34, bar: [26, 26], icon: '🦊', nm: 'FOX', draw: drawFox,
     kinds: wildKinds([['Brown fox', 1, '#b8622a', '#96481c', '#3a2418', '#f4ead8', '#f0d8b8'], ['Gray fox', 1.12, '#858a94', '#646974', '#33363d', '#eceef2', '#e8e0d0'], ['White fox', 1.25, '#f3f5f8', '#d3d9e2', '#8f98a8', '#ffffff', '#ffb3a6']]) },
-  hog: { biome: 'E', n: 4, hp: 1200, dmg: 20, speed: MED_SP, aggro: SENSE.grazer.see, leash: SENSE.grazer.leash, rad: 12, gap: 32, roam: 40, bar: [34, 32], icon: '🐗', nm: 'WARTHOG', draw: drawHog,
+  hog: { biome: 'E', n: 2, hp: 750, dmg: 25, /* the owner's, 2026-12-21: pairs, 750 / 25 (4 of 1,200 / 20 before) */ speed: MED_SP, aggro: SENSE.grazer.see, leash: SENSE.grazer.leash, rad: 12, gap: 32, roam: 40, bar: [34, 32], icon: '🐗', nm: 'WARTHOG', draw: drawHog,
     kinds: wildKinds([['Brown warthog', 1, '#7a5a40', '#4e3524', '#3a281c', '#f3ead2', '#e8d0b0'], ['Gray warthog', 1.12, '#7d7f86', '#4c4e56', '#36383f', '#f3ead2', '#e8e0d0'], ['White warthog', 1.25, '#eceae4', '#b9b6ae', '#8a8780', '#fffdf2', '#ffb3a6']]) },
-  jaguar: { biome: 'S', n: 1, hp: 900, dmg: 120, speed: FAST_SP, aggro: SENSE.predator.see, leash: SENSE.predator.leash, rad: 12, gap: 30, roam: 30, bar: [38, 34], icon: '🐆', nm: 'JAGUAR', draw: drawJaguar,
+  jaguar: { biome: 'S', n: 1, hp: 700, dmg: 80, /* the owner's, 2026-12-21 (900 / 120 before) */ speed: FAST_SP, aggro: SENSE.predator.see, leash: SENSE.predator.leash, rad: 12, gap: 30, roam: 30, bar: [38, 34], icon: '🐆', nm: 'JAGUAR', draw: drawJaguar,
     kinds: wildKinds([['Brown jaguar', 1, '#c98f3c', '#a8702a', '#2a1c10', '#f6e6c4', '#f4e0b8'], ['Gray jaguar', 1.12, '#8f939c', '#6f737c', '#22242a', '#e4e6ea', '#e8e0d0'], ['White jaguar', 1.25, '#f1f3f6', '#d2d7df', '#5a6170', '#ffffff', '#ffb3a6']]) },
-  moose: { biome: 'N', n: 1, hp: 1800, dmg: 40, speed: SLOW_SP, aggro: SENSE.grazer.see, leash: SENSE.grazer.leash, rad: 16, gap: 40, roam: 30, bar: [48, 50], icon: '🦌', nm: 'MOOSE', draw: drawMoose,
+  moose: { biome: 'N', n: 1, hp: 1500, dmg: 40, /* the owner's, 2026-12-21 (1,800 / 40 before) */ speed: SLOW_SP, aggro: SENSE.grazer.see, leash: SENSE.grazer.leash, rad: 16, gap: 40, roam: 30, bar: [48, 50], icon: '🦌', nm: 'MOOSE', draw: drawMoose,
     kinds: wildKinds([['Brown moose', 1, '#6a4a30', '#4a3120', '#2e1e14', '#d9c39a', '#e8d0b0'], ['Gray moose', 1.12, '#767a84', '#555962', '#32353c', '#dcd6c6', '#e8e0d0'], ['White moose', 1.25, '#f0f2f5', '#c9cfd9', '#7c8494', '#e6d9b8', '#ffb3a6']]) },
 };
 // THE ROCK-THROWING RODENTS (2026-12-19, the owner asked for "a new common enemy for each biome that is based on a
@@ -3666,7 +3666,7 @@ const WILD = {
 // that spot (a red ring marks it): a beaver standing still at a tree is hit, one on the move can dodge. Mid meat
 // (an eagle's). In `wilds` with the animals above, so every fighting, targeting and drawing rule reaches it; S.rock
 // is what sets it apart (it stands off and throws, never bites).
-const RODENT_HP = 400, RODENT_DMG = 40, ROCK_RANGE = 200, ROCK_FLY = 0.6, ROCK_HIT = 24, ROCK_ARC = 46;
+const RODENT_HP = 350, /* the owner's, 2026-12-21 (400 before) */ RODENT_DMG = 40, ROCK_RANGE = 200, ROCK_FLY = 0.6, ROCK_HIT = 24, ROCK_ARC = 46;
 const rodentKinds = row => wildKinds([row, row, row]); // (every level is drawn as its first look now)
 const rodent = (biome, icon, nm, look, row) => ({ biome, n: 1, rock: true, meat: 'rodent', hp: RODENT_HP, dmg: RODENT_DMG, speed: SLOW_SP, aggro: SENSE.territorial.see, leash: SENSE.territorial.leash, rad: 10, gap: 26, roam: 22, bar: [30, 26], icon, nm, draw: drawRodent, look, kinds: rodentKinds(row) });
 Object.assign(WILD, {
@@ -3692,6 +3692,7 @@ function wildHome(kx, ky, kind = 'wild') {
   return t;
 }
 const rodentHome = (kx, ky) => wildHome(kx, ky, 'rodent');
+const RODENTS_ON = false; // the owner's, 2026-12-21: rock-throwing rodents removed from the game (no burrows spawn)
 // A group's levels (foxes, warthogs): S.n (4) at threat 2, split by the levels' shares as a wolf pack is, plus one
 // more for each whole threat level past 2 (the owner's, 2026-12-17: "start at 4 in threat 2, and add +1 of the most
 // recent low tier"), each extra one of the lowest level in the group, so the growing group fills out with the
@@ -3717,7 +3718,7 @@ function updateWilds(dt) {
       for (let k = 0; k < mix.length; k++) for (let j = 0; j < mix[k]; j++, i++) wilds.push(newWild(h.sp, k, h, i));
     };
     homesNear('wild', HOME_IN, (kx, ky) => come(wildHome(kx, ky)));
-    homesNear('rodent', HOME_IN, (kx, ky) => come(rodentHome(kx, ky)));
+    if (RODENTS_ON) homesNear('rodent', HOME_IN, (kx, ky) => come(rodentHome(kx, ky)));
     for (let i = wilds.length - 1; i >= 0; i--) if (Math.hypot(wilds[i].home.x - player.x, wilds[i].home.y - player.y) > HOME_OUT) wilds.splice(i, 1);
   }
   if (!wilds.length) return;
@@ -4060,7 +4061,7 @@ const HUNTER_KINDS = [
   { nm: 'Trapper',    coat: '#5d616b', vest: '#c0392b', hat: '#2b2b30', crown: '#c0392b' },
   { nm: 'Marksman',   coat: '#e6eaf0', vest: '#1f1f24', hat: '#cfd5de', crown: '#1f1f24' },
 ].map((h, k) => ({ ...h, hp: kindX(k), dmg: kindX(k) }));
-const HUNTER_HP = 800, MUSKET_DMG = 70, /* the owner's, raised from 40 when health was doubled */ HUNTER_SIGHT = SENSE.predator.see, /* 340 before the tiers */ HUNTER_FOV = 0.55; // HP was 420 until the owner's 400
+const HUNTER_HP = 1250, MUSKET_DMG = 80, /* the owner's, 2026-12-21: one a camp, 1,250 / 80 (two a camp, 800 / 70 before) */ /* the owner's, raised from 40 when health was doubled */ HUNTER_SIGHT = SENSE.predator.see, /* 340 before the tiers */ HUNTER_FOV = 0.55; // HP was 420 until the owner's 400
 // Aiming: a shot every AIM_T seconds; the last LOCK_T of each the aim is frozen, so that's your window to dodge.
 const AIM_T = 2, LOCK_T = 0.5;
 const MUSKET_W = 16, LANE_W = 22; // hit half-width around the shot line; the drawn danger lane is a bit wider, to be fair
@@ -4160,6 +4161,7 @@ function hitHunter(h, amt, from) {
   shake = Math.max(shake, 6);
 }
 let campScanT = 0;
+const HUNTERS_PER_CAMP = 1; // the owner's, 2026-12-21 (2 before)
 function updateHunters(dt) {
   campScanT -= dt;
   if (campScanT <= 0) {
@@ -4170,7 +4172,7 @@ function updateHunters(dt) {
       if (damWithin(t.x, t.y, 350)) return; // dams keep hunters away
       const c = { ...t, hunters: [], k: kindRoll(foeThreat(t.cx, t.cy), hash(t.cx, t.cy, 127)) };
       camps.push(c);
-      for (let i = 0; i < 2; i++) { const h = newHunter(c, i); c.hunters.push(h); hunters.push(h); }
+      for (let i = 0; i < HUNTERS_PER_CAMP; i++) { const h = newHunter(c, i); c.hunters.push(h); hunters.push(h); }
     });
     for (let i = camps.length - 1; i >= 0; i--) {
       const c = camps[i];
@@ -4725,6 +4727,7 @@ function spawnZombie(x, y, extra) {
   return z;
 }
 // a horde rises out of the ground off-screen, in one clump, and shambles toward you
+const ZOMBIES_ON = false; // the owner's, 2026-12-21: zombies removed from the game (no midnight horde)
 function spawnHorde() {
   const th = threatHere();
   if (th < THREAT.UNDEAD) return; // threat 1 (inside the first circle) has wolves, eagles, snakes and wasps only

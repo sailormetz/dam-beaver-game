@@ -177,11 +177,11 @@ Many species. Each has a damage type, belongs to a category with a weakness, and
 | Hunters | ranged | bow hunters, musket hunters, machine-gun soldiers |
 | Raccoons | special | melee resource thieves: light damage to workers, but they make them drop logs |
 
-The list will be long. Some species live in one biome, some come out only by day or by night, some have a special job (raccoons). This is a place to be creative. Everything in the build today stays (zombies, wasps, wolverines, gators included).
+The list will be long. Some species live in one biome, some come out only by day or by night, some have a special job (raccoons). This is a place to be creative. Everything in the build today stays (wasps, wolverines, gators included), except where the owner takes one out: **zombies and the rock-throwing rodents were switched off on 2026-12-21** in a rebalance (the code is kept behind `ZOMBIES_ON` / `RODENTS_ON`).
 
 **Enemies scale with distance** from the centre of the map (the starting point), the way trees get tougher: the farther out, the stronger and the more numerous. Nothing scales with the size of the family.
 
-- **Night creatures** (wolves, zombies) come to the player at night, wherever the player is. Night stays the more dangerous time. How many come, and how strong, depends on how far out the player is.
+- **Night creatures** (wolves; zombies until 2026-12-21) come to the player at night, wherever the player is. Night stays the more dangerous time. How many come, and how strong, depends on how far out the player is.
 - **Place enemies** (eagles, hunters) live somewhere and can be avoided. Theirs get stronger with distance too.
 
 ### The threat curve
