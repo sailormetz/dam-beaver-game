@@ -43,9 +43,9 @@ Every job has its own ladders, and every ladder is the same shape: **10 tiers of
 | 🧺 **Haul** (workers) | 10 wood a worker | +1 | +5 |
 | 🧨 **Blast** (demolition) | 10 cliff damage a throw | +1 | +5 |
 | 🗡️ **Weapon** (warriors) | 10 a jab | +1 | +5 |
-| 🛡️ **Armor** (warriors) | 250 health | +25 | +125 |
+| 🛡️ **Armor** (warriors) | 250 health | +25 | +100 |
 | 🏹 **Weapon** (archers) | 20 a shot (always twice a warrior's jab) | +2 | +10 |
-| 🧣 **Armor** (archers) | 150 health | +15 | +75 |
+| 🧣 **Armor** (archers) | 150 health | +15 | +60 |
 
 So a ladder at the start of tier T is T times what it started at (Chop 10, 20, 30 … 100 at tier 10), and 5/5 on a tool is half a step short of the next one.
 
