@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797817986;
+const BUILD = 1797818499;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -163,7 +163,7 @@ const canals = new Set();          // 'cx,cy'
 const outposts = [];               // built dams: { cx, cy, x, y, lv, pd: [dx, dy] pond direction }
 // Home areas the player has cleared (see enemy density): per kind, 'kx,ky' -> { g: times cleared, t: secs until it
 // is lived in again }. Declared up here because load() fills it. Saved in localStorage `db3_homes`.
-const homes = { eagle: new Map(), snake: new Map(), hunter: new Map(), wild: new Map(), rodent: new Map() };
+const homes = { eagle: new Map(), hawk: new Map(), snake: new Map(), hunter: new Map(), wild: new Map(), rodent: new Map() };
 let homesDirty = false;
 // the running event, the last one's id and the days whose night and day rolls are done (see events). Up here because save() reads them.
 let event = null, eventLast = '', eventRolled = { n: -1, d: -1 };
@@ -580,9 +580,9 @@ function openCliff(cx, cy) {
 // ---------- meat ----------
 // The owner's: beavers eat meat, and growing up is paid in it (GROW_MEAT), so combat pays for maturity. An animal that
 // dies may leave a pile of meat where it fell, by its tier (MEAT_DROP: [chance, pieces]; flat, whatever its level):
-//   low  = every pack animal (wolves, snakes, foxes, warthogs): 1 in 4 drops 1
-//   mid  = eagles: 1 in 2 drops 2
-//   high = the hard solos (jaguar, moose): always 3
+//   low  = every pack animal (wolves, snakes, foxes, warthogs) and the hawk: 1 in 4 drops 1
+//   mid  = the rock-throwing rodents: 1 in 2 drops 2
+//   high = the hard solos (eagle since 2026-12-20, the owner's; jaguar, moose): always 3
 // Zombies, hunters and wasps drop none. A pile spoils MEAT_SPOIL seconds after it lands. Only loggers pick it up, and
 // only in Natural (never in Defensive or Retreat); each carries meatCap(b) (MEAT_CAP x its age's load multiple: 4 / 6
 // / 8, my numbers) beside its wood, runs home when full, and any beaver's meat is stashed inside a dam's ring. A
@@ -1284,7 +1284,7 @@ const jabDmg = () => spearDmg();
 // Eagles: always out, day and night. Each one owns a territory and circles over it; get too close
 // and it dive-bombs you (or any beaver). Tougher than wolves: more HP, bigger hits, and spears only
 // reach it when it swoops low.
-const EAGLE_HP = 600, EAGLE_DMG = 200, /* the owner's (120 before, 80 before health was doubled) */ /* the owner's: solo, so strong; a dive almost one-shots a kit worker (they were 260 and 25) */ EAGLE_EVERY = 3, /* seconds between dives; 2 until the owner asked for 3 */ EAGLE_AGGRO = 165, EAGLE_LEASH = 520, EAGLE_RESPAWN = 240;
+const EAGLE_HP = 600, EAGLE_DMG = 250, /* the owner's, 2026-12-20 (200 before; 120 before that, 80 before health was doubled) */ /* the owner's: solo, so strong; a dive almost one-shots a kit worker (they were 260 and 25) */ EAGLE_EVERY = 3, /* seconds between dives; 2 until the owner asked for 3 */ EAGLE_AGGRO = 165, EAGLE_LEASH = 520, EAGLE_RESPAWN = 240;
 const eagles = [];
 let nightSpawned = false, warned = false, hordeTwo = false, packCd = 0;
 const isNight = () => state.cycle >= DAY_LEN;
@@ -1378,6 +1378,7 @@ const THREAT = {
   RAMP: 3,       // points of threat past its milestone until a kind makes up the whole pack
   UNDEAD: 2,     // threat where zombie hordes start (the owner: none in threat 1, they're too advanced for it)
   HUNTER: 2,     // threat where hunter camps start (the same)
+  HAWK: 1,       // threat where hawk territories start: threat 1, once you've ventured (the owner's hawk, 2026-12-20)
   EAGLE: 2,      // threat where eagle territories start (the owner's, 2026-12-20; they were from PEACE_EAGLE, 138 m, inside threat 1)
   WILD: 2,       // threat where the biome animals start (foxes, warthogs, jaguars, moose: the owner's)
   RODENT: 1,     // threat where the rock-throwing rodents start: threat 1, so anywhere once you've ventured (the owner's)
@@ -1458,8 +1459,8 @@ const KIND_X = 1.5, KIND_AT = [null, 'GRAY', 'WHITE'], kindX = k => Math.pow(KIN
 // Changing a DENSITY_KM2 number or an enemy's level is safe at any time: it re-cuts that enemy's squares, so its
 // places all move once and its saved records point at other squares (harmless: at worst something comes back early).
 const DENSITY_KM2 = [0, 20, 40, 70, 120, 200, 400, 800];
-const DENSITY = { hunter: 2, eagle: 2, snake: 4, wasp: 5, wild: 3, rodent: 3 }; // rare-ish camps, eagles here and there, snakes in many places, wasps all over; the rock-throwing rodents common
-const HOME_SEED = { hunter: 80, eagle: 70, snake: 90, wasp: 30, wild: 110, rodent: 120 };
+const DENSITY = { hunter: 2, eagle: 2, hawk: 3, snake: 4, wasp: 5, wild: 3, rodent: 3 }; // rare-ish camps, eagles here and there, snakes in many places, wasps all over; the rock-throwing rodents common
+const HOME_SEED = { hunter: 80, eagle: 70, hawk: 75, snake: 90, wasp: 30, wild: 110, rodent: 120 };
 const homeSize = kind => Math.sqrt(1e6 / DENSITY_KM2[DENSITY[kind]]) / M_PER_CELL; // a home area's side, in cells
 const homeGen = (kind, key) => { const r = homes[kind].get(key); return r ? r.g : 0; };
 const homeResting = (kind, key) => { const r = homes[kind].get(key); return !!r && r.t > 0; };
@@ -3227,15 +3228,28 @@ function killKit(b) {
 }
 
 // ---------- eagles ----------
-// An eagle's territory is its home area's place (see enemy density): one to an area, none before threat THREAT.EAGLE (2)
-// (the owner's, 2026-12-20; it was PEACE_EAGLE cells, 138 m, inside threat 1), and it moves within the area each time the eagle is killed.
-function eagleTerritory(kx, ky) {
-  const t = homeSite('eagle', kx, ky, (cx, cy) => foeThreat(cx, cy) >= THREAT.EAGLE);
+// Eagles and hawks are one kind of enemy, the bird (the owner's hawk, 2026-12-20: "a small nuisance bird like snakes
+// that prepares the user to face eagles later on"). Both live in the `eagles` list, circle a territory, lock on,
+// dive every `every` seconds, perch and climb; a spear reaches them only low, arrows at any height. BIRD holds what
+// differs. A hawk is from threat 1 (once ventured) and stays everywhere; an eagle from threat 2. Hawk numbers: the
+// owner's damage and pace (60 every 2s), the rest mine (health 150, lock-on 130, leash 360, common, meat low).
+const HAWK_HP = 150, HAWK_DMG = 60, HAWK_EVERY = 2, HAWK_AGGRO = 130, HAWK_LEASH = 360, HAWK_RESPAWN = 240;
+const BIRD = {
+  eagle: { hp: EAGLE_HP, dmg: EAGLE_DMG, every: EAGLE_EVERY, aggro: EAGLE_AGGRO, leash: EAGLE_LEASH, respawn: EAGLE_RESPAWN, meat: 'high', seed: 73, ring: 150, from: () => THREAT.EAGLE },
+  hawk:  { hp: HAWK_HP,  dmg: HAWK_DMG,  every: HAWK_EVERY,  aggro: HAWK_AGGRO,  leash: HAWK_LEASH,  respawn: HAWK_RESPAWN,  meat: 'low',  seed: 77, ring: 110, from: () => THREAT.HAWK },
+};
+// A bird's territory is its home area's place (see enemy density): one to an area, none before threat BIRD.from
+// (eagles: the owner's, 2026-12-20; they were from PEACE_EAGLE, 138 m, inside threat 1), and it moves within the area each time the bird is killed.
+function birdTerritory(kind, kx, ky) {
+  const B = BIRD[kind], t = homeSite(kind, kx, ky, (cx, cy) => foeThreat(cx, cy) >= B.from());
   if (!t) return null;
-  // its level, fixed for this home area: a roll against the levels' shares at the threat here
-  t.k = kindRoll(foeThreat(t.cx, t.cy), hash(kx, ky, 73));
+  // its level, fixed for this home area: a solo's roll against the levels' shares at the threat here
+  t.k = kindRoll(foeThreat(t.cx, t.cy), hash(kx, ky, B.seed));
+  t.bird = kind;
   return t;
 }
+const eagleTerritory = (kx, ky) => birdTerritory('eagle', kx, ky);
+const hawkTerritory = (kx, ky) => birdTerritory('hawk', kx, ky);
 // placed enemies come out when their place is within HOME_IN px of you (and off screen), and are put away past HOME_OUT
 const HOME_IN = 2200, HOME_OUT = 2600;
 let eagleScanT = 0;
@@ -3244,43 +3258,47 @@ function updateEagles(dt) {
   eagleScanT -= dt;
   if (eagleScanT <= 0) {
     eagleScanT = 1;
-    homesNear('eagle', HOME_IN, (kx, ky) => {
-      const t = eagleTerritory(kx, ky);
-      if (!t || eagles.some(e => e.key === t.key) || !homeReady('eagle', t, HOME_IN)) return;
-      if (damWithin(t.x, t.y, 260)) return; // dams scare them off
-      const a = Math.random() * 7, ehp = Math.round(EAGLE_HP * lvMul(t.k));
-      eagles.push({ k: t.k, key: t.key, hx: t.x, hy: t.y, x: t.x + Math.cos(a) * 150, y: t.y + Math.sin(a) * 150, ang: a, a: 0, alt: 1,
-        st: 'circle', target: null, cd: 0, hp: ehp, mhp: ehp, hurt: 0, t: 0, vx: 0, vy: 0, flap: Math.random() * 7 });
-    });
+    for (const kind in BIRD) {
+      if (!state.ventured) break; // nothing hostile before you venture forth
+      homesNear(kind, HOME_IN, (kx, ky) => {
+        const t = birdTerritory(kind, kx, ky);
+        if (!t || eagles.some(e => e.bird === kind && e.key === t.key) || !homeReady(kind, t, HOME_IN)) return;
+        if (damWithin(t.x, t.y, 260)) return; // dams scare them off
+        const B = BIRD[kind], a = Math.random() * 7, ehp = Math.round(B.hp * lvMul(t.k));
+        eagles.push({ bird: kind, k: t.k, key: t.key, hx: t.x, hy: t.y, x: t.x + Math.cos(a) * B.ring, y: t.y + Math.sin(a) * B.ring, ang: a, a: 0, alt: 1,
+          st: 'circle', target: null, cd: 0, hp: ehp, mhp: ehp, hurt: 0, t: 0, vx: 0, vy: 0, flap: Math.random() * 7 });
+      });
+    }
     for (let i = eagles.length - 1; i >= 0; i--) if (Math.hypot(eagles[i].hx - player.x, eagles[i].hy - player.y) > HOME_OUT) eagles.splice(i, 1);
   }
   const targets = beaverTargets();
   for (const e of eagles) {
+    const B = BIRD[e.bird || 'eagle'];
     e.hurt = Math.max(0, e.hurt - dt); e.flap += dt; e.t += dt;
     // ONE DIVE EVERY EAGLE_EVERY (3) SECONDS, no exceptions (the owner's rule): e.cd is the time until the next dive may
     // start. It is set when a dive starts and runs down in every state, so a kill doesn't bring the next one sooner.
     e.cd -= dt;
     let gx, gy, sp = 170;
-    if (e.target && (!targets.includes(e.target) || Math.hypot(e.target.x - e.hx, e.target.y - e.hy) > EAGLE_LEASH)) { e.target = null; e.st = 'circle'; }
+    if (e.target && (!targets.includes(e.target) || Math.hypot(e.target.x - e.hx, e.target.y - e.hy) > B.leash)) { e.target = null; e.st = 'circle'; }
     if (e.st === 'circle') {
       e.ang += dt * 0.55;
-      gx = e.hx + Math.cos(e.ang) * 150; gy = e.hy + Math.sin(e.ang) * 150;
+      gx = e.hx + Math.cos(e.ang) * B.ring; gy = e.hy + Math.sin(e.ang) * B.ring;
       e.alt = Math.min(1, e.alt + dt);
-      e.target = nearestTarget(targets, e.x, e.y, EAGLE_AGGRO); // (a circling eagle has no target)
+      e.target = nearestTarget(targets, e.x, e.y, B.aggro); // (a circling eagle has no target)
       if (e.target) { e.st = 'hunt'; e.cd = Math.max(e.cd, 0.7); e.lockT = now; }
     } else if (e.st === 'hunt') {
       // hover around the prey, then dive
       const T = e.target, ha = Math.atan2(e.y - T.y, e.x - T.x) + dt * 1.2;
       gx = T.x + Math.cos(ha) * 130; gy = T.y + Math.sin(ha) * 130; sp = 230;
       e.alt = Math.min(1, e.alt + dt * 1.5);
-      if (e.cd <= 0) { e.st = 'dive'; e.t = 0; e.cd = EAGLE_EVERY; }
+      if (e.cd <= 0) { e.st = 'dive'; e.t = 0; e.cd = B.every; }
     } else if (e.st === 'dive') {
       const T = e.target, d = Math.hypot(T.x - e.x, T.y - e.y);
       gx = T.x; gy = T.y; sp = 430;
       e.alt = Math.min(1, d / 140);
       if (d < 24) {
-        hurtBeaver(T, Math.round(EAGLE_DMG * lvMul(e.k || 0)));
-        shake = Math.max(shake, 6);
+        hurtBeaver(T, Math.round(B.dmg * lvMul(e.k || 0)));
+        shake = Math.max(shake, e.bird === 'hawk' ? 3 : 6);
         e.st = 'perch'; e.t = 0; e.vx *= 0.1; e.vy *= 0.1; // lands on its prey for a moment
       } else if (e.t > 1.4) { e.st = 'climb'; e.t = 0; }
     }
@@ -3309,8 +3327,9 @@ function hitEagle(e, amt) {
   // A hit does NOT stop a swoop (the owner's rule: no complicated mechanics, things just attack). It used to send the
   // eagle back up, so any fighter in reach cancelled every dive.
   if (e.hp > 0) return;
-  eagles.splice(eagles.indexOf(e), 1); tally(); dropMeat('mid', e.x, e.y);
-  homeCleared('eagle', e.key, EAGLE_RESPAWN); // its home rests, then it is back at another place in it
+  const B = BIRD[e.bird || 'eagle'];
+  eagles.splice(eagles.indexOf(e), 1); tally(); dropMeat(B.meat, e.x, e.y);
+  homeCleared(e.bird || 'eagle', e.key, B.respawn); // its home rests, then it is back at another place in it
   for (let i = 0; i < 18; i++) chip(e.x + (Math.random() - .5) * 40, e.y - Math.random() * 20, i % 3 ? '#5a3b1f' : '#f2eee0');
   shake = Math.max(shake, 6);
 }
@@ -5875,8 +5894,10 @@ function drawWolfEyes(w, alpha) {
   }
 }
 
+// a hawk: about 60% of an eagle, brown back, pale head, rusty red tail (the look is mine)
+const HAWK_LOOK = { sc: 0.6, body: '#7a5234', wing: '#3e2a1a', head: '#d9c4a0', tail: '#b9532c', hurt: '#f0dcc0' };
 function drawEagle(e) {
-  const K = EAGLE_KINDS[0], lift = e.alt * 70, sc = (0.9 + e.alt * 0.3) * K.sc;
+  const K = e.bird === 'hawk' ? HAWK_LOOK : EAGLE_KINDS[0], lift = e.alt * 70, sc = (0.9 + e.alt * 0.3) * K.sc;
   ctx.save();
   ctx.translate(e.x, e.y - lift);
   const lk = now - (e.lockT ?? -9);
@@ -5909,7 +5930,7 @@ function drawEagle(e) {
   ctx.fillStyle = '#f2c230'; ctx.beginPath(); ctx.moveTo(15, -2.5); ctx.lineTo(22, 0.5); ctx.lineTo(15, 2.5); ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(13, -2.2, 1.1, 0, 7); ctx.arc(13, 2.2, 1.1, 0, 7); ctx.fill();
   ctx.restore();
-  foeBar(e, e.y - lift - 38 * K.sc, 36, 4, '#ffb347');
+  foeBar(e, e.y - lift - 38 * K.sc, e.bird === 'hawk' ? 26 : 36, 4, '#ffb347');
 }
 
 function drawWasp(w) {
@@ -7334,7 +7355,7 @@ window.__beaver = {
   // enemies
   wilds, WILD, wildAt, wildHome, newWild, updateWilds, hitWild, rocks, RODENT_OF, rodentHome, throwRock, updateRocks, RODENT_HP, RODENT_DMG, ROCK_RANGE,
   snakes, SNAKE_KINDS, SNAKE_HP, SNAKE_DMG, snakeDen, snakeGroup, updateSnakes, hitSnake,
-  wolves, WOLF_KINDS, packSize, HUNTER_KINDS, kindRoll, wildMix, popNest, wolfMix, kindShares, KIND_X, lvMul, LV_PACK, LV_SOLO, LV_STEP, mainLevel, EAGLE_KINDS, EAGLE_HP, EAGLE_DMG, spawnPack, zombies, spawnZombie, spawnHorde, eagles, eagleTerritory,
+  wolves, WOLF_KINDS, packSize, HUNTER_KINDS, kindRoll, wildMix, popNest, wolfMix, kindShares, KIND_X, lvMul, LV_PACK, LV_SOLO, LV_STEP, mainLevel, EAGLE_KINDS, EAGLE_HP, EAGLE_DMG, BIRD, HAWK_HP, HAWK_DMG, birdTerritory, hawkTerritory, spawnPack, zombies, spawnZombie, spawnHorde, eagles, eagleTerritory,
   hunters, camps, shots, huntCamp, campClearing, hitHunter, hitEagle, fireMusket, razeCamp,
   // stranded beavers
   startRescue: () => startEvent('rescue'), endRescue: endEvent, get rescue() { return rescue; }, RESCUE_AGGRO,
