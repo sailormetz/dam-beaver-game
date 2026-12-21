@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797821933;
+const BUILD = 1797822684;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -453,12 +453,12 @@ function setStance(id) {
   refreshStance(); save();
 }
 const cycleStance = () => setStance(STANCES[(STANCES.findIndex(m => m.id === state.stance) + 1) % STANCES.length].id);
+// The strategy is a bar of three buttons at the bottom (the wood-style HUD, 2026-12-20): tap the one you want. F still
+// cycles them. (It was one button that cycled on every tap.)
 function refreshStance() {
   const el = document.getElementById('stanceBtn'), m = STANCES.find(x => x.id === state.stance) || STANCES[0];
   if (!el) return;
-  el.className = m.id;
-  el.querySelector('.sIc').textContent = m.ic; el.querySelector('.sNm').textContent = m.nm; el.querySelector('.sDs').textContent = m.ds;
-  el.setAttribute('aria-label', `Strategy: ${m.nm} (${m.ds}). Tap to change`);
+  for (const b of el.querySelectorAll('button[data-s]')) { const on = b.dataset.s === m.id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.title = STANCES.find(x => x.id === b.dataset.s).ds; }
 }
 
 // ---------- the work fan ----------
@@ -1449,10 +1449,15 @@ function drawThreatRings() {
   });
   ctx.restore();
 }
+// Under the minimap: how far you are from home, or the dam's name while you stand in one (the wood-style HUD), and
+// under that the threat here (a test aid the owner asked for; it was a corner readout of its own, #where).
+const homeDist = () => `${Math.round(Math.hypot(player.x, player.y) / CELL * M_PER_CELL).toLocaleString()} m`;
 function refreshWhere() {
-  const t = `${Math.round(Math.hypot(player.x, player.y) / CELL * M_PER_CELL).toLocaleString()} m\nthreat ${threatHere().toFixed(2)}`;
-  if (t === whereTxt) return;
-  whereTxt = t; const el = document.getElementById('where'); if (el) el.textContent = t;
+  const d = damAt(player.x, player.y), t = '🏠 ' + (d ? damName(d) : homeDist()), th = state.ventured ? `threat ${threatHere().toFixed(2)}` : '';
+  if (t + th === whereTxt) return;
+  whereTxt = t + th; const el = document.getElementById('where'), et = document.getElementById('threatTx');
+  if (el) el.textContent = t;
+  if (et) et.textContent = th;
 }
 // ENEMY LEVELS (the owner's rule): an enemy comes in levels told apart by colour, brown, then gray, then white, and
 // each level is KIND_X (50%) stronger than the one before in health and damage: x1, x1.5, x2.25. (Wolves were x1.75 /
@@ -1890,6 +1895,7 @@ const KEY_DO = {
 window.addEventListener('keydown', e => {
   if (e.target && e.target.matches && e.target.matches('input, textarea')) return; // typing a dam's name
   const k = e.key.toLowerCase();
+  if (e.key === 'Escape' && !helpEl.classList.contains('hidden')) { setHelp(false); return; }
   if (k === 'm' || (e.key === 'Escape' && mapOpen)) { setMap(!mapOpen); return; }
   if (mapOpen) return;
   keys[k] = true;
@@ -1909,6 +1915,7 @@ const JOY_R = 60;
 let pointer = null; // { id, x, y, ox, oy, touch }: where it is, the joystick's base, and whether it steers as a joystick
 cv.addEventListener('pointerdown', e => {
   if (pointer) return;
+  if (buildEl.classList.contains('open')) setBuild(false); // the build menu: "tap outside to close" (the touch still steers)
   pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, ox: e.clientX, oy: e.clientY, touch: e.pointerType !== 'mouse' || IS_TOUCH, x0: e.clientX, y0: e.clientY, t0: performance.now(), far: 0 };
   try { cv.setPointerCapture(e.pointerId); } catch (err) {}
   e.preventDefault();
@@ -1936,150 +1943,193 @@ cv.addEventListener('pointercancel', endPtr);
 cv.addEventListener('contextmenu', e => e.preventDefault());
 
 // ---------- upgrades UI ----------
-const upsEl = $('ups');
-// The panel is a full-screen menu of collapsible sections. They all start collapsed and fold up again whenever the
-// panel closes (the owner's; which were open used to be remembered in localStorage db3_secs, now unread).
-// Family is the exception: it is the Family page's whole body (CSS shows it open there).
-function section(id, title) {
-  const el = document.createElement('div');
-  el.className = 'sec sec_' + id;
-  el.innerHTML = `<button class="secHead"><span class="secT">${title}</span><span class="secB" id="sb_${id}"></span><span class="secArr">▸</span></button><div class="secBody"></div>`;
-  el.querySelector('.secHead').onclick = () => {
-    el.classList.toggle('open');
-  };
-  upsEl.appendChild(el);
-  return el.querySelector('.secBody');
+const upsEl = $('ups'), pTabsEl = $('pTabs');
+// THE MENUS IN WOOD (the owner's design set, 2026-12-20). The panel is a modal with two pages. Family: the whole
+// family by job and age at a glance, the job rows and growing up. Upgrades: a tab for each unit, You and the dam
+// you stand in, each with its cards and, for a unit, a table of what one beaver of each age does. (It was a
+// full-screen list of collapsible sections, with the stats in a section of their own.)
+// The family's colours are the units' own on the field (the owner's): the head bands (workers blue, demolition yellow,
+// warriors red) and the archers' green cloak; free beavers are grey. The design set them to these shades.
+const FAM_BRK = ['worker', 'demo', 'warrior', 'archer']; // the HUD's family bar and the Family page, in the owner's order
+const FAM_COL = { worker: '#5aa6f0', demo: '#ffd84d', warrior: '#ff6a5a', archer: '#7cc84a', idle: '#b7ae9f' };
+const UP_TABS = [ // tab id, the unit whose cards and stats it holds, icon, name, colour strip
+  { id: 'work', job: 'worker', ic: '🪓', nm: 'Workers' },
+  { id: 'fight', job: 'warrior', ic: '🗡️', nm: 'Warriors' },
+  { id: 'arch', job: 'archer', ic: '🏹', nm: 'Archers' },
+  { id: 'demo', job: 'demo', ic: '🧨', nm: 'Demo' },
+  { id: 'you', ic: '👑', nm: 'You', col: '#c9a6ff' },
+  { id: 'dam', ic: '🏗️', nm: 'Dam', col: FAM_COL.idle },
+];
+let upTab = 'work'; // the Upgrades page's open tab (not saved)
+const panes = {};
+for (const t of UP_TABS) {
+  const w = document.createElement('div');
+  w.className = 'uTab';
+  w.innerHTML = `<button role="tab"><span class="strip" style="background:${t.col || FAM_COL[t.job]}"></span><i class="em">${t.ic}</i><b>${t.nm}</b></button><span class="badge"></span>`;
+  t.$b = w.querySelector('button'); t.$n = w.querySelector('.badge');
+  t.$b.onclick = () => { upTab = t.id; upsEl.scrollTop = 0; refreshUI(); };
+  pTabsEl.appendChild(w);
+  const p = document.createElement('div'); p.className = 'pane'; upsEl.appendChild(p); panes[t.id] = p;
 }
-const secFam = section('fam', '🦫 Family'), secStats = section('stats', '📊 Stats'), secWork = section('work', '🪓 Workers'), secFight = section('fight', '🗡️ Warriors'), secArch = section('arch', '🏹 Archers'), secDemo = section('demo', '🧨 Demolition'),
-  secYou = section('you', '👑 You'), secDam = section('dam', '🏗️ This Dam');
-// the dam's name, first in its section: type and press Enter (or tap away) to keep it; empty brings back the old name
+const famPane = document.createElement('div');
+famPane.className = 'pane fam';
+upsEl.appendChild(famPane);
+const fmtP = n => n < 1e6 ? Math.floor(n).toLocaleString('en-US') : fmt(n); // a price or stat in full: 3,070
+const numStr = v => v >= 100 ? fmtP(Math.round(v)) : String(+v.toFixed(2));
+// One upgrade card: icon, name, what it does now, level, the tool ladder (tracks only), pips and the buy button
+function upCard(pane, ic, nPips, ladder) {
+  const el = document.createElement('div');
+  el.className = 'uCard';
+  el.innerHTML = `<div class="uTop"><span class="uIc em">${ic}</span><span class="uTx"><span class="uNm"></span><span class="uNow"></span></span><b class="uLv"></b></div>
+    ${ladder ? '<div class="ladder"></div>' : ''}<div class="pips">${'<i></i>'.repeat(nPips)}</div>
+    <button class="buy"><span class="bL"><span class="bMain"></span><span class="bWhy"></span></span><span class="bCost"></span></button>`;
+  pane.appendChild(el);
+  const q = s => el.querySelector(s);
+  // the parts the refresh writes to, found once (the card's HTML is never rebuilt, only what is inside these)
+  return { el, $ic: q('.uIc'), $nm: q('.uNm'), $now: q('.uNow'), $lv: q('.uLv'), $ladder: q('.ladder'), pips: [...el.querySelectorAll('.pips i')], $buy: q('.buy'), $main: q('.bMain'), $why: q('.bWhy'), $cost: q('.bCost'), ok: false };
+}
+// A buy button: what one more buys, a line under it (why not, or the new tool), and the price. One that can't be
+// bought is striped, not disabled, so it still reads; a tap on it does nothing (buy and buyTrack check the price).
+function setBuy(c, main, why, price, ok, max, tier) {
+  c.$main.textContent = main; c.$why.textContent = why;
+  const cost = max ? '' : `<i class="em">🪵</i>${fmtP(price)}`;
+  if (c.$cost.dataset.h !== cost) { c.$cost.dataset.h = cost; c.$cost.innerHTML = cost; }
+  c.$buy.classList.toggle('no', !ok); c.$buy.classList.toggle('max', max); c.$buy.classList.toggle('tier', !!tier && ok);
+  c.$buy.setAttribute('aria-disabled', String(!ok));
+  c.ok = ok;
+}
+const levelTx = (c, l, n) => { const h = `${l}<small>/${n}</small>`; if (c.$lv.dataset.h !== h) { c.$lv.dataset.h = h; c.$lv.innerHTML = h; } };
+// What a ladder's level does, in a few words: the card's second line
+function trackDesc(id, l) {
+  const T = tierOf(id, l);
+  if (id === 'chop') { const c = chopHand(l); return `${numStr(c.dmg)} damage a swing${c.n > 1 ? ` · ${c.n} trees at once` : ''}`; }
+  if (id === 'haul') return `Each worker carries ${numStr(kitCap(l))}`;
+  if (id === 'arms') return `${numStr(spearDmg(l))} damage a jab`;
+  if (id === 'armor') return `${numStr(armorHp(l))} HP each`;
+  if (id === 'bow') return `${numStr(bowDmg(l))} damage a${T ? 'n arrow' : ' stone'}`;
+  if (id === 'blast') { const d = demoDmg(l), sp = blastSpill(l); return `${numStr(d)} a throw · ${Math.ceil(CLIFF_HP / d)} to a low block${sp ? ` · ${Math.round(sp * 100)}% spills` : ''}`; }
+  return `${numStr(garbHp(l))} HP each`;
+}
+// [what the ladder governs (the grey word by its name), its stat at level l, the stat's unit]: the buy button says
+// only the stat before and after (the owner's: the new value, not the tool's name and a sentence)
+const TRACK_UI = {
+  chop: ['tree cutting', l => chopHand(l).dmg, ''],
+  haul: ['wood carried', l => kitCap(l), ''],
+  arms: ['spear damage', l => spearDmg(l), ''],
+  armor: ['warrior health', l => armorHp(l), ' HP'],
+  bow: ['shot damage', l => bowDmg(l), ''],
+  garb: ['archer health', l => garbHp(l), ' HP'],
+  blast: ['cliff breaking', l => demoDmg(l), ''],
+};
+const trackStep = (id, l) => { const U = TRACK_UI[id]; return `⬆ ${numStr(U[1](l))} → ${numStr(U[1](l + 1))}${U[2]}`; };
+const trackCards = TRACKS.map(tr => {
+  const tab = UP_TABS.find(t => t.job === tr.job), c = upCard(panes[tab.id], tr.tiers[0][0], TIER_L, true);
+  c.$nm.innerHTML = `${tr.nm} <small>${TRACK_UI[tr.id][0]}</small>`;
+  c.$buy.onclick = () => buyTrack(tr.id);
+  c.tr = tr; c.tab = tab.id;
+  return c;
+});
+// the dam's name, first on the Dam tab: type and press Enter (or tap away) to keep it; empty brings back the old name
 const damNameRow = document.createElement('div');
 damNameRow.className = 'damNm';
 damNameRow.innerHTML = `<label for="damNmIn">✏️ Name</label><input id="damNmIn" type="text" maxlength="${DAM_NAME_MAX}" autocomplete="off" enterkeyhint="done" aria-label="Name this dam"><button id="damNmOk" aria-label="Save the dam's name">Save</button>`;
-secDam.appendChild(damNameRow);
-const $damNmIn = damNameRow.querySelector('input'), $damTitle = secDam.parentNode.querySelector('.secT');
+panes.dam.appendChild(damNameRow);
+const $damNmIn = damNameRow.querySelector('input');
 const keepDamName = () => { if (inSafeZone(player.x, player.y)) nameDam(curDam(), $damNmIn.value); };
 $damNmIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $damNmIn.blur(); } if (e.key === 'Escape') { $damNmIn.value = damNames.get(damKey(curDam())) || ''; $damNmIn.blur(); } });
 $damNmIn.addEventListener('blur', keepDamName);
 damNameRow.querySelector('button').onclick = () => $damNmIn.blur(); // blur saves; a tap on Save already blurs, this covers a click while unfocused
-// Stats: what one beaver of each job does at each maturity, with the upgrades bought so far (the owner asked for
+// The upgrades that aren't ladders (UPS): growing the dam you stand in, the workers' Health, your own health
+const damGrows = d => d.lv - (d.main ? 0 : 1); // Grows bought at this dam (a built dam starts at lv 1)
+const UP_UI = { // tab, name, grey word, pips, the second line, the buy button's step, the level shown
+  dam: { tab: 'dam', nm: 'Grow the Dam', n: DAM_GROWS, now: () => `Room for ${popCap()} in the family · +${POP_PER} a Grow`, step: () => `⬆ Room ${popCap()} → ${popCap() + POP_PER}`, lv: () => damGrows(curDam()) },
+  coat: { tab: 'work', nm: 'Health', n: COAT_N, now: l => `${fmtP(workerHp(l))} HP each`, step: l => `⬆ ${fmtP(workerHp(l))} → ${fmtP(workerHp(l + 1))} HP`, lv: l => l },
+  heart: { tab: 'you', nm: 'Your Health', n: HEART_N, now: l => `${fmtP(maxHp(l))} HP`, step: l => `⬆ ${fmtP(maxHp(l))} → ${fmtP(maxHp(l + 1))} HP`, lv: l => l },
+};
+const btns = UPS.map(u => {
+  const U = UP_UI[u.id], c = upCard(panes[U.tab], u.ic, U.n, false);
+  c.$nm.textContent = U.nm;
+  c.$buy.onclick = () => buy(u);
+  c.u = u; c.tab = U.tab;
+  return c;
+});
+// Stats: what one beaver of the tab's unit does at each age, with the upgrades bought so far (the owner asked for
 // it). Everything is read from the same functions the game uses, so it can't drift from play.
-function refreshStats() {
+const statEls = {};
+for (const t of UP_TABS) if (t.job) { const el = document.createElement('div'); el.className = 'dTab'; el.setAttribute('role', 'table'); panes[t.id].appendChild(el); statEls[t.job] = el; }
+const STAT_NM = { worker: 'worker', warrior: 'warrior', archer: 'archer', demo: 'demolition beaver' };
+function statRows(job) {
   const n1 = v => v >= 100 ? fmt(Math.round(v)) : String(Math.round(v * 10) / 10), sec = v => (Math.round(v * 100) / 100) + 's';
   const A3 = f => [0, 1, 2].map(a => f({ age: a }, a));
-  const c = chopHand();
-  const units = [
-    ['worker', '🪓 Workers', `${TR.chop.tiers[tierOf('chop')][1]} ${stepOf('chop')}/${TIER_L} · ${TR.haul.tiers[tierOf('haul')][1]} ${stepOf('haul')}/${TIER_L} · Health ${state.lv.coat}/${COAT_N}`, [
-      ['Health', A3(b => Math.round(workerHp() * ageHp(b)))],
-      ['Chop a swing' + (c.n > 1 ? ` (${c.n} trees)` : ''), A3(b => n1(c.dmg * ageX(b)))],
-      ['A swing every', A3(b => sec(c.cd / ageSpd(b)))],
-      ['Chop a second', A3(b => n1(c.dmg * ageX(b) * ageSpd(b) / c.cd))],
-      ['Load', A3(b => fmt(capOf(b)))],
-      ['Meat carried', A3(b => meatCap(b))],
-      ['Haul speed vs you', A3((b, a) => Math.round(HAUL_SPEED[a] / SPEED * 100) + '%')]]],
-    ['warrior', '🗡️ Warriors', `${TR.arms.tiers[tierOf('arms')][1]} ${stepOf('arms')}/${TIER_L} · ${TR.armor.tiers[tierOf('armor')][1]} ${stepOf('armor')}/${TIER_L}`, [
-      ['Health', A3(b => fmt(Math.round(armorHp() * ageHp(b))))],
-      ['Damage a jab', A3(b => n1(jabDmg() * ageX(b)))],
-      ['A jab every', A3(b => sec(JAB_CD / ageSpd(b)))],
-      ['Damage a second', A3(b => n1(jabDmg() * ageX(b) * ageSpd(b) / JAB_CD))]]],
-    ['archer', '🏹 Archers', `${TR.bow.tiers[tierOf('bow')][1]} ${stepOf('bow')}/${TIER_L} · ${TR.garb.tiers[tierOf('garb')][1]} ${stepOf('garb')}/${TIER_L}`, [
-      ['Health', A3(b => fmt(Math.round(garbHp() * ageHp(b))))],
-      ['Damage a shot', A3(b => n1(bowDmg() * ageX(b)))],
-      ['A shot every', A3(b => sec(BOW_CD / ageSpd(b)))],
-      ['Damage a second', A3(b => n1(bowDmg() * ageX(b) * ageSpd(b) / BOW_CD))],
-      ['Range', A3(() => Math.round(BOW_RANGE / CELL * M_PER_CELL) + ' m')]]],
-    ['demo', '🧨 Demolition', `${TR.blast.tiers[tierOf('blast')][1]} ${stepOf('blast')}/${TIER_L}`, [
-      ['Health', A3(b => Math.round(BUDDY_HP * ageHp(b)))],
-      ['Cliff damage a throw', A3(b => n1(demoDmg() * ageX(b)))],
-      ['A throw every', A3(b => sec(DEMO_CD / ageSpd(b)))],
-      ['Throws to open a low block', A3(b => Math.ceil(CLIFF_HP / (demoDmg() * ageX(b))))],
-      ['Spill to blocks beside it', A3(() => Math.round(blastSpill() * 100) + '%')],
-      ['Ore carried', A3(() => ORE_CAP)]]],
-  ];
-  statsEl.innerHTML = units.map(([job, title, tools, rows]) => `<div class="stCard"><div class="stHd"><b>${title}</b><small>${tools}</small></div><table class="stTb">
-    <tr><th></th>${AGES.map(g => `<th>${g[2]}</th>`).join('')}</tr>
-    <tr class="stHave"><td>You have</td>${[0, 1, 2].map(a => `<td>${ageN(job, a)}</td>`).join('')}</tr>
-    ${rows.map(([nm, v]) => `<tr><td>${nm}</td>${v.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</table></div>`).join('')
-    + '<div class="stNote">One beaver of each kind, with the upgrades you have now.</div>';
+  if (job === 'worker') { const c = chopHand(); return [
+    ['Health', A3(b => Math.round(workerHp() * ageHp(b)))],
+    ['Chop a swing' + (c.n > 1 ? ` (${c.n} trees)` : ''), A3(b => n1(c.dmg * ageX(b)))],
+    ['A swing every', A3(b => sec(c.cd / ageSpd(b)))],
+    ['Chop a second', A3(b => n1(c.dmg * ageX(b) * ageSpd(b) / c.cd))],
+    ['Load', A3(b => fmt(capOf(b)))],
+    ['Meat carried', A3(b => meatCap(b))],
+    ['Haul speed vs you', A3((b, a) => Math.round(HAUL_SPEED[a] / SPEED * 100) + '%')]]; }
+  if (job === 'warrior') return [
+    ['Health', A3(b => fmt(Math.round(armorHp() * ageHp(b))))],
+    ['Damage a jab', A3(b => n1(jabDmg() * ageX(b)))],
+    ['A jab every', A3(b => sec(JAB_CD / ageSpd(b)))],
+    ['Damage a second', A3(b => n1(jabDmg() * ageX(b) * ageSpd(b) / JAB_CD))]];
+  if (job === 'archer') return [
+    ['Health', A3(b => fmt(Math.round(garbHp() * ageHp(b))))],
+    ['Damage a shot', A3(b => n1(bowDmg() * ageX(b)))],
+    ['A shot every', A3(b => sec(BOW_CD / ageSpd(b)))],
+    ['Damage a second', A3(b => n1(bowDmg() * ageX(b) * ageSpd(b) / BOW_CD))],
+    ['Range', A3(() => Math.round(BOW_RANGE / CELL * M_PER_CELL) + ' m')]];
+  return [
+    ['Health', A3(b => Math.round(BUDDY_HP * ageHp(b)))],
+    ['Cliff damage a throw', A3(b => n1(demoDmg() * ageX(b)))],
+    ['A throw every', A3(b => sec(DEMO_CD / ageSpd(b)))],
+    ['Throws to open a low block', A3(b => Math.ceil(CLIFF_HP / (demoDmg() * ageX(b))))],
+    ['Spill to blocks beside it', A3(() => Math.round(blastSpill() * 100) + '%')],
+    ['Ore carried', A3(() => ORE_CAP)]];
 }
-const statsEl = document.createElement('div');
-secStats.appendChild(statsEl);
-// Family: who's in the family and what they do
-const famEl = document.createElement('div');
-famEl.className = 'fam';
-// One kit budget: every kit is free (resting at a dam) or has one of the jobs below. + only ever uses free kits,
-// − always frees one, so the big "free" number is all you need to watch.
-const FAM_BRK = ['worker', 'demo', 'warrior', 'archer']; // the HUD's family breakdown, in the owner's order
-// its colours are the units' own on the field (the owner's): the head bands (workers blue, demolition yellow, warriors
-// red) and the archers' green cloak, brightened to read on black
-const FAM_COL = { worker: '#5aa6f0', demo: '#ffe14d', warrior: '#ff5a4a', archer: '#7cc84a' };
-const KJOBS = [ // ds: what the row says while nobody has the job
-  { j: 'worker', ic: '🪓', nm: 'Workers', key: 'Q', col: FAM_COL.worker, ds: 'chop and haul near you' },
-  { j: 'warrior', ic: '🗡️', nm: 'Warriors', key: 'E', col: FAM_COL.warrior, ds: 'tough: fight up close' },
-  { j: 'archer', ic: '🏹', nm: 'Archers', key: 'R', col: FAM_COL.archer, ds: 'frail: shoot hard from range' },
-  { j: 'demo', ic: '🧨', nm: 'Demolition', key: 'T', col: FAM_COL.demo, ds: 'blast the cliffs near you' },
+function refreshStats() { // only the open tab's table is written
+  const t = UP_TABS.find(x => x.id === upTab), el = t && t.job && statEls[t.job];
+  if (!el) return;
+  const html = `<h4>One ${STAT_NM[t.job]} of each age</h4><div class="dRow hd"><span></span>${AGES.map(g => `<span>${g[2]}</span>`).join('')}</div>`
+    + statRows(t.job).map(([nm, v]) => `<div class="dRow"><span>${nm}</span>${v.map(x => `<span>${x}</span>`).join('')}</div>`).join('');
+  if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; }
+}
+// Family: who's in the family and what they do. One budget: every beaver is free (resting at a dam) or has one of
+// the jobs below; + only ever takes a free one of the chosen age, − frees one.
+const KJOBS = [ // the Family page's rows, in the design's order
+  { j: 'worker', ic: '🪓', nm: 'Workers', key: 'Q', col: FAM_COL.worker },
+  { j: 'demo', ic: '🧨', nm: 'Demolition', key: 'T', col: FAM_COL.demo },
+  { j: 'warrior', ic: '🗡️', nm: 'Warriors', key: 'E', col: FAM_COL.warrior },
+  { j: 'archer', ic: '🏹', nm: 'Archers', key: 'R', col: FAM_COL.archer },
 ];
-// The three tabs pick which kind of beaver (kits, teens, adults) the + and − buttons and Grow up act on.
-famEl.innerHTML = `<div class="kAges">${AGES.map((g, a) => `<button class="kAge" data-a="${a}"><span class="kAgeIc" style="font-size:${[15, 21, 28][a]}px">🦫</span><span class="kAgeTx"><b>${g[2]}</b><small></small></span></button>`).join('')}</div>
-  <div class="kBudget"><div class="kTop"><span class="kFreeN" id="kFree">0</span><span class="kFreeL"><span id="kFreeLb">free kits</span><br><small id="kTotal"></small></span></div>
-  <div class="kBar" id="kBar"></div></div>
-  <div class="kRows">${KJOBS.map(k => `<div class="kRow" id="kr_${k.j}"><span class="kDot" style="background:${k.col}"></span><span class="kIc">${k.ic}</span>
-    <div class="kTx"><b>${k.nm} <i>[${k.key}]</i></b><small class="kDs"></small></div><b class="kN"></b>
-    <button class="kB" data-j="${k.j}" data-d="-1" aria-label="Free one of the ${k.nm}">−</button><button class="kB plus" data-j="${k.j}" data-d="1" aria-label="Add one to the ${k.nm}">+</button></div>`).join('')}</div>
-  <button class="kGrow" id="kGrow"></button>
-  <div class="famHint">You only lead: the beavers do all the work. Pick kits, teens or adults above; + takes a free one, − frees one.</div>
-  <button class="kAll" id="kAll">🏠 Everyone rests (free every beaver)</button>
+const FCOLS = KJOBS.map(k => [k.j, k.col, `<i class="em">${k.ic}</i>`, k.nm]).concat([['idle', FAM_COL.idle, '<small>FREE</small>', 'Free']]); // the table's columns
+famPane.innerHTML = `<div class="dTab fTab" role="table" aria-label="Family by job and age">
+    <div class="fHd"><b id="fTot"></b>${FCOLS.map(([j, col, hd, nm]) => `<div class="fCol" title="${nm}"><div>${hd}<b id="fc_${j}" style="color:${col}"></b></div><i style="background:${col}"></i></div>`).join('')}</div>
+    ${AGES.map((g, a) => `<div class="dRow">${['<span>' + g[2] + '</span>'].concat(FCOLS.map(([j]) => `<span id="fa_${j}_${a}"></span>`)).join('')}</div>`).join('')}
+  </div>
+  <div class="kAges" role="tablist">${AGES.map((g, a) => `<button class="kAge" data-a="${a}" role="tab"><i class="em" style="font-size:${[16, 21, 26][a]}px">🦫</i><span><b>${g[2]}</b><small></small></span></button>`).join('')}</div>
+  <div class="kFree" role="status"><b id="kFree">0</b><span><b id="kFreeLb">Free kits</b><small id="kFreeHint"></small></span></div>
+  <div class="kRows">${KJOBS.map(k => `<div class="kRow" id="kr_${k.j}"><span class="strip" style="background:${k.col}"></span><i class="em">${k.ic}</i><span class="kNm">${k.nm} <span class="key">[${k.key}]</span></span><b class="kN"></b>
+    <button class="kB" data-j="${k.j}" data-d="-1" aria-label="Free one of the ${k.nm}">−</button><button class="kB plus" data-j="${k.j}" data-d="1" aria-label="Add one to the ${k.nm}">+</button></div>`).join('')}
+    <button class="kAll" id="kAll">🔄 Reset all kits</button></div>
+  <button class="kGrow" id="kGrow"><span class="gMain"></span><span class="gWhy"></span></button>
   <div class="famNote" id="famNote"></div>`;
-// the parts refreshKits writes to, found once (famEl's HTML is never rebuilt)
-const $kBudget = famEl.querySelector('.kBudget'), kAgeTabs = [...famEl.querySelectorAll('.kAge')].map(el => ({ el, $n: el.querySelector('small') }));
-const kRows = KJOBS.map(k => { const row = famEl.querySelector('#kr_' + k.j); return { k, row, $n: row.querySelector('.kN'), $ds: row.querySelector('.kDs'), $minus: row.querySelector('[data-d="-1"]'), $plus: row.querySelector('[data-d="1"]') }; });
-famEl.querySelectorAll('.kB').forEach(b => { b.onclick = () => assign(b.dataset.j, +b.dataset.d); });
+// the parts refreshKits writes to, found once (the page's HTML is never rebuilt)
+const kAgeTabs = [...famPane.querySelectorAll('.kAge')].map(el => ({ el, $n: el.querySelector('small') }));
+const kRows = KJOBS.map(k => { const row = famPane.querySelector('#kr_' + k.j); return { k, row, $n: row.querySelector('.kN'), $minus: row.querySelector('[data-d="-1"]'), $plus: row.querySelector('[data-d="1"]') }; });
+const fCells = FCOLS.map(([j]) => ({ j, $n: $('fc_' + j), ages: AGES.map((g, a) => $(`fa_${j}_${a}`)) }));
+const $kFree = famPane.querySelector('.kFree'), $kGrow = $('kGrow'), $gMain = $kGrow.querySelector('.gMain'), $gWhy = $kGrow.querySelector('.gWhy');
+famPane.querySelectorAll('.kB').forEach(b => { b.onclick = () => assign(b.dataset.j, +b.dataset.d); });
 for (const { el } of kAgeTabs) el.onclick = () => { selAge = +el.dataset.a; growArm = -1e9; refreshUI(); };
 // growing up can't be undone, so the button asks for a second tap
 let growArm = -1e9; // (not -9: performance.now() starts near 0, so the button looked armed for 4s after loading)
-famEl.querySelector('#kGrow').onclick = () => {
+$kGrow.onclick = () => {
+  if ($kGrow.classList.contains('no')) return;
   if (performance.now() - growArm < 4000) { growArm = -1e9; growUp(); }
   else { growArm = performance.now(); refreshUI(); }
 };
-famEl.querySelector('#kAll').onclick = restAll;
-secFam.appendChild(famEl);
-// Tracks: one card each. What the tool does at level l, in a few words (used for "now → next").
-function trackDesc(id, l) {
-  const T = tierOf(id, l);
-  if (id === 'chop') { const c = chopHand(l); return `${dmgStr(c.dmg)} dmg a swing${c.n > 1 ? ` · ${c.n} trees at once` : ''}${c.cd < 0.4 ? ' · fast' : ''}`; }
-  if (id === 'haul') return `each worker carries ${fmt(kitCap(l))}`;
-  if (id === 'arms') return `jab ${spearDmg(l)} dmg`;
-  if (id === 'armor') return `warriors have ${armorHp(l)} HP`;
-  if (id === 'bow') return `${T ? 'arrow' : 'stone'} ${bowDmg(l)} dmg, from range`;
-  if (id === 'blast') { const d = demoDmg(l), sp = blastSpill(l); return `${dmgStr(d)} dmg a throw · ${Math.ceil(CLIFF_HP / d)} to a low block · ${sp ? Math.round(sp * 100) + '% spills to blocks beside it' : 'no spill'}`; }
-  return `archers have ${garbHp(l)} HP`;
-}
-// The card's header names the action and what it governs; the buy button says only what one more level adds
-// (the owner's: "⬆ 2.0 Chop" and the price: the new value, not the tool's name and a sentence). [what it governs, button word, stat]
-const TRACK_UI = {
-  chop: ['Tree cutting power', 'Chop', l => chopHand(l).dmg],
-  haul: ['Wood carried', 'Haul', l => kitCap(l)],
-  arms: ['Spear damage', 'Dmg', l => spearDmg(l)],
-  armor: ['Warrior health', 'HP', l => armorHp(l)],
-  bow: ['Shot damage', 'Dmg', l => bowDmg(l)],
-  garb: ['Archer health', 'HP', l => garbHp(l)],
-  blast: ['Cliff breaking power', 'Blast', l => demoDmg(l)],
-};
-const numStr = v => v >= 100 ? fmt(Math.round(v)) : String(+v.toFixed(2));
-const trackNext = (id, l) => { const v = TRACK_UI[id][2](l + 1); return `${id === 'chop' ? dmgStr(v) : numStr(v)} ${TRACK_UI[id][1]}`; }; // what the stat will be after this buy
-const trackCards = TRACKS.map(tr => {
-  const el = document.createElement('div');
-  el.className = 'tCard';
-  el.innerHTML = `<div class="tTop"><span class="tIc"></span><div class="tTx"><b class="tNm"></b><div class="tNow"></div></div><b class="tLv"></b></div>
-    <div class="tLadder"></div><div class="tPips">${'<i></i>'.repeat(TIER_L)}</div>
-    <button class="up tBuy"><span class="ic">⬆</span><span><div class="nm"></div><div class="ds"></div></span><span><div class="cost"></div><div class="key">[${keyOf(tr.id)}]</div></span></button>`;
-  el.querySelector('.tNm').textContent = `${tr.nm} · ${TRACK_UI[tr.id][0]}`;
-  const q = sel => el.querySelector(sel), $buy = q('.tBuy');
-  $buy.onclick = () => buyTrack(tr.id);
-  ({ worker: secWork, warrior: secFight, archer: secArch, demo: secDemo })[tr.job].appendChild(el);
-  // the parts refreshTracks writes to, found once (the card's HTML is never rebuilt, only what is inside these)
-  return { tr, $ic: q('.tIc'), $nm: q('.tNm'), $now: q('.tNow'), $lv: q('.tLv'), $ladder: q('.tLadder'), pips: [...el.querySelectorAll('.tPips i')], $buy, $bNm: $buy.querySelector('.nm'), $bDs: $buy.querySelector('.ds'), $bCost: $buy.querySelector('.cost') };
-});
+$('kAll').onclick = restAll;
 function buyTrack(id) {
   const tr = TR[id], l = state.lv[id];
   if (l >= trackMax(id)) return;
@@ -2096,95 +2146,91 @@ function buyTrack(id) {
 function refreshKits(fs, capN) {
   const A = AGES[selAge], nm = n => n === 1 ? A[0] : A[1];
   const all = AGES.map((g, a) => JOBS.reduce((n, j) => n + ageN(j, a), 0)), frees = AGES.map((g, a) => ageN('idle', a)), free = frees[selAge]; // by age: every beaver, and the free ones
-  $('kFree').textContent = free;
-  $('kFreeLb').textContent = `free ${nm(free)}`;
-  $kBudget.classList.toggle('has', free > 0);
-  $('kTotal').textContent = `${fs} beaver${fs === 1 ? '' : 's'} in all · room for ${capN}`;
+  $('fTot').innerHTML = `${fs}<small> /${capN}</small>`;
+  for (const { j, $n, ages } of fCells) {
+    $n.textContent = j === 'idle' ? state.fam.idle : roleN(j);
+    ages.forEach((el, a) => { const n = ageN(j, a); el.textContent = n || '–'; el.classList.toggle('z', !n); });
+  }
   kAgeTabs.forEach(({ el, $n }, a) => {
-    el.classList.toggle('on', a === selAge);
+    el.classList.toggle('on', a === selAge); el.setAttribute('aria-selected', a === selAge);
     $n.textContent = all[a] + (frees[a] ? ` · ${frees[a]} free` : '');
   });
-  // the bar: one segment per job, free ones last (the whole family, every kind)
-  const segs = KJOBS.map(k => [k.col, roleN(k.j), k.ic]).concat([['#d8c8a8', state.fam.idle, '🍼']]);
-  $('kBar').innerHTML = fs ? segs.filter(x => x[1]).map(([c, n, ic]) => `<span style="flex:${n};background:${c}">${n / fs > 0.09 ? ic + n : ''}</span>`).join('') : '<span style="flex:1;background:#0003">no kits yet: lead a female ♀ to a dam</span>';
-  for (const { k, row, $n, $ds, $minus, $plus } of kRows) {
+  $('kFree').textContent = free;
+  $('kFreeLb').textContent = `Free ${nm(free)}`;
+  $('kFreeHint').textContent = free ? 'Assign them a job below' : fs ? `Lead a female ♀ home for more` : 'No kits yet: lead a female ♀ to a dam';
+  $kFree.classList.toggle('has', free > 0);
+  for (const { k, row, $n, $minus, $plus } of kRows) {
     const n = ageN(k.j, selAge);
     $n.textContent = n;
     row.classList.toggle('zero', !n);
-    const mix = AGES.map((g, a) => [ageN(k.j, a), g]).filter(x => x[0]).map(([c, g]) => `${c} ${c === 1 ? g[0] : g[1]}`).join(' · ');
-    $ds.textContent = mix || k.ds;
     $minus.disabled = !n;
     $plus.disabled = !free;
   }
-  // Grow up: GROW_N of the picked kind into one of the next
-  const gb = $('kGrow'), have = all[selAge], armed = performance.now() - growArm < 4000;
-  gb.style.display = selAge >= 2 ? 'none' : '';
+  // Grow up: GROW_N of the picked age into one of the next
+  const have = all[selAge], armed = performance.now() - growArm < 4000;
+  $kGrow.style.display = selAge >= 2 ? 'none' : '';
   if (selAge < 2) {
-    const N = AGES[selAge + 1], hpX = +(AGE_HP[selAge + 1] / AGE_HP[selAge]).toFixed(2), dmgX = +(AGE_X[selAge + 1] / AGE_X[selAge]).toFixed(2), spd = AGE_SPD[selAge + 1], spdTxt = spd !== 1 ? `, and acts at ${spd}× speed` : '';
-    const fc = GROW_MEAT[selAge], short = state.meat < fc, an = selAge ? 'An' : 'A', wd = MEAT_IC + fc;
-    const nBusy = growing.length * GROW_N, busy = nBusy ? ` · ${nBusy} growing up now` : '';
-    const d = curDam(), inPond = d ? pondBusy(damKey(d)) : 0, full = inPond >= POND_MAX;
-    gb.classList.toggle('arm', armed && have >= GROW_N && !short && !full);
-    gb.disabled = have < GROW_N || short || full;
-    const head = `🌱 Grow up: ${GROW_N} ${ageNm(GROW_N, selAge)} + ${wd} → 1 ${N[0]}`;
-    gb.innerHTML = full ? `${head}<small>This dam's pond is full: ${POND_MAX} are growing up here. One steps out when its time is up.</small>`
-      : have < GROW_N ? `${head}<small>You have ${have} ${nm(have)}. ${an} ${N[0]} has ×${hpX} the health and ×${dmgX} the damage and load${spdTxt}.${nBusy ? ` Growing up now: ${nBusy}.` : ''}</small>`
-      : short ? `${head}<small>You have ${state.meat} of ${fc} meat. Animals drop it and your loggers bring it home.${nBusy ? ` Growing up now: ${nBusy}.` : ''}</small>`
-      : armed ? `⚠️ Tap again: ${GROW_N} ${ageNm(GROW_N, selAge)} and ${wd} become 1 ${N[0]}<small>They spend ${GROW_TXT[selAge]} in this dam's pond first. This can't be undone.</small>`
-      : `${head}<small>takes ${GROW_TXT[selAge]} in this dam's pond · ×${hpX} health · ×${dmgX} damage and load · ${spd}× action speed · ${GROW_N > 1 ? `frees ${GROW_N - 1} places · ` : ''}can't be undone · ${inPond}/${POND_MAX} in this pond${busy}</small>`;
+    const N = AGES[selAge + 1], hpX = +(AGE_HP[selAge + 1] / AGE_HP[selAge]).toFixed(2);
+    const fc = GROW_MEAT[selAge], short = state.meat < fc;
+    const nBusy = growing.length * GROW_N, busy = nBusy ? ` · ${nBusy} growing up` : '';
+    const d = curDam(), inPond = d ? pondBusy(damKey(d)) : 0, full = inPond >= POND_MAX, no = have < GROW_N || short || full;
+    const main = `<i class="em">🌱</i><span>${GROW_N} ${ageNm(GROW_N, selAge)} +</span><i class="em">${MEAT_IC}</i><span>${fc} → 1 ${N[0]}</span>`;
+    if ($gMain.dataset.h !== main) { $gMain.dataset.h = main; $gMain.innerHTML = main; }
+    $kGrow.classList.toggle('no', no);
+    $kGrow.classList.toggle('arm', armed && !no);
+    $gWhy.textContent = full ? `This dam's pond is full: ${POND_MAX} are growing up here`
+      : have < GROW_N ? `You have ${have} ${nm(have)}`
+      : short ? `Need more meat: you have ${state.meat} of ${fc}`
+      : armed ? `⚠️ Tap again: this can't be undone`
+      : `${GROW_TXT[selAge]} in this dam's pond · ×${hpX} health · ${inPond}/${POND_MAX} in the pond${busy}`;
   }
   $('kAll').disabled = !KJOBS.some(k => roleN(k.j));
 }
 function refreshTracks(safeNow) {
   for (const c of trackCards) {
     const tr = c.tr, id = tr.id, l = state.lv[id], T = tierOf(id), st = stepOf(id), maxed = l >= trackMax(id), price = trackCost(id, l), up = isTierUp(id, l);
-    const [ic, nm] = tr.tiers[T], nx = tr.tiers[T + 1]; // nx: the next tier's [icon, name], if there is one
-    c.$ic.textContent = ic;
+    const [ic] = tr.tiers[T], nx = tr.tiers[T + 1]; // nx: the next tier's [icon, name], if there is one
+    if (c.$ic.textContent !== ic) c.$ic.textContent = ic;
     c.$now.textContent = trackDesc(id, l);
-    c.$lv.textContent = `${st}/${TIER_L}`;
-    c.$ladder.innerHTML = tr.tiers.map((t, k) => `<span class="${k >= woodTiers(tr.id) ? 'lock' : k < T ? 'done' : k === T ? 'cur' : ''}" title="${t[1]}">${k >= woodTiers(tr.id) ? '🔒' : t[0]}</span>`).join('');
+    levelTx(c, st, TIER_L);
+    const lad = tr.tiers.map((t, k) => `<span class="${k >= woodTiers(id) ? 'lock' : k < T ? 'done' : k === T ? 'cur' : ''}" title="${t[1]}"><i class="em">${k >= woodTiers(id) ? '🔒' : t[0]}</i></span>`).join('');
+    if (c.$ladder.dataset.h !== lad) { c.$ladder.dataset.h = lad; c.$ladder.innerHTML = lad; }
     c.pips.forEach((p, k) => p.classList.toggle('on', k < st));
-    c.$buy.classList.toggle('grow', up);
-    if (maxed) { c.$bNm.textContent = 'Maxed'; c.$bDs.textContent = nx ? `🔒 ${nx[1]} needs a new resource` : ''; }
-    else if (up) { c.$bNm.textContent = trackNext(id, l); c.$bDs.textContent = `New tier: ${nx[0]} ${nx[1]}`; }
-    else { c.$bNm.textContent = trackNext(id, l); c.$bDs.textContent = ''; }
-    c.$bCost.textContent = maxed ? '—' : '🪵' + fmt(price);
-    c.$buy.disabled = maxed || state.wood < price || !safeNow;
+    const ok = !maxed && state.wood >= price && safeNow;
+    if (maxed) setBuy(c, 'Maxed', nx ? `🔒 ${nx[1]} needs a new resource` : `${tr.tiers[T][1]}: the last tool`, 0, false, true);
+    else setBuy(c, trackStep(id, l), up ? `New tool: ${nx[0]} ${nx[1]}` : ok ? '' : 'Need more wood', price, ok, false, up);
+    if (up && !ok && !maxed) c.$why.textContent = `New tool: ${nx[1]} · need more wood`;
   }
 }
-const btns = UPS.map(u => {
-  const b = document.createElement('button');
-  b.className = 'up';
-  b.innerHTML = `<span class="ic">${u.ic}</span><span><div class="nm">${u.nm} <span class="lv"></span></div><div class="ds"></div></span><span><div class="cost"></div><div class="key">[${keyOf(u.id)}]</div></span>`;
-  b.onclick = () => buy(u);
-  (u.id === 'dam' ? secDam : u.id === 'coat' ? secWork : secYou).appendChild(b);
-  return { u, b, $lv: b.querySelector('.lv'), $ds: b.querySelector('.ds'), $cost: b.querySelector('.cost') };
-});
 // The Family & Upgrades panel only opens inside a dam's safe ring (the Family and Upgrades buttons, or G / U),
 // and closes itself as soon as you walk out.
 function setPanel(hidden) {
   if (!hidden && !inSafeZone(player.x, player.y)) hidden = true;
   panelEl.classList.toggle('hidden', hidden);
-  if (hidden) for (const s of upsEl.querySelectorAll('.sec.open')) s.classList.remove('open');
   document.body.classList.toggle('panelOpen', !hidden);
-  if (!hidden && buildEl.classList.contains('open')) setBuild(false); // full-screen panel: one thing at a time
+  if (hidden && document.activeElement === $damNmIn) $damNmIn.blur();
+  if (!hidden && buildEl.classList.contains('open')) setBuild(false); // one thing at a time
 }
-// One panel, two pages (the owner asked for Family apart from Upgrades): #panel.famMode shows only the Family
-// section (jobs and growing up), without it every other section. CSS does the hiding by the sections' sec_<id> class.
+// One panel, two pages (the owner asked for Family apart from Upgrades): #panel.famMode shows the Family page, without
+// it the tabs and the open tab's page.
 function openUpgrades(fam) {
   fam = fam === true;
   if (!inSafeZone(player.x, player.y)) return nag(fam ? '🔒 Walk into a dam ring to manage the family' : '🔒 Walk into a dam ring to upgrade');
   panelEl.classList.toggle('famMode', fam);
-  $('pTitle').textContent = fam ? '🦫 Family' : '🛠️ Upgrades';
+  $('pTitle').textContent = fam ? 'Family' : 'Upgrades'; $('pIc').textContent = fam ? '🦫' : '🛠️';
+  upsEl.scrollTop = 0;
   setPanel(false); refreshUI();
 }
 $('famBtn').onclick = () => openUpgrades(true);
+$('crew').onclick = () => openUpgrades(true); // the family bar on the HUD (a nudge outside a dam's ring)
 $('sleepBtn').onclick = sleepNight;
 // The Upgrades button sits on screen above Build and shows only inside a dam's ring (body.safe, set each frame).
 // It used to be a button drawn in the world under every dam; the owner asked for it on screen.
 $('upBtn').onclick = () => openUpgrades(false);
 $('toggle').onclick = () => setPanel(true);
-$('pClose').onclick = () => setPanel(true); // always on screen, in thumb reach
+$('pClose').onclick = () => setPanel(true); // (hidden: the ✕ in the header closes it now)
+// the dim behind an open menu: a tap on it closes the topmost (How to play, then the map, then the panel)
+$('shade').onclick = () => { if (!helpEl.classList.contains('hidden')) setHelp(false); else if (mapOpen) setMap(false); else setPanel(true); };
 setPanel(true);
 function buy(u) {
   const l = lvOf(u);
@@ -2208,54 +2254,50 @@ function buy(u) {
   }
   refreshUI();
 }
-const $meat = $('meat'), $ore = $('ore'), $wood = $('wood'), $trees = $('treeN'), $ring = $('ring'), $ringArc = $('ringArc'), $ringIc = $('ringIc'); // #fishHud stays in the page, hidden and unused (an older game.js wrote to it)
-let carryTxt = '';
-const $carryN = $('carryN'), $hpFill = $('hpFill'), $carryFill = $('carryFill'), $carry = $('carry');
-const RING_C = 2 * Math.PI * 19;
+const $meat = $('meat'), $ore = $('ore'), $wood = $('wood'), $ring = $('ring'), $ringArc = $('ringArc'), $ringIc = $('ringIc');
+const $hpFill = $('hpFill'), $hpN = $('hpN'), $brk = $('famBrk'), $upN = $('upN'), $pWood = $('pWood');
+const RING_C = 2 * Math.PI * 20;
+const resHtml = () => `<span><i class="em">🪵</i>${fmt(state.wood)}</span><span><i class="em">${ORE_IC}</i>${fmt(state.ore)}</span><span><i class="em">${MEAT_IC}</i>${fmt(state.meat)}</span>`;
 function refreshUI() {
-  const safeNow = inSafeZone(player.x, player.y);
-  if (!safeNow && panelOpen()) setPanel(true);
-  for (const { u, b, $lv, $ds, $cost } of btns) {
-    const l = lvOf(u), maxed = l >= u.max || (u.id === 'dam' && damFull(curDam())), c = cost(u);
-    $lv.textContent = u.id === 'heart' ? `${l}/${HEART_N}` : u.id === 'coat' ? `${l}/${COAT_N}` : l ? `Lv${l}` : '';
-    $ds.textContent = !maxed ? u.ds(l) : u.id === 'heart' ? `${fmt(maxHp())} HP · MAXED` : u.id === 'coat' ? `Workers ${fmt(workerHp())} HP · MAXED` : u.id === 'dam' ? `Fully grown (${DAM_GROWS}/${DAM_GROWS}): build a new dam for more room` : 'MAXED';
-    $cost.textContent = maxed ? '—' : '🪵' + fmt(c);
-    b.disabled = maxed || state.wood < c || !safeNow;
+  const safeNow = inSafeZone(player.x, player.y), open = panelOpen(), fam = panelEl.classList.contains('famMode');
+  if (!safeNow && open) setPanel(true);
+  const d = curDam();
+  for (const c of btns) {
+    const u = c.u, U = UP_UI[u.id], l = lvOf(u), maxed = l >= u.max || (u.id === 'dam' && damFull(d)), price = cost(u), ok = !maxed && state.wood >= price && safeNow;
+    c.$now.textContent = U.now(l);
+    levelTx(c, U.lv(l), U.n);
+    c.pips.forEach((p, k) => p.classList.toggle('on', k < U.lv(l)));
+    if (u.id === 'dam') { const h = `Grow the Dam <small>${damName(d)}</small>`; if (c.$nm.dataset.h !== h) { c.$nm.dataset.h = h; c.$nm.innerHTML = h; } }
+    if (maxed) setBuy(c, 'Maxed', u.id === 'dam' ? 'Fully grown: build a new dam for more room' : '', 0, false, true);
+    else setBuy(c, U.step(l), ok ? '' : 'Need more wood', price, ok, false);
   }
   refreshTracks(safeNow);
   refreshBuild();
-  const woodTx = '🪵 ' + fmt(state.wood), d = curDam(); // (fmt rounds down itself)
-  $wood.textContent = woodTx;
-  const oreTx = ORE_IC + ' ' + fmt(state.ore);
-  if ($ore) $ore.textContent = oreTx;
-  const meatTx = MEAT_IC + ' ' + fmt(state.meat);
-  if ($meat) $meat.textContent = meatTx; // (an older page has no #meat)
+  $wood.textContent = fmt(state.wood); // (fmt rounds down itself)
+  if ($ore) $ore.textContent = fmt(state.ore);
+  if ($meat) $meat.textContent = fmt(state.meat);
   const capN = popCap(), fs = famSize();
-  $('famHud').textContent = `🦫 ${fs}/${capN}`;
-  // beside it, the family at a glance (the owner's): how many are on a job, then workers, demolition, warriors and
-  // archers, each in its panel colour, on a black bar (an older page has no #famBrk)
-  const $brk = $('famBrk');
-  if ($brk) {
-    const on = FAM_BRK.reduce((n, j) => n + state.fam[j], 0);
-    const html = on ? `<b class="fbN">${on}</b><i class="fbS"></i>` + FAM_BRK.map(j => `<b style="color:${FAM_COL[j]}">${state.fam[j]}</b>`).join('') : '';
-    if ($brk.dataset.h !== html) { $brk.dataset.h = html; $brk.innerHTML = html; }
-  }
+  $('famHud').textContent = `${fs}/${capN}`;
+  // beside it, the family at a glance (the owner's): workers, demolition, warriors, archers and the free ones, each in
+  // its colour, as long as its share
+  const brk = FAM_BRK.concat('idle').map(j => [j, state.fam[j]]).filter(x => x[1]).map(([j, n]) => `<span style="flex:${n};background:${FAM_COL[j]}">${n}</span>`).join('');
+  if ($brk.dataset.h !== brk) { $brk.dataset.h = brk; $brk.innerHTML = brk; }
   refreshKits(fs, capN);
-  if (panelOpen()) refreshStats();
-  // section badges: how many things you could buy right now
-  const badge = (id, n, extra = '') => { $('sb_' + id).textContent = (n ? `${n} ⬆` : '') + extra; };
-  const canBuy = job => trackCards.filter(c => c.tr.job === job && !c.$buy.disabled).length;
-  badge('fam', 0, ` ${fs} / ${capN} 🦫`);
-  $('famFree').textContent = state.fam.idle ? `${state.fam.idle} free` : '';
-  badge('work', canBuy('worker') + btns.filter(x => x.u.id === 'coat' && !x.b.disabled).length);
-  badge('fight', canBuy('warrior'));
-  badge('arch', canBuy('archer'));
-  badge('demo', canBuy('demo'));
-  badge('you', btns.filter(x => x.u.id === 'heart' && !x.b.disabled).length);
-  badge('dam', btns.filter(x => x.u.id === 'dam' && !x.b.disabled).length, ` Lv${d.lv}`);
-  $damTitle.textContent = '🏗️ ' + damName(d);
+  // the tabs: what you could buy on each right now, and which is open
+  let total = 0;
+  for (const t of UP_TABS) {
+    const n = trackCards.filter(c => c.tab === t.id && c.ok).length + btns.filter(c => c.tab === t.id && c.ok).length;
+    total += n;
+    t.$n.textContent = n || '';
+    const on = t.id === upTab; t.$b.classList.toggle('on', on); t.$b.setAttribute('aria-selected', on); panes[t.id].classList.toggle('on', on && !fam);
+  }
+  famPane.classList.toggle('on', fam);
+  $upN.textContent = total || '';
+  $('famFree').textContent = state.fam.idle || '';
+  if (open && !fam) refreshStats();
   $damNmIn.placeholder = damDefault(d); if (document.activeElement !== $damNmIn) $damNmIn.value = damNames.get(damKey(d)) || '';
-  $('pWood').textContent = woodTx + ' · ' + oreTx + ' · ' + meatTx;
+  const rh = resHtml(); if ($pWood.dataset.h !== rh) { $pWood.dataset.h = rh; $pWood.innerHTML = rh; }
+  // under the grow button: nests and females being led (it also said "find females" all the time; that is on the free count now)
   const fol = byState('follow').length, nests = byState('nest');
   const parts = [];
   if (nests.length) {
@@ -2267,32 +2309,21 @@ function refreshUI() {
     }
   }
   if (fol) parts.push(nestRoom() >= 1 ? `💕 Leading ${fol}: bring them to a dam` : `💕 Leading ${fol}: no room for their kits yet`);
-  parts.push('♀ Find females: follow the faint pink arrows');
-  let note = parts.join(' · ');
-  if (state.fam.idle) note = `🍼 ${state.fam.idle} need${state.fam.idle > 1 ? '' : 's'} a job! · ` + note;
-  $('famNote').textContent = note;
-  $trees.textContent = '🌲 ' + state.felledCount.toLocaleString();
+  $('famNote').textContent = parts.join(' · ');
   refreshTally();
   // day/night ring drains through the current phase
   const night = isNight();
   const phaseLeft = night ? CYCLE - state.cycle : DAY_LEN - state.cycle;
   const frac = phaseLeft / (night ? NIGHT_LEN : DAY_LEN);
   $ringArc.style.strokeDasharray = `${RING_C * frac} ${RING_C}`;
-  $ringArc.style.stroke = night ? '#5b5bd6' : '#ffd23f';
+  $ringArc.style.stroke = night ? '#9aa6ff' : '#ffcf5a';
   $ringIc.textContent = night ? '🌙' : '☀️';
   $ring.classList.toggle('dusk', !night && phaseLeft <= 10);
-  $ring.setAttribute('aria-label', night ? `Night, ${Math.ceil(phaseLeft)}s to dawn` : `Day, ${Math.ceil(phaseLeft)}s to night`);
+  $ring.setAttribute('aria-label', night ? `Night, ${fmtT(phaseLeft)} to dawn` : `Day, ${fmtT(phaseLeft)} to dusk`);
   const hpF = Math.max(0, player.hp) / maxHp();
   $hpFill.style.width = (hpF * 100) + '%';
   $hpFill.style.background = hpF > 0.5 ? '#ff6b8a' : hpF > 0.25 ? '#ff8a3d' : '#ff3d3d';
-  // the 🧺 bar: everything the family is carrying right now against what it can carry
-  const f = field.cap ? Math.min(1, field.load / field.cap) : 0;
-  $carryFill.style.width = (f * 100) + '%';
-  $carryFill.style.background = f >= 1 ? '#ff6b3d' : f > 0.75 ? '#ffd23f' : '#9be35a';
-  $carry.classList.toggle('full', f >= 1);
-  // under it, in numbers: the load, of the most every worker together can carry (capOf: Haul upgrade × maturity)
-  const cn = field.cap ? `${fmt(field.load)} / ${fmt(field.cap)} 🪵` : '';
-  if (cn !== carryTxt) $carryN.textContent = carryTxt = cn;
+  $hpN.textContent = Math.ceil(Math.max(0, player.hp));
 }
 function fmt(n) {
   n = Math.floor(n);
@@ -2303,10 +2334,10 @@ function fmt(n) {
   return v.toFixed(v < 10 ? 2 : v < 100 ? 1 : 0) + u[i];
 }
 setInterval(refreshUI, 150);
-// help: hidden until you tap the little ? in the bottom-right corner
+// How to play: opened from the ? on the map's header (the wood-style HUD; it was a ? button in the bottom-right corner)
 const helpEl = $('help');
-const setHelp = open => { helpEl.classList.toggle('hidden', !open); if (!open) setRestart(false); };
-$('helpBtn').onclick = e => { e.stopPropagation(); setHelp(helpEl.classList.contains('hidden')); };
+const setHelp = open => { helpEl.classList.toggle('hidden', !open); if (!open) setRestart(false); if (open) helpEl.querySelector('#helpBody').scrollTop = 0; };
+$('mapHelp').onclick = e => { e.stopPropagation(); setHelp(true); };
 $('helpX').onclick = e => { e.stopPropagation(); setHelp(false); };
 // Restart (at the bottom of the help card): wipes this game's save and starts over. It needs a second tap within 4s,
 // and not sooner than half a second after the first, because a fast double tap is turned into two clicks.
@@ -2657,19 +2688,24 @@ function setBuild(open) {
 }
 function toggleBuild() { setBuild(!buildEl.classList.contains('open')); }
 $('buildBtn').onclick = toggleBuild;
-$bCanal.onclick = () => setDigging(!digging);
-$bDam.onclick = placeOutpost;
+// Dig canal: turning it on closes the menu, so the next touch walks you away from the water (the design's "Tap, then
+// walk from the water"); the Build button then glows blue with a 🌊 until you turn it off. New dam closes it once built.
+$bCanal.onclick = () => { setDigging(!digging); if (digging) setBuild(false); };
+$bDam.onclick = () => { const n = outposts.length; placeOutpost(); if (outposts.length > n) setBuild(false); };
 function refreshBuild() {
   buildEl.classList.toggle('digging', digging);
-  $digTag.textContent = digging ? '🌊 Digging' : '';
+  $digTag.textContent = digging ? '🌊' : '';
   if (!buildEl.classList.contains('open')) return;
   const c = digging ? canalSpot() : null, d = outpostSpot(); // the canal spot only matters while digging
+  const shortC = !digging && state.wood < CANAL_COST;
   $bCanal.classList.toggle('on', digging);
-  $bCanal.classList.toggle('no', !digging && state.wood < CANAL_COST);
-  $bCanal.querySelector('.nm').textContent = digging ? 'Dig canal: ON' : 'Dig canal: OFF';
-  $bCanal.querySelector('.ds').textContent = digging ? (c.ok ? 'Digging…' : c.why) : state.wood < CANAL_COST ? `Need ${CANAL_COST} 🪵 in stash` : 'Tap, then walk from the water';
-  $bDam.classList.toggle('no', !d.ok); $bDam.querySelector('.ds').textContent = d.why;
-  $bDam.querySelector('.cost').textContent = '🪵' + fmt(outpostCost());
+  $bCanal.classList.toggle('no', shortC);
+  $bCanal.querySelector('.nm').textContent = digging ? 'Digging: tap to stop' : 'Dig canal';
+  $bCanal.querySelector('.ds').textContent = digging ? (c.ok ? 'Walk from the water' : c.why) : shortC ? `📍 Need ${CANAL_COST} 🪵 in stash` : 'Tap, then walk from the water';
+  $bDam.classList.toggle('no', !d.ok);
+  $bDam.querySelector('.ds').textContent = d.ok || !/^[A-Z]/.test(d.why) ? d.why : '📍 ' + d.why; // (a reason that starts with its own icon keeps it)
+  const dc = `<i class="em">🪵</i>${fmtP(outpostCost())}`, $dc = $bDam.querySelector('.cost');
+  if ($dc.dataset.h !== dc) { $dc.dataset.h = dc; $dc.innerHTML = dc; }
 }
 // placement preview while the build menu is open
 function drawBuildGhost() {
@@ -6866,7 +6902,7 @@ function formTestStart() {
   player.x = px; player.y = py;
   for (const job of ['worker', 'warrior', 'archer', 'demo']) for (let i = 0; i < FORM_N; i++) { newKit(job, px + (Math.random() - .5) * 200, py + (Math.random() - .5) * 200); state.fam[job]++; }
   const css = document.createElement('style');
-  css.textContent = `#hud,#build,#stanceBtn,#famBtn,#helpBtn,#mapBtn,#where{display:none!important}
+  css.textContent = `#hud,#build,#stanceBtn,#famBtn,#helpBtn,#nav,#where{display:none!important}
 #ft{position:fixed;left:0;bottom:0;width:100%;max-width:470px;z-index:50;font:700 14px Trebuchet MS,sans-serif;color:#fff3dc;background:rgba(14,22,32,.9);border-top:2px solid #ffd23f;border-radius:0 12px 0 0;max-height:46vh;overflow:auto;-webkit-overflow-scrolling:touch}
 #ft button.on{background:#ffd23f;color:#1b2430}
 #ft.shut .ftB{display:none}
@@ -7261,11 +7297,17 @@ function drawMap() {
   mctx.fillStyle = '#ffd98a'; mctx.strokeStyle = '#3b2412'; mctx.lineWidth = 2;
   mctx.beginPath(); mctx.moveTo(11, 0); mctx.lineTo(-7, -7); mctx.lineTo(-3, 0); mctx.lineTo(-7, 7); mctx.closePath(); mctx.fill(); mctx.stroke();
   mctx.restore();
-  mctx.font = '900 13px Trebuchet MS, sans-serif'; mctx.textAlign = 'left'; mctx.fillStyle = '#3b2412'; mctx.fillText('N ↑', 10, 20);
+  // the chips over it: how far you are from home, and the zoom (100% is the map's first scale, 2 px a cell)
+  const z = `Zoom ${Math.round(mapScale / 2 * 100)}%`, wh = '🏠 ' + homeDist();
+  if ($mapZoom.textContent !== z) $mapZoom.textContent = z;
+  if ($mapWhere.textContent !== wh) $mapWhere.textContent = wh;
 }
+const $mapZoom = document.getElementById('mapZoom'), $mapWhere = document.getElementById('mapWhere');
 function setMap(open) {
   mapOpen = open;
   mapEl.classList.toggle('hidden', !open);
+  document.body.classList.toggle('mapOpen', open);
+  if (!open) setHelp(false);
   if (open) {
     if (panelOpen()) setPanel(true);
     helpEl.classList.add('hidden');
@@ -7303,9 +7345,47 @@ mapCv.addEventListener('pointerup', mapUp); mapCv.addEventListener('pointercance
 let wheelT = 0;
 mapCv.addEventListener('wheel', e => { e.preventDefault(); mapZoom(Math.exp(-e.deltaY * 0.0015), e.offsetX, e.offsetY); clearTimeout(wheelT); wheelT = setTimeout(mapRender, 150); }, { passive: false });
 window.addEventListener('resize', () => { if (mapOpen) mapRender(); });
+// ---------- the minimap ----------
+// The round button top right (the wood-style HUD) is a live map of the land around you, north up, drawn from the same
+// mapCell as the big map: MINI_CELLS cells across, one buffer pixel a cell, redrawn when you have moved MINI_STEP
+// cells or every MINI_SECS (felled trees, new canals). Dams are green dots and you are the arrow in the middle.
+const MINI_CELLS = 44, MINI_STEP = 2, MINI_SECS = 3;
+const miniCv = document.getElementById('miniCv'), mini = miniCv && miniCv.getContext('2d');
+let miniBuf = null, miniAt = null, miniT = 0;
+function drawMini() {
+  if (!mini || !miniCv.clientWidth) return;
+  const pcx = Math.floor(player.x / CELL), pcy = Math.floor(player.y / CELL), tNow = performance.now() / 1000;
+  if (!miniBuf || Math.abs(pcx - miniAt[0]) >= MINI_STEP || Math.abs(pcy - miniAt[1]) >= MINI_STEP || tNow - miniT > MINI_SECS) {
+    if (!miniBuf) { miniBuf = document.createElement('canvas'); miniBuf.width = miniBuf.height = MINI_CELLS; }
+    const c = miniBuf.getContext('2d'), img = c.createImageData(MINI_CELLS, MINI_CELLS), d = img.data, h = MINI_CELLS >> 1;
+    for (let y = 0; y < MINI_CELLS; y++) for (let x = 0; x < MINI_CELLS; x++) {
+      const col = mapCell(pcx - h + x, pcy - h + y), o = (y * MINI_CELLS + x) * 4;
+      d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255;
+    }
+    c.putImageData(img, 0, 0); miniAt = [pcx, pcy]; miniT = tNow;
+  }
+  const dpr = Math.min(2, window.devicePixelRatio || 1), S = miniCv.clientWidth, px = Math.round(S * dpr);
+  if (miniCv.width !== px) { miniCv.width = miniCv.height = px; }
+  const k = S / MINI_CELLS, h = MINI_CELLS >> 1; // css px a cell
+  mini.setTransform(dpr, 0, 0, dpr, 0, 0); mini.imageSmoothingEnabled = false;
+  // the buffer is centred on the cell you were in when it was drawn: slide it by how far you've gone since
+  const ox = S / 2 - (player.x / CELL - (miniAt[0] - h)) * k, oy = S / 2 - (player.y / CELL - (miniAt[1] - h)) * k;
+  mini.fillStyle = '#a9cf72'; mini.fillRect(0, 0, S, S);
+  mini.drawImage(miniBuf, ox, oy, MINI_CELLS * k, MINI_CELLS * k);
+  for (const dm of allDams()) {
+    const x = S / 2 + (dm.x - player.x) / CELL * k, y = S / 2 + (dm.y - player.y) / CELL * k;
+    if (x < -4 || y < -4 || x > S + 4 || y > S + 4) continue;
+    mini.fillStyle = 'rgba(127,255,160,.35)'; mini.beginPath(); mini.arc(x, y, Math.max(3, dm.r / CELL * k), 0, 7); mini.fill();
+    mini.fillStyle = '#8b5a2b'; mini.strokeStyle = '#3b2412'; mini.lineWidth = 1; mini.beginPath(); mini.arc(x, y, 2.5, 0, 7); mini.fill(); mini.stroke();
+  }
+  mini.save(); mini.translate(S / 2, S / 2); mini.rotate(player.a);
+  mini.fillStyle = '#ffd98a'; mini.strokeStyle = '#3b2412'; mini.lineWidth = 1.5;
+  mini.beginPath(); mini.moveTo(6, 0); mini.lineTo(-4, -4); mini.lineTo(-2, 0); mini.lineTo(-4, 4); mini.closePath(); mini.fill(); mini.stroke();
+  mini.restore();
+}
 
 // ---------- loop ----------
-let last = performance.now();
+let last = performance.now(), miniLast = 0;
 function frame(t) {
   // never negative: closing the map sets `last` to the clock, and the browser can hand the next frame a time taken
   // just before that. A negative step runs every countdown backwards; a forager's bite then grew past 1 and its
@@ -7316,6 +7396,7 @@ function frame(t) {
   document.body.classList.toggle('safe', inSafeZone(player.x, player.y));
   document.body.classList.toggle('canSleep', canSleep());
   refreshWhere();
+  if (t - miniLast > 120) { miniLast = t; drawMini(); } // the minimap, about 8 times a second
   draw();
   drawJoystick();
   requestAnimationFrame(frame);
@@ -7336,7 +7417,7 @@ if (famSize() === 0 && !state.females.some(f => f.st !== 'wild')) setTimeout(() 
 requestAnimationFrame(frame);
 
 // the strategy button (wired down here because refreshStance() reads `state`, which is declared after the strategy section)
-document.getElementById('stanceBtn').onclick = cycleStance;
+for (const b of document.querySelectorAll('#stanceBtn button[data-s]')) b.onclick = () => setStance(b.dataset.s);
 refreshStance();
 
 // ---------- debug hook ----------

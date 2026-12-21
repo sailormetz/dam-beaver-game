@@ -4,275 +4,430 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <title>Dam Beaver</title>
+<!-- The wood-style HUD and menus (the owner's design set, 2026-12-20). Rubik is the design's font; without the network
+     the page falls back to Trebuchet and nothing else changes. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
+  :root {
+    --ink: #3b2412; --deep: #2a180b; --cream: #fff3dc; --gold: #ffd98a; --muted: #d8c8a8; --bad: #ff8a73;
+    --wood: #5b3a1e; --woodHd: #4a2e16; --card: #664324; --btn: #8a5a2e; --tabs: #533419; --tabOff: #4e3119;
+    --green: #3f8f35; --amber: #b8862b; --red: #b8452f; --glass: rgba(59,36,18,.5);
+    --sh: 0 2px 0 #3b2412; --btnSh: inset 0 2px 0 rgba(255,255,255,.18), 0 6px 0 #2a180b;
+    --grain: repeating-linear-gradient(90deg, rgba(0,0,0,.05) 0 2px, transparent 2px 9px, rgba(255,255,255,.025) 9px 11px, transparent 11px 23px);
+    --stripe: repeating-linear-gradient(135deg, rgba(42,24,11,.55) 0 8px, rgba(42,24,11,.4) 8px 16px);
+    --font: Rubik, "Trebuchet MS", system-ui, sans-serif;
+    --em: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+    --bot: max(10px, env(safe-area-inset-bottom));
+  }
   * { box-sizing: border-box; touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
-  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: #2d5a27; font-family: "Trebuchet MS", system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: #2d5a27; font-family: var(--font); color: var(--cream); user-select: none; -webkit-user-select: none; }
   body { position: fixed; inset: 0; } /* nothing can scroll or bounce the page */
   canvas { display: block; touch-action: none; }
-  #hud { position: fixed; top: 12px; left: 12px; color: #fff8e6; text-shadow: 0 2px 0 #3b2412, 0 0 6px #0008; pointer-events: none; }
-  #top { display: flex; align-items: center; gap: 8px; }
-  #storm { margin-top: 6px; display: inline-block; max-width: 260px; padding: 4px 9px; border-radius: 10px; background: #3b2412cc; color: #ffe08a; font: 900 12px Trebuchet MS, sans-serif; line-height: 1.25; }
-  #storm.in { background: #8a2a1ccc; color: #fff3dc; }
-  #ring { width: 46px; height: 46px; flex: none; filter: drop-shadow(0 2px 0 #3b2412); }
-  #ring .bg { fill: #0005; stroke: #0006; stroke-width: 6; }
-  #ring .arc { fill: none; stroke-width: 6; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke .6s; }
-  #ring text { font-size: 18px; text-anchor: middle; dominant-baseline: central; }
+  button { font: inherit; color: inherit; cursor: pointer; padding: 0; }
+  button:disabled { cursor: default; }
+  .em { font-family: var(--em); font-style: normal; text-shadow: none; line-height: 1; flex: none; }
+  .hidden { display: none !important; }
+
+  /* ---------- the HUD card (top left) ---------- */
+  #hud { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 10px; z-index: 5; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; pointer-events: none; }
+  #card { background: var(--glass); border: 2.5px solid var(--ink); border-radius: 16px; padding: 8px 12px 10px 8px; display: flex; flex-direction: column; gap: 7px; min-width: 250px; }
+  .hRow { display: flex; align-items: center; gap: 10px; }
+  #ring { width: 38px; height: 38px; flex: none; display: block; }
+  #ring .bg { fill: var(--deep); stroke: var(--ink); stroke-width: 8; }
+  #ring .arc { fill: none; stroke: #ffcf5a; stroke-width: 5; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke .6s; }
+  #ring text { font-size: 21px; text-anchor: middle; dominant-baseline: central; font-family: var(--em); }
   #ring.dusk { animation: pulse .7s infinite alternate; }
   @keyframes pulse { to { transform: scale(1.1); } }
-  #res { font-size: 24px; font-weight: 900; letter-spacing: .5px; line-height: 1.1; white-space: nowrap; }
-  #ore { margin-left: 12px; color: #d6ecff; }
-  #meat { margin-left: 12px; color: #ffd9cf; }
-  #carryN { font-size: 12px; font-weight: 800; opacity: .9; margin: 1px 0 0 24px; }
-  #tally { font-size: 12px; font-weight: 800; opacity: .85; margin-top: 1px; }
-  #trees { font-size: 14px; font-weight: 800; opacity: .95; margin-top: 2px; white-space: nowrap; }
-  #famBrk { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; padding: 1px 7px; background: #000c; border-radius: 7px; font-size: 13px; line-height: 17px; vertical-align: 1px; }
-  #famBrk:empty { display: none; }
-  #famBrk .fbN { color: #fff; }
-  #famBrk .fbS { width: 1px; align-self: stretch; margin: 3px 0; background: #fff5; }
-  .bar { display: flex; align-items: center; gap: 5px; margin-top: 3px; font-size: 13px; }
-  .track { width: 150px; height: 9px; background: #0006; border: 2px solid #3b2412; border-radius: 6px; overflow: hidden; }
+  .res { display: inline-flex; align-items: center; gap: 4px; }
+  .res .em { font-size: 22px; }
+  .res b { font: 800 19px var(--font); text-shadow: var(--sh); white-space: nowrap; }
+  .hp { gap: 7px; padding-left: 4px; }
+  .hp .em { font-size: 15px; }
+  .track { flex: 1; height: 10px; border-radius: 99px; background: var(--deep); border: 2px solid var(--ink); overflow: hidden; }
   .fill { height: 100%; width: 0; transition: width .15s, background .3s; }
   #hpFill { background: #ff6b8a; width: 100%; }
-  #carryFill { background: #9be35a; }
-  #carry.full .track { animation: pulse .5s infinite alternate; transform-origin: left center; }
-  #panel { position: fixed; inset: 10px; max-width: 680px; margin: 0 auto; z-index: 18; display: flex; flex-direction: column; background: #5b3a1ef5; border: 3px solid #3b2412; border-radius: 16px; color: #fff3dc; box-shadow: 0 8px 0 #2a180b; overflow: hidden; }
-  .pTop { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-bottom: 2px solid #3b2412; background: #4a2e16; }
-  .pBot { padding: 8px; border-top: 2px solid #3b2412; background: #4a2e16; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
-  #pClose { width: 100%; height: 50px; border-radius: 12px; border: 2px solid #3b2412; background: #8b5a2b; color: #fff3dc; font: 900 17px Trebuchet MS, sans-serif; cursor: pointer; box-shadow: 0 3px 0 #2a180b; }
-  #pClose:active { transform: translateY(2px); box-shadow: 0 1px 0 #2a180b; }
-  .pTop h2 { margin: 0; flex: 1; font-size: 17px; text-transform: uppercase; letter-spacing: 2px; color: #ffd98a; }
-  #pWood { font-weight: 900; font-size: 18px; color: #fff3dc; }
-  #ups { flex: 1; overflow-y: auto; padding: 8px; touch-action: pan-y; overscroll-behavior: contain; }
-  .sec { margin-bottom: 7px; border: 2px solid #3b2412; border-radius: 10px; background: #3b2412aa; overflow: hidden; }
-  .secHead { width: 100%; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 10px; background: #6b4220; border: 0; color: #ffd98a; font: 900 14px Trebuchet MS, sans-serif; text-align: left; cursor: pointer; }
-  .secT { flex: 1; }
-  .secB { font-size: 12px; color: #fff3dc; background: #3f8f35; border-radius: 9px; padding: 2px 8px; }
-  .secB:empty { display: none; }
-  .secArr { transition: transform .15s; font-size: 14px; }
-  .sec.open .secArr { transform: rotate(90deg); }
-  .secBody { display: none; padding: 6px; }
-  .sec.open .secBody { display: block; }
-  .secBody > .up:last-child { margin-bottom: 0; }
-  .kAges { display: flex; gap: 6px; margin-bottom: 8px; }
-  .kAge { flex: 1; min-width: 0; min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 5px; border: 2px solid #3b2412; border-radius: 10px; background: #5b3a1e; color: #fff3dc; font: 13px Trebuchet MS, sans-serif; cursor: pointer; padding: 2px 4px; opacity: .75; }
-  .kAge.on { background: #8a5a2e; border-color: #ffd98a; opacity: 1; box-shadow: 0 0 0 1px #ffd98a; }
-  .kAgeIc { line-height: 1; flex: none; width: 30px; text-align: center; }
-  .kAgeTx { text-align: left; line-height: 1.15; min-width: 0; }
-  .kAgeTx b { display: block; font-size: 13px; }
-  .kAgeTx small { display: block; font-size: 10px; opacity: .85; white-space: nowrap; }
-  .kGrow { width: 100%; min-height: 50px; margin-top: 8px; border: 2px solid #3b2412; border-radius: 10px; background: #3f8f35; color: #fff3dc; font: 900 14px Trebuchet MS, sans-serif; cursor: pointer; box-shadow: 0 3px 0 #2a180b; padding: 6px 8px; }
-  .kGrow small { display: block; font-weight: 400; font-size: 11px; opacity: .9; margin-top: 2px; }
-  .kGrow.arm { background: #c0562b; }
-  .kGrow:disabled { opacity: .45; cursor: default; background: #6b4220; }
-  .kBudget { background: #2a180b; border-radius: 12px; padding: 8px 10px; margin-bottom: 8px; }
-  .kTop { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
-  .kFreeN { font-size: 38px; font-weight: 900; line-height: 1; color: #d8c8a8; min-width: 44px; text-align: center; }
-  .kBudget.has .kFreeN { color: #ffe08a; text-shadow: 0 0 10px #ffd23f88; }
-  .kFreeL { font-weight: 900; font-size: 16px; line-height: 1.15; }
-  .kFreeL small { font-weight: 400; font-size: 12px; opacity: .8; }
-  .kBar { display: flex; height: 24px; border-radius: 8px; overflow: hidden; border: 2px solid #3b2412; gap: 2px; background: #3b2412; }
-  .kBar span { display: flex; align-items: center; justify-content: center; font: 900 12px Trebuchet MS, sans-serif; color: #2a180b; white-space: nowrap; overflow: hidden; min-width: 4px; }
+  #hpN { font: 800 12px var(--font); min-width: 24px; text-shadow: var(--sh); }
+  #crew { gap: 7px; padding: 0 0 0 4px; border: 0; background: none; pointer-events: auto; width: 100%; text-align: left; }
+  #crew .em { font-size: 17px; }
+  #famHud { font: 800 14px var(--font); white-space: nowrap; text-shadow: var(--sh); }
+  #famBrk { flex: 1; display: flex; gap: 2px; height: 19px; border-radius: 6px; overflow: hidden; background: var(--ink); border: 2px solid var(--ink); min-width: 60px; }
+  #famBrk span { min-width: 18px; display: flex; align-items: center; justify-content: center; color: var(--deep); font: 800 11px var(--font); }
+  #storm { display: inline-block; max-width: 260px; padding: 4px 9px; border-radius: 10px; background: #3b2412cc; color: #ffe08a; font: 800 12px var(--font); line-height: 1.25; }
+  #storm.in { background: #8a2a1ccc; color: var(--cream); }
+  #sleepBtn { display: none; pointer-events: auto; height: 48px; align-items: center; gap: 8px; padding: 0 16px 0 12px; border-radius: 14px; border: 2.5px solid var(--ink); background: #3a4a8a; color: #e6ecff; box-shadow: 0 4px 0 #141a3a; }
+  #sleepBtn .em { font-size: 22px; }
+  #sleepBtn b { font: 800 15px var(--font); text-shadow: var(--sh); }
+  body.canSleep #sleepBtn { display: flex; }
+
+  /* ---------- the minimap and where you are (top right) ---------- */
+  #nav { position: fixed; top: max(10px, env(safe-area-inset-top)); right: 10px; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  #mapBtn { width: 56px; height: 56px; border-radius: 50%; overflow: hidden; border: 3px solid var(--ink); box-shadow: inset 0 0 0 2px var(--btn), 0 3px 0 var(--deep); background: var(--deep); display: block; }
+  #miniCv { width: 100%; height: 100%; display: block; border-radius: 50%; }
+  .chip { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 99px; background: var(--glass); border: 2px solid var(--ink); font: 800 11px var(--font); text-shadow: var(--sh); white-space: nowrap; pointer-events: none; }
+  #where:empty, #threatTx:empty { display: none; }
+  #threatTx { font-size: 10px; opacity: .85; }
+
+  /* ---------- the dock (bottom left): build menu, the dam's two buttons, Build and the strategy ---------- */
+  #build { position: fixed; left: 10px; width: 460px; max-width: calc(100vw - 20px); bottom: var(--bot); z-index: 6; display: flex; flex-direction: column; gap: 13px; }
+  .glass { background: var(--glass); border: 2.5px solid var(--ink); border-radius: 16px; }
+  #dockRow { display: flex; gap: 10px; align-items: stretch; }
+  #buildBtn { position: relative; flex: none; width: 62px; border-radius: 16px; background: var(--glass); border: 2.5px solid var(--ink); display: flex; align-items: center; justify-content: center; }
+  #buildBtn .em { font-size: 28px; }
+  #build.open #buildBtn { border-color: var(--gold); background: var(--btn); }
+  #digTag { display: none; position: absolute; top: -9px; right: -7px; min-width: 24px; height: 24px; padding: 0 4px; border-radius: 99px; background: #2f7fb8; border: 2px solid #bfefff; font-size: 13px; place-items: center; }
+  #build.digging #digTag { display: grid; }
+  #build.digging:not(.open) #buildBtn { background: #2f7fb8; border-color: #bfefff; animation: digPulse 1.2s ease-in-out infinite; }
+  @keyframes digPulse { 50% { box-shadow: 0 0 16px #7fd3ff; } }
+  #stanceBtn { flex: 1; min-width: 0; padding: 4px; display: flex; gap: 3px; }
+  #stanceBtn .sIc, #stanceBtn .sNm, #stanceBtn .sDs { display: none; } /* kept for an older game.js */
+  #stanceBtn button { flex: 1; min-width: 0; height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 12px; border: 2.5px solid transparent; background: transparent; }
+  #stanceBtn button .em { font-size: 18px; }
+  #stanceBtn button b { font: 800 12px var(--font); text-shadow: var(--sh); }
+  #stanceBtn button.on { border-color: var(--ink); background: var(--green); }
+  #stanceBtn button.on[data-s="defensive"] { background: var(--amber); }
+  #stanceBtn button.on[data-s="retreat"] { background: var(--red); }
+  #damRow { display: none; gap: 10px; }
+  body.safe #damRow { display: flex; }
+  #build.open #damRow { display: none; }
+  #damRow button { position: relative; flex: 1; height: 56px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 14px; border: 2.5px solid var(--ink); background: #6b4220; box-shadow: 0 4px 0 var(--deep); }
+  #damRow button .em { font-size: 24px; }
+  #damRow button b { font: 800 15px var(--font); text-shadow: var(--sh); }
+  .badge { position: absolute; top: -9px; right: -6px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 99px; background: var(--gold); border: 2px solid var(--ink); color: var(--deep); font: 800 12px/1 var(--font); display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  .badge:empty { display: none; }
+  #buildMenu { display: none; flex-direction: column; overflow: hidden; }
+  #build.open #buildMenu { display: flex; }
+  .bHead { display: flex; align-items: center; gap: 8px; padding: 10px 14px 4px; }
+  .bHead .em { font-size: 20px; }
+  .bHead h2 { margin: 0; font: 800 17px var(--font); letter-spacing: .12em; text-transform: uppercase; color: var(--gold); text-shadow: var(--sh); }
+  .bHead small { margin-left: auto; font: 600 12px var(--font); color: #e3d2b2; text-shadow: var(--sh); }
+  .bList { display: flex; flex-direction: column; gap: 10px; padding: 8px 10px 14px; }
+  .bItem { position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; text-align: left; border: 2.5px solid var(--ink); background: var(--btn); box-shadow: var(--btnSh); }
+  .bItem .bIc { width: 48px; height: 48px; flex: none; display: grid; place-items: center; border: 2px solid var(--ink); border-radius: 12px; background: var(--deep); font-size: 26px; }
+  .bItem .bTx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .bItem .nm { font: 800 18px var(--font); text-shadow: var(--sh); }
+  .bItem .ds { font: 600 13px var(--font); color: var(--muted); }
+  .bItem .bCost { flex: none; display: flex; flex-direction: column; align-items: flex-end; line-height: 1; }
+  .bItem .cost { display: flex; align-items: center; gap: 5px; font: 800 24px var(--font); color: var(--gold); text-shadow: var(--sh); white-space: nowrap; }
+  .bItem .cost .em { font-size: 24px; }
+  .bItem .bCost small { font: 700 12px var(--font); color: var(--muted); margin-top: 3px; }
+  .bItem.on { background: #2f7fb8; box-shadow: inset 0 2px 0 rgba(255,255,255,.18), 0 6px 0 #1b3b52, 0 0 14px #7fd3ffaa; }
+  .bItem.on .ds { color: #e6f6ff; }
+  .bItem.no::before, .buy.no::before, .kGrow.no::before { content: ''; position: absolute; inset: 0; border-radius: 10px; background: var(--stripe); pointer-events: none; }
+  .bItem.no > * { position: relative; }
+  .bItem.no .bIc { opacity: .5; }
+  .bItem.no .nm { opacity: .7; }
+  .bItem.no .ds { color: #ffd0c2; font-weight: 700; }
+
+  /* ---------- modals: one look for Family, Upgrades, the map and How to play ---------- */
+  #shade { position: fixed; inset: 0; z-index: 15; background: rgba(20,12,6,.35); display: none; }
+  body.panelOpen #shade, body.mapOpen #shade { display: block; }
+  .modal { position: fixed; top: 16px; bottom: 24px; left: 50%; width: 440px; margin-left: -220px; display: flex; flex-direction: column; background: var(--grain), var(--wood); border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 8px 0 var(--deep); overflow: hidden; color: var(--cream); }
+  #panel { z-index: 18; }
+  #map { z-index: 20; top: 36px; bottom: 40px; width: 720px; margin-left: -360px; }
+  #help { z-index: 22; top: 36px; bottom: 40px; }
+  .mHead { display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 12px; background: var(--woodHd); border-bottom: 3px solid var(--ink); flex: none; }
+  .mHead > .em { font-size: 24px; }
+  .mHead h2 { margin: 0; font: 800 19px var(--font); letter-spacing: .1em; text-transform: uppercase; color: var(--gold); text-shadow: var(--sh); white-space: nowrap; }
+  .mHead .mRes { margin-left: auto; display: flex; align-items: center; gap: 8px; font: 700 14px var(--font); text-shadow: var(--sh); white-space: nowrap; }
+  .mHead .mRes span { display: flex; align-items: center; gap: 3px; }
+  .mHead .mRes .em { font-size: 15px; }
+  .xBtn { flex: none; width: 46px; height: 46px; border: 2.5px solid var(--ink); border-radius: 12px; background: #8b5a2b; box-shadow: var(--btnSh); font: 800 22px/1 var(--font); text-shadow: var(--sh); }
+  .xBtn.gold { color: var(--gold); }
+  .mHead .mRes + .xBtn, .mHead .xBtn:first-of-type { margin-left: 0; }
+  .push { margin-left: auto; }
+  #panel.famMode #pWood { visibility: hidden; }
+  #pTabs { position: relative; z-index: 1; padding: 12px 10px 16px; background: var(--tabs); border-bottom: 3px solid var(--ink); box-shadow: 0 6px 10px rgba(0,0,0,.4); display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 6px; flex: none; }
+  #panel.famMode #pTabs { display: none; }
+  .uTab { position: relative; }
+  .uTab button { position: relative; overflow: hidden; width: 100%; height: 52px; display: flex; align-items: center; gap: 8px; padding: 6px 6px 0 8px; border: 2px solid var(--ink); border-radius: 12px; background: var(--tabOff); box-shadow: inset 0 2px 0 rgba(255,255,255,.12), 0 6px 0 var(--deep); }
+  .uTab button.on { background: var(--btn); border-color: var(--gold); box-shadow: var(--btnSh); }
+  .uTab .strip { position: absolute; left: 0; right: 0; top: 0; height: 6px; box-shadow: 0 1.5px 0 var(--ink); }
+  .uTab .em { font-size: 22px; }
+  .uTab b { flex: 1; min-width: 0; text-align: left; font: 800 14px var(--font); white-space: nowrap; text-shadow: var(--sh); overflow: hidden; text-overflow: ellipsis; }
+  .uTab .badge { top: -8px; z-index: 1; background: var(--green); border-color: var(--cream); color: var(--cream); text-shadow: var(--sh); box-shadow: 0 2px 0 var(--ink); }
+  #ups { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 10px 16px; touch-action: pan-y; overscroll-behavior: contain; }
+  .pane { display: none; flex-direction: column; gap: 11px; }
+  .pane.on { display: flex; }
+  #panel.famMode #ups { padding: 10px 10px 12px; }
+  .pane.fam { gap: 8px; min-height: 100%; }
+
+  /* an upgrade card */
+  .uCard { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 12px 12px 14px; border: 2px solid var(--ink); border-radius: 14px; background: var(--card); }
+  .uTop { display: flex; align-items: center; gap: 10px; }
+  .uIc { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border: 2px solid var(--ink); border-radius: 12px; background: var(--deep); font-size: 26px; }
+  .uTx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .uNm { font: 800 17px var(--font); text-shadow: var(--sh); }
+  .uNm small { font: 600 13px var(--font); color: var(--muted); text-shadow: none; }
+  .uNow { font: 600 13px var(--font); color: var(--muted); }
+  .uLv { font: 800 18px var(--font); color: var(--gold); text-shadow: var(--sh); white-space: nowrap; }
+  .uLv small { font-size: 13px; color: var(--muted); }
+  .ladder { display: flex; gap: 3px; }
+  .ladder span { flex: 1; min-width: 0; height: 30px; display: grid; place-items: center; border-radius: 7px; background: var(--deep); opacity: .45; font-size: 16px; overflow: hidden; }
+  .ladder span.done { background: #4d6b2c; opacity: .85; }
+  .ladder span.cur { background: var(--btn); box-shadow: inset 0 0 0 2px var(--gold); opacity: 1; }
+  .ladder span.lock { opacity: .28; }
+  .pips { display: flex; gap: 4px; }
+  .pips i { flex: 1; height: 6px; border-radius: 4px; background: var(--deep); box-shadow: 0 0 0 1px var(--ink); }
+  .pips i.on { background: var(--gold); }
+  .buy { position: relative; height: 50px; display: flex; align-items: center; gap: 8px; padding: 0 14px; border: 2.5px solid var(--ink); border-radius: 12px; background: var(--green); box-shadow: var(--btnSh); text-shadow: var(--sh); text-align: left; }
+  .buy:active:not(.no) { transform: translateY(3px); box-shadow: inset 0 2px 0 rgba(255,255,255,.18), 0 3px 0 var(--deep); }
+  .buy > * { position: relative; }
+  .buy .bL { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.1; min-width: 0; }
+  .buy .bMain { font: 800 17px var(--font); white-space: nowrap; }
+  .buy .bWhy { font: 700 12px var(--font); color: var(--gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .buy .bWhy:empty { display: none; }
+  .buy .bCost { margin-left: auto; display: flex; align-items: center; gap: 5px; font: 800 17px var(--font); white-space: nowrap; }
+  .buy .bCost .em { font-size: 18px; }
+  .buy.no { cursor: default; }
+  .buy.no .bMain { opacity: .75; font-size: 16px; }
+  .buy.no .bWhy, .buy.no .bCost { color: var(--bad); }
+  .buy.tier:not(.no) { box-shadow: var(--btnSh), 0 0 14px #9bffb0aa; border-color: #b8ffcb; }
+  .buy.max { background: var(--btn); }
+  .buy.max .bWhy, .buy.max .bCost { color: var(--muted); }
+  .damNm { display: flex; align-items: center; gap: 8px; }
+  .damNm label { font: 800 14px var(--font); white-space: nowrap; color: var(--gold); text-shadow: var(--sh); }
+  .damNm input { flex: 1; min-width: 0; height: 46px; padding: 0 12px; border: 2.5px solid var(--ink); border-radius: 12px; background: var(--cream); color: var(--ink); font: 700 16px var(--font); user-select: text; -webkit-user-select: text; }
+  .damNm button { height: 46px; padding: 0 14px; border: 2.5px solid var(--ink); border-radius: 12px; background: var(--green); box-shadow: var(--btnSh); font: 800 15px var(--font); text-shadow: var(--sh); }
+  /* a dark table: the family by job and age, and one beaver of each age */
+  .dTab { padding: 10px 12px 6px; border: 2px solid var(--ink); border-radius: 12px; background: var(--deep); }
+  .dTab h4 { margin: 0 0 6px; font: 800 14px var(--font); color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
+  .dRow { display: flex; align-items: center; height: 26px; border-top: 1px dashed rgba(216,200,168,.18); }
+  .dRow.hd { border-top: 0; height: auto; padding-bottom: 4px; }
+  .dRow > span { flex: 1; text-align: right; font: 700 14px var(--font); font-variant-numeric: tabular-nums; }
+  .dRow > span:first-child { flex: 1.6; text-align: left; font: 600 13px var(--font); color: var(--muted); }
+  .dRow.hd > span { font: 800 12px var(--font); color: var(--gold); }
+  .dRow.have > span { color: #9bffb0; }
+  .fTab .dRow > span { text-align: center; font-size: 16px; }
+  .fTab .dRow > span:first-child { flex: none; width: 56px; font: 700 12px var(--font); }
+  .fTab .dRow .z { color: rgba(255,243,220,.28); }
+  .fHd { display: flex; align-items: flex-end; margin-bottom: 6px; }
+  .fHd > b { width: 56px; font: 800 16px var(--font); color: var(--gold); text-shadow: var(--sh); white-space: nowrap; }
+  .fHd > b small { font-size: 12px; color: var(--muted); }
+  .fCol { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .fCol div { display: flex; align-items: center; gap: 3px; height: 20px; }
+  .fCol .em { font-size: 18px; }
+  .fCol b { font: 800 18px var(--font); text-shadow: var(--sh); }
+  .fCol small { font: 800 10px var(--font); letter-spacing: .06em; color: var(--muted); }
+  .fCol i { align-self: stretch; margin: 0 3px; height: 5px; border-radius: 3px; box-shadow: 0 0 0 1.5px var(--ink); }
+  .kAges { display: flex; gap: 6px; }
+  .kAge { flex: 1; min-width: 0; height: 58px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 4px; border: 2px solid var(--ink); border-radius: 12px; background: var(--tabOff); box-shadow: inset 0 2px 0 rgba(255,255,255,.12), 0 6px 0 var(--deep); }
+  .kAge.on { background: var(--btn); border-color: var(--gold); box-shadow: var(--btnSh); }
+  .kAge span:last-child { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.1; }
+  .kAge b { font: 800 15px var(--font); text-shadow: var(--sh); }
+  .kAge small { font: 600 11px var(--font); color: var(--muted); white-space: nowrap; }
+  .kFree { display: flex; align-items: center; gap: 14px; padding: 8px 14px 8px 12px; border: 2px solid var(--ink); border-radius: 12px; background: var(--deep); }
+  .kFree > b { min-width: 44px; text-align: center; font: 800 42px/1 var(--font); color: var(--muted); text-shadow: 0 3px 0 var(--ink); }
+  .kFree.has > b { color: var(--gold); text-shadow: 0 3px 0 var(--ink), 0 0 14px rgba(255,210,63,.35); }
+  .kFree span { display: flex; flex-direction: column; gap: 2px; line-height: 1.15; }
+  .kFree span b { font: 800 19px var(--font); text-shadow: var(--sh); }
+  .kFree span small { font: 600 13px var(--font); color: var(--muted); }
   .kRows { display: flex; flex-direction: column; gap: 6px; }
-  .kRow { display: flex; align-items: center; gap: 8px; background: #5b3a1e; border: 2px solid #3b2412; border-radius: 12px; padding: 6px 8px; }
-  .kDot { width: 6px; align-self: stretch; border-radius: 3px; flex: none; }
-  .kIc { font-size: 24px; }
-  .kTx { flex: 1; min-width: 0; }
-  .kTx b { font-size: 14px; }
-  .kTx b i { font-style: normal; font-size: 10px; opacity: .6; }
-  .kTx small { display: block; font-size: 11px; opacity: .85; line-height: 1.25; }
-  .kN { font-size: 24px; min-width: 30px; text-align: center; color: #ffd98a; }
+  .kRow { position: relative; overflow: hidden; display: flex; align-items: center; gap: 10px; height: 56px; padding: 0 8px 0 20px; border: 2px solid var(--ink); border-radius: 14px; background: var(--card); }
+  .kRow .strip { position: absolute; left: 0; top: 0; bottom: 0; width: 9px; box-shadow: 1.5px 0 0 var(--ink); }
+  .kRow .em { font-size: 30px; }
+  .kRow .kNm { flex: 1; min-width: 0; font: 800 17px var(--font); text-shadow: var(--sh); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kRow .kN { width: 38px; text-align: center; font: 800 26px var(--font); color: var(--gold); text-shadow: var(--sh); }
   .kRow.zero .kN { opacity: .45; }
-  .kB { width: 46px; height: 46px; border: 2px solid #3b2412; border-radius: 10px; background: #8a5a2e; color: #fff3dc; font: 900 26px Trebuchet MS, sans-serif; line-height: 1; cursor: pointer; box-shadow: 0 3px 0 #3b2412; flex: none; }
-  .kB.plus { background: #3f8f35; }
-  .kB:disabled, .kAll:disabled { opacity: .35; cursor: default; }
-  .kAll { width: 100%; min-height: 42px; margin-top: 8px; border: 2px solid #3b2412; border-radius: 10px; background: #6b4220; color: #fff3dc; font: 900 13px Trebuchet MS, sans-serif; cursor: pointer; }
-  .stCard, .tCard { background: #5b3a1e; border: 2px solid #3b2412; border-radius: 10px; padding: 6px 7px; margin-bottom: 6px; }
-  .stHd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-bottom: 4px; }
-  .stHd b { font-size: 14px; color: #ffd98a; }
-  .stHd small { font-size: 11px; opacity: .8; }
-  .stTb { width: 100%; border-collapse: collapse; font-size: 12px; }
-  .stTb th { font-size: 11px; text-align: right; color: #ffd98a; padding: 2px 4px; width: 18%; }
-  .stTb td { padding: 3px 4px; text-align: right; border-top: 1px solid #3b241288; font-weight: 800; font-variant-numeric: tabular-nums; }
-  .stTb td:first-child { text-align: left; font-weight: 600; opacity: .9; }
-  .stTb .stHave td { color: #9bffb0; }
-  .stNote { font-size: 12px; opacity: .75; padding: 0 4px 2px; }
-  .tTop { display: flex; align-items: center; gap: 6px; }
-  .tIc { font-size: 22px; width: 28px; text-align: center; flex: none; }
-  .tTx { flex: 1; min-width: 0; }
-  .tNm { font-size: 13px; }
-  .tNow { font-size: 11px; opacity: .85; line-height: 1.25; }
-  .tLv { font-size: 14px; color: #ffd98a; white-space: nowrap; }
-  .tLadder { display: flex; gap: 2px; margin: 5px 0 3px; }
-  .tLadder span { flex: 1; min-width: 0; height: 18px; display: grid; place-items: center; font-size: 11px; border-radius: 6px; background: #3b2412; opacity: .4; overflow: hidden; }
-  .tLadder span.done { opacity: .8; background: #4d6b2c; }
-  .tLadder span.lock { opacity: .28; background: #2a1a0d; font-size: 11px; }
-  .tLadder span.cur { opacity: 1; background: #8a5a2e; box-shadow: inset 0 0 0 2px #ffd98a; }
-  .tPips { display: flex; gap: 3px; margin-bottom: 5px; }
-  .tPips i { flex: 1; height: 5px; border-radius: 4px; background: #3b2412; }
-  .tPips i.on { background: #ffd23f; }
-  .tCard .tBuy { margin-bottom: 0; min-height: 40px; padding: 4px 8px; }
-  .tCard .tBuy .ds:empty { display: none; }
-  .tCard .tBuy .nm { font-size: 15px; }
-  .tCard .tBuy.grow { background: #2f7f4a; border-color: #b8ffcb; box-shadow: 0 3px 0 #17402a, 0 0 12px #7fffa0aa; }
-  .up { width: 100%; display: grid; grid-template-columns: 30px 1fr auto; align-items: center; gap: 6px; text-align: left; margin-bottom: 6px; padding: 6px 8px; border: 2px solid #3b2412; border-radius: 10px; background: #8a5a2e; color: #fff3dc; font: inherit; cursor: pointer; box-shadow: 0 3px 0 #3b2412; }
-  .up:hover:not(:disabled) { background: #a06a38; }
-  .up:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #3b2412; }
-  .up:disabled { opacity: .45; cursor: default; }
-  .up .ic { font-size: 18px; text-align: center; }
-  .up .nm { font-weight: 800; font-size: 13px; }
-  .up .ds { font-size: 11px; opacity: .85; }
-  .up .cost { font-weight: 900; font-size: 13px; color: #ffd98a; white-space: nowrap; }
-  .up .key, #buildBtn .key { font-size: 10px; opacity: .6; }
-  .damNm { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
-  .damNm label { font-weight: 800; font-size: 14px; white-space: nowrap; }
-  .damNm input { flex: 1; min-width: 0; height: 44px; padding: 0 10px; border: 2px solid #3b2412; border-radius: 10px; background: #fff3dc; color: #3b2412; font: 800 16px Trebuchet MS, sans-serif; user-select: text; -webkit-user-select: text; }
-  .damNm button { height: 44px; padding: 0 14px; border: 2px solid #3b2412; border-radius: 10px; background: #3f8f35; color: #fff3dc; font: 900 14px Trebuchet MS, sans-serif; cursor: pointer; box-shadow: 0 3px 0 #3b2412; }
-  .fam { background: #3b2412aa; border: 2px solid #3b2412; border-radius: 10px; padding: 6px 8px; margin-bottom: 8px; font-size: 13px; }
-  .famHint { font-size: 10px; opacity: .6; margin-top: 5px; text-align: center; }
-  .famNote { font-size: 11px; color: #ffcfe6; margin-top: 4px; line-height: 1.3; }
-  #helpBtn { position: fixed; right: 12px; bottom: 12px; width: 40px; height: 40px; border-radius: 50%; border: 2px solid #3b2412; background: #5b3a1ecc; color: #ffd98a; font: 900 20px Trebuchet MS, sans-serif; cursor: pointer; z-index: 6; box-shadow: 0 3px 0 #2a180b; }
-  /* the family's strategy: one button at the bottom centre, a tap cycles Natural → Defensive → Retreat */
-  #stanceBtn { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 7; min-width: 128px; height: 46px; padding: 0 12px 0 8px; display: flex; align-items: center; gap: 7px;
-    border: 3px solid #3b2412; border-radius: 14px; background: #3f7a3a; color: #fff8e6; font: inherit; cursor: pointer; box-shadow: 0 4px 0 #2a180b; text-align: left; }
-  #stanceBtn:active { transform: translateX(-50%) translateY(2px); box-shadow: 0 2px 0 #2a180b; }
-  #stanceBtn .sIc { font-size: 22px; line-height: 1; }
-  #stanceBtn .sTx { display: flex; flex-direction: column; line-height: 1.1; }
-  #stanceBtn .sNm { font-weight: 900; font-size: 14px; letter-spacing: .5px; }
-  #stanceBtn .sDs { font-size: 10px; opacity: .85; white-space: nowrap; }
-  #stanceBtn.defensive { background: #b8862b; }
-  /* phones: the Build button grows a "Digging" badge while a canal is being dug with the menu shut; step aside for it */
-  @media (max-width: 480px) { #build.digging:not(.open) ~ #stanceBtn { left: auto; right: 62px; transform: none; } #build.digging:not(.open) ~ #stanceBtn:active { transform: translateY(2px); } }
-  #stanceBtn.retreat { background: #b8452f; border-color: #ffd0c0; box-shadow: 0 4px 0 #2a180b, 0 0 12px #ff7a5aaa; }
-  #mapBtn { position: fixed; right: 10px; bottom: 60px; width: 48px; height: 48px; border-radius: 50%; border: 2px solid #3b2412; background: #5b3a1ecc; cursor: pointer; z-index: 6; box-shadow: 0 3px 0 #2a180b; display: grid; place-items: center; padding: 0; }
-  #map { position: fixed; inset: 3vh 3vw; z-index: 20; display: flex; flex-direction: column; background: #5b3a1ef2; border: 3px solid #3b2412; border-radius: 16px; box-shadow: 0 8px 0 #2a180b; color: #fff3dc; overflow: hidden; }
-  #mapTop { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 6px 14px; font-size: 16px; color: #ffd98a; letter-spacing: 1px; }
-  #mapCtl { display: flex; gap: 6px; }
-  #mapCtl button { width: 42px; height: 42px; border-radius: 10px; border: 2px solid #3b2412; background: #8b5a2b; color: #fff3dc; font: 900 20px Trebuchet MS, sans-serif; cursor: pointer; }
-  #mapCv { flex: 1; min-height: 0; width: 100%; background: #a9cf72; touch-action: none; cursor: grab; display: block; }
-  #mapKey { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 6px 12px 8px; font-size: 12px; }
-  #mapKey i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; border: 1px solid #0005; }
-  #help { position: fixed; right: 12px; bottom: 62px; width: 320px; max-width: calc(100vw - 24px); max-height: calc(100vh - 90px); overflow-y: auto; background: #5b3a1ef2; border: 3px solid #3b2412; border-radius: 14px; padding: 10px 14px; color: #fff3dc; font-size: 13px; z-index: 7; box-shadow: 0 6px 0 #2a180b; }
-  #help h3 { margin: 0 0 6px; color: #ffd98a; font-size: 15px; text-transform: uppercase; letter-spacing: 2px; }
-  #help ul { margin: 0; padding-left: 16px; }
-  #help li { margin: 4px 0; line-height: 1.35; }
-  #helpX { position: absolute; top: 6px; right: 8px; width: 32px; height: 32px; background: none; border: 0; color: #ffd98a; font-size: 18px; cursor: pointer; }
-  #restart { display: block; width: 100%; min-height: 46px; margin: 10px 0 4px; border: 2px solid #3b2412; border-radius: 10px; background: #7a4a26; color: #ffe9c4; font: 800 15px inherit; font-family: inherit; cursor: pointer; }
-  #restart.armed { background: #c0392b; color: #fff; }
+  .kB { flex: none; width: 48px; height: 46px; border: 2.5px solid var(--ink); border-radius: 12px; background: var(--btn); box-shadow: var(--btnSh); font: 800 28px/1 var(--font); text-shadow: var(--sh); }
+  .kB.plus { background: var(--green); }
+  .kB:disabled, .kAll:disabled { opacity: .4; }
+  .kAll { height: 46px; border: 2.5px solid var(--ink); border-radius: 12px; background: var(--btn); box-shadow: var(--btnSh); font: 800 15px var(--font); text-shadow: var(--sh); }
+  .kGrow { position: relative; margin: auto 0 6px; width: 100%; min-height: 62px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px 10px; border: 2.5px solid var(--ink); border-radius: 12px; background: var(--green); box-shadow: var(--btnSh); text-shadow: var(--sh); flex: none; }
+  .kGrow > * { position: relative; }
+  .kGrow .gMain { font: 800 21px var(--font); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .kGrow .gMain .em { font-size: 22px; }
+  .kGrow .gWhy { font: 700 12px var(--font); color: var(--muted); text-align: center; }
+  .kGrow .gWhy:empty { display: none; }
+  .kGrow.no .gMain { opacity: .75; }
+  .kGrow.no .gWhy { color: var(--bad); }
+  .kGrow.arm { background: #c0562b; }
+  .kGrow.arm .gWhy { color: var(--cream); }
+  .famNote { font: 600 12px/1.35 var(--font); color: #ffcfe6; text-align: center; }
+  .famNote:empty { display: none; }
+
+  /* ---------- the map ---------- */
+  #mapWhere { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font: 700 14px var(--font); text-shadow: var(--sh); white-space: nowrap; }
+  #mapWrap { flex: 1; min-height: 0; margin: 10px 10px 0; position: relative; overflow: hidden; border: 3px solid var(--ink); border-radius: 14px; background: #3e7a3a; }
+  #mapCv { width: 100%; height: 100%; background: #a9cf72; touch-action: none; cursor: grab; display: block; }
+  #mapWrap .mChip { position: absolute; padding: 4px 9px; border-radius: 10px; background: var(--glass); border: 2.5px solid var(--ink); font: 800 13px var(--font); text-shadow: var(--sh); pointer-events: none; }
+  #mapN { left: 10px; top: 10px; }
+  #mapZoom { left: 10px; bottom: 12px; }
+  #mapCtl { position: absolute; right: 10px; top: 10px; display: flex; gap: 8px; }
+  #mapCtl button { width: 52px; height: 52px; display: grid; place-items: center; border: 2.5px solid var(--ink); border-radius: 12px; background: var(--btn); box-shadow: var(--btnSh); font: 800 28px/1 var(--font); text-shadow: var(--sh); }
+  #mapCtl button .em { font-size: 24px; }
+  #mapKey { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px; padding: 12px 12px 14px; flex: none; }
+  #mapKey span { display: inline-flex; align-items: center; gap: 6px; font: 700 13px var(--font); text-shadow: var(--sh); }
+  #mapKey i { width: 14px; height: 14px; border-radius: 4px; box-shadow: 0 0 0 2px var(--ink); }
+
+  /* ---------- how to play ---------- */
+  #helpBody { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 10px 16px; display: flex; flex-direction: column; gap: 10px; touch-action: pan-y; overscroll-behavior: contain; }
+  #helpBody section { padding: 10px 12px 4px; border: 2px solid var(--ink); border-radius: 14px; background: var(--card); }
+  #helpBody h3 { margin: 0 0 4px; display: flex; align-items: center; gap: 8px; font: 800 15px var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--gold); text-shadow: var(--sh); }
+  #helpBody h3 .em { font-size: 18px; }
+  #helpBody ul { list-style: none; margin: 0; padding: 0; }
+  #helpBody li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px dashed rgba(216,200,168,.2); }
+  #helpBody li > .em { font-size: 20px; width: 22px; text-align: center; }
+  #helpBody li > span:last-child { font: 500 14px/1.4 var(--font); }
+  #helpBody b { font-weight: 800; color: var(--gold); }
+  .hFoot { position: relative; z-index: 1; padding: 12px 10px 18px; background: var(--tabs); border-top: 3px solid var(--ink); box-shadow: 0 -6px 10px rgba(0,0,0,.35); flex: none; }
+  #restart { width: 100%; height: 52px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 2.5px solid var(--ink); border-radius: 12px; background: var(--red); box-shadow: var(--btnSh); font: 800 17px var(--font); text-shadow: var(--sh); }
+  #restart.armed { background: #c0392b; box-shadow: var(--btnSh), 0 0 14px #ff7a5aaa; }
   #help .mob { display: none; }
   body.touch #help .mob { display: inline; }
-  #build { position: fixed; left: 12px; bottom: 12px; width: 230px; }
-  #buildMenu { display: none; background: #5b3a1ecc; border: 3px solid #3b2412; border-radius: 14px; padding: 8px 8px 2px; margin-bottom: 6px; color: #fff3dc; box-shadow: 0 6px 0 #2a180b; }
-  #build.open #buildMenu { display: block; }
-  #buildMenu .up.no { opacity: .55; }
-  #buildMenu .up.on { background: #2f7fb8; border-color: #bfefff; box-shadow: 0 3px 0 #1b3b52, 0 0 12px #7fd3ffaa; }
-  #buildMenu .up.on:hover { background: #3a8fcb; }
-  #buildBtn { background: #8a5a2e; color: #ffd98a; border: 3px solid #3b2412; border-radius: 12px; padding: 8px 14px; font: inherit; font-weight: 900; font-size: 15px; letter-spacing: 1px; cursor: pointer; box-shadow: 0 4px 0 #2a180b; }
-  #upBtn { display: none; margin-bottom: 8px; background: #3f8f35; color: #fff3dc; border: 3px solid #1f4a1b; border-radius: 12px; padding: 10px 14px; font: inherit; font-weight: 900; font-size: 15px; letter-spacing: 1px; cursor: pointer; box-shadow: 0 4px 0 #173814, 0 0 12px #9bffb066; }
-  #sleepBtn { display: none; margin-bottom: 8px; background: #3a4a8a; color: #e6ecff; border: 3px solid #1c2550; border-radius: 12px; padding: 10px 14px; font: inherit; font-weight: 900; font-size: 15px; letter-spacing: 1px; cursor: pointer; box-shadow: 0 4px 0 #141a3a, 0 0 12px #9bb0ff66; }
-  body.canSleep #sleepBtn { display: block; }
-  #sleepBtn .key, #upBtn .key, #famBtn .key { font-size: 10px; opacity: .7; }
-  #famBtn { display: none; margin-bottom: 8px; background: #b8862b; color: #fff3dc; border: 3px solid #5a3f10; border-radius: 12px; padding: 10px 14px; font: inherit; font-weight: 900; font-size: 15px; letter-spacing: 1px; cursor: pointer; box-shadow: 0 4px 0 #3d2a0a; }
-  #famFree:not(:empty) { background: #3f8f35; border-radius: 9px; padding: 1px 7px; font-size: 12px; letter-spacing: 0; margin-left: 2px; }
-  body.safe #upBtn, body.safe #famBtn { display: block; }
-  #panel.famMode .sec:not(.sec_fam), #panel:not(.famMode) .sec_fam { display: none; }
-  #panel.famMode .sec_fam { border: 0; background: none; }
-  #panel.famMode .sec_fam .secHead { display: none; }
-  #panel.famMode .sec_fam .secBody { display: block; padding: 0; }
-  #build.open #buildBtn { background: #d98a2b; color: #fff3dc; }
-  #digTag { display: none; margin-left: 6px; font-size: 12px; letter-spacing: 0; }
-  #build.digging:not(.open) #digTag { display: inline; }
-  #build.digging:not(.open) #buildBtn { background: #2f7fb8; color: #fff; border-color: #bfefff; box-shadow: 0 4px 0 #1b3b52, 0 0 12px #7fd3ffaa; animation: digPulse 1.2s ease-in-out infinite; }
-  @keyframes digPulse { 50% { box-shadow: 0 4px 0 #1b3b52, 0 0 20px #7fd3ff; } }
-  #toggle { width: 44px; height: 44px; border-radius: 10px; border: 2px solid #3b2412; background: #8b5a2b; color: #fff3dc; font: 900 20px Trebuchet MS, sans-serif; cursor: pointer; }
-  #venture { position: fixed; left: 50%; top: 22%; transform: translateX(-50%); width: 330px; max-width: calc(100vw - 24px); z-index: 9; background: #5b3a1ef2; border: 3px solid #3b2412; border-radius: 14px; padding: 12px 14px; color: #fff3dc; font-size: 14px; text-align: center; box-shadow: 0 6px 0 #2a180b; }
-  #venture b { font-size: 16px; color: #ffd98a; }
-  #venture p { margin: 6px 0 10px; line-height: 1.35; }
-  #venture .vBtns { display: flex; gap: 10px; margin: 8px 0 6px; }
-  #venture button { flex: 1; min-height: 50px; border: 3px solid #3b2412; border-radius: 12px; font: inherit; font-weight: 900; font-size: 15px; cursor: pointer; color: #fff; }
-  #ventStay { background: #3f8f4f; box-shadow: 0 4px 0 #1f4a28; }
-  #ventGo { background: #c0392b; box-shadow: 0 4px 0 #6b1d14; }
-  #where { position: fixed; top: 10px; right: 10px; text-align: right; white-space: pre; font: 600 11px/1.35 ui-monospace, Menlo, Consolas, monospace; color: #fff8e6; opacity: .8; text-shadow: 0 1px 0 #3b2412, 0 0 4px #000a; pointer-events: none; }
-  /* what hides when: closed overlays, everything behind the full-screen panel, keyboard hints on touch screens */
-  #storm.hidden, #map.hidden, #help.hidden, #venture.hidden, #panel.hidden { display: none; }
-  body.panelOpen #hud, body.panelOpen #where, body.panelOpen #build, body.panelOpen #mapBtn, body.panelOpen #stanceBtn, body.panelOpen #helpBtn, body.panelOpen #venture { display: none; }
-  body.touch .key, body.touch .kTx b i, body.touch #help .desk { display: none; }
-  @media (max-width: 700px) {
-    #build { bottom: 12px; left: 8px; width: 210px; }
-    #panel { inset: 6px; }
-    #res { font-size: 20px; }
-    #ring { width: 40px; height: 40px; }
+  body.touch #help .desk { display: none; }
+
+  /* ---------- the edge of the safe zone ---------- */
+  #venture { position: fixed; inset: 0; z-index: 9; pointer-events: none; }
+  #venture .vShade { position: absolute; inset: 0; background: rgba(20,12,6,.35); }
+  #venture .vBox { position: absolute; left: 50%; top: 50%; width: 400px; max-width: calc(100vw - 24px); transform: translate(-50%, -60%); display: flex; flex-direction: column; background: var(--grain), var(--wood); border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 8px 0 var(--deep); overflow: hidden; pointer-events: auto; }
+  #venture .vHead { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 14px; background: var(--woodHd); border-bottom: 3px solid var(--ink); }
+  #venture .vHead .em { font-size: 22px; }
+  #venture h2 { margin: 0; font: 800 18px var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--gold); text-shadow: var(--sh); }
+  #venture .vBody { padding: 16px 18px 20px; display: flex; flex-direction: column; gap: 18px; }
+  #venture p { margin: 0; text-align: center; font: 600 16px/1.4 var(--font); text-shadow: var(--sh); }
+  #venture p em { font-style: normal; color: var(--bad); }
+  #venture .vBtns { display: flex; gap: 10px; }
+  #venture .vBtns button { flex: 1; height: 56px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 2.5px solid var(--ink); border-radius: 12px; box-shadow: var(--btnSh); font: 800 16px var(--font); text-shadow: var(--sh); white-space: nowrap; }
+  #venture .vBtns .em { font-size: 20px; }
+  #ventStay { background: var(--green); }
+  #ventGo { background: var(--red); }
+
+  /* what hides when: everything behind an open menu, the map, keyboard hints on touch screens */
+  body.panelOpen #hud, body.panelOpen #nav, body.panelOpen #build, body.panelOpen #venture,
+  body.mapOpen #hud, body.mapOpen #nav, body.mapOpen #build, body.mapOpen #venture { display: none; }
+  .key { display: none; } /* the design shows no key hints: How to play lists the keys (desktop only) */
+  /* phones: the dock runs edge to edge and the menus fill the screen */
+  @media (max-width: 520px) {
+    #build { right: 10px; width: auto; }
+    .modal, #map, #help { inset: 6px; width: auto; margin-left: 0; bottom: max(6px, env(safe-area-inset-bottom)); }
+    .mHead h2 { font-size: 17px; letter-spacing: .06em; }
+    .mHead .mRes { gap: 6px; font-size: 13px; }
+  }
+  @media (max-width: 380px) {
+    #card { min-width: 0; }
+    .res b { font-size: 17px; }
+    .hRow { gap: 8px; }
+    .uTab b { font-size: 13px; }
+    .uTab button { gap: 5px; padding-left: 6px; }
   }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="hud">
-  <div id="top">
-    <svg id="ring" viewBox="0 0 46 46"><circle class="bg" cx="23" cy="23" r="19"/><circle class="arc" id="ringArc" cx="23" cy="23" r="19"/><text id="ringIc" x="23" y="24">☀️</text></svg>
-    <div><div id="res"><span id="wood">🪵 0</span><span id="ore" title="Ore: a rare drop from blasted cliff blocks">🪨 0</span><span id="meat" title="Meat: animals drop it, loggers carry it home, beavers grow up on it">🥩 0</span></div><div id="trees"><span id="treeN">🌲 0</span> · <span id="famHud">🦫 0/3</span><span id="famBrk" title="On a job: workers · demolition · warriors · archers"></span><span id="fishHud" style="display:none"></span></div><div id="tally">☠️ 0 killed · 🪦 0 lost</div></div>
-  </div>
-  <div class="bar" id="hp" title="Health"><span>❤️</span><div class="track"><div class="fill" id="hpFill"></div></div></div>
-  <div class="bar" id="carry" title="What your workers are carrying"><span>🧺</span><div class="track"><div class="fill" id="carryFill"></div></div></div>
-  <div id="carryN" title="Wood your workers are carrying, of the most they can carry"></div>
+  <section id="card" aria-label="Resources, health and family">
+    <div class="hRow">
+      <svg id="ring" viewBox="0 0 50 50" role="img"><circle class="bg" cx="25" cy="25" r="20"/><circle class="arc" id="ringArc" cx="25" cy="25" r="20"/><text id="ringIc" x="25" y="26">☀️</text></svg>
+      <span class="res" title="Wood"><i class="em">🪵</i><b id="wood">0</b></span>
+      <span class="res" title="Ore: a rare drop from blasted cliff blocks"><i class="em">🪨</i><b id="ore">0</b></span>
+      <span class="res" title="Meat: animals drop it, loggers carry it home, beavers grow up on it"><i class="em">🥩</i><b id="meat">0</b></span>
+    </div>
+    <div class="hRow hp" title="Your health"><i class="em">❤️</i><div class="track"><div class="fill" id="hpFill"></div></div><b id="hpN"></b></div>
+    <button class="hRow" id="crew" aria-label="Family"><i class="em">🦫</i><b id="famHud">0/3</b><span id="famBrk"></span></button>
+  </section>
   <div id="storm" class="hidden"></div>
+  <button id="sleepBtn" aria-label="Sleep till dawn"><i class="em">😴</i><b>Sleep till dawn</b> <span class="key">[Z]</span></button>
+  <!-- no longer shown, kept for an older game.js that writes to them -->
+  <div style="display:none"><span id="treeN"></span><span id="tally"></span><div id="carry"><div id="carryFill"></div></div><div id="carryN"></div><span id="fishHud"></span></div>
 </div>
-<div id="where"></div>
-<div id="venture" class="hidden" role="dialog" aria-label="The edge of the safe zone">
-  <b>⚠️ The edge of the safe zone</b>
-  <p>Nothing can hurt you in here. Step out and enemies start to appear, and the safe zone is gone for good.</p>
-  <div class="vBtns"><button id="ventStay">🏡 Stay safe</button><button id="ventGo">⚔️ Venture forth</button></div>
+<div id="nav">
+  <button id="mapBtn" aria-label="Open map" title="Map [M]"><canvas id="miniCv"></canvas></button>
+  <span class="chip" id="where"></span>
+  <span class="chip" id="threatTx"></span>
 </div>
-<div id="panel">
-  <div class="pTop"><h2 id="pTitle">🛠️ Upgrades</h2><span id="pWood"></span><button id="toggle" title="Close" aria-label="Close upgrades">✕</button></div>
+<div id="venture" class="hidden" role="dialog" aria-labelledby="ventT">
+  <div class="vShade"></div>
+  <section class="vBox">
+    <div class="vHead"><i class="em">⚠️</i><h2 id="ventT">Edge of the safe zone</h2></div>
+    <div class="vBody">
+      <p>Nothing can hurt you in here. Step out and enemies start to appear, and the safe zone is <em>gone for good</em>.</p>
+      <div class="vBtns"><button id="ventStay"><i class="em">🏡</i>Stay safe</button><button id="ventGo"><i class="em">⚔️</i>Venture forth</button></div>
+    </div>
+  </section>
+</div>
+<div id="shade"></div>
+<div id="panel" class="modal hidden" role="dialog" aria-labelledby="pTitle">
+  <div class="mHead"><i class="em" id="pIc">🛠️</i><h2 id="pTitle">Upgrades</h2><span class="mRes" id="pWood"></span><button class="xBtn" id="toggle" aria-label="Close">✕</button></div>
+  <div id="pTabs" role="tablist"></div>
   <div id="ups"></div>
-  <div class="pBot"><button id="pClose">✕ Close</button></div>
+  <div class="pBot" style="display:none"><button id="pClose"></button></div>
 </div>
 <div id="build">
-  <div id="buildMenu">
-    <button class="up" id="bCanal"><span class="ic">🌊</span><span><div class="nm">Dig canal: OFF</div><div class="ds"></div></span><span><div class="cost">🪵10/step</div><div class="key">[C]</div></span></button>
-    <button class="up" id="bDam"><span class="ic">🦫</span><span><div class="nm">New dam</div><div class="ds"></div></span><span><div class="cost"></div><div class="key">[V]</div></span></button>
-    <button class="up" id="bNursery" hidden style="display:none"><span class="ic">🛖</span><span><div class="nm">Nursery</div><div class="ds"></div></span><span><div class="cost"></div><div class="key">[N]</div></span></button>
+  <section id="buildMenu" class="glass" aria-label="Build">
+    <div class="bHead"><i class="em">🪚</i><h2>Build</h2><small>Tap outside to close</small></div>
+    <div class="bList">
+      <button class="bItem" id="bCanal"><span class="bIc em">🌊</span><span class="bTx"><span class="nm">Dig canal</span><span class="ds"></span></span><span class="bCost"><b class="cost"><i class="em">🪵</i>10</b><small>a step <span class="key">[C]</span></small></span></button>
+      <button class="bItem" id="bDam"><span class="bIc em">🦫</span><span class="bTx"><span class="nm">New dam</span><span class="ds"></span></span><span class="bCost"><b class="cost"></b><small><span class="key">[V]</span></small></span></button>
+      <button id="bNursery" hidden style="display:none"><span class="nm"></span><span class="ds"></span><span class="cost"></span></button>
+    </div>
+  </section>
+  <div id="damRow">
+    <button id="famBtn"><i class="em">🦫</i><b>Family</b> <span class="key">[G]</span><span class="badge" id="famFree"></span></button>
+    <button id="upBtn"><i class="em">🛠️</i><b>Upgrades</b> <span class="key">[U]</span><span class="badge" id="upN"></span></button>
   </div>
-  <button id="sleepBtn">😴 Sleep till dawn <span class="key">[Z]</span></button>
-  <button id="famBtn">🦫 Family <span id="famFree"></span><span class="key">[G]</span></button>
-  <button id="upBtn">🛠️ Upgrades <span class="key">[U]</span></button>
-  <button id="buildBtn">🔨 Build<span id="digTag"></span> <span class="key">[B]</span></button>
+  <div id="dockRow">
+    <button id="buildBtn" aria-label="Build" title="Build [B]"><i class="em">🪚</i><span id="digTag" class="em"></span></button>
+    <div id="stanceBtn" class="glass natural" role="group" aria-label="Strategy">
+      <button data-s="natural" aria-pressed="true"><i class="em">🌿</i><b>Natural</b></button>
+      <button data-s="defensive" aria-pressed="false"><i class="em">🛡️</i><b>Defensive</b></button>
+      <button data-s="retreat" aria-pressed="false"><i class="em">🏃</i><b>Retreat</b></button>
+      <span class="sIc"></span><span class="sNm"></span><span class="sDs"></span>
+    </div>
+  </div>
 </div>
-<button id="mapBtn" aria-label="Open map" title="Map [M]"><svg viewBox="0 0 32 32" width="28" height="28"><path d="M3 12 Q9 8 16 12 T29 12 V16 H3Z" fill="#7fc3ef"/><rect x="3" y="15" width="26" height="5" rx="2.5" fill="#9c6a3a" stroke="#3b2412" stroke-width="1.2"/><rect x="5" y="20" width="22" height="5" rx="2.5" fill="#8b5a2b" stroke="#3b2412" stroke-width="1.2"/><rect x="8" y="25" width="16" height="4.5" rx="2.2" fill="#9c6a3a" stroke="#3b2412" stroke-width="1.2"/><circle cx="28" cy="17.5" r="1.4" fill="#e1b77e"/><circle cx="26" cy="22.5" r="1.4" fill="#e1b77e"/></svg></button>
-<div id="map" class="hidden">
-  <div id="mapTop">
-    <b>🗺️ Map</b>
-    <span id="mapCtl"><button id="mapOut" aria-label="Zoom out">−</button><button id="mapIn" aria-label="Zoom in">+</button><button id="mapMe" aria-label="Center on me">🎯</button><button id="mapX" aria-label="Close map">✕</button></span>
+<div id="map" class="modal hidden" role="dialog" aria-label="Map">
+  <div class="mHead"><i class="em">🗺️</i><h2>Map</h2><span id="mapWhere"></span><button class="xBtn gold" id="mapHelp" aria-label="How to play">?</button><button class="xBtn" id="mapX" aria-label="Close map">✕</button></div>
+  <div id="mapWrap">
+    <canvas id="mapCv"></canvas>
+    <span class="mChip" id="mapN">N ↑</span>
+    <span class="mChip" id="mapZoom">Zoom 100%</span>
+    <span id="mapCtl"><button id="mapIn" aria-label="Zoom in">+</button><button id="mapOut" aria-label="Zoom out">−</button><button id="mapMe" aria-label="Center on me"><i class="em">🎯</i></button></span>
   </div>
-  <canvas id="mapCv"></canvas>
   <div id="mapKey"><span><i style="background:#2f7d44"></i>Trees</span><span><i style="background:#7eb25a"></i>Open ground</span><span><i style="background:#dcc28c"></i>Cleared by you</span><span><i style="background:#4a9fd8"></i>Water</span><span><i style="background:#8d8d92"></i>Cliffs</span></div>
 </div>
-<button id="stanceBtn" class="natural"><span class="sIc">🌿</span><span class="sTx"><span class="sNm">Natural</span><span class="sDs">work and fight</span></span></button>
-<button id="helpBtn" aria-label="How to play">?</button>
-<div id="help" class="hidden">
-  <button id="helpX" aria-label="Close help">✕</button>
-  <h3>How to play</h3>
-  <ul>
-    <li><span class="desk">WASD / arrows to waddle</span><span class="mob">Hold &amp; drag anywhere to steer</span> · you only lead: your kits do all the work</li>
-    <li>🪓 Workers fan out in front of you and chop what's there, then haul the wood to the nearest dam. Fighters guard you: 🗡️ warriors are tough, 🏹 archers hit hard from range but are frail</li>
-    <li>The button at the bottom centre sets their strategy, one tap at a time: 🌿 Natural (work and fight) → 🛡️ Defensive (workers stop and pack in behind you; fighters fight) → 🏃 Retreat (everyone to you, no fighting)</li>
-    <li>🦫 🛠️ Inside a dam's ring two buttons appear above Build: <b>Family</b><span class="desk"> (G)</span> to give free kits a job and grow them up, and <b>Upgrades</b><span class="desk"> (U)</span> for their tools. Each tool has 5 levels, then comes a new tool (teeth → flint hatchet → bronze axe → iron axe) and costs far more than the small ones between. The 🔒 tools need resources that aren't in the game yet</li>
-    <li>🌱 4 kits can grow into 1 teen, and 4 teens into 1 adult (health, damage and load ×1.25 for a teen, ×1.5 for an adult). A teen costs 🥩25 meat and takes 3 minutes, an adult 🥩50 and 6 minutes. Meat comes from animals you kill (pack animals drop 1 a quarter of the time, eagles 2 half the time, a jaguar or moose always 3); your loggers fetch it in Natural before it spoils (60s) and carry it to a dam: the four spend that time in the dam's lily pond first, eating a steak under a countdown. It frees room for more kits and can't be undone</li>
-    <li>🧨 Only demolition beavers get through cliffs: they blast any cliff near you with dynamite. Workers can't</li>
-    <li>🪨 Ore is rare: a blasted block sometimes drops 1 (north 8%, west 6%, south 4%, east 2%). A demolition beaver carries 3, then runs them to a dam</li>
-    <li>💕 More kits: find females (faint pink arrows) and lead as many home as you like. Each needs spare room for her kit; 2 more can wait at the dam until there's room, and any beyond that go back to the wild</li>
-    <li>🌳 The woods around home are safe: no enemy ever appears within about 40 cells of the home dam. The danger starts farther out</li>
-    <li>🐝 avoid wasp nests · 🦅 steer clear of eagles · 🎯 stay out of hunters' vision cones</li>
-    <li>💤 Step into a dam and the family follows you in to sleep; step out and they go back to work</li>
-    <li>🐺 wolves come at night: hide inside a dam ring</li>
-    <li>🔨 Build: dig canals, new dams (shorter hauls)</li>
-    <!-- weather is switched off for now (WEATHER_ON in game.js); put this line back with it:
-    <li>🌩️ every 7th day a storm hits the biome you're in for 60 seconds: ❄️ blizzard (wolverines), ⛈️ thunder (bears), 🌫️ flood &amp; fog (gators), 🌬️ wind (raccoons). Walk out of the biome to escape it</li> -->
-    <li>🧟 zombie hordes rise at night: slow but tough</li>
-    <li>🗺️ the dam button above ? opens the map<span class="desk"> (or M)</span>: drag to pan, pinch<span class="desk"> or scroll</span> to zoom</li>
-    <li class="desk">Keys: Q/E/R/T worker/warrior/archer/demolition · 1/2 upgrade Chop/Haul · 0 workers' Health · 3 Blast · 4/5 warriors' Weapon/Armor · 6 dam · 7/8 archers' Weapon/Armor · F strategy · M map · B build · C canal · V dam</li>
-  </ul>
-  <button id="restart">🔄 Restart game</button>
+<button id="helpBtn" style="display:none" aria-hidden="true"></button>
+<div id="help" class="modal hidden" role="dialog" aria-labelledby="helpT">
+  <div class="mHead"><i class="em">📖</i><h2 id="helpT">How to play</h2><button class="xBtn push" id="helpX" aria-label="Close">✕</button></div>
+  <div id="helpBody">
+    <section><h3><i class="em">🦫</i>Leading</h3><ul>
+      <li><i class="em">☝️</i><span><span class="mob"><b>Hold and drag</b> anywhere to steer.</span><span class="desk"><b>WASD or the arrows</b> to waddle, or hold the mouse.</span> You only lead: your beavers do all the work.</span></li>
+      <li><i class="em">🪓</i><span><b>Workers</b> fan out ahead of you, chop what's there and haul the wood to the nearest dam.</span></li>
+      <li><i class="em">🗡️</i><span><b>Warriors</b> are tough. <b>Archers</b> 🏹 hit hard from range but are frail.</span></li>
+      <li><i class="em">🧨</i><span>Only <b>demolition</b> beavers get through cliffs: they blast any cliff near you. Tap a block to aim them.</span></li>
+    </ul></section>
+    <section><h3><i class="em">🌿</i>Strategy</h3><ul>
+      <li><i class="em">🌿</i><span><b>Natural:</b> work and fight.</span></li>
+      <li><i class="em">🛡️</i><span><b>Defensive:</b> workers pack in behind you; fighters fight.</span></li>
+      <li><i class="em">🏃</i><span><b>Retreat:</b> everyone to you, no fighting.</span></li>
+    </ul></section>
+    <section><h3><i class="em">🏠</i>At a dam</h3><ul>
+      <li><i class="em">🦫</i><span><b>Family:</b> give free beavers a job and grow them up.</span></li>
+      <li><i class="em">🛠️</i><span><b>Upgrades:</b> each tool has 5 levels, then comes a new tool that costs far more.</span></li>
+      <li><i class="em">🌱</i><span>Grow kits into teens and teens into adults with 🥩 meat. They get tougher and carry more. It can't be undone.</span></li>
+      <li><i class="em">💤</i><span>Step into a dam and the family follows you in to sleep. At night, <b>Sleep till dawn</b> skips it.</span></li>
+    </ul></section>
+    <section><h3><i class="em">🪵</i>Resources</h3><ul>
+      <li><i class="em">🥩</i><span><b>Meat</b> drops from animals you kill. Loggers carry it home before it spoils.</span></li>
+      <li><i class="em">🪨</i><span><b>Ore</b> is rare: blasted cliff blocks sometimes drop it.</span></li>
+      <li><i class="em">💕</i><span><b>More kits:</b> follow the faint pink arrows to females and lead them home. Each needs spare room.</span></li>
+    </ul></section>
+    <section><h3><i class="em">⚠️</i>Dangers</h3><ul>
+      <li><i class="em">🌳</i><span>The woods around home are safe. Danger starts farther out.</span></li>
+      <li><i class="em">🐺</i><span>Wolves and 🧟 zombies come at night: hide inside a dam ring.</span></li>
+      <li><i class="em">🐝</i><span>Avoid wasp nests, 🦅 eagles and 🎯 hunters' sight.</span></li>
+      <!-- weather is switched off for now (WEATHER_ON in game.js); put this line back with it:
+      <li><i class="em">🌩️</i><span>Every 7th day a storm hits your biome for 60 seconds. Walk out of the biome to escape.</span></li> -->
+    </ul></section>
+    <section><h3><i class="em">🪚</i>Build</h3><ul>
+      <li><i class="em">🌊</i><span>Dig canals out from the water, then build new dams beside them for shorter hauls.</span></li>
+    </ul></section>
+    <section class="desk"><h3><i class="em">⌨️</i>Keys</h3><ul>
+      <li><i class="em">🔤</i><span>Q / E / R / T worker / warrior / archer / demolition · 1 / 2 Chop / Haul · 0 workers' Health · 3 Blast · 4 / 5 warriors' Weapon / Armor · 6 dam · 7 / 8 archers' Weapon / Armor · 9 your Health · F strategy · G family · U upgrades · M map · B build · C canal · V dam · Z sleep</span></li>
+    </ul></section>
+  </div>
+  <div class="hFoot"><button id="restart">🔄 Restart game</button></div>
 </div>
 <div id="upd" style="display:none;position:fixed;inset:0;z-index:99;background:#2d5a27;color:#ffe9c4;font:900 19px Trebuchet MS,sans-serif;align-items:center;justify-content:center;text-align:center">🦫 Updating the game…</div>
 <script>
@@ -281,7 +436,7 @@
 // then keeps that pair for ten minutes and through tab restores. If they differ: reload fresh (a new address, so the
 // phone's cache is skipped), every few seconds, up to MAX times; after that run whatever came (__pageV = 0).
 (function () {
-  var V = 1797821933, KEY = 'db3_vtry', MAX = 8, tries = 0;
+  var V = 1797822684, KEY = 'db3_vtry', MAX = 8, tries = 0;
   try { tries = +sessionStorage.getItem(KEY) || 0; } catch (e) {}
   window.__pageV = tries < MAX ? V : 0;
   function ok() {
