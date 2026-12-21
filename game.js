@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797814038;
+const BUILD = 1797814346;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1342,7 +1342,7 @@ function pushOutOfZones(e, pad) {
 // Eagle territories and hunter camps are fixed features of the world, so they keep the distances they had (46 and 49
 // cells: moving them would move camps, and their clearings, in existing worlds).
 const PEACE_R = 80 / 3;                                                        // cells from the start: 80 m, at 3 m a cell (160 m across)
-const PEACE_EAGLE = 46, PEACE_HUNTER = 49;
+const PEACE_HUNTER = 49; // (PEACE_EAGLE, 46, went 2026-12-20: eagles start at THREAT.EAGLE)
 const zoneR = () => THREAT.SAFE * CELL;                                        // world px; follows the ?safe= knob
 // THE FAMILY IS WALLED IN TOO (the owner's rule: beavers were chopping trees across the edge the player can't cross).
 // While the zone stands, inZone() says whether a spot is inside it (always true once ventured) and holdKit() pulls a
@@ -1378,6 +1378,7 @@ const THREAT = {
   RAMP: 3,       // points of threat past its milestone until a kind makes up the whole pack
   UNDEAD: 2,     // threat where zombie hordes start (the owner: none in threat 1, they're too advanced for it)
   HUNTER: 2,     // threat where hunter camps start (the same)
+  EAGLE: 2,      // threat where eagle territories start (the owner's, 2026-12-20; they were from PEACE_EAGLE, 138 m, inside threat 1)
   WILD: 2,       // threat where the biome animals start (foxes, warthogs, jaguars, moose: the owner's)
   RODENT: 1,     // threat where the rock-throwing rodents start: threat 1, so anywhere once you've ventured (the owner's)
 };
@@ -1496,14 +1497,17 @@ const homeReady = (kind, t, r) => !homeResting(kind, t.key) && Math.hypot(t.x - 
 // level 3 triple...), as the fighters' ladders grow by a whole base each tier. Level k + 1 is stored as e.k = k.
 // Which levels a place sends goes by its whole threat T: threat 1 (the growth ring) is all level 1; from threat 2
 // on, LV_BLEND gives levels T - 2, T - 1, T and T + 1 (10 / 30 / 50 / 10%), a level under 1 counting as level 1
-// (so threat 2 is 40% level 1, 50% level 2, 10% level 3). The colours (gray, white) no longer mean anything:
+// (so threat 2 is 40% level 1, 50% level 2, 10% level 3). THE TOP LEVEL, T + 1, ONLY PAST HALFWAY (the owner's,
+// 2026-12-20: a level 3 eagle at the very start of threat 2 "would take forever to surmount"): until the threat is
+// T.5 its 10% goes to level T (so early threat 2 is 40% level 1, 60% level 2). The colours (gray, white) no longer mean anything:
 // every enemy is drawn as its first kind until they become their own enemy types.
-const LV_BLEND = [[-2, 0.1], [-1, 0.3], [0, 0.5], [1, 0.1]];
+const LV_BLEND = [[-2, 0.1], [-1, 0.3], [0, 0.5], [1, 0.1]], LV_TOP_FROM = 0.5; // T + 1 from T.5 on
 const lvMul = k => k + 1;
 function kindShares(th) {
   const T = Math.max(1, Math.floor(th)), out = [];
   if (T === 1) return [1];
-  for (const [d, f] of LV_BLEND) { const k = Math.max(0, T + d - 1); out[k] = (out[k] || 0) + f; }
+  const early = th - T < LV_TOP_FROM; // the first half of the threat: no T + 1 yet
+  for (const [d, f] of LV_BLEND) { const k = Math.max(0, T + Math.min(d, early ? 0 : d) - 1); out[k] = (out[k] || 0) + f; }
   for (let k = 0; k < out.length; k++) out[k] = out[k] || 0;
   return out;
 }
@@ -3219,10 +3223,10 @@ function killKit(b) {
 }
 
 // ---------- eagles ----------
-// An eagle's territory is its home area's place (see enemy density): one to an area, none within PEACE_EAGLE cells
-// of the start, and it moves within the area each time the eagle is killed.
+// An eagle's territory is its home area's place (see enemy density): one to an area, none before threat THREAT.EAGLE (2)
+// (the owner's, 2026-12-20; it was PEACE_EAGLE cells, 138 m, inside threat 1), and it moves within the area each time the eagle is killed.
 function eagleTerritory(kx, ky) {
-  const t = homeSite('eagle', kx, ky, (cx, cy) => Math.hypot(cx, cy) >= PEACE_EAGLE);
+  const t = homeSite('eagle', kx, ky, (cx, cy) => foeThreat(cx, cy) >= THREAT.EAGLE);
   if (!t) return null;
   // its level, fixed for this home area: a roll against the levels' shares at the threat here
   t.k = kindRoll(foeThreat(t.cx, t.cy), hash(kx, ky, 73));
