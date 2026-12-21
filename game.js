@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797822684;
+const BUILD = 1797833945;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -62,7 +62,7 @@ function hash(x, y, s) {
 // 13, 21, 34. (Before: life 10 / 35 / 125 / 440 / 1,500 / 5,400 / 19,000, wood 2 / 13 / 45 / 170 / 630 / 2,500 / 9,500.)
 const TYPES = [
   { name: 'Sapling', hp: 100,    wood: 3,    r: 13, leaf: '#6dbb4f', dark: '#4f9a3a', shape: 'round' },
-  { name: 'Pine',    hp: 300,    wood: 5,   r: 18, leaf: '#2f7d44', dark: '#235f33', shape: 'pine' },
+  { name: 'Pine',    hp: 300,    wood: 6,   r: 18, leaf: '#2f7d44', dark: '#235f33', shape: 'pine' },
   { name: 'Birch',   hp: 550,   wood: 8,   r: 21, leaf: '#9ccf5e', dark: '#78ad40', shape: 'round', bark: '#e9e4d6' },
   { name: 'Oak',     hp: 850,   wood: 11,  r: 26, leaf: '#3f8f35', dark: '#2e7128', shape: 'round', plumes: 5 },
   { name: 'Cedar',   hp: 1200,  wood: 14,  r: 29, leaf: '#4c9488', dark: '#34706a', shape: 'pine', bark: '#6e5a48', flare: true },
@@ -1451,12 +1451,17 @@ function drawThreatRings() {
 }
 // Under the minimap: how far you are from home, or the dam's name while you stand in one (the wood-style HUD), and
 // under that the threat here (a test aid the owner asked for; it was a corner readout of its own, #where).
+// an icon then text, as the design's chips are (the text may be a player's dam name, so it goes in as text)
+function setIcText(el, ic, txt) {
+  const i = document.createElement('i'); i.className = 'em'; i.textContent = ic;
+  el.replaceChildren(i, txt);
+}
 const homeDist = () => `${Math.round(Math.hypot(player.x, player.y) / CELL * M_PER_CELL).toLocaleString()} m`;
 function refreshWhere() {
-  const d = damAt(player.x, player.y), t = '🏠 ' + (d ? damName(d) : homeDist()), th = state.ventured ? `threat ${threatHere().toFixed(2)}` : '';
+  const d = damAt(player.x, player.y), t = d ? damName(d) : homeDist(), th = state.ventured ? `threat ${threatHere().toFixed(2)}` : '';
   if (t + th === whereTxt) return;
   whereTxt = t + th; const el = document.getElementById('where'), et = document.getElementById('threatTx');
-  if (el) el.textContent = t;
+  if (el) setIcText(el, '🏠', t);
   if (et) et.textContent = th;
 }
 // ENEMY LEVELS (the owner's rule): an enemy comes in levels told apart by colour, brown, then gray, then white, and
@@ -2112,7 +2117,7 @@ famPane.innerHTML = `<div class="dTab fTab" role="table" aria-label="Family by j
   <div class="kFree" role="status"><b id="kFree">0</b><span><b id="kFreeLb">Free kits</b><small id="kFreeHint"></small></span></div>
   <div class="kRows">${KJOBS.map(k => `<div class="kRow" id="kr_${k.j}"><span class="strip" style="background:${k.col}"></span><i class="em">${k.ic}</i><span class="kNm">${k.nm} <span class="key">[${k.key}]</span></span><b class="kN"></b>
     <button class="kB" data-j="${k.j}" data-d="-1" aria-label="Free one of the ${k.nm}">−</button><button class="kB plus" data-j="${k.j}" data-d="1" aria-label="Add one to the ${k.nm}">+</button></div>`).join('')}
-    <button class="kAll" id="kAll">🔄 Reset all kits</button></div>
+    <button class="kAll" id="kAll"><i class="em">🔄</i>Reset all kits</button></div>
   <button class="kGrow" id="kGrow"><span class="gMain"></span><span class="gWhy"></span></button>
   <div class="famNote" id="famNote"></div>`;
 // the parts refreshKits writes to, found once (the page's HTML is never rebuilt)
@@ -2153,7 +2158,7 @@ function refreshKits(fs, capN) {
   }
   kAgeTabs.forEach(({ el, $n }, a) => {
     el.classList.toggle('on', a === selAge); el.setAttribute('aria-selected', a === selAge);
-    $n.textContent = all[a] + (frees[a] ? ` · ${frees[a]} free` : '');
+    $n.textContent = all[a];
   });
   $('kFree').textContent = free;
   $('kFreeLb').textContent = `Free ${nm(free)}`;
@@ -2170,9 +2175,8 @@ function refreshKits(fs, capN) {
   const have = all[selAge], armed = performance.now() - growArm < 4000;
   $kGrow.style.display = selAge >= 2 ? 'none' : '';
   if (selAge < 2) {
-    const N = AGES[selAge + 1], hpX = +(AGE_HP[selAge + 1] / AGE_HP[selAge]).toFixed(2);
+    const N = AGES[selAge + 1];
     const fc = GROW_MEAT[selAge], short = state.meat < fc;
-    const nBusy = growing.length * GROW_N, busy = nBusy ? ` · ${nBusy} growing up` : '';
     const d = curDam(), inPond = d ? pondBusy(damKey(d)) : 0, full = inPond >= POND_MAX, no = have < GROW_N || short || full;
     const main = `<i class="em">🌱</i><span>${GROW_N} ${ageNm(GROW_N, selAge)} +</span><i class="em">${MEAT_IC}</i><span>${fc} → 1 ${N[0]}</span>`;
     if ($gMain.dataset.h !== main) { $gMain.dataset.h = main; $gMain.innerHTML = main; }
@@ -2181,8 +2185,7 @@ function refreshKits(fs, capN) {
     $gWhy.textContent = full ? `This dam's pond is full: ${POND_MAX} are growing up here`
       : have < GROW_N ? `You have ${have} ${nm(have)}`
       : short ? `Need more meat: you have ${state.meat} of ${fc}`
-      : armed ? `⚠️ Tap again: this can't be undone`
-      : `${GROW_TXT[selAge]} in this dam's pond · ×${hpX} health · ${inPond}/${POND_MAX} in the pond${busy}`;
+      : armed ? `⚠️ Tap again: this can't be undone` : '';
   }
   $('kAll').disabled = !KJOBS.some(k => roleN(k.j));
 }
@@ -2257,7 +2260,15 @@ function buy(u) {
 const $meat = $('meat'), $ore = $('ore'), $wood = $('wood'), $ring = $('ring'), $ringArc = $('ringArc'), $ringIc = $('ringIc');
 const $hpFill = $('hpFill'), $hpN = $('hpN'), $brk = $('famBrk'), $upN = $('upN'), $pWood = $('pWood');
 const RING_C = 2 * Math.PI * 20;
-const resHtml = () => `<span><i class="em">🪵</i>${fmt(state.wood)}</span><span><i class="em">${ORE_IC}</i>${fmt(state.ore)}</span><span><i class="em">${MEAT_IC}</i>${fmt(state.meat)}</span>`;
+// the menus' header writes big numbers short, as the design does: 1.2K, 12K, 1.2M
+function fmtS(n) {
+  n = Math.floor(n);
+  if (n < 1000) return '' + n;
+  const u = ['K', 'M', 'B', 'T']; let i = -1, v = n;
+  while (v >= 1000 && i < u.length - 1) { v /= 1000; i++; }
+  return (v < 100 ? Math.floor(v * 10) / 10 : Math.floor(v)) + u[i];
+}
+const resHtml = () => `<span><i class="em">🪵</i>${fmtS(state.wood)}</span><span><i class="em">${ORE_IC}</i>${fmtS(state.ore)}</span><span><i class="em">${MEAT_IC}</i>${fmtS(state.meat)}</span>`;
 function refreshUI() {
   const safeNow = inSafeZone(player.x, player.y), open = panelOpen(), fam = panelEl.classList.contains('famMode');
   if (!safeNow && open) setPanel(true);
@@ -2273,9 +2284,9 @@ function refreshUI() {
   }
   refreshTracks(safeNow);
   refreshBuild();
-  $wood.textContent = fmt(state.wood); // (fmt rounds down itself)
-  if ($ore) $ore.textContent = fmt(state.ore);
-  if ($meat) $meat.textContent = fmt(state.meat);
+  $wood.textContent = fmtS(state.wood); // short, as the design writes them: 1.2K
+  if ($ore) $ore.textContent = fmtS(state.ore);
+  if ($meat) $meat.textContent = fmtS(state.meat);
   const capN = popCap(), fs = famSize();
   $('famHud').textContent = `${fs}/${capN}`;
   // beside it, the family at a glance (the owner's): workers, demolition, warriors, archers and the free ones, each in
@@ -2346,7 +2357,7 @@ const restartBtn = $('restart');
 function setRestart(armed) {
   restartArm = armed ? performance.now() : -1e9;
   restartBtn.classList.toggle('armed', armed);
-  restartBtn.textContent = armed ? '⚠️ Tap again to erase your save' : '🔄 Restart game';
+  restartBtn.innerHTML = armed ? '<i class="em">⚠️</i>Tap again to erase your save' : '<i class="em">🔄</i>Restart game';
   clearTimeout(restartT);
   if (armed) restartT = setTimeout(() => setRestart(false), 4000);
 }
@@ -2416,7 +2427,7 @@ function outpostSpot() {
   }
   const spot = best || { cx: pcx, cy: pcy, x: (pcx + 0.5) * CELL, y: (pcy + 0.5) * CELL };
   spot.ok = false;
-  if (!best) spot.why = 'Stand by a canal you dug';
+  if (!best) spot.why = 'Stand by your canal';
   else if (allDams().some(d => Math.hypot(d.x - spot.x, d.y - spot.y) < DAM_MIN_GAP)) spot.why = 'Too close to another dam';
   else if ((spot.block = damBlockers(spot)).length) {
     const b = spot.block, n = k => b.filter(q => q.k === k).length, c = n('cliff'), t = n('tree'), f = n('foe');
@@ -7148,7 +7159,7 @@ function drawDam(d) {
   if (L > 0 || named) { // a named dam always shows its name; an unnamed one only once it has grown
     ctx.font = '900 14px Trebuchet MS, sans-serif'; ctx.textAlign = 'center';
     ctx.lineWidth = 4; ctx.strokeStyle = '#3b2412';
-    const s = `${named ? damName(d) : d.main ? 'THE DAM' : 'DAM ' + d.n}${L > 0 ? ' · LV ' + L : ''}`;
+    const G = damGrows(d), s = `${named ? damName(d) : d.main ? 'THE DAM' : 'DAM ' + d.n}${G > 0 ? ' · LV ' + G : ''}`; // Grows bought, as on the map
     outText(s, d.x, d.y + damLogY(d) + 26, '#ffd98a');
   }
   drawHealLabel(d);
@@ -7281,7 +7292,7 @@ function drawMap() {
     mctx.beginPath(); mctx.arc(x, y, rr, 0, 7); mctx.fill(); mctx.stroke();
     mctx.fillStyle = '#8b5a2b'; mctx.strokeStyle = '#3b2412'; mctx.lineWidth = 1.5;
     mctx.beginPath(); mctx.roundRect(x - 9, y - 4, 18, 8, 4); mctx.fill(); mctx.stroke();
-    const lbl = (dm.main ? '🏠 ' : '🦫 ') + damName(dm) + ' · Lv' + dm.lv;
+    const lbl = (dm.main ? '🏠 ' : '🦫 ') + damName(dm) + ' · Lv' + damGrows(dm); // Grows bought, so a full dam reads Lv4 at home and out (a built dam's lv starts at 1)
     mctx.font = '900 12px Trebuchet MS, sans-serif'; mctx.textAlign = 'center'; mctx.lineWidth = 3; mctx.strokeStyle = '#3b2412'; mctx.fillStyle = '#fff3dc';
     mctx.strokeText(lbl, x, y - Math.max(rr, 9) - 5); mctx.fillText(lbl, x, y - Math.max(rr, 9) - 5);
   }
@@ -7298,9 +7309,9 @@ function drawMap() {
   mctx.beginPath(); mctx.moveTo(11, 0); mctx.lineTo(-7, -7); mctx.lineTo(-3, 0); mctx.lineTo(-7, 7); mctx.closePath(); mctx.fill(); mctx.stroke();
   mctx.restore();
   // the chips over it: how far you are from home, and the zoom (100% is the map's first scale, 2 px a cell)
-  const z = `Zoom ${Math.round(mapScale / 2 * 100)}%`, wh = '🏠 ' + homeDist();
+  const z = `Zoom ${Math.round(mapScale / 2 * 100)}%`, wh = homeDist();
   if ($mapZoom.textContent !== z) $mapZoom.textContent = z;
-  if ($mapWhere.textContent !== wh) $mapWhere.textContent = wh;
+  if ($mapWhere.dataset.t !== wh) { $mapWhere.dataset.t = wh; setIcText($mapWhere, '🏠', wh); }
 }
 const $mapZoom = document.getElementById('mapZoom'), $mapWhere = document.getElementById('mapWhere');
 function setMap(open) {

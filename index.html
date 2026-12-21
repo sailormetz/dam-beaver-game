@@ -21,10 +21,12 @@
     --em: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
     --bot: max(10px, env(safe-area-inset-bottom));
   }
-  * { box-sizing: border-box; touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+  /* sizes are the design's: borders and padding sit outside a box's size, as in the mockups, except on buttons and inputs */
+  * { touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
   html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: #2d5a27; font-family: var(--font); color: var(--cream); user-select: none; -webkit-user-select: none; }
   body { position: fixed; inset: 0; } /* nothing can scroll or bounce the page */
   canvas { display: block; touch-action: none; }
+  button, input { box-sizing: border-box; }
   button { font: inherit; color: inherit; cursor: pointer; padding: 0; }
   button:disabled { cursor: default; }
   .em { font-family: var(--em); font-style: normal; text-shadow: none; line-height: 1; flex: none; }
@@ -32,7 +34,7 @@
 
   /* ---------- the HUD card (top left) ---------- */
   #hud { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 10px; z-index: 5; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; pointer-events: none; }
-  #card { background: var(--glass); border: 2.5px solid var(--ink); border-radius: 16px; padding: 8px 12px 10px 8px; display: flex; flex-direction: column; gap: 7px; min-width: 250px; }
+  #card { background: var(--glass); border: 2.5px solid var(--ink); border-radius: 16px; padding: 8px 12px 10px 8px; display: flex; flex-direction: column; gap: 7px; min-width: 225px; }
   .hRow { display: flex; align-items: center; gap: 10px; }
   #ring { width: 38px; height: 38px; flex: none; display: block; }
   #ring .bg { fill: var(--deep); stroke: var(--ink); stroke-width: 8; }
@@ -63,14 +65,17 @@
 
   /* ---------- the minimap and where you are (top right) ---------- */
   #nav { position: fixed; top: max(10px, env(safe-area-inset-top)); right: 10px; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-  #mapBtn { width: 56px; height: 56px; border-radius: 50%; overflow: hidden; border: 3px solid var(--ink); box-shadow: inset 0 0 0 2px var(--btn), 0 3px 0 var(--deep); background: var(--deep); display: block; }
-  #miniCv { width: 100%; height: 100%; display: block; border-radius: 50%; }
+  #mapBtn { width: 56px; height: 56px; border-radius: 12px; overflow: hidden; border: 3px solid var(--ink); box-shadow: inset 0 0 0 2px var(--btn), 0 3px 0 var(--deep); background: var(--deep); display: block; }
+  #miniCv { width: 100%; height: 100%; display: block; border-radius: 9px; }
   .chip { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 99px; background: var(--glass); border: 2px solid var(--ink); font: 800 11px var(--font); text-shadow: var(--sh); white-space: nowrap; pointer-events: none; }
-  #where:empty, #threatTx:empty { display: none; }
-  #threatTx { font-size: 10px; opacity: .85; }
+  #where { display: none; } /* the owner's, 2026-12-21: no distance pill under the map; kept in the page for game.js */
+  #threatTx:empty { display: none; }
+  .chip .em { font-size: 11px; }
+  #mapWhere .em { font-size: 15px; }
+  #threatTx { font-size: 10px; opacity: .85; position: absolute; right: 0; top: 100%; margin-top: 4px; } /* a test aid, not in the design: kept out of the column's width */
 
   /* ---------- the dock (bottom left): build menu, the dam's two buttons, Build and the strategy ---------- */
-  #build { position: fixed; left: 10px; width: 460px; max-width: calc(100vw - 20px); bottom: var(--bot); z-index: 6; display: flex; flex-direction: column; gap: 13px; }
+  #build { position: fixed; left: 10px; width: 460px; max-width: calc(100vw - 20px); bottom: var(--bot); z-index: 6; display: flex; flex-direction: column; gap: 10px; }
   .glass { background: var(--glass); border: 2.5px solid var(--ink); border-radius: 16px; }
   #dockRow { display: flex; gap: 10px; align-items: stretch; }
   #buildBtn { position: relative; flex: none; width: 62px; border-radius: 16px; background: var(--glass); border: 2.5px solid var(--ink); display: flex; align-items: center; justify-content: center; }
@@ -94,9 +99,9 @@
   #damRow button { position: relative; flex: 1; height: 56px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 14px; border: 2.5px solid var(--ink); background: #6b4220; box-shadow: 0 4px 0 var(--deep); }
   #damRow button .em { font-size: 24px; }
   #damRow button b { font: 800 15px var(--font); text-shadow: var(--sh); }
-  .badge { position: absolute; top: -9px; right: -6px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 99px; background: var(--gold); border: 2px solid var(--ink); color: var(--deep); font: 800 12px/1 var(--font); display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  .badge { position: absolute; top: -9px; right: -6px; min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 99px; background: var(--gold); border: 2px solid var(--ink); color: var(--deep); font: 800 12px/1 var(--font); display: flex; align-items: center; justify-content: center; pointer-events: none; }
   .badge:empty { display: none; }
-  #buildMenu { display: none; flex-direction: column; overflow: hidden; }
+  #buildMenu { display: none; flex-direction: column; overflow: hidden; margin-right: -5px; } /* the design's menu is 460 inside its border, the dock 460 in all */
   #build.open #buildMenu { display: flex; }
   .bHead { display: flex; align-items: center; gap: 8px; padding: 10px 14px 4px; }
   .bHead .em { font-size: 20px; }
@@ -135,9 +140,11 @@
   .mHead .mRes .em { font-size: 15px; }
   .xBtn { flex: none; width: 46px; height: 46px; border: 2.5px solid var(--ink); border-radius: 12px; background: #8b5a2b; box-shadow: var(--btnSh); font: 800 22px/1 var(--font); text-shadow: var(--sh); }
   .xBtn.gold { color: var(--gold); }
-  .mHead .mRes + .xBtn, .mHead .xBtn:first-of-type { margin-left: 0; }
-  .push { margin-left: auto; }
+  .mHead .push { margin-left: auto; }
   #panel.famMode #pWood { visibility: hidden; }
+  #panel.famMode .mHead { gap: 10px; padding-left: 14px; }
+  #panel.famMode .mHead > .em { font-size: 28px; }
+  #panel.famMode .mHead h2 { font-size: 20px; letter-spacing: .14em; }
   #pTabs { position: relative; z-index: 1; padding: 12px 10px 16px; background: var(--tabs); border-bottom: 3px solid var(--ink); box-shadow: 0 6px 10px rgba(0,0,0,.4); display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 6px; flex: none; }
   #panel.famMode #pTabs { display: none; }
   .uTab { position: relative; }
@@ -150,6 +157,8 @@
   #ups { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 10px 16px; touch-action: pan-y; overscroll-behavior: contain; }
   .pane { display: none; flex-direction: column; gap: 11px; }
   .pane.on { display: flex; }
+  #panel { top: 24px; bottom: 32px; }
+  #panel.famMode { top: 12px; bottom: 20px; }
   #panel.famMode #ups { padding: 10px 10px 12px; }
   .pane.fam { gap: 8px; min-height: 100%; }
 
@@ -200,7 +209,7 @@
   .dRow.hd > span { font: 800 12px var(--font); color: var(--gold); }
   .dRow.have > span { color: #9bffb0; }
   .fTab .dRow > span { text-align: center; font-size: 16px; }
-  .fTab .dRow > span:first-child { flex: none; width: 56px; font: 700 12px var(--font); }
+  .fTab .dRow > span:first-child { flex: none; width: 56px; text-align: left; font: 700 12px var(--font); }
   .fTab .dRow .z { color: rgba(255,243,220,.28); }
   .fHd { display: flex; align-items: flex-end; margin-bottom: 6px; }
   .fHd > b { width: 56px; font: 800 16px var(--font); color: var(--gold); text-shadow: var(--sh); white-space: nowrap; }
@@ -224,17 +233,17 @@
   .kFree span b { font: 800 19px var(--font); text-shadow: var(--sh); }
   .kFree span small { font: 600 13px var(--font); color: var(--muted); }
   .kRows { display: flex; flex-direction: column; gap: 6px; }
-  .kRow { position: relative; overflow: hidden; display: flex; align-items: center; gap: 10px; height: 56px; padding: 0 8px 0 20px; border: 2px solid var(--ink); border-radius: 14px; background: var(--card); }
+  .kRow { position: relative; overflow: hidden; display: flex; align-items: center; gap: 10px; height: 56px; flex: none; padding: 0 8px 0 20px; border: 2px solid var(--ink); border-radius: 14px; background: var(--card); }
   .kRow .strip { position: absolute; left: 0; top: 0; bottom: 0; width: 9px; box-shadow: 1.5px 0 0 var(--ink); }
   .kRow .em { font-size: 30px; }
   .kRow .kNm { flex: 1; min-width: 0; font: 800 17px var(--font); text-shadow: var(--sh); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .kRow .kN { width: 38px; text-align: center; font: 800 26px var(--font); color: var(--gold); text-shadow: var(--sh); }
-  .kRow.zero .kN { opacity: .45; }
   .kB { flex: none; width: 48px; height: 46px; border: 2.5px solid var(--ink); border-radius: 12px; background: var(--btn); box-shadow: var(--btnSh); font: 800 28px/1 var(--font); text-shadow: var(--sh); }
   .kB.plus { background: var(--green); }
-  .kB:disabled, .kAll:disabled { opacity: .4; }
+  .kB:disabled, .kAll:disabled { cursor: default; }
+  .kAll .em { margin-right: 6px; }
   .kAll { height: 46px; border: 2.5px solid var(--ink); border-radius: 12px; background: var(--btn); box-shadow: var(--btnSh); font: 800 15px var(--font); text-shadow: var(--sh); }
-  .kGrow { position: relative; margin: auto 0 6px; width: 100%; min-height: 62px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px 10px; border: 2.5px solid var(--ink); border-radius: 12px; background: var(--green); box-shadow: var(--btnSh); text-shadow: var(--sh); flex: none; }
+  .kGrow { position: relative; margin: auto 0; width: 100%; min-height: 62px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px 10px; border: 2.5px solid var(--ink); border-radius: 12px; background: var(--green); box-shadow: var(--btnSh); text-shadow: var(--sh); flex: none; }
   .kGrow > * { position: relative; }
   .kGrow .gMain { font: 800 21px var(--font); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; }
   .kGrow .gMain .em { font-size: 22px; }
@@ -249,7 +258,7 @@
 
   /* ---------- the map ---------- */
   #mapWhere { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font: 700 14px var(--font); text-shadow: var(--sh); white-space: nowrap; }
-  #mapWrap { flex: 1; min-height: 0; margin: 10px 10px 0; position: relative; overflow: hidden; border: 3px solid var(--ink); border-radius: 14px; background: #3e7a3a; }
+  #mapWrap { flex: 1; min-height: 0; margin: 10px 4px -6px 10px; position: relative; overflow: hidden; border: 3px solid var(--ink); border-radius: 14px; background: #3e7a3a; }
   #mapCv { width: 100%; height: 100%; background: #a9cf72; touch-action: none; cursor: grab; display: block; }
   #mapWrap .mChip { position: absolute; padding: 4px 9px; border-radius: 10px; background: var(--glass); border: 2.5px solid var(--ink); font: 800 13px var(--font); text-shadow: var(--sh); pointer-events: none; }
   #mapN { left: 10px; top: 10px; }
@@ -268,11 +277,12 @@
   #helpBody h3 .em { font-size: 18px; }
   #helpBody ul { list-style: none; margin: 0; padding: 0; }
   #helpBody li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px dashed rgba(216,200,168,.2); }
-  #helpBody li > .em { font-size: 20px; width: 22px; text-align: center; }
+  #helpBody li > .em { font-size: 20px; }
   #helpBody li > span:last-child { font: 500 14px/1.4 var(--font); }
   #helpBody b { font-weight: 800; color: var(--gold); }
   .hFoot { position: relative; z-index: 1; padding: 12px 10px 18px; background: var(--tabs); border-top: 3px solid var(--ink); box-shadow: 0 -6px 10px rgba(0,0,0,.35); flex: none; }
   #restart { width: 100%; height: 52px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 2.5px solid var(--ink); border-radius: 12px; background: var(--red); box-shadow: var(--btnSh); font: 800 17px var(--font); text-shadow: var(--sh); }
+  #restart .em { font-size: 22px; }
   #restart.armed { background: #c0392b; box-shadow: var(--btnSh), 0 0 14px #ff7a5aaa; }
   #help .mob { display: none; }
   body.touch #help .mob { display: inline; }
@@ -281,7 +291,7 @@
   /* ---------- the edge of the safe zone ---------- */
   #venture { position: fixed; inset: 0; z-index: 9; pointer-events: none; }
   #venture .vShade { position: absolute; inset: 0; background: rgba(20,12,6,.35); }
-  #venture .vBox { position: absolute; left: 50%; top: 50%; width: 400px; max-width: calc(100vw - 24px); transform: translate(-50%, -60%); display: flex; flex-direction: column; background: var(--grain), var(--wood); border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 8px 0 var(--deep); overflow: hidden; pointer-events: auto; }
+  #venture .vBox { position: absolute; left: 50%; top: 31.25%; width: 400px; margin-left: -200px; display: flex; flex-direction: column; background: var(--grain), var(--wood); border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 8px 0 var(--deep); overflow: hidden; pointer-events: auto; }
   #venture .vHead { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 14px; background: var(--woodHd); border-bottom: 3px solid var(--ink); }
   #venture .vHead .em { font-size: 22px; }
   #venture h2 { margin: 0; font: 800 18px var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--gold); text-shadow: var(--sh); }
@@ -289,7 +299,7 @@
   #venture p { margin: 0; text-align: center; font: 600 16px/1.4 var(--font); text-shadow: var(--sh); }
   #venture p em { font-style: normal; color: var(--bad); }
   #venture .vBtns { display: flex; gap: 10px; }
-  #venture .vBtns button { flex: 1; height: 56px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 2.5px solid var(--ink); border-radius: 12px; box-shadow: var(--btnSh); font: 800 16px var(--font); text-shadow: var(--sh); white-space: nowrap; }
+  #venture .vBtns button { flex: 1; height: 56px; padding: 1px 6px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 2.5px solid var(--ink); border-radius: 12px; box-shadow: var(--btnSh); font: 800 16px var(--font); text-shadow: var(--sh); white-space: nowrap; }
   #venture .vBtns .em { font-size: 20px; }
   #ventStay { background: var(--green); }
   #ventGo { background: var(--red); }
@@ -301,11 +311,19 @@
   /* phones: the dock runs edge to edge and the menus fill the screen */
   @media (max-width: 520px) {
     #build { right: 10px; width: auto; }
-    .modal, #map, #help { inset: 6px; width: auto; margin-left: 0; bottom: max(6px, env(safe-area-inset-bottom)); }
-    .mHead h2 { font-size: 17px; letter-spacing: .06em; }
-    .mHead .mRes { gap: 6px; font-size: 13px; }
+    #buildMenu { margin-right: 0; }
+    .modal { inset: 6px; width: auto; margin-left: 0; bottom: max(6px, env(safe-area-inset-bottom)); }
+    #venture .vBox { left: 18px; right: 18px; width: auto; margin-left: 0; top: 32%; }
+    #panel, #panel.famMode { top: 6px; bottom: max(6px, env(safe-area-inset-bottom)); }
+    #panel.famMode #ups { padding: 12px 10px 14px; }
+    .pane.fam { gap: 11px; }
+    .kRows { gap: 7px; }
+    .kRow { height: 62px; }
+    #map, #help { left: 6px; right: 6px; width: auto; margin-left: 0; top: 36px; bottom: max(40px, env(safe-area-inset-bottom)); }
   }
   @media (max-width: 380px) {
+    .mHead h2 { font-size: 17px; letter-spacing: .06em; }
+    .mHead .mRes { gap: 6px; font-size: 13px; }
     #card { min-width: 0; }
     .res b { font-size: 17px; }
     .hRow { gap: 8px; }
@@ -427,7 +445,7 @@
       <li><i class="em">🔤</i><span>Q / E / R / T worker / warrior / archer / demolition · 1 / 2 Chop / Haul · 0 workers' Health · 3 Blast · 4 / 5 warriors' Weapon / Armor · 6 dam · 7 / 8 archers' Weapon / Armor · 9 your Health · F strategy · G family · U upgrades · M map · B build · C canal · V dam · Z sleep</span></li>
     </ul></section>
   </div>
-  <div class="hFoot"><button id="restart">🔄 Restart game</button></div>
+  <div class="hFoot"><button id="restart"><i class="em">🔄</i>Restart game</button></div>
 </div>
 <div id="upd" style="display:none;position:fixed;inset:0;z-index:99;background:#2d5a27;color:#ffe9c4;font:900 19px Trebuchet MS,sans-serif;align-items:center;justify-content:center;text-align:center">🦫 Updating the game…</div>
 <script>
@@ -436,7 +454,7 @@
 // then keeps that pair for ten minutes and through tab restores. If they differ: reload fresh (a new address, so the
 // phone's cache is skipped), every few seconds, up to MAX times; after that run whatever came (__pageV = 0).
 (function () {
-  var V = 1797822684, KEY = 'db3_vtry', MAX = 8, tries = 0;
+  var V = 1797833945, KEY = 'db3_vtry', MAX = 8, tries = 0;
   try { tries = +sessionStorage.getItem(KEY) || 0; } catch (e) {}
   window.__pageV = tries < MAX ? V : 0;
   function ok() {
