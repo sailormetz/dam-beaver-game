@@ -39,7 +39,7 @@ Every job has its own ladders, and every ladder is the same shape: **10 tiers of
 
 | Ladder | Starts at | Each level adds | Each new tool adds |
 |---|---|---|---|
-| 🪓 **Chop** (workers) | 20 damage a swing | +3 | +12 |
+| 🪓 **Chop** (workers) | 10 damage a swing | +1 | +4 |
 | 🧺 **Haul** (workers) | 10 wood a worker | +2 | +10 |
 | 🧨 **Blast** (demolition) | 10 cliff damage a throw | +1 | +4 |
 | 🗡️ **Weapon** (warriors) | 10 a jab | +1 | +4 |
@@ -47,7 +47,7 @@ Every job has its own ladders, and every ladder is the same shape: **10 tiers of
 | 🏹 **Weapon** (archers) | 20 a shot (always twice a warrior's jab) | +2 | +8 |
 | 🧣 **Armor** (archers) | 150 health | +15 | +60 |
 
-So each new tool starts 9 levels' worth above the last one's start (10 for Haul): Chop's tools start at 20, 47, 74 … 263 at tier 10, and Chop ends at 278.
+So a ladder at the start of tier T is T times what it started at (Chop 10, 20, 30 … 100 at tier 10), and 5/5 on a tool is half a step short of the next one.
 
 **Prices.** A new tool costs **4 times the tier's last level**. **Chop, Haul and Blast** are one staircase: each level costs the one before plus 30 × its tier, so tier 1 is 🪵130, 160, 190, 220, 250 and the second tool 1,000, tier 2 310 … 550 and the third tool 2,200, tier 3 640 … 1,000; 256,100 a ladder. **The fighters' four ladders** take the same steps from 100 higher (230, 260 … 350, tool 1,400; 264,700 a ladder).
 
@@ -94,7 +94,7 @@ About 8.5 land squares in ten hold a tree. There are seven kinds, and **any tool
 | Where threat 9 begins (2,125 m) | 3 / 3 / 4 / 10 / 25 / 41 / 15 |
 | Threat 11 (2,675 m) and beyond | 2.5 / 3 / 2 / 5 / 13 / 30 / 45 |
 
-A kit with teeth bites for 20 about twice a second, so three kits fell a Sapling in about half a second and an Ancient in about 15. All the trees in threat 1 hold about 38,000 wood, threat 2 about 273,000, threat 3 about 800,000 and threat 4 about 1.8 million.
+A kit with teeth bites for 10 about twice a second, so three kits fell a Sapling in under 2 seconds and an Ancient in about 40. All the trees in threat 1 hold about 38,000 wood, threat 2 about 273,000, threat 3 about 800,000 and threat 4 about 1.8 million.
 
 ## Workers
 
