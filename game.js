@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797910439;
+const BUILD = 1797910737;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -4865,6 +4865,50 @@ function updateZombies(dt) {
   }
 }
 
+// ---------- biome names ----------
+// Crossing into a biome, from the home woods or from the biome next door, unrolls a small scroll with its name just above
+// your beaver: it opens, holds BN_HOLD seconds (the owner's) and rolls up. You are in a biome once it is BN_IN of the land
+// under you, and out of it once it is under BN_OUT, so walking along a border doesn't set it off again and again.
+const BIOME_NM = { N: 'Snowhere', E: 'The Heatlands', S: 'The Painforest', W: 'The Downfall' }; // (the south's is the owner's)
+const BIOME_INK = { N: '#2f6f9f', E: '#b4531c', S: '#1f6b4a', W: '#a8431f' };
+const BN_IN = 0.7, BN_OUT = 0.3, BN_OPEN = 0.5, BN_HOLD = 2, BN_SHUT = 0.4;
+let biomeNow = null, biomeBanner = null; // the biome you're in ('' = the home woods, null = not looked yet: loading in a biome says nothing); { k, t0 }
+function updateBiomeName() {
+  const b = biome(Math.floor(player.x / CELL), Math.floor(player.y / CELL));
+  const k = ['N', 'E', 'S', 'W'].find(d => b[d] >= BN_IN) || (biomeNow && b[biomeNow] < BN_OUT ? '' : biomeNow || '');
+  if (k === biomeNow) return;
+  if (k && biomeNow !== null) biomeBanner = { k, t0: now };
+  biomeNow = k;
+}
+function drawBiomeBanner() {
+  const B = biomeBanner; if (!B) return;
+  const t = now - B.t0, end = BN_OPEN + BN_HOLD + BN_SHUT;
+  if (t < 0 || t >= end) { biomeBanner = null; return; }
+  const u = Math.min(1, t / BN_OPEN, (end - t) / BN_SHUT), o = 1 - (1 - u) ** 3; // how far open: 0 to 1
+  const size = Math.round(Math.max(19, Math.min(25, W * 0.055))), h = size + 20, y = Math.round(H * 0.41);
+  ctx.save(); ctx.font = `800 ${size}px Rubik, Trebuchet MS, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const half = (ctx.measureText(BIOME_NM[B.k]).width / 2 + 24) * o, col = BIOME_INK[B.k];
+  ctx.globalAlpha = Math.min(1, u * 5); ctx.translate(W / 2, y);
+  ctx.fillStyle = 'rgba(30,18,8,0.28)'; ctx.fillRect(-half, -h / 2 + 5, half * 2, h); // its shadow
+  ctx.save(); ctx.beginPath(); ctx.rect(-half, -h / 2, half * 2, h); ctx.clip(); // the paper, shown as far as it is unrolled
+  ctx.fillStyle = '#fff3dc'; ctx.fillRect(-half, -h / 2, half * 2, h);
+  ctx.fillStyle = col; ctx.fillRect(-half, -h / 2 + 3, half * 2, 2); ctx.fillRect(-half, h / 2 - 5, half * 2, 2);
+  ctx.fillText(BIOME_NM[B.k], 0, 1);
+  for (const d of [-1, 1]) { // the paper darkens as it curls into each roll
+    const g = ctx.createLinearGradient(d * half, 0, d * (half - 20), 0);
+    g.addColorStop(0, 'rgba(110,70,30,0.45)'); g.addColorStop(1, 'rgba(110,70,30,0)');
+    ctx.fillStyle = g; ctx.fillRect(d > 0 ? half - 20 : -half, -h / 2, 20, h);
+  }
+  ctx.restore();
+  const rw = 5 + (1 - o) * 5; // the rolls: fat when shut, thin once the paper is out
+  ctx.lineWidth = 2; ctx.strokeStyle = '#3b2412';
+  for (const d of [-1, 1]) {
+    ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect(d * half - rw / 2 - 1, -h / 2 - 6, rw + 2, h + 12, 3); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#e9d3a8'; ctx.beginPath(); ctx.roundRect(d * half - rw, -h / 2 - 1, rw * 2, h + 2, 4); ctx.fill(); ctx.stroke();
+  }
+  ctx.restore();
+}
+
 // ---------- day weather ----------
 // Each biome has one passive (the owner's), rolled for it alone at every dawn (WX_CHANCE) and on until sunset. Not the
 // storms below, which are off. None in the home woods or before you venture forth. dayAt(x, y) is the one at a place.
@@ -4903,7 +4947,7 @@ function updateDayWx(dt) {
     $('wxBtn').classList.toggle('hidden', !k);
     if (k) { const w = DAY_WX[k]; $('wxIc').textContent = $('wxI').textContent = w.ic; $('wxT').textContent = w.nm; $('wxP').textContent = w.tx; $('wxBtn').setAttribute('aria-label', `Today's weather: ${w.nm}`); }
   }
-  if (k && !wxSeen.includes(k) && !eventBanner) { wxSeen += k; eventBanner = { ev: DAY_WX[k], t0: now }; } // once a day each
+  if (k && k === biomeNow && !biomeBanner && !wxSeen.includes(k) && !eventBanner) { wxSeen += k; eventBanner = { ev: DAY_WX[k], t0: now }; } // once a day each
 }
 // what the weather does, in a box over the game (it doesn't pause); OK, Esc or a tap outside closes it
 const wxInfoEl = $('wxInfo'), setWxInfo = open => wxInfoEl.classList.toggle('hidden', !open);
@@ -5948,6 +5992,7 @@ function update(dt) {
   updateHunters(dt);
   updateMate(dt);
   updatePonds(dt);
+  updateBiomeName();
   updateDayWx(dt);
   updateStorm(dt);
   updateDigging();
@@ -7130,6 +7175,7 @@ function draw() {
     outText(`${event.ev.ic} ${event.ev.nm}`, W / 2, 20, '#fff3dc');
   }
   drawEventBanner();
+  drawBiomeBanner();
 }
 // ---------- the fight glow ----------
 // Fighters that are fighting off screen show as a faint red glow on the edge of the screen, in their direction
@@ -7987,7 +8033,7 @@ window.__beaver = {
   eventSpot, eventWood, get grove() { return grove; }, get vein() { return vein; }, get bloodMoon() { return bloodMoon; }, get lostF() { return lostF; }, get alphaEv() { return alphaEv; }, cliffLv,
   EVENTS, RARITY, get eventBanner() { return eventBanner; }, EVENT_NIGHT, EVENT_DAY, eventPool, rollEvent, startEvent, endEvent, get event() { return event; }, eventRolled,
   // weather
-  DAY_WX, dayAt, rollDayWx, frenzy, coldSlow, hotAt, HEAT_EVERY,
+  BIOME_NM, get biomeNow() { return biomeNow; }, get biomeBanner() { return biomeBanner; }, DAY_WX, dayAt, rollDayWx, frenzy, coldSlow, hotAt, HEAT_EVERY,
   beasts, fires, strikes, topples, startStorm, endStorm, stormAt, stormCell, spawnBeast, windV,
   // the map and the screen
   FORMTEST, formCfg, formAt, formUnit, formLayout, FORM_PRESETS,
