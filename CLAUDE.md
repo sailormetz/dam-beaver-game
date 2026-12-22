@@ -69,7 +69,11 @@ Set number by number with the owner, each shown before the next. **Level 1 healt
 
 `TIER_X` 4 (was 5) on all seven ladders, "to match the actual skill increase": a tier-up is worth 4 levels. Haul's is worth 5 and is left as a slight bargain, to keep one rule. Level prices (the staircase) are unchanged. Chop, Haul and Blast: tools 1,000 / 2,200 / 4,000 / 6,400 / 9,400 / 13,000 / 17,200 / 22,000 / 27,400, 256,100 a ladder (was 281,750). The fighters' four: 1,400 / 2,600 / 4,400 / 6,800 / 9,800 / 13,400 / 17,600 / 22,400 / 27,800, 264,700 (was 291,250). All seven through tier 1 / 2 / 3 / 4: 17,250 / 51,300 / 111,600 / 207,600. Nothing refunded to saves. Checked: every price read back in the game; the first Chop tool refused at 999 wood and bought at 1,000.
 
-## TREE WOOD +5 A KIND (2026-12-21, the owner's; branch `wood-threat-enemies`). Where any entry gives other wood values, this wins.
+## TREE WOOD 3, +5 A KIND (2026-12-22, the owner's: "I have cleared barely any forest and have much wood"). Where any entry gives other wood values, this wins.
+
+Wood 3 / 8 / 13 / 18 / 23 / 28 / 33 (was 4 / 9 … 34): one less on every kind, so the cut is big near home and small far out. Wood standing, counted cell by cell: threat 1 (home woods included) 53k (was 64k, -17%), 2 187k (-13%), 3 516k (-10%); the average tree 4.8 / 6.6 / 8.9. Checked: 3 kit workers felled 18 trees at home in a minute for 84 wood. Prices unchanged.
+
+## TREE WOOD +5 A KIND (2026-12-21, the owner's; branch `wood-threat-enemies`; replaced by the entry above)
 
 Wood 4 / 9 / 14 / 19 / 24 / 29 / 34 (was 3 / 7 / 11 … 27); life unchanged. The average tree pays 26 to 29% more at every threat (threat 1 4.6 → 5.9, 2 5.9 → 7.6, 3 7.8 → 10, 5 12.4 → 15.8, 9 21.1 → 26.6). The owner chose it over +6 a kind (4 / 10 … 40, about +40%) and a rising curve (4 / 9 / 15 … 49). Wood standing, counted cell by cell: threat 1 (home woods included) 64k, 2 215k, 3 573k, 4 1.2M. Checked: 3 kit workers felled 9 trees and stashed 51, all of it. This is the first of three changes on the branch; tool prices and enemy levels followed (threat lengths were left alone).
 
