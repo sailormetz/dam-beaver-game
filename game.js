@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797967123;
+const BUILD = 1797967469;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -169,9 +169,10 @@ const damLogTop = d => damLogY(d) - damRows(sizeLv(d)) * 7;  // just above the t
 // A dam's circle: its pond and its safe zone are the same ring.
 const DAM_R0 = 150;
 const damZone = (lv = state.lv.dam) => DAM_R0 * (1 + 0.15 * lv); // +15% of the starting ring a level (it was 10%; the owner's number)
-// A dam's size (its circle, cove and logs) goes by sizeLv, not its level: a built dam has only 2 Grows, each worth
-// BUILT_SIZE 2.5 levels of size, so a full one still reaches 285 px (15 m), as it did with 5 (the owner's, 2026-12-22).
-const BUILT_SIZE = 2.5;
+// A dam's size (its circle, cove and logs) goes by sizeLv, not its level. Each Grow of a built dam widens its circle
+// by BUILT_GROW 20% of the size it was built at: 173, 207, 242 px (9, 11, 13 m; the owner's, 2026-12-22: it was 285 px
+// when full for a few hours, "way too big"). The home dam keeps 15% of DAM_R0 a Grow.
+const BUILT_GROW = 0.2, BUILT_SIZE = BUILT_GROW * damZone(1) / (damZone(1) - damZone(0)); // the same in levels of size
 const sizeLv = d => d.cx === 0 && d.cy === 0 ? d.lv : 1 + (d.lv - 1) * BUILT_SIZE; // the home dam is the one at cell 0,0; a built one starts at lv 1
 // Player-built water: canal cells dug off the river, and new dams placed on those canals.
 const canals = new Set();          // 'cx,cy'
