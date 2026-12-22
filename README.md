@@ -40,7 +40,7 @@ Every job has its own ladders, and every ladder is the same shape: **10 tiers of
 | Ladder | Starts at | Each level adds | Each new tool adds |
 |---|---|---|---|
 | 🪓 **Chop** (workers) | 10 damage a swing | +1 | +4 |
-| 🧺 **Haul** (workers) | 10 wood a worker | +1 | +4 |
+| 🧺 **Haul** (workers) | 10 wood a worker | +2 | +10 |
 | 🧨 **Blast** (demolition) | 10 cliff damage a throw | +1 | +4 |
 | 🗡️ **Weapon** (warriors) | 10 a jab | +1 | +4 |
 | 🛡️ **Armor** (warriors) | 250 health | +25 | +100 |
