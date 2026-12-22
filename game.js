@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797897745;
+const BUILD = 1797898829;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -195,12 +195,12 @@ const GRACE_T = 360;
 function graced(cx, cy) { return state.grace > 0 && foeThreat(cx, cy) < 2; }
 const blasted = new Set();         // 'cx,cy' cliff cells the demolition crew blew up
 const CANAL_COST = 10, DAM_MIN_GAP = 12 * CELL;
-// Dam prices (the owner's, 2026-12-19): the first new dam costs DAM_FIRST 1,500 and each after it DAM_ADD (500) times
-// its place in line more than the one before: 1,500, 2,000, 3,000, 4,500, 6,500... (it was DAM_STEP 1,500 times its number)
+// Dam prices (the owner's, 2026-12-19): the first new dam costs DAM_FIRST 1,000 (1,500 until 2026-12-21) and each after it
+// DAM_ADD (500) times its place in line more than the one before: 1,000, 1,500, 2,500, 4,000, 6,000... (it was DAM_STEP 1,500 times its number)
 // Every dam, the home dam too, can be grown DAM_GROWS (4) times, 1 room each. A built dam's Grows each cost GROW_PART
-// (50%) of what it cost to build (750 each at the first); the home dam's are HOME_GROWS (50, 100, 150, 250). (It was 2,000 +
+// (50%) of what it cost to build (500 each at the first); the home dam's are HOME_GROWS (50, 100, 150, 250). (It was 2,000 +
 // 3,000 a dam, 5 Grows rising to 1,000 under the next dam, and the home dam uncapped, tripling from 50.)
-const DAM_FIRST = 1500, DAM_ADD = 500, DAM_GROWS = 4, GROW_PART = 0.5, HOME_GROWS = [50, 100, 150, 250];
+const DAM_FIRST = 1000, DAM_ADD = 500, DAM_GROWS = 4, GROW_PART = 0.5, HOME_GROWS = [50, 100, 150, 250];
 const damBuildCost = i => DAM_FIRST + DAM_ADD * i * (i + 1) / 2; // the i-th dam you build (0-based)
 const outpostCost = () => damBuildCost(outposts.length);
 // Growing up is bought with meat and takes time (the owner's; it cost wood before, and lilies before that):
