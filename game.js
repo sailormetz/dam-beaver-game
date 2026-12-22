@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797910737;
+const BUILD = 1797910983;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -4869,7 +4869,7 @@ function updateZombies(dt) {
 // Crossing into a biome, from the home woods or from the biome next door, unrolls a small scroll with its name just above
 // your beaver: it opens, holds BN_HOLD seconds (the owner's) and rolls up. You are in a biome once it is BN_IN of the land
 // under you, and out of it once it is under BN_OUT, so walking along a border doesn't set it off again and again.
-const BIOME_NM = { N: 'Snowhere', E: 'The Heatlands', S: 'The Painforest', W: 'The Downfall' }; // (the south's is the owner's)
+const BIOME_NM = { N: 'Snowhere', E: 'The Heatlands', S: 'The Painforest', W: 'Rustwood' }; // (the south's is the owner's; the west's the owner's pick)
 const BIOME_INK = { N: '#2f6f9f', E: '#b4531c', S: '#1f6b4a', W: '#a8431f' };
 const BN_IN = 0.7, BN_OUT = 0.3, BN_OPEN = 0.5, BN_HOLD = 2, BN_SHUT = 0.4;
 let biomeNow = null, biomeBanner = null; // the biome you're in ('' = the home woods, null = not looked yet: loading in a biome says nothing); { k, t0 }

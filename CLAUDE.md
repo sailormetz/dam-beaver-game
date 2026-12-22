@@ -40,7 +40,7 @@ One passive a biome, each rolled for itself at every dawn (`rollDayWx`, `WX_CHAN
 
 ## BIOME NAMES (2026-12-21, the owner's; branch `biome-weather`; `// ---------- biome names`)
 
-Crossing into a biome over any of its borders (from the home woods or the next biome) unrolls a small scroll with its name (`BIOME_NM`): S **The Painforest** (the owner's), N Snowhere, E The Heatlands, W The Downfall (mine, proposed). `drawBiomeBanner`: opens `BN_OPEN` 0.5s, holds `BN_HOLD` 2s (the owner's), rolls up in `BN_SHUT` 0.4s, at 41% of the screen's height so it doesn't cover the player's beaver (mine). `biomeNow` changes at `BN_IN` 0.7 / `BN_OUT` 0.3 of the land's share, so a border doesn't flicker. Nothing on load or on returning to the home woods. The day weather's banner waits for it to close.
+Crossing into a biome over any of its borders (from the home woods or the next biome) unrolls a small scroll with its name (`BIOME_NM`): S **The Painforest** (the owner's), W **Rustwood** (the owner's pick), N Snowhere (mine), E The Heatlands (a placeholder: the owner finds it too basic and is choosing another). `drawBiomeBanner`: opens `BN_OPEN` 0.5s, holds `BN_HOLD` 2s (the owner's), rolls up in `BN_SHUT` 0.4s, at 41% of the screen's height so it doesn't cover the player's beaver (mine). `biomeNow` changes at `BN_IN` 0.7 / `BN_OUT` 0.3 of the land's share, so a border doesn't flicker. Nothing on load or on returning to the home woods. The day weather's banner waits for it to close.
 
 ## ENEMY LEVEL CURVE (2026-12-21, the owner's; built on the branch `enemy-level-curve`, merged to `main` the same day on the owner's word). Where any entry says a level adds half of base (`LV_STEP` 0.5, level 2 x1.5 ... 20 x10.5), this wins.
 
