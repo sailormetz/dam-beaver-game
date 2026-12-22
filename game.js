@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797915370;
+const BUILD = 1797915732;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -749,7 +749,7 @@ function openCliff(cx, cy) {
 // one (snake, fox, wolf 50%; warthog 75%, over three times a wolf's health); A SOLO always drops, more pieces for a
 // harder fight (hawk 1, rodent 1, eagle and jaguar 3, moose 4, the alpha wolf 5). The numbers are mine, accepted.
 // SCALED BY LEVEL (the owner's, the same day): the drop's worth (chance x pieces) is multiplied by the enemy's level
-// multiplier (lvMul: x1.3 at level 2, x1.62 at 3 ...), so meat keeps pace with how tough it is; the whole part always
+// multiplier (lvMul: x1.25 at level 2, x1.55 at 3 ...), so meat keeps pace with how tough it is; the whole part always
 // falls and the leftover fraction is the chance of one more piece (a level 2 mid drops 1 or 2, half and half). The
 // owner's first idea was +1 piece every 2 levels; this matches it for 1-piece drops at odd levels and keeps the big
 // solos' lead at every level. Meat is always whole. A new enemy needs an entry here and a dropMeat call where it dies.
@@ -1752,7 +1752,7 @@ function homesNear(kind, r, f) {
 const homeReady = (kind, t, r) => !homeResting(kind, t.key) && Math.hypot(t.x - player.x, t.y - player.y) < r && !onScreen(t.x, t.y, 160);
 // the share of each level at this threat, weakest first (they add up to 1)
 // ENEMY LEVELS (the owner's, 2026-12-20; this replaced whole-base levels and LV_BLEND's 10 / 30 / 50 / 10 by whole
-// threat). Level 2 adds LV_STEP (30%) of the enemy's base health and damage and each level after LV_GROW (2%) of base more than the last: level 1 x1, 2 x1.3, 3 x1.62, 4 x1.96 ... 20 x10.12 (a flat half a level before: x1.5, x2 ... x10.5),
+// threat). Level 2 adds LV_STEP (25%) of the enemy's base health and damage and each level after LV_GROW (5%) of base more than the last: level 1 x1, 2 x1.25, 3 x1.55, 4 x1.9 ... 20 x14.3 (a flat half a level before: x1.5, x2 ... x10.5),
 // so a step up is one beaver tier's five levels' worth, not a doubling. Level k + 1 is stored as e.k = k.
 // Which levels a place sends: threat 1 is all level 1. From threat 2 the MAIN level rises one every half threat,
 // 2 at threat 2.0, 3 at 2.5, 4 at 3.0 ... 19 at 10.5 (mainLevel), and a place sends levels around it by its kind
@@ -1767,8 +1767,8 @@ const homeReady = (kind, t, r) => !homeResting(kind, t.key) && Math.hypot(t.x - 
 // 10% (30 / 70 in a threat's first half; were 35 / 55 / 10). Packs keep 20 / 50 / 30 except in threat 2.0-2.4,
 // which is level 1 / 2 at LV_PACK_T2 50 / 50 (it was 70 / 30 there).
 const LV_PACK_T2 = [0.5, 0.5];
-const LV_STEP = 0.3, LV_GROW = 0.02, /* the owner's, 2026-12-21: level 2 adds 30% of base, and each level after adds 2% of base more than the last (32%, 34% ...); 40% and 5% earlier that day, a flat 50% before */ LV_PACK = [[-2, 0.2], [-1, 0.5], [0, 0.3]], LV_SOLO = [[-1, 0.3], [0, 0.6], [1, 0.1]], LV_TOP_FROM = 0.5;
-const lvMul = k => 1 + LV_STEP * k + LV_GROW * k * (k - 1) / 2; // level 1 x1, 2 x1.3, 3 x1.62, 4 x1.96, 5 x2.32, 6 x2.7, 10 x4.42, 20 x10.12
+const LV_STEP = 0.25, LV_GROW = 0.05, /* the owner's, 2026-12-21: level 2 adds 25% of base, and each level after adds 5% of base more than the last (30%, 35% ...); 30% and 2%, and 40% and 5%, earlier that day, a flat 50% before */ LV_PACK = [[-2, 0.2], [-1, 0.5], [0, 0.3]], LV_SOLO = [[-1, 0.3], [0, 0.6], [1, 0.1]], LV_TOP_FROM = 0.5;
+const lvMul = k => 1 + LV_STEP * k + LV_GROW * k * (k - 1) / 2; // level 1 x1, 2 x1.25, 3 x1.55, 4 x1.9, 5 x2.3, 6 x2.75, 10 x5.05, 20 x14.3
 const mainLevel = th => th < 2 ? 1 : 2 + Math.floor((th - 2) * 2);
 function kindShares(th, blend = LV_SOLO) {
   if (th < 2) return [1];
