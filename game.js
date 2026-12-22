@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797967469;
+const BUILD = 1797968797;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -658,8 +658,9 @@ const FAN_R0 = 84, FAN_RING = 46, FAN_GAP = 46, FAN_HALF = 1.9, FAN_REACH = 170,
 // joins the least crowded one in reach when there isn't one.
 const TREE_CREW = [2, 2, 3, 3, 4, 4, 5]; // most workers on one tree, Sapling → Ancient (the owner's, 2026-12-18: +1 every other kind; was 3 / 3 / 4 / 5 / 6 / 7 / 8)
 // Workers on one tree stand evenly round its trunk, so a full crew doesn't pile onto one spot: a tree has TREE_CREW
-// places on a ring of treeRing(t, b) px, and a worker takes the free one nearest the side it comes from (b.treeSlot;
-// -1 when it can't stand on any of them, e.g. they're in a cliff: it then just walks up to the trunk as before).
+// places on a ring of treeRing(t, b) px, and a worker takes the free one nearest the side it comes from (b.treeA, its
+// angle round the trunk). Beside a cliff the places that are blocked move round the trunk to open ground (treePlaces);
+// a tree with no free place it can stand on and walk to is not picked at all.
 // The ring puts the beaver's nose at the bark (2026-12-18; heads used to reach over the trunk): half the trunk's width
 // plus how far its nose reaches (NOSE 28 sprite units at rest; a bite pushes it 3 more, into the bark) at its own
 // drawn size (kitScale), so teens and adults stand farther out. The places are spread evenly round the trunk with the
@@ -668,16 +669,34 @@ const NOSE = 28;
 function kitScale(b) { return (b.job === 'idle' ? 0.62 : b.job === 'warrior' ? 0.86 : b.job === 'archer' ? 0.82 : 0.8) * AGE_SC[b.age || 0]; } // a beaver's drawn size
 const treeRing = (t, b) => TYPES[t.t].tw / 2 + NOSE * kitScale(b);
 const treeAng = (i, n) => Math.PI / 2 + (i - (n - 1) / 2) * 2 * Math.PI / n;
+const TREE_ELBOW = 26, TREE_DETOUR = 560; // px between two workers' moved places round a trunk (for kits); the longest way round to a tree, over the straight line
+function treePlaces(t, b) {
+  const n = TREE_CREW[t.t], R = treeRing(t, b), out = [];
+  const ok = a => { const x = t.x + Math.cos(a) * R, y = t.y + Math.sin(a) * R; return canStand(x, y) && inZone(x, y) && nearYou(x, y, TREE_DETOUR); };
+  for (let i = 0; i < n; i++) { const a = treeAng(i, n); if (ok(a)) out.push(a); }
+  if (out.length === n) return out;
+  // some are blocked: put them on the open part of the ring, each as far from the others as it can be
+  const open = [];
+  for (let i = 0; i < 36; i++) { const a = Math.PI / 2 + i * Math.PI / 18; if (ok(a)) open.push(a); }
+  const min = treeElbow(t, b);
+  while (out.length < n) {
+    let best = null, bd = min;
+    for (const a of open) { let d = 9; for (const o of out) d = Math.min(d, Math.abs(angTo(o, a))); if (d > bd) { bd = d; best = a; } }
+    if (best === null) break;
+    out.push(best);
+  }
+  return out;
+}
+const treeElbow = (t, b) => 2 * Math.asin(Math.min(1, TREE_ELBOW * kitScale(b) / 0.72 / 2 / treeRing(t, b))); // TREE_ELBOW as an angle round the trunk (0.72: a kit worker's scale)
+// the free place nearest the side b comes from, as an angle round the trunk (null: none)
 function treeSlot(b, t) {
-  const n = TREE_CREW[t.t], R = treeRing(t, b), a0 = Math.atan2(b.y - t.y, b.x - t.x), used = new Set();
-  for (const o of buddies) if (o !== b && o.target && o.target.key === t.key && o.treeSlot >= 0) used.add(o.treeSlot);
-  let best = -1, bd = 9;
-  for (let i = 0; i < n; i++) {
-    if (used.has(i)) continue;
-    const a = treeAng(i, n), x = t.x + Math.cos(a) * R, y = t.y + Math.sin(a) * R;
-    if (isCliff(Math.floor(x / CELL), Math.floor(y / CELL)) || !inZone(x, y)) continue; // a place in a cliff, or beyond the safe zone's edge
+  const a0 = Math.atan2(b.y - t.y, b.x - t.x), used = [], min = treeElbow(t, b) * 0.95;
+  for (const o of buddies) if (o !== b && o.target && o.target.key === t.key) used.push(o.treeA);
+  let best = null, bd = 9;
+  for (const a of treePlaces(t, b)) {
+    if (used.some(u => Math.abs(angTo(u, a)) < min)) continue;
     const d = Math.abs(angTo(a0, a));
-    if (d < bd) { bd = d; best = i; }
+    if (d < bd) { bd = d; best = a; }
   }
   return best;
 }
@@ -744,6 +763,7 @@ function workFan(dt) {
     k++;
   }
   if (!state.ventured) for (const p of pts) holdKit(p); // spots past the safe zone's edge sit on it: the crew lines the wall
+  for (const p of pts) { const q = placeAt(p.x, p.y); p.x = q[0]; p.y = q[1]; } // none in a cliff or on its far side
   for (const b of ws) if (b.target) claim.set(b.target.key, (claim.get(b.target.key) || 0) + 1);
   return { a: fanA, r, idle: playerIdle > 0.6, at, pts, claim };
 }
@@ -751,7 +771,7 @@ function workFan(dt) {
 // a cliff block that's gone: open ground (rubble) from now on, saved with the build
 function openCliff(cx, cy) {
   blasted.add(cx + ',' + cy); cliffDmg.delete(cx + ',' + cy);
-  for (const k of buddies) k.nav = null; // re-plan routes: there's a new way through
+  for (const k of buddies) { k.nav = null; k.skip = null; } // re-plan routes: there's a new way through, maybe to what was walled off
   for (const h of hunters) h.nav = null;
 }
 // ---------- meat ----------
@@ -865,6 +885,90 @@ function chewCliff(cx, cy, amt, quake = 9, who) {
   shake = Math.max(shake, quake);
 }
 
+// ---------- where a beaver can stand ----------
+// A beaver's body is BODY px round and cliffPush keeps it that far off a block, so a point in open ground but nearer a
+// block than that can never be reached: a beaver sent there pushed at the rock for good. ANY PLACE A BEAVER IS SENT TO
+// must pass canStand (kitWalk moves one that doesn't to openSpot).
+const BODY = 12;
+function canStand(x, y) {
+  const r = BODY - 0.01, cx0 = Math.floor((x - r) / CELL), cx1 = Math.floor((x + r) / CELL), cy0 = Math.floor((y - r) / CELL), cy1 = Math.floor((y + r) / CELL);
+  for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
+    if (isCliff(cx, cy) && Math.hypot(x - Math.max(cx * CELL, Math.min(x, (cx + 1) * CELL)), y - Math.max(cy * CELL, Math.min(y, (cy + 1) * CELL))) < r) return false;
+  }
+  return true;
+}
+// the nearest place to (x, y) a beaver can stand
+function openSpot(x, y) {
+  if (canStand(x, y)) return [x, y];
+  const p = { x, y };
+  for (let i = 0; i < 4; i++) { cliffPush(p, BODY); if (canStand(p.x, p.y)) return [p.x, p.y]; }
+  const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL); // deep inside a cliff: the middle of the nearest open cell
+  let best = null, bd = 1e9;
+  for (let R = 1; R < 12 && !best; R++) for (let oy = -R; oy <= R; oy++) for (let ox = -R; ox <= R; ox++) {
+    if (Math.max(Math.abs(ox), Math.abs(oy)) !== R || isCliff(cx + ox, cy + oy)) continue;
+    const qx = (cx + ox + 0.5) * CELL, qy = (cy + oy + 0.5) * CELL, d = Math.hypot(qx - x, qy - y);
+    if (d < bd) { bd = d; best = [qx, qy]; }
+  }
+  return best || [x, y];
+}
+// How far every cell round you is on foot (px from your cell, walking round the cliffs), out to YOU_R cells: flooded
+// again when you change cell or a block is opened. nearYou: is the walk from you to (x, y) at most `extra` px longer
+// than the straight line? (Beyond the map: yes, the path search decides.)
+const YOU_R = 18;
+let youMap = new Map(), youKey = '';
+function nearYou(x, y, extra) {
+  const px = Math.floor(player.x / CELL), py = Math.floor(player.y / CELL), key = px + ',' + py + ',' + blasted.size + ',' + canals.size + ',' + outposts.length;
+  if (key !== youKey) {
+    youKey = key; youMap = new Map([[px * 100003 + py, 0]]);
+    const h = [[0, px, py]];
+    while (h.length) {
+      const [c, x0, y0] = heapPop(h);
+      if (c > youMap.get(x0 * 100003 + y0)) continue;
+      for (const [ox, oy] of NEAR8) {
+        const nx = x0 + ox, ny = y0 + oy;
+        if (Math.max(Math.abs(nx - px), Math.abs(ny - py)) > YOU_R || isCliff(nx, ny) || (ox && oy && (isCliff(nx, y0) || isCliff(x0, ny)))) continue;
+        const k = nx * 100003 + ny, d = c + (ox && oy ? DIAG : CELL), o = youMap.get(k);
+        if (o === undefined || d < o) { youMap.set(k, d); heapPush(h, [d, nx, ny]); }
+      }
+    }
+  }
+  const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
+  if (Math.max(Math.abs(cx - px), Math.abs(cy - py)) > YOU_R) return true;
+  const d = youMap.get(cx * 100003 + cy);
+  return d !== undefined && d <= Math.hypot(x - player.x, y - player.y) * 1.09 + CELL + extra; // (1.09: steps over a grid are that much longer; a cell for the rounding)
+}
+// A place in a formation, kept on your side of the cliffs: itself when a beaver can stand there and it is no more than
+// SIDE_DETOUR out of the way from you, else the last open point on the line from you to it.
+const SIDE_DETOUR = 170;
+function yourSide(x, y) {
+  if (FORMTEST || (canStand(x, y) && nearYou(x, y, SIDE_DETOUR))) return [x, y];
+  const dx = x - player.x, dy = y - player.y, n = Math.ceil(Math.hypot(dx, dy) / 14) || 1;
+  let lo = 0, hi = 1;
+  for (let i = 1; i <= n; i++) if (!canStand(player.x + dx * i / n, player.y + dy * i / n)) { hi = i / n; break; } else lo = i / n;
+  for (let i = 0; i < 4; i++) { const m = (lo + hi) / 2; if (canStand(player.x + dx * m, player.y + dy * m)) lo = m; else hi = m; }
+  return [player.x + dx * lo, player.y + dy * lo];
+}
+// yourSide for a whole formation: places pulled back from a cliff would pile up at its foot, so one that lands within
+// PLACE_GAP of a place already given out this frame takes the nearest free ground on your side instead.
+const PLACE_GAP = 24;
+let placed = [], placedT = -1;
+function placeAt(x, y) {
+  if (placedT !== now) { placedT = now; placed = []; }
+  let q = yourSide(x, y);
+  if (q[0] !== x || q[1] !== y) {
+    const free = (px, py) => !placed.some(o => Math.hypot(o[0] - px, o[1] - py) < PLACE_GAP);
+    if (!free(q[0], q[1])) {
+      const a0 = Math.atan2(player.y - q[1], player.x - q[0]); // toward you first
+      search: for (let R = 1; R <= 5; R++) for (let i = 0; i < R * 6; i++) {
+        const a = a0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / (R * 3), px = q[0] + Math.cos(a) * R * PLACE_GAP, py = q[1] + Math.sin(a) * R * PLACE_GAP;
+        if (free(px, py) && Math.hypot(px - player.x, py - player.y) > 30 && canStand(px, py) && nearYou(px, py, SIDE_DETOUR)) { q = [px, py]; break search; }
+      }
+    }
+  }
+  placed.push(q);
+  return q;
+}
+
 // ---------- kit pathfinding (around cliffs) ----------
 // Kits walk straight at their goal while nothing blocks the way. When a cliff is in the way they
 // follow an A* path over the cell grid (8-way, no corner cutting), re-planned when the goal moves.
@@ -881,6 +985,7 @@ function clearLine(x0, y0, x1, y1, r = 14) {
   }
   return true;
 }
+const NAV_STUCK = 0.5;
 const NAV_MAX = 6000; // node budget per search (~a 75-cell-wide area)
 function findPath(x0, y0, x1, y1) {
   const sx = Math.floor(x0 / CELL), sy = Math.floor(y0 / CELL);
@@ -1020,6 +1125,7 @@ const shutTo = b => !napDam && !FORMTEST && b.job && b.job !== 'idle' && !b.down
 function kitWalk(b, tx, ty, sp, dt, stop = 6) {
   if (shutTo(b)) { const g = { x: tx, y: ty }; if (outOfDams(g, 8)) { tx = g.x; ty = g.y; } } // a place inside a shut dam: it waits at the edge nearest it
   if (!state.ventured) { const R = zoneR(), d = Math.hypot(tx, ty); if (d > R) { tx *= R / d; ty *= R / d; } } // no goal beyond the safe zone while it stands
+  if (!canStand(tx, ty)) [tx, ty] = openSpot(tx, ty); // no goal in a cliff, or nearer one than its body fits
   const d0 = Math.hypot(tx - b.x, ty - b.y);
   b.moving = false;
   if (d0 <= stop) return true;
@@ -1031,7 +1137,18 @@ function kitWalk(b, tx, ty, sp, dt, stop = 6) {
   b.a = Math.atan2(dy, dx); b.x += dx / d * step; b.y += dy / d * step;
   b.moving = true; b.walk += step * 0.08;
   if (stormIs('W') && !inSafeZone(b.x, b.y)) { const I = stormAt(b.x, b.y); b.x += Math.cos(windA) * 60 * I * dt; b.y += Math.sin(windA) * 60 * I * dt; }
-  cliffPush(b, 12);
+  cliffPush(b, BODY);
+  // walking and getting nowhere (caught on a block): back to the middle of its cell and round by a fresh path
+  const nv = b.nav;
+  if (!(now - nv.ct < 1)) { // (one look every NAV_STUCK s; a gap in its walking starts it afresh)
+    nv.ct = now; nv.cx = b.x; nv.cy = b.y;
+  } else if (now - nv.ct >= NAV_STUCK) {
+    if (Math.hypot(b.x - nv.cx, b.y - nv.cy) < 5 && d0 > 14 && !clearLine(b.x, b.y, tx, ty)) {
+      const p = findPath(b.x, b.y, tx, ty);
+      if (p) { nv.path = [[(Math.floor(b.x / CELL) + 0.5) * CELL, (Math.floor(b.y / CELL) + 0.5) * CELL], ...p]; nv.gx = tx; nv.gy = ty; nv.at = nv.plan = now; nv.fail = false; }
+    }
+    nv.ct = now; nv.cx = b.x; nv.cy = b.y;
+  }
   return !b.nav.fail;
 }
 
@@ -1369,7 +1486,7 @@ function ringSpot(b, foe) {
     const a = a0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (Math.PI * 2 / N), d = Math.ceil(i / 2); // nearest the side it comes from first
     if (d >= bd) break;
     const x = foe.x + Math.cos(a) * R, y = foe.y + Math.sin(a) * R;
-    if (mates.some(o => Math.hypot(o.x - x, o.y - y) < gap) || others.some(o => Math.hypot(o.x - x, o.y - y) < CROSS_GAP + 4) || isCliff(Math.floor(x / CELL), Math.floor(y / CELL))) continue;
+    if (mates.some(o => Math.hypot(o.x - x, o.y - y) < gap) || others.some(o => Math.hypot(o.x - x, o.y - y) < CROSS_GAP + 4) || !canStand(x, y)) continue;
     best = [x, y]; bd = d;
   }
   return best || false;
@@ -4515,13 +4632,13 @@ function followTo(b, tx, ty, sp, dt) {
   if (b.moving) b.a = a0 + angTo(a0, b.a) * Math.min(1, 12 * dt);
 }
 function holdRank(b, dt, far) {
-  const [tx, ty, ha] = escortSpot(b);
+  const [ex, ey, ha] = escortSpot(b), [tx, ty] = placeAt(ex, ey);
   const lag = Math.min(1, Math.hypot(tx - b.x, ty - b.y) / 100);
   followTo(b, tx, ty, SPEED * far * (1 + 0.7 * lag), dt);
   if (!b.moving) b.a += angTo(b.a, ha) * Math.min(1, 6 * dt);
 }
 // a fighter or demolition beaver that has been left far behind turns up beside you
-function rejoin(b) { b.x = player.x + (Math.random() - .5) * 160; b.y = player.y + (Math.random() - .5) * 160; }
+function rejoin(b, w = 160) { [b.x, b.y] = yourSide(player.x + (Math.random() - .5) * w, player.y + (Math.random() - .5) * w); b.nav = null; } // (never across a cliff from you)
 function warriorAI(b, dt) {
   if (b.foe && !foeAlive(b.foe)) b.foe = null; // (killed earlier this frame)
   const foe = b.foe, kind = b.foeKind; // (handed out by assignFighters)
@@ -4711,7 +4828,7 @@ function demoSlot(b, t) {
       const a = demoFan.a + (i - (m - 1) / 2) * gap / r;
       for (let rr = r; rr >= 40; rr -= 24) {
         const x = t.x + Math.cos(a) * rr, y = t.y + Math.sin(a) * rr;
-        if (!isCliff(Math.floor(x / CELL), Math.floor(y / CELL)) && inZone(x, y)) return [x, y];
+        if (canStand(x, y) && inZone(x, y)) return [x, y];
       }
       return null;
     }
@@ -5849,10 +5966,9 @@ function workerAI(b, dt, fan) {
     // Defensive / Retreat: no chopping or hauling. Hold its place in the herd behind you; the farther it is from
     // its place the faster it runs (up to 2.5× a kit's pace). A load is kept, and stashed if you walk through a dam.
     b.target = null; b.hauling = false; b.back = false; b.meatT = null; // (no meat is fetched while herding either)
-    if (fromP > 2400) { b.x = player.x + (Math.random() - .5) * 200; b.y = player.y + (Math.random() - .5) * 200; }
+    if (fromP > 2400) rejoin(b, 200);
     const slot = fan.pts[fan.at.get(b)] || player, ds = Math.hypot(slot.x - b.x, slot.y - b.y);
-    if (isCliff(Math.floor(slot.x / CELL), Math.floor(slot.y / CELL))) { if (fromP > 50) kitWalk(b, player.x, player.y, SPEED * 1.3, dt, 50); else b.moving = false; }
-    else if (ds > followStop(b)) followTo(b, slot.x, slot.y, SPEED * (1 + Math.min(1, ds / 70)), dt);
+    if (ds > followStop(b)) followTo(b, slot.x, slot.y, SPEED * (1 + Math.min(1, ds / 70)), dt);
     else { b.moving = false; b.a += angTo(b.a, fan.a + (slot.da || 0)) * Math.min(1, 6 * dt); }
     return;
   }
@@ -5868,7 +5984,7 @@ function workerAI(b, dt, fan) {
   // Otherwise a kit's pace, faster once it has fallen behind (catching up takes real time, so hauls do too)
   const wsp = b.back ? haulSp : KIT_SPEED; // at work: the slow base speed, flat
   // left very far behind (you fainted, or ran off): it turns up near you
-  if (fromP > 2400) { b.x = player.x + (Math.random() - .5) * 200; b.y = player.y + (Math.random() - .5) * 200; b.target = null; }
+  if (fromP > 2400) { rejoin(b, 200); b.target = null; }
   // its own spot in the fan in front of you: it chops what stands around that spot, and follows it as you move
   const slot = fan.pts[fan.at.get(b)] || player, ds = Math.hypot(slot.x - b.x, slot.y - b.y);
   if (b.back && ds < 90) b.back = false; // back with the crew: the return run is over
@@ -5899,7 +6015,7 @@ function workerAI(b, dt, fan) {
     // already being chopped (a worker on it, or damage on it) and has room; failing that, the nearest untouched one.
     // (It was the other way round: the nearest tree nobody had, and only then a neighbour's, so a crew spread one
     // to a tree and felled nothing for a long time.)
-    let best = null, bs = 1e9;
+    let best = null, bestA = 0, bs = 1e9;
     const ca = Math.cos(fan.a), sa = Math.sin(fan.a), behind = player.moving ? 0 : -0.33 * fan.r - FAN_BACK; // walking: only what's ahead. Standing: beside and a little behind you too
     for (const t of nearbyTrees(slot.x, slot.y, fan.idle ? FAN_REACH_IDLE : FAN_REACH)) {
       if ((b.skip && b.skip.has(t.key)) || !inZone(t.x, t.y)) continue; // (while the safe zone stands, only trees inside it)
@@ -5907,9 +6023,11 @@ function workerAI(b, dt, fan) {
       const n = fan.claim.get(t.key) || 0;
       if (n >= TREE_CREW[t.t]) continue;
       const sc = t.d + (n > 0 || hp.has(t.key) ? 0 : 1000);
-      if (sc < bs) { bs = sc; best = t; }
+      if (sc >= bs) continue;
+      const a = treeSlot(b, t); // its place round the trunk (none: hemmed in by cliffs, or full)
+      if (a !== null) { bs = sc; best = t; bestA = a; }
     }
-    if (best) { b.target = best; b.treeSlot = treeSlot(b, best); fan.claim.set(best.key, (fan.claim.get(best.key) || 0) + 1); }
+    if (best) { b.target = best; b.treeA = bestA; b.stuck = 0; b.sx = b.x; b.sy = b.y; fan.claim.set(best.key, (fan.claim.get(best.key) || 0) + 1); }
   }
   // back from a dam with nothing in its paws: by water when that's quicker, to its tree or its fan spot
   if (b.back) {
@@ -5920,9 +6038,8 @@ function workerAI(b, dt, fan) {
   const walking = b.moving; // (for the smooth following below: was it walking last frame)
   b.moving = false;
   if (b.target) {
-    // it stands at its own place round the trunk (treeSlot), or just walks up to the trunk when it has none
-    let gx = b.target.x, gy = b.target.y, want = TYPES[b.target.t].r * 0.4 + 18, stop = want;
-    if (b.treeSlot >= 0) { const sa = treeAng(b.treeSlot, TREE_CREW[b.target.t]), R = treeRing(b.target, b); gx += Math.cos(sa) * R; gy += Math.sin(sa) * R; want = 2; stop = 0.5; } // (it stands on its place, not near it)
+    // it stands at its own place round the trunk (treeSlot), on it, not near it
+    const R = treeRing(b.target, b), gx = b.target.x + Math.cos(b.treeA) * R, gy = b.target.y + Math.sin(b.treeA) * R, want = 2, stop = 0.5;
     const d = Math.hypot(gx - b.x, gy - b.y);
     if (d > want) {
       if (!kitWalk(b, gx, gy, wsp, dt, stop)) skipTree(b); // walled in by cliffs
@@ -5943,11 +6060,9 @@ function workerAI(b, dt, fan) {
   } else {
     // nothing to chop at its spot: keep formation. The farther it has fallen behind its spot, the faster it runs
     // (up to 2.5× a kit's pace, so it out-runs you and the fan closes up again)
-    const scx = Math.floor(slot.x / CELL), scy = Math.floor(slot.y / CELL);
-    if (isCliff(scx, scy)) { if (fromP > (walking ? 45 : 60)) kitWalk(b, player.x, player.y, b.back ? wsp : SPEED * 1.3, dt, 45); } // its spot is inside a cliff: tuck in behind you (sets off 60px away, walks in to 45, so it doesn't stop and start)
     // (start and stop distances differ, as in the herd and the ranks: with one threshold a worker caught its moving
     // spot, stood a frame and set off again, about one frame in three while you walked: the owner saw it as bumping)
-    else if (ds > (walking ? FOLLOW_STOP : 8)) { b.moving = walking; followTo(b, slot.x, slot.y, b.back ? wsp : SPEED * (1 + Math.min(1, ds / 120)), dt); }
+    if (ds > (walking ? FOLLOW_STOP : 8)) { b.moving = walking; followTo(b, slot.x, slot.y, b.back ? wsp : SPEED * (1 + Math.min(1, ds / 120)), dt); }
     else b.a += angTo(b.a, fan.a + (slot.da || 0)) * Math.min(1, 6 * dt); // in place: turn to face outward
   }
 }
@@ -8062,6 +8177,7 @@ window.__beaver = {
   // run the game fast for `secs` seconds of game time (balance tests)
   sim(secs, step = 1 / 30) { for (let t = 0; t < secs; t += step) update(step); refreshUI(); return { wood: Math.floor(state.wood), felled: state.felledCount }; },
   // the world: trees, terrain, paths, wasp nests
+  canStand, openSpot, nearYou, yourSide, treePlaces, treeSlot,
   TYPES, TREE_CREW, NIGHT_WOOD, treeAt, treeKind, fell, biome, terrain, isCliff, isWater, findPath, clearLine, hasNest, popNest, nestCell, wasps, DENSITY, DENSITY_KM2, homes, homeSize, homeSite, homeGen, homeResting, homeCleared, HOME_REST, homeRest,
   // upgrades
   HEART_TIERS, HEART_N, maxHp, heartCost, workerHp, W_HP, COAT_N, coatCost, ORE_CHANCE, ORE_CAP, oreChance, dropOre, TRACKS, TR, UPS, TIER_L, TIER_N, LAD_LV, LAD_TIER, LAD_PRICE, TIER_X, ladAdd, LOOK_T, ladX, lvBought, levelCost, WOOD_TIERS, tierOf, stepOf, trackCost, trackMax, tierUpCost, trackDesc, buyTrack, buy,
