@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797952072;
+const BUILD = 1797953495;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -165,10 +165,14 @@ const damWidth = (lv = state.lv.dam) => (3 + Math.min(lv, 12) * 0.35) * CELL;
 // the water above it). Offsets are from the dam's centre, down the screen; the same for every dam, whatever its pd.
 const damRows = lv => Math.min(14, 1 + Math.floor(Math.sqrt(lv) * 2));
 const damLogY = d => d.r * 0.5;                         // the bottom row of logs
-const damLogTop = d => damLogY(d) - damRows(d.lv) * 7;  // just above the top row
+const damLogTop = d => damLogY(d) - damRows(sizeLv(d)) * 7;  // just above the top row
 // A dam's circle: its pond and its safe zone are the same ring.
 const DAM_R0 = 150;
 const damZone = (lv = state.lv.dam) => DAM_R0 * (1 + 0.15 * lv); // +15% of the starting ring a level (it was 10%; the owner's number)
+// A dam's size (its circle, cove and logs) goes by sizeLv, not its level: a built dam has only 2 Grows, each worth
+// BUILT_SIZE 2.5 levels of size, so a full one still reaches 285 px (15 m), as it did with 5 (the owner's, 2026-12-22).
+const BUILT_SIZE = 2.5;
+const sizeLv = d => d.cx === 0 && d.cy === 0 ? d.lv : 1 + (d.lv - 1) * BUILT_SIZE; // the home dam is the one at cell 0,0; a built one starts at lv 1
 // Player-built water: canal cells dug off the river, and new dams placed on those canals.
 const canals = new Set();          // 'cx,cy'
 const outposts = [];               // built dams: { cx, cy, x, y, lv, pd: [dx, dy] pond direction }
@@ -196,13 +200,15 @@ const GRACE_T = 360;
 function graced(cx, cy) { return state.grace > 0 && foeThreat(cx, cy) < 2; }
 const blasted = new Set();         // 'cx,cy' cliff cells the demolition crew blew up
 const CANAL_COST = 10, DAM_MIN_GAP = 12 * CELL;
-// Dam prices (the owner's, 2026-12-19): the first new dam costs DAM_FIRST 1,000 (1,500 until 2026-12-21) and each after it
-// DAM_ADD (500) times its place in line more than the one before: 1,000, 1,500, 2,500, 4,000, 6,000... (it was DAM_STEP 1,500 times its number)
-// Every dam, the home dam too, can be grown DAM_GROWS (5; 4 until 2026-12-21, the owner's: a full dam is 8 room) times, 1 room each. A built dam's Grows each cost GROW_PART
-// (50%) of what it cost to build (500 each at the first); the home dam's are HOME_GROWS (50, 100, 150, 250, 400; the 400 the owner's, 2026-12-21). (It was 2,000 +
-// 3,000 a dam, 5 Grows rising to 1,000 under the next dam, and the home dam uncapped, tripling from 50.)
-const DAM_FIRST = 1000, DAM_ADD = 500, DAM_GROWS = 5, GROW_PART = 0.5, HOME_GROWS = [50, 100, 150, 250, 400];
-const damBuildCost = i => DAM_FIRST + DAM_ADD * i * (i + 1) / 2; // the i-th dam you build (0-based)
+// Dam prices (the owner's, 2026-12-22: "more frequent, but house fewer beavers"): the first new dam costs DAM_FIRST 500,
+// and each after it costs DAM_ADD 200 more than the last, a jump that grows by DAM_MORE 100 a dam: 500, 700, 1,000,
+// 1,400, 1,900, 2,500, 3,200, 4,000... A built dam can be grown DAM_GROWS (2) times, each for GROW_PART (50%) of what it
+// cost to build; it holds 4 (POP_DAM 2 when built, 1 a Grow). Room costs in all what it did before from about 40
+// beavers on. (Before: 1,000, 1,500, 2,500, 4,000... with 5 Grows, 8 beavers a dam; oldDamCost is only for refunds.)
+// The home dam keeps its own 5 Grows, HOME_GROWS.
+const DAM_FIRST = 500, DAM_ADD = 200, DAM_MORE = 100, DAM_GROWS = 2, GROW_PART = 0.5, HOME_GROWS = [50, 100, 150, 250, 400];
+const damBuildCost = i => DAM_FIRST + DAM_ADD * i + DAM_MORE * i * (i - 1) / 2; // the i-th dam you build (0-based)
+const oldDamCost = i => 1000 + 500 * i * (i + 1) / 2;
 const outpostCost = () => damBuildCost(outposts.length);
 // Growing up is bought with meat and takes time (the owner's; it cost wood before, and lilies before that):
 // GROW_N beavers of one age + GROW_MEAT[age] meat -> one of the next age, GROW_T seconds later. The
@@ -224,7 +230,7 @@ const coveMemo = new Map();
 function coveOf(d) { // d: anything with cx, cy, lv (a dam from allDams(), an outpost, or the home dam's cell)
   const k = (d.cx * 100003 + d.cy) * 512 + d.lv; let c = coveMemo.get(k); // a number key (a dam's level is far below 512), not a string: this runs for every dam on every isWater and treeAt
   if (!c) {
-    const side = d.cx >= Math.round(riverXf(d.cy)) ? 1 : -1, a = side > 0 ? 0.3 : Math.PI - 0.3, r = lilyR(d.lv), k2 = damZone(d.lv) + r * 0.35;
+    const side = d.cx >= Math.round(riverXf(d.cy)) ? 1 : -1, a = side > 0 ? 0.3 : Math.PI - 0.3, r = lilyR(sizeLv(d)), k2 = damZone(sizeLv(d)) + r * 0.35;
     c = { x: (d.cx + 0.5) * CELL + Math.cos(a) * k2, y: (d.cy + 0.5) * CELL + Math.sin(a) * k2, r, a };
     coveMemo.set(k, c);
   }
@@ -266,6 +272,7 @@ function nameDam(d, s) {
 }
 const ponds = new Map();           // dam 'cx,cy' -> { lilies: [{a, f, born}] }: the scenery lilies on its cove
 const growing = [];                // beavers growing up: { key: dam 'cx,cy', age: the age going in, job: the grown one's job, carry, t: secs so far }
+let damRefund = 0;     // from the save: wood owed for built dams bought at the old prices
 let fisheryRefund = 0; // from the save: wood owed for removed things (fisheries; lilies in hand)
 // Water is a beaver highway: beavers swim much faster than they waddle. Wolves hate it.
 const SWIM = 1.7, WOLF_WADE = 0.7;
@@ -281,7 +288,7 @@ function isWater(cx, cy) {
   if (Math.abs(cx - Math.round(riverXf(cy))) <= 1) return true;
   if (state.storm && floodAt(cx, cy)) return true; // the marsh flood swells the river
   if (inPond(cx, cy, 0, 0, state.lv.dam) || inCoveCell(cx, cy, HOME_CELL)) return true;
-  for (const o of outposts) if (inPond(cx, cy, o.cx, o.cy, o.lv) || inCoveCell(cx, cy, o)) return true;
+  for (const o of outposts) if (inPond(cx, cy, o.cx, o.cy, sizeLv(o)) || inCoveCell(cx, cy, o)) return true;
   return false;
 }
 // which way a built dam faces (`pd`: it turns the logs; the pond itself is the whole ring): out along a canal that
@@ -1254,10 +1261,10 @@ const UPS = [
 ];
 const dmgStr = d => d < 100 ? d.toFixed(1) : fmt(d);
 // Family: a bigger dam means a bigger pond and room for more beavers (like AoE houses).
-// Room in the family: POP_BASE (3; 4 until the owner's cut, 2026-12-20) to begin with, POP_DAM (3; 4 until the owner's cut, 2026-12-20) for every dam you build, and POP_PER (1) for every Grow
+// Room in the family: POP_BASE (3; 4 until the owner's cut, 2026-12-20) to begin with, POP_DAM (2, the owner's, 2026-12-22; 3 and 4 before) for every dam you build, and POP_PER (1) for every Grow
 // at any dam. It was 2 + 6 a level; the owner cut it because a family grew far faster than the tools could matter
 // (15 workers in 5 minutes). A Grow gave 4 until the owner halved it: a new dam plus its first Grow was 8 beavers in an instant.
-const POP_BASE = 3, POP_DAM = 3, POP_PER = 1; // a Grow gives 1 (the owner's, 2026-12-19; it was 2)
+const POP_BASE = 3, POP_DAM = 2, POP_PER = 1; // a Grow gives 1 (the owner's, 2026-12-19; it was 2)
 const popCap = () => POP_BASE + state.lv.dam * POP_PER + outposts.reduce((n, o) => n + POP_DAM + (o.lv - 1) * POP_PER, 0);
 // Fighters. Enemies don't scale with the family. Every fighter stat climbs its ladder in fixed steps (the owner's,
 // 2026-12-18): a level adds 10% of the starting value and a tier-up 40% (4 levels' worth; 50% until the owner's change,
@@ -1421,7 +1428,8 @@ function damGrowCost(d) {
   if (d.main) return HOME_GROWS[Math.min(d.lv, HOME_GROWS.length - 1)];
   return Math.round(damBuildCost(outposts.indexOf(d.ref)) * GROW_PART);
 }
-const damFull = d => d.lv >= (d.main ? 0 : 1) + DAM_GROWS; // a dam that has had all its Grows (a built dam starts at lv 1, the home dam at 0)
+const damTop = d => d.main ? HOME_GROWS.length : DAM_GROWS; // how many Grows this dam can have
+const damFull = d => d.lv >= (d.main ? 0 : 1) + damTop(d); // a dam that has had all its Grows (a built dam starts at lv 1, the home dam at 0)
 const cost = u => u.id === 'dam' ? damGrowCost(curDam()) : u.id === 'coat' ? coatCost(state.lv.coat) : heartCost(state.lv.heart); // the dam you're standing in, or your next tier of health
 
 const state = {
@@ -1555,7 +1563,7 @@ function allDams() {
   for (let i = 0; same && i < outposts.length; i++) { const d = damList[i + 1], o = outposts[i]; same = d.ref === o && d.lv === o.lv && d.x === o.x && d.y === o.y && d.cx === o.cx && d.cy === o.cy && d.pd === o.pd; }
   if (same) return damList;
   damList = [{ x: DAM_X, y: DAM_Y, cx: 0, cy: 0, r: damZone(), lv: state.lv.dam, pd: [0, -1], main: true, n: 1 }];
-  outposts.forEach((o, i) => damList.push({ x: o.x, y: o.y, cx: o.cx, cy: o.cy, r: damZone(o.lv), lv: o.lv, pd: o.pd, main: false, ref: o, n: i + 2 }));
+  outposts.forEach((o, i) => damList.push({ x: o.x, y: o.y, cx: o.cx, cy: o.cy, r: damZone(sizeLv(o)), lv: o.lv, pd: o.pd, main: false, ref: o, n: i + 2 }));
   return damList;
 }
 function damAt(x, y) { for (const d of allDams()) if (Math.hypot(x - d.x, y - d.y) < d.r || inCove(d, x, y)) return d; return null; } // the lily cove is part of the safe zone
@@ -1894,6 +1902,12 @@ function load() {
         for (const k of bd.x || []) blasted.add(k);
         for (const [k, d] of bd.h || []) cliffDmg.set(k, d); // damage on blocks still standing (saved since blocks got 10x the health)
         for (const [cx, cy, lv, px, py] of bd.d || []) outposts.push({ cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL, lv: lv || 1, pd: px === undefined ? pondDir(cx, cy) : [px, py] });
+        // dv 2: built dams went from 5 Grows to 2, and got cheaper (2026-12-22). An older save's built dams keep about
+        // their size (0 Grows > 0, 1 or 2 > 1, 3 or more > 2) and the wood they cost above today's prices comes back, once
+        if (!(bd.dv >= 2)) outposts.forEach((o, i) => {
+          const was = Math.min(6, o.lv); o.lv = was < 2 ? 1 : was < 4 ? 2 : 3;
+          damRefund += Math.max(0, oldDamCost(i) * (1 + GROW_PART * (was - 1)) - damBuildCost(i) * (1 + GROW_PART * (o.lv - 1)));
+        });
         // (an older save's `n`, its nurseries, is ignored: nurseries were removed on 2026-12-18, the owner's)
         // fisheries are gone (lily ponds replaced them): their wood comes back, once (`f` is never written again)
         (bd.f || []).forEach((_, i) => { fisheryRefund += Math.round(800 * Math.pow(1.6, i)); });
@@ -1989,7 +2003,7 @@ function load() {
     // a save from before v6 kept time on a 120s day + 60s night: keep its place in the day or the night
     if (v < 6 && typeof s.cycle === 'number') { const c = s.cycle % 180; s.cycle = c < 120 ? c * 1.5 : DAY_LEN + (c - 120) * 3; }
     state.cycle = typeof s.cycle === 'number' ? s.cycle % CYCLE : 0;
-    state.hp = typeof s.hp === 'number' && s.hp > 0 ? Math.min(s.hp, maxHp()) : maxHp(); state.wood = (s.wood || 0) + fisheryRefund; fisheryRefund = 0;
+    state.hp = typeof s.hp === 'number' && s.hp > 0 ? Math.min(s.hp, maxHp()) : maxHp(); state.wood = (s.wood || 0) + fisheryRefund + damRefund; fisheryRefund = damRefund = 0;
     // The workers' Rock track was removed (only demolition beavers break cliffs now): a save that bought levels of
     // it gets that wood back at today's prices, once (lv.rock isn't saved again)
     for (let l = 0, n = Math.min(49, lv.rock | 0), RC = [60, 300, 1500, 5000, 14000]; l < n; l++) state.wood += oldCost(RC, l, 1.25);
@@ -2014,7 +2028,7 @@ function save() {
     fem: state.females.map(f => [SAVE_FEM.indexOf(f.st), Math.round(f.x), Math.round(f.y), Math.round(f.t || 0)]), fd: mateDebt.map(t => Math.ceil(t)), px: Math.round(state.px), py: Math.round(state.py),
   })));
   // beavers growing up always tick, so this is written every save
-  try { localStorage.setItem('db3_build', JSON.stringify({ c: [...canals], x: [...blasted], h: [...cliffDmg].map(([k, d]) => [k, Math.round(d * 10) / 10]), d: outposts.map(o => [o.cx, o.cy, o.lv, o.pd[0], o.pd[1]]), nm: [...damNames], g: growing.map(g => [g.key, g.age, JOBS.indexOf(g.job), Math.round(g.t), r(g.carry)]) })); } catch (e) {}
+  try { localStorage.setItem('db3_build', JSON.stringify({ dv: 2, c: [...canals], x: [...blasted], h: [...cliffDmg].map(([k, d]) => [k, Math.round(d * 10) / 10]), d: outposts.map(o => [o.cx, o.cy, o.lv, o.pd[0], o.pd[1]]), nm: [...damNames], g: growing.map(g => [g.key, g.age, JOBS.indexOf(g.job), Math.round(g.t), r(g.carry)]) })); } catch (e) {}
   saveEvent();
   if (homesDirty) { // (a home's timer runs while it is dirty, so this is written until every one has run out)
     const out = {}; let ticking = false;
@@ -2284,7 +2298,7 @@ damNameRow.querySelector('button').onclick = () => $damNmIn.blur(); // blur save
 // The upgrades that aren't ladders (UPS): growing the dam you stand in, the workers' Health, your own health
 const damGrows = d => d.lv - (d.main ? 0 : 1); // Grows bought at this dam (a built dam starts at lv 1)
 const UP_UI = { // tab, name, grey word, pips, the second line, the buy button's step, the level shown
-  dam: { tab: 'dam', nm: 'Grow the Dam', n: DAM_GROWS, now: () => `Room for ${popCap()} in the family · +${POP_PER} a Grow`, step: () => `⬆ Room ${popCap()} → ${popCap() + POP_PER}`, lv: () => damGrows(curDam()) },
+  dam: { tab: 'dam', nm: 'Grow the Dam', n: HOME_GROWS.length, top: () => damTop(curDam()), now: () => `Room for ${popCap()} in the family · +${POP_PER} a Grow`, step: () => `⬆ Room ${popCap()} → ${popCap() + POP_PER}`, lv: () => damGrows(curDam()) },
   coat: { tab: 'work', nm: 'Health', n: COAT_N, now: l => `${fmtP(workerHp(l))} HP each`, step: l => `⬆ ${fmtP(workerHp(l))} → ${fmtP(workerHp(l + 1))} HP`, lv: l => l },
   heart: { tab: 'you', nm: 'Your Health', n: HEART_N, now: l => `${fmtP(maxHp(l))} HP`, step: l => `⬆ ${fmtP(maxHp(l))} → ${fmtP(maxHp(l + 1))} HP`, lv: l => l },
 };
@@ -2512,8 +2526,9 @@ function refreshUI() {
   for (const c of btns) {
     const u = c.u, U = UP_UI[u.id], l = lvOf(u), maxed = l >= u.max || (u.id === 'dam' && damFull(d)), price = cost(u), ok = !maxed && state.wood >= price && safeNow;
     c.$now.textContent = U.now(l);
-    levelTx(c, U.lv(l), U.n);
-    c.pips.forEach((p, k) => p.classList.toggle('on', k < U.lv(l)));
+    const top = U.top ? U.top() : U.n; // a built dam has fewer Grows than the home dam, so it shows fewer pips
+    levelTx(c, U.lv(l), top);
+    c.pips.forEach((p, k) => { p.classList.toggle('on', k < U.lv(l)); p.style.display = k < top ? '' : 'none'; });
     if (u.id === 'dam') { const h = `Grow the Dam <small>${damName(d)}</small>`; if (c.$nm.dataset.h !== h) { c.$nm.dataset.h = h; c.$nm.innerHTML = h; } }
     if (maxed) setBuy(c, 'Maxed', u.id === 'dam' ? 'Fully grown' : '', 0, false, true);
     else setBuy(c, U.step(l), ok ? '' : 'Not enough wood', price, ok, false);
@@ -2778,11 +2793,11 @@ function placeOutpost() {
 // ---------- lily ponds ----------
 // where a dam's lily pond is: its cove on the bank (coveOf), which is part of the safe zone
 function lilyC(d) { return coveOf(d); } // a declaration: syncBuddies runs before this section
-function lilyXY(d, l) { const c = lilyC(d), R = lilyR(d.lv) - 20; return { x: c.x + Math.cos(l.a) * l.f * R, y: c.y + Math.sin(l.a) * l.f * R }; }
+function lilyXY(d, l) { const c = lilyC(d), R = coveOf(d).r - 20; return { x: c.x + Math.cos(l.a) * l.f * R, y: c.y + Math.sin(l.a) * l.f * R }; }
 function pondOf(d) { const k = damKey(d); let p = ponds.get(k); if (!p) ponds.set(k, p = { lilies: [] }); return p; }
 // a free place on the pond for the next lily (angle and fraction of the radius, so it moves with the pond as it grows)
 function lilySpot(d, p) {
-  const R = lilyR(d.lv) - 20; let best = null, bd = -1;
+  const R = coveOf(d).r - 20; let best = null, bd = -1;
   for (let i = 0; i < 24; i++) {
     const s = { a: Math.random() * 6.283, f: Math.sqrt(Math.random()) * 0.95 };
     let near = 1e9;
@@ -7615,9 +7630,9 @@ function drawHealLabel(d) {
   ctx.restore();
 }
 function drawDam(d) {
-  const L = d.lv;
-  const rows = damRows(L);
-  const width = damWidth(L);
+  const L = d.lv, Z = sizeLv(d);
+  const rows = damRows(Z);
+  const width = damWidth(Z);
   // logs lie across the lower half of the circle, rows stacking up the screen; the water above them is where the family sleeps
   ctx.save(); ctx.translate(d.x, d.y);
   const baseY = damLogY(d);
@@ -8014,7 +8029,7 @@ window.__beaver = {
   chopHand, kitCap, kitDmg, capOf, maxHpOf,
   // the family: jobs, growing up, the fan, the nap, strategy
   newKit, addKits(n) { for (let i = 0; i < n; i++) { newKit('idle', player.x + (Math.random() - .5) * 60, player.y + (Math.random() - .5) * 60); state.fam.idle++; } refreshUI(); },
-  assign, restAll, roleN, famSize, popCap, damGrowCost, damFull, DAM_GROWS, POP_BASE, POP_PER, hurtBeaver, killKit, graves,
+  assign, restAll, roleN, famSize, popCap, damGrowCost, damFull, damTop, sizeLv, DAM_GROWS, POP_BASE, POP_PER, hurtBeaver, killKit, graves,
   fightsOff, edgePulse, pulses, PULSE_WOLF, PULSE_HORDE, growUp, ageN, setAge: a => { selAge = a; refreshUI(); }, ageSpd, AGE_X, AGE_HP, AGE_SPD, GROW_N, GROW_MEAT, GROW_T, meats, MEAT_DROP, MEAT_SPOIL, MEAT_CAP, meatCap, dropMeat, putMeat, updateMeat, growing, grownUp,
   workFan, fan: () => ({ a: fanA }), get napDam() { return napDam; }, setStance, cycleStance, STANCES,
   // fighters
