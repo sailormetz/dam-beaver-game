@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797954213;
+const BUILD = 1797967123;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -257,6 +257,7 @@ function dropSpot(b) {
   outOfDams(p, 8);
   return p;
 }
+const shutNear = (x, y, pad) => allDams().some(d => Math.hypot(d.x - x, d.y - y) < d.r + pad || inCove(d, x, y, pad)); // within pad px of any dam's ring or cove
 function atStore(x, y) { for (const d of allDams()) if (Math.hypot(x - d.x, y - d.y) < d.r + STORE_PAD || inCove(d, x, y, STORE_PAD)) return d; return null; }
 const damKey = d => d.cx + ',' + d.cy;
 // Players can name their dams (the owner asked). Names live in db3_build.nm by damKey ('0,0' is home); a dam
@@ -457,7 +458,7 @@ function swimSteps(cx, cy, has, f) {
     f(x, y, dx && dy ? DIAG : CELL);
   }
 }
-let waterMap = new Map(), waterKey = '';
+let waterMap = new Map(), waterKey = '', openWater = new Set(); // openWater: the same cells less the dams' ponds and coves, which are shut to the family
 function waterDist() {
   const dams = allDams(), key = canals.size + '|' + dams.map(d => d.cx + ',' + d.cy + ',' + d.lv).join(';');
   if (key === waterKey) return waterMap;
@@ -476,6 +477,8 @@ function waterDist() {
       waterMap.set(k, n); org.set(k, o); heapPush(h, [n, x, y]);
     });
   }
+  openWater = new Set();
+  for (const k of waterMap.keys()) { const [x, y] = k.split(',').map(Number); if (!shutNear((x + 0.5) * CELL, (y + 0.5) * CELL, 10)) openWater.add(k); }
   return waterMap;
 }
 // the nearest point of cell (cx, cy) to (x, y), WATER_IN px inside it
@@ -539,7 +542,8 @@ function haulHome(b, sp, dt) {
 // (its fan spot or its tree) moves with you. Returns false when it should just walk.
 const BACK_MAX = 6000; // water cells looked at, at most
 function backRoute(b, gx, gy) {
-  const m = waterDist(), bx = Math.floor(b.x / CELL), by = Math.floor(b.y / CELL), gcx = Math.floor(gx / CELL), gcy = Math.floor(gy / CELL);
+  waterDist(); // (brings openWater up to date. It must be openWater: a path through a pond held the beaver at the dam's edge for good, pushed out every frame)
+  const m = openWater, bx = Math.floor(b.x / CELL), by = Math.floor(b.y / CELL), gcx = Math.floor(gx / CELL), gcy = Math.floor(gy / CELL);
   const x0 = Math.min(bx, gcx) - CANAL_SEEK, x1 = Math.max(bx, gcx) + CANAL_SEEK, y0 = Math.min(by, gcy) - CANAL_SEEK, y1 = Math.max(by, gcy) + CANAL_SEEK;
   const has = (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1 && m.has(x + ',' + y);
   const cost = new Map(), from = new Map(), h = [];
@@ -582,11 +586,11 @@ function backByWater(b, gx, gy, sp, dt) {
   for (let j = p.length - 1; j >= 0; j--) if (p[j][0] === cx && p[j][1] === cy) { i = j; break; }
   if (i === p.length - 1) { b.bPath = null; return false; } // at the far end of the water: walk out to the crew
   if (i < 0) {
-    if (isWater(cx, cy)) { b.bT = 0; } // in some other water (pushed off the path): plan again next frame
+    if (isWater(cx, cy)) b.bT = Math.min(b.bT, 0.3); // in some other water (pushed off the path): plan again soon
     const [x, y] = cellNear(p[0][0], p[0][1], b.x, b.y);
     kitWalk(b, x, y, sp, dt, 0); return true; // on land: make for the water
   }
-  const m = waterDist(), [tx, ty] = swimAhead(b, p, i + 1, (x, y) => m.has(x + ',' + y));
+  const [tx, ty] = swimAhead(b, p, i + 1, (x, y) => openWater.has(x + ',' + y));
   kitWalk(b, tx, ty, sp, dt, 0); return true;
 }
 
@@ -936,27 +940,61 @@ function navTo(b, tx, ty) {
 }
 // Walk kit b toward (tx, ty) at speed sp, around cliffs. Stops within `stop` px.
 // Returns false if no path was found (it then walks straight and slides along the cliff, as before).
-// Round a shut dam (see the nap): when the way to (tx, ty) cuts through a dam's ring or its cove, a point a little
-// way round that circle on the shorter side, else null. Only for a beaver on a job while you are out of the dams.
-function damDetour(b, tx, ty) {
-  if (napDam || !b.job || b.job === 'idle' || b.down || b.exiting || !buddies.includes(b)) return null;
-  const hit = (cx, cy, R) => { // does the walk from b to the goal pass within R of (cx, cy), with the goal outside it?
-    if (Math.hypot(tx - cx, ty - cy) < R) return false;
-    const vx = tx - b.x, vy = ty - b.y, L = vx * vx + vy * vy || 1, u = Math.max(0, Math.min(1, ((cx - b.x) * vx + (cy - b.y) * vy) / L));
-    if (u <= 0) return false; // walking away from it: nothing to go round (a beaver standing just outside the ring was sent sideways each frame, to and fro)
-    return Math.hypot(b.x + vx * u - cx, b.y + vy * u - cy) < R;
-  };
-  for (const d of allDams()) {
-    if (Math.abs(d.x - b.x) > d.r + 400 || Math.abs(d.y - b.y) > d.r + 400) continue;
-    const c = coveOf(d);
-    for (const [cx, cy, r] of [[d.x, d.y, d.r + 16], [c.x, c.y, c.r + 16]]) {
-      if (!hit(cx, cy, r)) continue;
-      const ab = Math.atan2(b.y - cy, b.x - cx), at = Math.atan2(ty - cy, tx - cx), turn = Math.atan2(Math.sin(at - ab), Math.cos(at - ab));
-      const R = Math.max(r + 8, Math.hypot(b.x - cx, b.y - cy)), a = ab + Math.sign(turn || 1) * 0.45;
-      return [cx + Math.cos(a) * R, cy + Math.sin(a) * R];
-    }
+// Round a shut dam (see the nap): when the straight way to (tx, ty) cuts through any dam's ring or cove, the next
+// point of the shortest way round them all, else null. Only for a beaver on a job while you are out of the dams.
+// The way round is a search over points set RIM_OUT px outside every ring and cove (damRim, rebuilt only when a dam
+// is built or grows), so the corner where a ring and its cove meet, and two dams side by side, are no trap. (It used
+// to step round one circle at a time, and a step round the ring could land in the cove, which pushed it back.)
+const RIM_OUT = 14, RIM_STEP = 0.28, RIM_SEE = 700;
+let rimKey = '', rimC = [], rimN = [];
+function damRim() {
+  const dams = allDams(), key = dams.map(d => d.cx + ',' + d.cy + ',' + d.lv).join(';');
+  if (key === rimKey) return rimN;
+  rimKey = key; rimC = []; rimN = [];
+  for (const d of dams) { const c = coveOf(d); rimC.push([d.x, d.y, d.r], [c.x, c.y, c.r]); }
+  for (const [cx, cy, r] of rimC) for (let a = 0; a < Math.PI * 2 - 0.1; a += RIM_STEP) {
+    const x = cx + Math.cos(a) * (r + RIM_OUT), y = cy + Math.sin(a) * (r + RIM_OUT);
+    if (!shutNear(x, y, RIM_OUT - 2) && !isCliff(Math.floor(x / CELL), Math.floor(y / CELL))) rimN.push({ x, y, to: [] });
   }
-  return null;
+  for (let i = 0; i < rimN.length; i++) for (let k = i + 1; k < rimN.length; k++) {
+    const p = rimN[i], q = rimN[k], w = Math.hypot(p.x - q.x, p.y - q.y);
+    if (w < RIM_SEE && rimClear(p.x, p.y, q.x, q.y)) { p.to.push([k, w]); q.to.push([i, w]); }
+  }
+  return rimN;
+}
+// does the straight walk stay out of every ring and cove? (one that starts or ends right at an edge may leave it)
+function rimClear(x0, y0, x1, y1) {
+  const vx = x1 - x0, vy = y1 - y0, L = vx * vx + vy * vy || 1;
+  for (const [cx, cy, r] of rimC) {
+    const u = ((cx - x0) * vx + (cy - y0) * vy) / L;
+    if (u <= 0 || u >= 1) continue; // it only leaves this circle, or stops short of it
+    if (Math.hypot(x0 + vx * u - cx, y0 + vy * u - cy) < Math.min(r + 8, Math.hypot(x0 - cx, y0 - cy) - 0.5, Math.hypot(x1 - cx, y1 - cy) - 0.5)) return false;
+  }
+  return true;
+}
+function damDetour(b, tx, ty) {
+  if (!shutTo(b)) return null;
+  const N = damRim();
+  if (rimClear(b.x, b.y, tx, ty)) { b.rim = null; return null; }
+  let m = b.rim;
+  if (!m || now > m.t || now < m.t - 1 || Math.hypot(m.x - tx, m.y - ty) > 30) { // plan (again when the goal has moved, and twice a second)
+    const cost = new Array(N.length).fill(Infinity), from = new Array(N.length).fill(-1), h = [];
+    let best = Infinity, end = -1;
+    for (let i = 0; i < N.length; i++) { const w = Math.hypot(N[i].x - b.x, N[i].y - b.y); if (w < RIM_SEE && rimClear(b.x, b.y, N[i].x, N[i].y)) { cost[i] = w; heapPush(h, [w, i]); } }
+    while (h.length) {
+      const [c, i] = heapPop(h);
+      if (c > cost[i]) continue;
+      if (c >= best) break;
+      const w = Math.hypot(N[i].x - tx, N[i].y - ty);
+      if (c + w < best && rimClear(N[i].x, N[i].y, tx, ty)) { best = c + w; end = i; }
+      for (const [k, e] of N[i].to) if (c + e < cost[k]) { cost[k] = c + e; from[k] = i; heapPush(h, [c + e, k]); }
+    }
+    const path = [];
+    for (let i = end; i >= 0; i = from[i]) path.push(N[i]);
+    m = b.rim = { x: tx, y: ty, t: now + 0.5, path: path.reverse() };
+  }
+  for (let i = m.path.length - 1; i >= 0; i--) { const q = m.path[i]; if (Math.hypot(q.x - b.x, q.y - b.y) > 4 && rimClear(b.x, b.y, q.x, q.y)) return [q.x, q.y]; } // the farthest it can walk straight to
+  return m.path.length ? [m.path[0].x, m.path[0].y] : null;
 }
 // Out of every dam's ring and lily cove together (pushOutOfZones takes them one after the other, and where the two
 // circles meet, the push out of one lands inside the other: a beaver there was thrown back and forth, counted as
