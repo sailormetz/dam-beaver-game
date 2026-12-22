@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797910181;
+const BUILD = 1797910202;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -4878,7 +4878,7 @@ const DAY_WX = {
   S: { ic: '🌫️', nm: 'Thick mist', col: '#cfe3d6', hint: 'Your map is useless until sunset' },
   W: { ic: '🦊', nm: 'Feeding frenzy', col: '#ff8a4a', hint: 'Animals are faster until sunset' },
 };
-let heatT = 0, wxSeen = ''; // wxSeen: today's weathers that have had their banner
+let heatT = 0, wxDrawn = 0, wxSeen = ''; // wxSeen: today's weathers that have had their banner
 const wxFade = { N: 0, E: 0, S: 0, W: 0 };
 function rollDayWx() { state.wx = 'NESW'.split('').filter(() => Math.random() < WX_CHANCE).join(''); wxSeen = ''; }
 function dayAt(x, y) {
@@ -4901,10 +4901,10 @@ function updateDayWx(dt) {
 }
 // screen space, over the night's dark and under the arrows; light on purpose
 function drawDayWx() {
-  const here = dayAt(player.x, player.y), R = Math.max(W, H);
+  const here = dayAt(player.x, player.y), R = Math.max(W, H), ease = 1 - Math.exp(-2 * Math.max(0, now - wxDrawn)); wxDrawn = now; // fades by game time, whatever the frame rate
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   for (const k in wxFade) {
-    const f = wxFade[k] += ((here === k ? 1 : 0) - wxFade[k]) * 0.03;
+    const f = wxFade[k] += ((here === k ? 1 : 0) - wxFade[k]) * ease;
     if (f < 0.02) continue;
     const [col, a, r0] = { N: ['80,140,215', 0.42, 0.14], E: ['255,150,40', 0.3, 0.15], S: ['214,226,220', 0.62, 0.16], W: ['225,95,30', 0.22, 0.25] }[k];
     const g = ctx.createRadialGradient(W / 2, H / 2, R * r0, W / 2, H / 2, R * 0.62);
