@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797897272;
+const BUILD = 1797897745;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -187,6 +187,12 @@ const FORMTEST = /[?&]formtest\b/.test(location.search);
 const GODVIEW = /[?&]godview\b/.test(location.search);
 const NOSAVE = FORMTEST || GODVIEW;
 let mateDebt = [];                 // seconds left on each of those waits (declared up here because load() fills it)
+// THE GRACE AFTER VENTURING (the owner's, 2026-12-21: leaving the safe zone used to fill it with nuisances at once).
+// For GRACE_T seconds of game time after Venture forth (one day and night, 6 minutes) nothing that lives in one place
+// spawns where the threat is under 2: no snake dens, hawks, wasp nests (or rodents, biome animals, eagles, should any
+// reach threat 1). Night wolves come as usual, and so do events. state.grace is the seconds left, saved as gr.
+const GRACE_T = 360;
+function graced(cx, cy) { return state.grace > 0 && foeThreat(cx, cy) < 2; }
 const blasted = new Set();         // 'cx,cy' cliff cells the demolition crew blew up
 const CANAL_COST = 10, DAM_MIN_GAP = 12 * CELL;
 // Dam prices (the owner's, 2026-12-19): the first new dam costs DAM_FIRST 1,500 and each after it DAM_ADD (500) times
@@ -1359,7 +1365,7 @@ const damFull = d => d.lv >= (d.main ? 0 : 1) + DAM_GROWS; // a dam that has had
 const cost = u => u.id === 'dam' ? damGrowCost(curDam()) : u.id === 'coat' ? coatCost(state.lv.coat) : heartCost(state.lv.heart); // the dam you're standing in, or your next tier of health
 
 const state = {
-  wood: 0, ore: 0, meat: 0, total: 0, felledCount: 0, hp: 200, cycle: 0,
+  wood: 0, ore: 0, meat: 0, total: 0, felledCount: 0, hp: 200, cycle: 0, grace: 0,
   lv: { chop: 0, haul: 0, coat: 0, arms: 0, armor: 0, bow: 0, garb: 0, blast: 0, dam: 0, heart: 0 }, // track levels (TRACKS) plus the home dam and your health's tier
   kills: 0, lost: 0,                  // running tallies: enemies killed, beavers lost
   stance: 'natural',                  // the family's strategy: 'natural' | 'defensive' | 'retreat' (see STANCES)
@@ -1751,7 +1757,7 @@ function nestCell(kx, ky) {
   nestMemo.set(mk, key);
   return key;
 }
-const hasNest = t => { if (!(t.t > 0) || !state.ventured || nestPopped.has(t.key)) return false; const B = homeSize('wasp'); return nestCell(Math.floor(t.cx / B), Math.floor(t.cy / B)) === t.key; };
+const hasNest = t => { if (!(t.t > 0) || !state.ventured || graced(t.cx, t.cy) || nestPopped.has(t.key)) return false; const B = homeSize('wasp'); return nestCell(Math.floor(t.cx / B), Math.floor(t.cy / B)) === t.key; };
 
 // ---------- save (browser cookies) ----------
 const COOKIE_AGE = 60 * 60 * 24 * 365 * 2; // 2 years
@@ -1902,6 +1908,7 @@ function load() {
     const played = Object.values(fam).some(n => n > 0) || (s.total | 0) > 0; // the save ever had a family or wood
     // save v9: the safe zone. An older save has left it if it ever had a family or wood, or stands outside it
     state.ventured = v >= 9 ? !!s.vf : played || Math.hypot(+s.px || 0, +s.py || 0) > zoneR();
+    state.grace = state.ventured ? Math.max(0, Math.min(GRACE_T, +s.gr || 0)) : 0; // a save without gr has no grace left
     // a save from before the quick first kits has used them up if it ever had a family or wood
     state.quick = s.qk !== undefined ? (v < 8 && (s.qk | 0) >= 2 ? QUICK_KITS : s.qk | 0) : played ? QUICK_KITS : 0;
     if (WEATHER_ON && Array.isArray(s.st) && 'NESW'.includes(s.st[0]) && s.st[1] > 0) state.storm = { k: s.st[0], t: Math.min(60, s.st[1]) }; // 60 = STORM_LEN (declared further down); a save from when storms lasted a whole cycle is cut to it
@@ -1932,7 +1939,7 @@ function save() {
   if (NOSAVE) return;
   const r = n => Math.round(n * 100) / 100;
   setCookie('db3_save', encodeURIComponent(JSON.stringify({
-    v: 10, vf: state.ventured ? 1 : 0, wood: r(state.wood), or: state.ore, mt: state.meat, total: r(state.total), felledCount: state.felledCount,
+    v: 10, vf: state.ventured ? 1 : 0, gr: Math.ceil(state.grace), wood: r(state.wood), or: state.ore, mt: state.meat, total: r(state.total), felledCount: state.felledCount,
     lv: state.lv, hp: Math.ceil(player.hp), cycle: Math.round(state.cycle),
     fam: perJob(j => state.fam[j]), fa: JOBS.map(j => [0, 1, 2].map(a => ageN(j, a))), mates: state.mates,
     sm: SAVE_STANCE.indexOf(state.stance), dy: state.day, kk: state.kills, kl: state.lost, qk: state.quick, st: state.storm ? [state.storm.k, Math.round(state.storm.t)] : 0,
@@ -3493,7 +3500,7 @@ function updateEagles(dt) {
       if (!state.ventured) break; // nothing hostile before you venture forth
       homesNear(kind, HOME_IN, (kx, ky) => {
         const t = birdTerritory(kind, kx, ky);
-        if (!t || eagles.some(e => e.bird === kind && e.key === t.key) || !homeReady(kind, t, HOME_IN)) return;
+        if (!t || eagles.some(e => e.bird === kind && e.key === t.key) || !homeReady(kind, t, HOME_IN) || graced(t.cx, t.cy)) return;
         if (damWithin(t.x, t.y, 260)) return; // dams scare them off
         const B = BIRD[kind], a = Math.random() * 7, ehp = Math.round(B.hp * lvMul(t.k));
         eagles.push({ bird: kind, k: t.k, key: t.key, hx: t.x, hy: t.y, x: t.x + Math.cos(a) * B.ring, y: t.y + Math.sin(a) * B.ring, ang: a, a: 0, alt: 1,
@@ -3596,7 +3603,7 @@ function updateSnakes(dt) {
     snakeScanT = 1;
     homesNear('snake', HOME_IN, (kx, ky) => {
       const den = snakeDen(kx, ky);
-      if (!den || snakes.some(s => s.den.key === den.key) || !homeReady('snake', den, HOME_IN)) return;
+      if (!den || snakes.some(s => s.den.key === den.key) || !homeReady('snake', den, HOME_IN) || graced(den.cx, den.cy)) return;
       if (damWithin(den.x, den.y, 260)) return; // never near a dam
       const th = threatCell(den.cx, den.cy), mix = wolfMix(snakeGroup(th), th);
       let i = 0;
@@ -3710,7 +3717,7 @@ function updateWilds(dt) {
   if (wildScanT <= 0 && state.ventured) {
     wildScanT = 1;
     const come = h => {
-      if (!h || wilds.some(w => w.home.kind === h.kind && w.home.key === h.key) || !homeReady(h.kind, h, HOME_IN) || damWithin(h.x, h.y, 260)) return;
+      if (!h || wilds.some(w => w.home.kind === h.kind && w.home.key === h.key) || !homeReady(h.kind, h, HOME_IN) || damWithin(h.x, h.y, 260) || graced(h.cx, h.cy)) return;
       const S = WILD[h.sp];
       if (S.n === 1) { wilds.push(newWild(h.sp, h.k, h)); return; }
       const mix = wildMix(S.n, foeThreat(h.cx, h.cy));
@@ -5492,6 +5499,7 @@ function holdInZone() {
 function ventureForth() {
   setVenture(false); if (state.ventured) return;
   state.ventured = true;
+  state.grace = GRACE_T; // threat 1's nuisances wait a day (see graced)
   floatText(player.x, player.y - 80, '⚠️ The safe zone is gone. Enemies roam now.', '#ffd0a0', 20);
   save();
 }
@@ -5680,6 +5688,7 @@ function workerAI(b, dt, fan) {
 }
 function update(dt) {
   now += dt;
+  if (state.grace > 0) state.grace = Math.max(0, state.grace - dt); // the grace after venturing
   if (FORMTEST) state.cycle = 30; // always day
   movePlayer(dt);
 
@@ -7778,7 +7787,7 @@ window.__beaver = {
   // enemies
   wilds, WILD, wildAt, wildHome, newWild, updateWilds, hitWild, rocks, RODENT_OF, rodentHome, throwRock, updateRocks, RODENT_HP, RODENT_DMG, ROCK_RANGE,
   snakes, SNAKE_KINDS, SNAKE_HP, SNAKE_DMG, snakeDen, snakeGroup, updateSnakes, hitSnake,
-  wolves, WOLF_KINDS, packSize, HUNTER_KINDS, kindRoll, wildMix, popNest, wolfMix, kindShares, KIND_X, lvMul, LV_PACK, LV_SOLO, LV_STEP, mainLevel, EAGLE_KINDS, EAGLE_HP, EAGLE_DMG, BIRD, HAWK_HP, HAWK_DMG, birdTerritory, hawkTerritory, spawnPack, zombies, spawnZombie, spawnHorde, eagles, eagleTerritory,
+  GRACE_T, graced, wolves, WOLF_KINDS, packSize, HUNTER_KINDS, kindRoll, wildMix, popNest, wolfMix, kindShares, KIND_X, lvMul, LV_PACK, LV_SOLO, LV_STEP, mainLevel, EAGLE_KINDS, EAGLE_HP, EAGLE_DMG, BIRD, HAWK_HP, HAWK_DMG, birdTerritory, hawkTerritory, spawnPack, zombies, spawnZombie, spawnHorde, eagles, eagleTerritory,
   hunters, camps, shots, huntCamp, campClearing, hitHunter, hitEagle, fireMusket, razeCamp,
   // stranded beavers
   startRescue: () => startEvent('rescue'), endRescue: endEvent, get rescue() { return rescue; }, RESCUE_AGGRO,
