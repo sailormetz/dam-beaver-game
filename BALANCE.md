@@ -28,7 +28,7 @@ Stats of a **kit with tier 1 tools at 0/5** (no upgrades bought).
 | Unit | Health | Attack | Rate | Damage a second | Range | Moves at (px/s) |
 |---|---|---|---|---|---|---|
 | 👑 Player (you) | 200 | none | — | — | — | 210 (× 1.7 in water) |
-| 🪓 Worker (Logger) | 100 | Chop 10 a swing (trees) | every 0.45 s | 22.2 on trees | trunk | 150 at work; hauls at 260 / 350 / 430 by age |
+| 🪓 Worker (Logger) | 100 | Chop 20 a swing (trees) | every 0.45 s | 44.4 on trees | trunk | 150 at work; hauls at 260 / 350 / 430 by age |
 | 🗡️ Warrior | 300 | Jab 10 | every 1 s | 10 | 44 px (melee) | 180 in a fight |
 | 🏹 Archer | 150 | Shot 20 | every 1 s | 20 | 230 px | 180 in a fight |
 | 🧨 Demolitionist | 100 | Blast 10 (cliffs only) | every 4 s | 2.5 on cliffs | 187 px | 150 |
@@ -64,7 +64,7 @@ Every ladder: **10 tiers × 5 levels, all wood.** A tier is a new tool; a level 
 
 | Ladder | Unit | Base | + a level | + a new tool |
 |---|---|---|---|---|
-| 🪓 Chop | Workers | 10 damage a swing | +1 | +5 |
+| 🪓 Chop | Workers | 20 damage a swing | +3 | +12 |
 | 🧺 Haul | Workers | 10 wood carried | +1 | +5 |
 | 🧨 Blast | Demolition | 10 cliff damage a throw | +1 | +5 |
 | 🗡️ Weapon | Warriors | 10 a jab | +1 | +5 |
@@ -87,16 +87,16 @@ Tools past tier 7 are drawn as the tier 7 tool. Blast's **spill** (share of a th
 
 | Tier | Tool | 0/5 | 1/5 | 2/5 | 3/5 | 4/5 | 5/5 | Level prices (L1–L5) | Next tool costs | Spent by end of tier |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 🦷 Teeth | 10 | 11 | 12 | 13 | 14 | 15 | 130, 160, 190, 220, 250 | 1,250 | 2,200 |
-| 2 | 🪨 Flint hatchet | 20 | 21 | 22 | 23 | 24 | 25 | 310, 370, 430, 490, 550 | 2,750 | 7,100 |
-| 3 | 🪓 Bronze axe | 30 | 31 | 32 | 33 | 34 | 35 | 640, 730, 820, 910, 1,000 | 5,000 | 16,200 |
-| 4 | 🪓 Iron axe | 40 | 41 | 42 | 43 | 44 | 45 | 1,120, 1,240, 1,360, 1,480, 1,600 | 8,000 | 31,000 |
-| 5 | 🪚 Bow saw | 50 | 51 | 52 | 53 | 54 | 55 | 1,750, 1,900, 2,050, 2,200, 2,350 | 11,750 | 53,000 |
-| 6 | 🪚 Crosscut saw | 60 | 61 | 62 | 63 | 64 | 65 | 2,530, 2,710, 2,890, 3,070, 3,250 | 16,250 | 83,700 |
-| 7 | ⚙️ Chainsaw | 70 | 71 | 72 | 73 | 74 | 75 | 3,460, 3,670, 3,880, 4,090, 4,300 | 21,500 | 124,600 |
-| 8 | ⚙️ Pro chainsaw | 80 | 81 | 82 | 83 | 84 | 85 | 4,540, 4,780, 5,020, 5,260, 5,500 | 27,500 | 177,200 |
-| 9 | ⚙️ Twin chainsaw | 90 | 91 | 92 | 93 | 94 | 95 | 5,770, 6,040, 6,310, 6,580, 6,850 | 34,250 | 243,000 |
-| 10 | 🔥 Hot saw | 100 | 101 | 102 | 103 | 104 | 105 | 7,150, 7,450, 7,750, 8,050, 8,350 | — | 281,750 |
+| 1 | 🦷 Teeth | 20 | 23 | 26 | 29 | 32 | 35 | 130, 160, 190, 220, 250 | 1,250 | 2,200 |
+| 2 | 🪨 Flint hatchet | 47 | 50 | 53 | 56 | 59 | 62 | 310, 370, 430, 490, 550 | 2,750 | 7,100 |
+| 3 | 🪓 Bronze axe | 74 | 77 | 80 | 83 | 86 | 89 | 640, 730, 820, 910, 1,000 | 5,000 | 16,200 |
+| 4 | 🪓 Iron axe | 101 | 104 | 107 | 110 | 113 | 116 | 1,120, 1,240, 1,360, 1,480, 1,600 | 8,000 | 31,000 |
+| 5 | 🪚 Bow saw | 128 | 131 | 134 | 137 | 140 | 143 | 1,750, 1,900, 2,050, 2,200, 2,350 | 11,750 | 53,000 |
+| 6 | 🪚 Crosscut saw | 155 | 158 | 161 | 164 | 167 | 170 | 2,530, 2,710, 2,890, 3,070, 3,250 | 16,250 | 83,700 |
+| 7 | ⚙️ Chainsaw | 182 | 185 | 188 | 191 | 194 | 197 | 3,460, 3,670, 3,880, 4,090, 4,300 | 21,500 | 124,600 |
+| 8 | ⚙️ Pro chainsaw | 209 | 212 | 215 | 218 | 221 | 224 | 4,540, 4,780, 5,020, 5,260, 5,500 | 27,500 | 177,200 |
+| 9 | ⚙️ Twin chainsaw | 236 | 239 | 242 | 245 | 248 | 251 | 5,770, 6,040, 6,310, 6,580, 6,850 | 34,250 | 243,000 |
+| 10 | 🔥 Hot saw | 263 | 266 | 269 | 272 | 275 | 278 | 7,150, 7,450, 7,750, 8,050, 8,350 | — | 281,750 |
 
 ### 🧺 Haul (Workers): wood carried
 
@@ -255,15 +255,15 @@ Whole thing: 55,000.
 
 | Tree | Life | Wood | Wood per 100 life | Crew (most workers on it) | Trunk width (px) | One kit with teeth fells it in | A full crew of kits fells it in |
 |---|---|---|---|---|---|---|---|
-| Sapling | 100 | 2 | 2.0 | 2 | 8 | 4.5 s | 2.3 s |
-| Pine | 300 | 3 | 1.0 | 2 | 10.6 | 13.5 s | 6.8 s |
-| Birch | 600 | 5 | 0.8 | 3 | 13.1 | 27 s | 9 s |
-| Oak | 1,000 | 8 | 0.8 | 3 | 15.7 | 45 s | 15 s |
-| Cedar | 1,500 | 13 | 0.9 | 4 | 18.2 | 68 s | 17 s |
-| Redwood | 2,100 | 21 | 1.0 | 4 | 20.8 | 95 s | 24 s |
-| Ancient | 2,800 | 34 | 1.2 | 5 | 23.3 | 126 s | 25 s |
+| Sapling | 100 | 2 | 2.0 | 2 | 8 | 2.2 s | 1.1 s |
+| Pine | 300 | 3 | 1.0 | 2 | 10.6 | 6.8 s | 3.4 s |
+| Birch | 600 | 5 | 0.8 | 3 | 13.1 | 13.5 s | 4.5 s |
+| Oak | 1,000 | 8 | 0.8 | 3 | 15.7 | 22.5 s | 7.5 s |
+| Cedar | 1,500 | 13 | 0.9 | 4 | 18.2 | 34 s | 8.5 s |
+| Redwood | 2,100 | 21 | 1.0 | 4 | 20.8 | 47.5 s | 12 s |
+| Ancient | 2,800 | 34 | 1.2 | 5 | 23.3 | 63 s | 12.5 s |
 
-A kit with teeth does 10 every 0.45 s = 22.2 a second. Wood follows the Fibonacci numbers. 7 cells in 10 hold a tree.
+A kit with teeth does 20 every 0.45 s = 44.4 a second. Wood follows the Fibonacci numbers. 7 cells in 10 hold a tree.
 
 **Where trees grow** (share of trees, Sapling / Pine / Birch / Oak / Cedar / Redwood / Ancient, %):
 

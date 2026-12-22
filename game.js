@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797978755;
+const BUILD = 1797979050;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1346,8 +1346,8 @@ const isTierUp = (id, l = state.lv[id]) => l % TIER_N === TIER_L && l < trackMax
 // THE LINEAR LADDERS (the owner's, 2026-12-18).
 //   benefit: on most ladders a level adds LAD_LV (20%) of the ladder's base and a tier-up adds LAD_TIER (50%) of it,
 //            so at tier T (0-based), level s it is base x ladX = base x (1 + 0.2 x (5T + s) + 0.5T). Chop and the
-//            fighters' weapons are the owner's own steps instead: +1 damage a level and +5 a tier-up (ladAdd), so
-//            Chop (base 10) goes 10, 11 ... 15, then 20 ... 25, then 30 ... up to 100 ... 105 at tier 10.
+//            fighters' weapons are the owner's own steps instead (ladAdd): a level adds a fixed amount and a tier-up 4 levels' worth, so
+//            Chop (base 20, +3, +12) goes 20, 23 ... 35, then 47 ... 62, then 74 ... up to 263 ... 278 at tier 10.
 //   price:   tier T (1-based) has a base price of p0 x T; its levels cost that plus 10% of it each (LAD_PRICE), so
 //            1.1, 1.2 ... 1.5 x it, and the tier-up costs TIER_X (5 then, 4 now) times the level before it. Chop (p0 100): 110,
 //            120, 130, 140, 150, tier 2 750, 220, 240 ... 300, tier 3 1,500, 330 ... 450, tier 4 2,250 ...
@@ -1381,9 +1381,10 @@ const handLv = (id, l = state.lv[id]) => Math.min(l, trackMax(id));
 const W_HP = 100, COAT_N = 10, COAT_ADD = 50, COAT_COST = 1000, COAT_STEP = 500;
 const workerHp = (l = state.lv.coat) => W_HP + COAT_ADD * Math.min(l, COAT_N); // W_HP is BUDDY_HP
 const coatCost = l => COAT_COST + COAT_STEP * l;
-// Chop: [damage a swing, seconds a swing, trees a swing]. Damage is CHOP_DMG (10, the owner's base), +1 a level and +5 a tier.
-const CHOP_DMG = 10, CHOP_CD = 0.45;
-const chopHand = (l = state.lv.chop) => ({ dmg: CHOP_DMG + ladAdd(handLv('chop', l), 1, 4), cd: CHOP_CD, n: 1 }); // +1 a level, +4 a tier (the owner's, 2026-12-20; was +5)
+// Chop: [damage a swing, seconds a swing, trees a swing]. Damage is CHOP_DMG (20), +CHOP_LV (3) a level and 4 levels' worth (12) a tier-up
+// (all the owner's, 2026-12-22; it was 10, +1 and +4).
+const CHOP_DMG = 20, CHOP_LV = 3, CHOP_CD = 0.45;
+const chopHand = (l = state.lv.chop) => ({ dmg: CHOP_DMG + ladAdd(handLv('chop', l), CHOP_LV, 4 * CHOP_LV), cd: CHOP_CD, n: 1 });
 const kitDmg = l => chopHand(l).dmg;
 const timberChance = () => 0.03 * tierOf('chop');                             // a felled tree knocks the next one over: 3% a Chop tier
 // Haul: what one worker carries, HAUL (10, the owner's) +1 a level and +5 a tier, as Chop: 10 ... 15, 20 ... 25 ... 105.
