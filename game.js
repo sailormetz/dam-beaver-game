@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797910202;
+const BUILD = 1797910419;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -2137,6 +2137,7 @@ window.addEventListener('keydown', e => {
   const hk = /^\d$/.test(e.key) ? HOTKEYS[(+e.key + 9) % 10] : undefined;
   const hu = hk && UPS.find(u => u.id === hk);
   if (hu) buy(hu); else if (hk) buyTrack(hk);
+  if (e.key === 'Escape' && !wxInfoEl.classList.contains('hidden')) { setWxInfo(false); return; }
   if (e.key === 'Escape' && panelOpen()) { setPanel(true); return; }
   if (KEY_DO.hasOwnProperty(k)) KEY_DO[k]();
   if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
@@ -4871,14 +4872,14 @@ function updateZombies(dt) {
 //   E Extra hot        beavers and you lose 1 health every HEAT_EVERY seconds, never the last one; water and dams stop it
 //   S Thick mist       a light fog round the screen's edge, and neither map works
 //   W Feeding frenzy   animals move and attack 10% faster (hunters are people: not them)
-const WX_CHANCE = 0.3, COLD_X = 0.8, HEAT_EVERY = 5, FRENZY_X = 1.1;
-const DAY_WX = {
-  N: { ic: '❄️', nm: 'Extra cold', col: '#bfe6ff', hint: 'Everyone moves slower until sunset' },
-  E: { ic: '🥵', nm: 'Extra hot', col: '#ffb14a', hint: 'Heat drains health. Water cools you' },
-  S: { ic: '🌫️', nm: 'Thick mist', col: '#cfe3d6', hint: 'Your map is useless until sunset' },
-  W: { ic: '🦊', nm: 'Feeding frenzy', col: '#ff8a4a', hint: 'Animals are faster until sunset' },
+const WX_CHANCE = 0.2, COLD_X = 0.8, HEAT_EVERY = 5, FRENZY_X = 1.1;
+const DAY_WX = { // hint: the banner's line; tx: what the icon's box says
+  N: { ic: '❄️', nm: 'Extra cold', col: '#bfe6ff', hint: 'Everyone moves slower until sunset', tx: 'You and your beavers move 20% slower until sunset.' },
+  E: { ic: '🥵', nm: 'Extra hot', col: '#ffb14a', hint: 'Heat drains health. Water cools you', tx: 'You and your beavers lose 1 health every 5 seconds until sunset. Water and dams keep you cool.' },
+  S: { ic: '☁️', nm: 'Thick mist', col: '#cfe3d6', hint: 'Your map is useless until sunset', tx: 'Your map can\'t be read until sunset. Follow the blue arrow to find a dam.' },
+  W: { ic: '🦊', nm: 'Feeding frenzy', col: '#ff8a4a', hint: 'Animals are faster until sunset', tx: 'Animals move and attack 10% faster until sunset.' },
 };
-let heatT = 0, wxDrawn = 0, wxSeen = ''; // wxSeen: today's weathers that have had their banner
+let heatT = 0, wxDrawn = 0, wxSeen = '', wxHud = ''; // wxHud: the weather the icon shows; wxSeen: today's weathers that have had their banner
 const wxFade = { N: 0, E: 0, S: 0, W: 0 };
 function rollDayWx() { state.wx = 'NESW'.split('').filter(() => Math.random() < WX_CHANCE).join(''); wxSeen = ''; }
 function dayAt(x, y) {
@@ -4897,8 +4898,18 @@ function updateDayWx(dt) {
     for (const b of [player, ...buddies]) if (b.hp > 1 && hotAt(b.x, b.y)) b.hp = Math.max(1, b.hp - 1);
   }
   const k = dayAt(player.x, player.y);
+  if (k !== wxHud) { // the icon by the map: there while you're in it
+    wxHud = k; setWxInfo(false);
+    $('wxBtn').classList.toggle('hidden', !k);
+    if (k) { const w = DAY_WX[k]; $('wxIc').textContent = $('wxI').textContent = w.ic; $('wxT').textContent = w.nm; $('wxP').textContent = w.tx; $('wxBtn').setAttribute('aria-label', `Today's weather: ${w.nm}`); }
+  }
   if (k && !wxSeen.includes(k) && !eventBanner) { wxSeen += k; eventBanner = { ev: DAY_WX[k], t0: now }; } // once a day each
 }
+// what the weather does, in a box over the game (it doesn't pause); OK, Esc or a tap outside closes it
+const wxInfoEl = $('wxInfo'), setWxInfo = open => wxInfoEl.classList.toggle('hidden', !open);
+$('wxBtn').onclick = () => setWxInfo(true);
+$('wxOk').onclick = () => setWxInfo(false);
+wxInfoEl.querySelector('.vShade').onclick = () => setWxInfo(false);
 // screen space, over the night's dark and under the arrows; light on purpose
 function drawDayWx() {
   const here = dayAt(player.x, player.y), R = Math.max(W, H), ease = 1 - Math.exp(-2 * Math.max(0, now - wxDrawn)); wxDrawn = now; // fades by game time, whatever the frame rate
@@ -5116,7 +5127,6 @@ function updateStorm(dt) {
     const left = STORM_EVERY - (state.day % STORM_EVERY);
     if (WEATHER_ON && left <= 2) txt = `🌩️ Storm ${left === 1 ? 'tomorrow' : 'in 2 days'} (hits whichever biome you're in)`;
   }
-  if (!txt) { const w = DAY_WX[dayAt(player.x, player.y)]; if (w) txt = `${w.ic} ${w.nm}`; } // today's weather here
   if (txt !== stormHud) {
     stormHud = txt;
     const el = document.getElementById('storm');

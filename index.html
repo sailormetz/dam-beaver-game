@@ -72,6 +72,10 @@
   /* ---------- the minimap and where you are (top right) ---------- */
   #nav { position: fixed; top: max(8px, env(safe-area-inset-top)); right: 8px; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 9px; }
   #mapBtn { width: 62px; height: 62px; border-radius: 14px; overflow: hidden; border: 2.5px solid var(--ink); box-shadow: 0 5px 0 var(--deep); background: var(--uFill); background-clip: padding-box; display: block; }
+  /* today's weather: beside the map, on the family card's side (the map sits in the middle of #nav) */
+  #wxBtn { position: absolute; top: 0; right: calc(50% + 40px); width: 46px; height: 46px; border-radius: 12px; border: 2.5px solid var(--ink); box-shadow: 0 5px 0 var(--deep); background: var(--uFill); background-clip: padding-box; display: flex; align-items: center; justify-content: center; font-size: 26px; }
+  #wxBtn::after { content: ''; position: absolute; inset: -9px -5px -14px; } /* a bigger place to tap */
+  @media (max-width: 400px) { #wxBtn { right: calc(50% + 35px); width: 38px; font-size: 22px; } } /* the card reaches this far with big numbers */
   #miniCv { width: 100%; height: 100%; display: block; }
   .chip { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 99px; background: var(--glass); border: 2px solid var(--ink); font: 800 11px var(--font); text-shadow: var(--sh); white-space: nowrap; pointer-events: none; }
   #where { display: none; } /* the owner's, 2026-12-21: no distance tag under the map (their tuner has one); kept in the page for game.js */
@@ -299,30 +303,33 @@
   body.touch #help .desk { display: none; }
 
   /* ---------- the edge of the safe zone ---------- */
-  #venture { position: fixed; inset: 0; z-index: 9; pointer-events: none; }
-  #venture .vShade { position: absolute; inset: 0; background: rgba(20,12,6,.35); }
-  #venture .vBox { position: absolute; left: 50%; top: 31.25%; width: 400px; margin-left: -200px; display: flex; flex-direction: column; background: var(--grain), var(--wood); border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 8px 0 var(--deep); overflow: hidden; pointer-events: auto; }
-  #venture .vHead { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 14px; background: var(--woodHd); border-bottom: 3px solid var(--ink); }
-  #venture .vHead .em { font-size: 22px; }
-  #venture h2 { margin: 0; font: 800 18px var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--gold); text-shadow: var(--sh); }
-  #venture .vBody { padding: 16px 18px 20px; display: flex; flex-direction: column; gap: 18px; }
-  #venture p { margin: 0; text-align: center; font: 600 16px/1.4 var(--font); text-shadow: var(--sh); }
-  #venture p em { font-style: normal; color: var(--bad); }
-  #venture .vBtns { display: flex; gap: 10px; }
-  #venture .vBtns button { flex: 1; height: 56px; padding: 1px 6px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 2.5px solid var(--ink); border-radius: 12px; box-shadow: var(--btnSh); font: 800 16px var(--font); text-shadow: var(--sh); white-space: nowrap; }
-  #venture .vBtns .em { font-size: 20px; }
+  :is(#venture, #wxInfo) { position: fixed; inset: 0; z-index: 9; pointer-events: none; }
+  :is(#venture, #wxInfo) .vShade { position: absolute; inset: 0; background: rgba(20,12,6,.35); }
+  :is(#venture, #wxInfo) .vBox { position: absolute; left: 50%; top: 31.25%; width: 400px; margin-left: -200px; display: flex; flex-direction: column; background: var(--grain), var(--wood); border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 8px 0 var(--deep); overflow: hidden; pointer-events: auto; }
+  :is(#venture, #wxInfo) .vHead { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 14px; background: var(--woodHd); border-bottom: 3px solid var(--ink); }
+  :is(#venture, #wxInfo) .vHead .em { font-size: 22px; }
+  :is(#venture, #wxInfo) h2 { margin: 0; font: 800 18px var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--gold); text-shadow: var(--sh); }
+  :is(#venture, #wxInfo) .vBody { padding: 16px 18px 20px; display: flex; flex-direction: column; gap: 18px; }
+  :is(#venture, #wxInfo) p { margin: 0; text-align: center; font: 600 16px/1.4 var(--font); text-shadow: var(--sh); }
+  :is(#venture, #wxInfo) p em { font-style: normal; color: var(--bad); }
+  :is(#venture, #wxInfo) .vBtns { display: flex; gap: 10px; }
+  :is(#venture, #wxInfo) .vBtns button { flex: 1; height: 56px; padding: 1px 6px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 2.5px solid var(--ink); border-radius: 12px; box-shadow: var(--btnSh); font: 800 16px var(--font); text-shadow: var(--sh); white-space: nowrap; }
+  :is(#venture, #wxInfo) .vBtns .em { font-size: 20px; }
+  #wxInfo { pointer-events: auto; }
+  #wxOk { background: var(--btn); color: var(--cream); }
+  #wxInfo .vHead .em { font-size: 26px; }
   #ventStay { background: var(--green); }
   #ventGo { background: var(--red); }
 
   /* what hides when: everything behind an open menu, the map, keyboard hints on touch screens */
-  body.panelOpen #hud, body.panelOpen #nav, body.panelOpen #build, body.panelOpen #venture,
-  body.mapOpen #hud, body.mapOpen #nav, body.mapOpen #build, body.mapOpen #venture { display: none; }
+  body.panelOpen #hud, body.panelOpen #nav, body.panelOpen #build, body.panelOpen #venture, body.panelOpen #wxInfo,
+  body.mapOpen #hud, body.mapOpen #nav, body.mapOpen #build, body.mapOpen #venture, body.mapOpen #wxInfo { display: none; }
   .key { display: none; } /* the design shows no key hints: How to play lists the keys (desktop only) */
   /* phones: the dock runs edge to edge and the menus fill the screen */
   @media (max-width: 520px) {
     #buildMenu, #damRow { width: auto; align-self: stretch; }
     .modal { inset: 6px; width: auto; margin-left: 0; bottom: max(6px, env(safe-area-inset-bottom)); }
-    #venture .vBox { left: 18px; right: 18px; width: auto; margin-left: 0; top: 32%; }
+    :is(#venture, #wxInfo) .vBox { left: 18px; right: 18px; width: auto; margin-left: 0; top: 32%; }
     #panel, #panel.famMode { top: 6px; bottom: max(6px, env(safe-area-inset-bottom)); }
     #panel.famMode #ups { padding: 12px 10px 14px; }
     .pane.fam { gap: 11px; }
@@ -359,6 +366,7 @@
 </div>
 <div id="nav">
   <button id="mapBtn" aria-label="Open map" title="Map [M]"><canvas id="miniCv"></canvas></button>
+  <button id="wxBtn" class="hidden" aria-label="Today's weather"><i class="em" id="wxIc"></i></button>
   <span class="chip" id="where"></span>
   <span class="chip" id="threatTx"></span>
 </div>
@@ -370,6 +378,13 @@
       <p>Nothing can hurt you in here. Step out and enemies start to appear, and the safe zone is <em>gone for good</em>.</p>
       <div class="vBtns"><button id="ventStay"><i class="em">🏡</i>Stay safe</button><button id="ventGo"><i class="em">⚔️</i>Venture forth</button></div>
     </div>
+  </section>
+</div>
+<div id="wxInfo" class="hidden" role="dialog" aria-labelledby="wxT">
+  <div class="vShade"></div>
+  <section class="vBox">
+    <div class="vHead"><i class="em" id="wxI"></i><h2 id="wxT"></h2></div>
+    <div class="vBody"><p id="wxP"></p><div class="vBtns"><button id="wxOk">OK</button></div></div>
   </section>
 </div>
 <div id="shade"></div>
@@ -457,7 +472,7 @@
 // then keeps that pair for ten minutes and through tab restores. If they differ: reload fresh (a new address, so the
 // phone's cache is skipped), every few seconds, up to MAX times; after that run whatever came (__pageV = 0).
 (function () {
-  var V = 1797910202, KEY = 'db3_vtry', MAX = 8, tries = 0;
+  var V = 1797910419, KEY = 'db3_vtry', MAX = 8, tries = 0;
   try { tries = +sessionStorage.getItem(KEY) || 0; } catch (e) {}
   window.__pageV = tries < MAX ? V : 0;
   function ok() {
