@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797968797;
+const BUILD = 1797973581;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -69,16 +69,16 @@ function hash(x, y, s) {
 // THE OWNER'S NUMBERS (2026-12-18, for the linear ladders, where Chop does 10 a swing and +10 a tier): life 100,
 // 300, 600, 1,000, 1,500, 2,100, 2,800 (each step 100 more than the last) and wood on the Fibonacci line 2, 3, 5, 8,
 // 13, 21, 34. (Before: life 10 / 35 / 125 / 440 / 1,500 / 5,400 / 19,000, wood 2 / 13 / 45 / 170 / 630 / 2,500 / 9,500.)
-// NOW (the owner's, 2026-12-22): wood 3 / 7 / 12 / 18 / 25 / 33 / 42: +4, then one more each kind, +5, +6 ... +9 (life as
+// NOW (the owner's, 2026-12-22): wood 2 / 6 / 14 / 26 / 42 / 62 / 86: +4, +8, +12 ... +24, so wood per bite rises with size (life as
 // before: 100 / 300 / 550 / 850 / 1,200 / 1,600 / 2,050).
 const TYPES = [
-  { name: 'Sapling', hp: 100,    wood: 3,    r: 13, leaf: '#6dbb4f', dark: '#4f9a3a', shape: 'round' },
-  { name: 'Pine',    hp: 300,    wood: 7,   r: 18, leaf: '#2f7d44', dark: '#235f33', shape: 'pine' },
-  { name: 'Birch',   hp: 550,   wood: 12,  r: 21, leaf: '#9ccf5e', dark: '#78ad40', shape: 'round', bark: '#e9e4d6' },
-  { name: 'Oak',     hp: 850,   wood: 18,  r: 26, leaf: '#3f8f35', dark: '#2e7128', shape: 'round', plumes: 5 },
-  { name: 'Cedar',   hp: 1200,  wood: 25,  r: 29, leaf: '#4c9488', dark: '#34706a', shape: 'pine', bark: '#6e5a48', flare: true },
-  { name: 'Redwood', hp: 1600,  wood: 33, r: 33, leaf: '#2b6a3a', dark: '#1f4f2b', shape: 'pine', bark: '#8b3a1e' },
-  { name: 'Ancient', hp: 2050, wood: 42, r: 46, leaf: '#1f5a4a', dark: '#153f34', shape: 'round', bark: '#4a3526' },
+  { name: 'Sapling', hp: 100, wood: 2,    r: 13, leaf: '#6dbb4f', dark: '#4f9a3a', shape: 'round' },
+  { name: 'Pine',    hp: 300, wood: 6,   r: 18, leaf: '#2f7d44', dark: '#235f33', shape: 'pine' },
+  { name: 'Birch',   hp: 550, wood: 14,  r: 21, leaf: '#9ccf5e', dark: '#78ad40', shape: 'round', bark: '#e9e4d6' },
+  { name: 'Oak',     hp: 850, wood: 26,  r: 26, leaf: '#3f8f35', dark: '#2e7128', shape: 'round', plumes: 5 },
+  { name: 'Cedar',   hp: 1200, wood: 42,  r: 29, leaf: '#4c9488', dark: '#34706a', shape: 'pine', bark: '#6e5a48', flare: true },
+  { name: 'Redwood', hp: 1600, wood: 62, r: 33, leaf: '#2b6a3a', dark: '#1f4f2b', shape: 'pine', bark: '#8b3a1e' },
+  { name: 'Ancient', hp: 2050, wood: 86, r: 46, leaf: '#1f5a4a', dark: '#153f34', shape: 'round', bark: '#4a3526' },
 ];
 // Looks only (the owner's, settled on a design sheet): plumes 5 = the Oak's crown is five clumps in three layers, so
 // it doesn't read as a Birch; flare = the Cedar's trunk spreads a little at the foot; the Ancient's r is 46 (15% up
@@ -202,12 +202,11 @@ function graced(cx, cy) { return state.grace > 0 && foeThreat(cx, cy) < 2; }
 const blasted = new Set();         // 'cx,cy' cliff cells the demolition crew blew up
 const CANAL_COST = 10, DAM_MIN_GAP = 12 * CELL;
 // Dam prices (the owner's, 2026-12-22: "more frequent, but house fewer beavers"): the first new dam costs DAM_FIRST 500,
-// and each after it costs DAM_ADD 200 more than the last, a jump that grows by DAM_MORE 100 a dam: 500, 700, 1,000,
-// 1,400, 1,900, 2,500, 3,200, 4,000... A built dam can be grown DAM_GROWS (2) times, each for GROW_PART (50%) of what it
-// cost to build; it holds 4 (POP_DAM 2 when built, 1 a Grow). Room costs in all what it did before from about 40
-// beavers on. (Before: 1,000, 1,500, 2,500, 4,000... with 5 Grows, 8 beavers a dam; oldDamCost is only for refunds.)
+// and each after it costs DAM_ADD 300 more than the last, a jump that grows by DAM_MORE 100 a dam: 500, 800, 1,200,
+// 1,700, 2,300, 3,000, 3,800, 4,700... A built dam can be grown DAM_GROWS (2) times, each for GROW_PART (50%) of what it
+// cost to build; it holds 4 (POP_DAM 2 when built, 1 a Grow). (Before: 1,000, 1,500, 2,500, 4,000... with 5 Grows, 8 beavers a dam; oldDamCost is only for refunds.)
 // The home dam keeps its own 5 Grows, HOME_GROWS.
-const DAM_FIRST = 500, DAM_ADD = 200, DAM_MORE = 100, DAM_GROWS = 2, GROW_PART = 0.5, HOME_GROWS = [50, 100, 150, 250, 400];
+const DAM_FIRST = 500, DAM_ADD = 300, DAM_MORE = 100, DAM_GROWS = 2, GROW_PART = 0.5, HOME_GROWS = [50, 100, 150, 250, 400];
 const damBuildCost = i => DAM_FIRST + DAM_ADD * i + DAM_MORE * i * (i - 1) / 2; // the i-th dam you build (0-based)
 const oldDamCost = i => 1000 + 500 * i * (i + 1) / 2;
 const outpostCost = () => damBuildCost(outposts.length);
