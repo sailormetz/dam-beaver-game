@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797978098;
+const BUILD = 1797978755;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -170,9 +170,9 @@ const damLogTop = d => damLogY(d) - damRows(sizeLv(d)) * 7;  // just above the t
 const DAM_R0 = 150;
 const damZone = (lv = state.lv.dam) => DAM_R0 * (1 + 0.15 * lv); // +15% of the starting ring a level (it was 10%; the owner's number)
 // A dam's size (its circle, cove and logs) goes by sizeLv, not its level. Each Grow of a built dam widens its circle
-// by BUILT_GROW 20% of the size it was built at: 173, 207, 242 px (9, 11, 13 m; the owner's, 2026-12-22: it was 285 px
-// when full for a few hours, "way too big"). The home dam keeps 15% of DAM_R0 a Grow.
-const BUILT_GROW = 0.2, BUILT_SIZE = BUILT_GROW * damZone(1) / (damZone(1) - damZone(0)); // the same in levels of size
+// by BUILT_GROW 12% of the size it was built at: 173, 193, 214, 235 px (9 to 12.5 m; the owner's, 2026-12-22, with the
+// third Grow; it was 20%, 242 px when full, and before that 285 px, "way too big"). The home dam keeps 15% of DAM_R0 a Grow.
+const BUILT_GROW = 0.12, BUILT_SIZE = BUILT_GROW * damZone(1) / (damZone(1) - damZone(0)); // the same in levels of size
 const sizeLv = d => d.cx === 0 && d.cy === 0 ? d.lv : 1 + (d.lv - 1) * BUILT_SIZE; // the home dam is the one at cell 0,0; a built one starts at lv 1
 // Player-built water: canal cells dug off the river, and new dams placed on those canals.
 const canals = new Set();          // 'cx,cy'
@@ -203,10 +203,10 @@ const blasted = new Set();         // 'cx,cy' cliff cells the demolition crew bl
 const CANAL_COST = 10, DAM_MIN_GAP = 12 * CELL;
 // Dam prices (the owner's, 2026-12-22: "more frequent, but house fewer beavers"): the first new dam costs DAM_FIRST 500,
 // and each after it costs DAM_ADD 300 more than the last, a jump that grows by DAM_MORE 100 a dam: 500, 800, 1,200,
-// 1,700, 2,300, 3,000, 3,800, 4,700... A built dam can be grown DAM_GROWS (2) times, each for GROW_PART (50%) of what it
-// cost to build; it holds 4 (POP_DAM 2 when built, 1 a Grow). (Before: 1,000, 1,500, 2,500, 4,000... with 5 Grows, 8 beavers a dam; oldDamCost is only for refunds.)
+// 1,700, 2,300, 3,000, 3,800, 4,700... A built dam can be grown DAM_GROWS (3) times, each for GROW_PART (50%) of what it
+// cost to build; it holds 5 (POP_DAM 2 when built, 1 a Grow; the owner's, 2026-12-22; 2 Grows and 4 beavers earlier that day). (Before: 1,000, 1,500, 2,500, 4,000... with 5 Grows, 8 beavers a dam; oldDamCost is only for refunds.)
 // The home dam keeps its own 5 Grows, HOME_GROWS.
-const DAM_FIRST = 500, DAM_ADD = 300, DAM_MORE = 100, DAM_GROWS = 2, GROW_PART = 0.5, HOME_GROWS = [50, 100, 150, 250, 400];
+const DAM_FIRST = 500, DAM_ADD = 300, DAM_MORE = 100, DAM_GROWS = 3, GROW_PART = 0.5, HOME_GROWS = [50, 100, 150, 250, 400];
 const damBuildCost = i => DAM_FIRST + DAM_ADD * i + DAM_MORE * i * (i - 1) / 2; // the i-th dam you build (0-based)
 const oldDamCost = i => 1000 + 500 * i * (i + 1) / 2;
 const outpostCost = () => damBuildCost(outposts.length);
@@ -2060,7 +2060,7 @@ function load() {
         for (const k of bd.x || []) blasted.add(k);
         for (const [k, d] of bd.h || []) cliffDmg.set(k, d); // damage on blocks still standing (saved since blocks got 10x the health)
         for (const [cx, cy, lv, px, py] of bd.d || []) outposts.push({ cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL, lv: lv || 1, pd: px === undefined ? pondDir(cx, cy) : [px, py] });
-        // dv 2: built dams went from 5 Grows to 2, and got cheaper (2026-12-22). An older save's built dams keep about
+        // dv 2: built dams went from 5 Grows to 2 (3 since, which needs no change to a save), and got cheaper (2026-12-22). An older save's built dams keep about
         // their size (0 Grows > 0, 1 or 2 > 1, 3 or more > 2) and the wood they cost above today's prices comes back, once
         if (!(bd.dv >= 2)) outposts.forEach((o, i) => {
           const was = Math.min(6, o.lv); o.lv = was < 2 ? 1 : was < 4 ? 2 : 3;
