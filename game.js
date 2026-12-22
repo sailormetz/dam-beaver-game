@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797951567;
+const BUILD = 1797952072;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1602,7 +1602,8 @@ function holdKit(p) {
 
 // ---------- the threat curve ----------
 // One number says how dangerous a place is. THREAT 1 IS THE WHOLE INSIDE OF THE FIRST CIRCLE (SAFE + SPAN cells, 200 m)
-// and threat 2 the band beyond it: 1 + ((cells from the start - SAFE) / SPAN) ^ CURVE, and 1 inside SAFE (foeThreat;
+// and every threat after it a band STEP cells wide (275 m): 1 inside SAFE, 1 + ((cells - SAFE) / SPAN) ^ CURVE up to
+// the circle, then 2 + (cells past the circle) / STEP (foeThreat;
 // enemies see 0 until the player ventures forth, threatCell). Trees and cliffs go by it too. It never changes what one enemy of a kind can do: a brown wolf is
 // the same brown wolf everywhere, so a player is never killed by something that looks like what they just beat.
 // Threat does two things: it sends MORE (bigger packs and hordes), and past a milestone it brings in a tougher KIND
@@ -1611,9 +1612,10 @@ function holdKit(p) {
 // player's distance from the start in metres (a cell is 3 m, as on the dam arrows) and the threat there.
 const THREAT = {
   SAFE: PEACE_R, // cells: out to here threat is exactly 1; it climbs from here
-  SPAN: 40,      // cells past SAFE where threat 2 begins (bigger = gentler everywhere). 30 until the owner asked for
-                 // threat 1 to reach 30 m further (200 m from the start) and every level after it to scale from that
-  CURVE: 0.75,   // 1 = a straight line; below 1 the climb slows with distance
+  SPAN: 40,      // cells past SAFE where threat 2 begins (120 m, so 200 m from the start)
+  STEP: 275 / 3, // cells each threat from 2 on is long: 275 m, all the same (the owner's, 2026-12-22; before, they
+                 // followed CURVE outward and grew: 182 m, 217, 243, 264, 282 ...)
+  CURVE: 0.75,   // how threat climbs from 1 to 2 inside threat 1 only; 1 = a straight line, below 1 quick, then slower
   WOLF: 2,       // + wolves in the night's pack per whole threat level (1 until the owner's balance pass of 2026-12-17)
   ZOMBIE: 2,     // + zombies in each horde per point
   GRAY: 2,       // threat where gray wolves start to appear
@@ -1628,7 +1630,7 @@ const THREAT = {
 };
 try {
   const q = new URLSearchParams(location.search);
-  for (const k in THREAT) { const v = parseFloat(q.get(k.toLowerCase())); if (isFinite(v) && v >= 0 && (v > 0 || (k !== 'SPAN' && k !== 'CURVE' && k !== 'RAMP'))) THREAT[k] = v; }
+  for (const k in THREAT) { const v = parseFloat(q.get(k.toLowerCase())); if (isFinite(v) && v >= 0 && (v > 0 || (k !== 'SPAN' && k !== 'STEP' && k !== 'CURVE' && k !== 'RAMP'))) THREAT[k] = v; }
 } catch (e) {}
 // THE THREAT OF A PLACE is foeThreat, a pure function of where it is: 1 from home out to the first ring (200 m), 2 at
 // that ring, 3 at the next, and so on. It is the number the screen shows and the rings mark, and EVERYTHING goes by
@@ -1640,7 +1642,7 @@ const foeThreat = (cx, cy) => 1 + landThreat(cx, cy);
 // a wolf pack's size at threat th: PACK + WOLF a whole level, so 3 in threat 1, 5 in 2, 7 in 3 (the owner's, 2026-12-21;
 // it was 5 / 7 / 9; 2026-12-17: +2 a level; before that PACK 4 + floor(th), +1 a level)
 const packSize = th => PACK + THREAT.WOLF * Math.floor(th);
-const landThreat = (cx, cy) => { const d = Math.hypot(cx, cy) - THREAT.SAFE; return d <= 0 ? 0 : Math.pow(d / THREAT.SPAN, THREAT.CURVE); };
+const landThreat = (cx, cy) => { const d = Math.hypot(cx, cy) - THREAT.SAFE; return d <= 0 ? 0 : d < THREAT.SPAN ? Math.pow(d / THREAT.SPAN, THREAT.CURVE) : 1 + (d - THREAT.SPAN) / THREAT.STEP; };
 const threatCell = (cx, cy) => state.ventured ? foeThreat(cx, cy) : 0;
 const threatAt = (x, y) => threatCell(x / CELL, y / CELL);                        // world px
 const threatHere = () => threatAt(player.x, player.y);
@@ -1651,7 +1653,7 @@ let whereTxt = '';
 // from 2 on begins (threat 1 is everything inside the threat 2 circle and has no line), all one colour, each named
 // where it passes nearest the player. A test aid: THREAT_RINGS false hides them all.
 const THREAT_RINGS = true, RING_COL = '255,255,255';
-const threatR = n => (THREAT.SAFE + THREAT.SPAN * Math.pow(Math.max(0, n - 1), 1 / THREAT.CURVE)) * CELL; // where threat n begins (0: the safe zone's edge), world px from the start
+const threatR = n => (THREAT.SAFE + (n < 2 ? THREAT.SPAN * Math.pow(Math.max(0, n - 1), 1 / THREAT.CURVE) : THREAT.SPAN + (n - 2) * THREAT.STEP)) * CELL; // where threat n begins (0: the safe zone's edge), world px from the start
 function ringsNear(d, reach, f) { // f(n, r) for every ring whose radius is within `reach` px of distance d
   for (let n = state.ventured ? 2 : 0; n < 400; n++) { // the safe zone's ring goes when the zone does
     if (n === 1) continue; // threat 1 has no line
@@ -4141,7 +4143,7 @@ const HUNTER_HP = 1250, MUSKET_DMG = 80, /* the owner's, 2026-12-21: one a camp,
 // Aiming: a shot every AIM_T seconds; the last LOCK_T of each the aim is frozen, so that's your window to dodge.
 const AIM_T = 2, LOCK_T = 0.5;
 const MUSKET_W = 16, LANE_W = 22; // hit half-width around the shot line; the drawn danger lane is a bit wider, to be fair
-const HUNTER_LEASH = SENSE.predator.leash, /* 800 before the tiers */ HUNTER_MIN_D = Math.max(PEACE_HUNTER, THREAT.SAFE + THREAT.SPAN * Math.pow(Math.max(0, THREAT.HUNTER - 1), 1 / THREAT.CURVE) + 9); // cells: where threat reaches HUNTER, plus a hunter's sight
+const HUNTER_LEASH = SENSE.predator.leash, /* 800 before the tiers */ HUNTER_MIN_D = Math.max(PEACE_HUNTER, threatR(THREAT.HUNTER) / CELL + 9); // cells: where threat reaches HUNTER, plus a hunter's sight
 const camps = [];   // { key, cx, cy, x, y, hunters: [] }
 const hunters = [];
 const shots = [];   // musket tracers
