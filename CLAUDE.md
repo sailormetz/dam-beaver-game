@@ -69,7 +69,11 @@ Set number by number with the owner, each shown before the next. **Level 1 healt
 
 `TIER_X` 4 (was 5) on all seven ladders, "to match the actual skill increase": a tier-up is worth 4 levels. Haul's is worth 5 and is left as a slight bargain, to keep one rule. Level prices (the staircase) are unchanged. Chop, Haul and Blast: tools 1,000 / 2,200 / 4,000 / 6,400 / 9,400 / 13,000 / 17,200 / 22,000 / 27,400, 256,100 a ladder (was 281,750). The fighters' four: 1,400 / 2,600 / 4,400 / 6,800 / 9,800 / 13,400 / 17,600 / 22,400 / 27,800, 264,700 (was 291,250). All seven through tier 1 / 2 / 3 / 4: 17,250 / 51,300 / 111,600 / 207,600. Nothing refunded to saves. Checked: every price read back in the game; the first Chop tool refused at 999 wood and bought at 1,000.
 
-## TREE WOOD 3, +5 A KIND (2026-12-22, the owner's: "I have cleared barely any forest and have much wood"). Where any entry gives other wood values, this wins.
+## TREE WOOD 3 / 7 / 12 / 18 / 25 / 33 / 42 (2026-12-22, the owner's: "3, 7, 12, 18. Adding one each tier"). Where any entry gives other wood values, this wins.
+
+Steps of +4, +5, +6 … +9 a kind; life unchanged. Less near home and more far out than the 4 / 9 … 34 of the day before: wood standing in threat 1 to 9 is 49k (was 64k), 171k (216k), 478k (573k), 1.06M (1.20M), 2.03M (2.18M), 3.50M (3.56M), 5.59M (5.38M), 8.23M (7.57M), 11.5M (10.2M); the average tree 4.5 / 6.0 / 8.3 / 11.3 / 14.7 / 18.5 / 22.6 / 26.5 / 30.0 (threats 1 to 3 counted cell by cell, 4 to 9 from 40,000 cells each). Checked: 3 kit workers felled 17 trees at home in a minute for 71 wood.
+
+## TREE WOOD 3, +5 A KIND (2026-12-22, the owner's: "I have cleared barely any forest and have much wood"; replaced the same day by the entry above)
 
 Wood 3 / 8 / 13 / 18 / 23 / 28 / 33 (was 4 / 9 … 34): one less on every kind, so the cut is big near home and small far out. Wood standing, counted cell by cell: threat 1 (home woods included) 53k (was 64k, -17%), 2 187k (-13%), 3 516k (-10%); the average tree 4.8 / 6.6 / 8.9. Checked: 3 kit workers felled 18 trees at home in a minute for 84 wood. Prices unchanged.
 

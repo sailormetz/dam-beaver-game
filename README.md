@@ -69,7 +69,7 @@ Workers can't break rock: cliffs are the demolition beavers' job alone. There ar
 
 ## Trees
 
-About 8.5 land squares in ten hold a tree. There are seven kinds, and **any tool cuts any of them**: nothing is locked, but the bigger kinds take far longer. Wood goes 3, 8, then up 5 a kind, and life by a step 50 bigger each kind, so a big tree gives more wood but less for each bite (an Ancient under half a Sapling's).
+About 8.5 land squares in ten hold a tree. There are seven kinds, and **any tool cuts any of them**: nothing is locked, but the bigger kinds take far longer. Wood goes 3, 7, 12, 18, 25, 33, 42 (each step one more than the last), and life by a step 50 bigger each kind, so a big tree gives more wood but less for each bite (an Ancient about two thirds of a Sapling's).
 
 | Tree | Life | Wood | First appears | At its most common around |
 |---|---|---|---|---|
@@ -94,7 +94,7 @@ About 8.5 land squares in ten hold a tree. There are seven kinds, and **any tool
 | Where threat 9 begins (2,000 m) | 3 / 3 / 4 / 10 / 25 / 41 / 15 |
 | Threat 11 (2,665 m) and beyond | 2.5 / 3 / 2 / 5 / 13 / 30 / 45 |
 
-A kit with teeth bites for 10 about twice a second, so three kits fell a Sapling in under 2 seconds and an Ancient in about 40. All the trees in threat 1 hold about 53,000 wood, threat 2 about 187,000, threat 3 about 516,000 and threat 4 about 1.1 million.
+A kit with teeth bites for 10 about twice a second, so three kits fell a Sapling in under 2 seconds and an Ancient in about 40. All the trees in threat 1 hold about 49,000 wood, threat 2 about 171,000, threat 3 about 478,000 and threat 4 about 1.1 million.
 
 ## Workers
 
