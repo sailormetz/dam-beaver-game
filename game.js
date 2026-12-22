@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797907788;
+const BUILD = 1797910181;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -186,6 +186,7 @@ const FORMTEST = /[?&]formtest\b/.test(location.search);
 // look over the terrain; see the god's-eye view section). Like the formation test it neither reads nor writes the save.
 const GODVIEW = /[?&]godview\b/.test(location.search);
 const NOSAVE = FORMTEST || GODVIEW;
+const WX_FORCE = ((/[?&]weather=([nesw]+)/i.exec(location.search) || [])[1] || '').toUpperCase(); // ?weather=nesw: those biomes have their weather every day, for testing
 let mateDebt = [];                 // seconds left on each of those waits (declared up here because load() fills it)
 // THE GRACE AFTER VENTURING (the owner's, 2026-12-21: leaving the safe zone used to fill it with nuisances at once).
 // For GRACE_T seconds of game time after Venture forth (one day and night, 6 minutes) nothing that lives in one place
@@ -270,7 +271,7 @@ let fisheryRefund = 0; // from the save: wood owed for removed things (fisheries
 const SWIM = 1.7, WOLF_WADE = 0.7;
 // frozen water (blizzard) counts as land; snow drifts slow you on land
 const inWaterAt = (x, y) => { const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL); return isWater(cx, cy) && !frozenAt(cx, cy); };
-const swim = (x, y) => inWaterAt(x, y) ? SWIM : stormSlow(x, y);
+const swim = (x, y) => (inWaterAt(x, y) ? SWIM : stormSlow(x, y)) * coldSlow(x, y);
 // a dam's pond fills its whole circle (cells whose centre is inside it)
 function inPond(cx, cy, dcx, dcy, lv) {
   return Math.hypot(cx - dcx, cy - dcy) * CELL <= damZone(lv) - 8;
@@ -1382,6 +1383,7 @@ function meleeStep(e, dt, C, tx, ty, sp) {
     const n = nearestTarget(beaverTargets(), e.x, e.y, Math.hypot(e.target.x - e.x, e.target.y - e.y) - RETREAT_MARGIN);
     if (n) e.target = n;
   }
+  if (C !== ZOMBIE_STEP) sp *= frenzy(e);
   const t = C.ok && !C.ok(e) ? null : e.target; // (a leaving wolf is after nobody)
   if (t) {
     tx = t.x; ty = t.y;
@@ -1429,6 +1431,7 @@ const state = {
   stance: 'natural',                  // the family's strategy: 'natural' | 'defensive' | 'retreat' (see STANCES)
   // Weather is switched off for now (the owner asked: disabled, not deleted). Set WEATHER_ON to true to bring storms
   // back; nothing else was removed. `__beaver.startStorm()` still starts one by hand for testing.
+  wx: '',      // the biomes with their weather on today, e.g. 'NW' (see day weather)
   day: 0,      // days survived (storms come every STORM_EVERY)
   storm: null, // { k: 'N'|'E'|'S'|'W', t: seconds left }
   fam: perJob(() => 0), // kits by job; a new game starts with nobody: the first thing to do is find a female (it began with 2 workers)
@@ -1970,6 +1973,7 @@ function load() {
     // a save from before the quick first kits has used them up if it ever had a family or wood
     state.quick = s.qk !== undefined ? (v < 8 && (s.qk | 0) >= 2 ? QUICK_KITS : s.qk | 0) : played ? QUICK_KITS : 0;
     if (WEATHER_ON && Array.isArray(s.st) && 'NESW'.includes(s.st[0]) && s.st[1] > 0) state.storm = { k: s.st[0], t: Math.min(60, s.st[1]) }; // 60 = STORM_LEN (declared further down); a save from when storms lasted a whole cycle is cut to it
+    state.wx = String(s.wx || '').replace(/[^NESW]/g, ''); // (a save without it has a plain day)
     state.mates = s.mates || 0;
     // females: compact [st, x, y, t] (st 0 wild, 1 follow, 2 nest)
     if (Array.isArray(s.fem)) state.females = s.fem.filter(f => Array.isArray(f) && typeof f[1] === 'number').map(f => ({ st: SAVE_FEM[f[0]] || 'wild', x: f[1], y: f[2], t: f[3] || 0 }));
@@ -2000,7 +2004,7 @@ function save() {
     v: 10, vf: state.ventured ? 1 : 0, gr: Math.ceil(state.grace), wood: r(state.wood), or: state.ore, mt: state.meat, total: r(state.total), felledCount: state.felledCount,
     lv: state.lv, hp: Math.ceil(player.hp), cycle: Math.round(state.cycle),
     fam: perJob(j => state.fam[j]), fa: JOBS.map(j => [0, 1, 2].map(a => ageN(j, a))), mates: state.mates,
-    sm: SAVE_STANCE.indexOf(state.stance), dy: state.day, kk: state.kills, kl: state.lost, qk: state.quick, st: state.storm ? [state.storm.k, Math.round(state.storm.t)] : 0,
+    sm: SAVE_STANCE.indexOf(state.stance), dy: state.day, wx: state.wx, kk: state.kills, kl: state.lost, qk: state.quick, st: state.storm ? [state.storm.k, Math.round(state.storm.t)] : 0,
     fem: state.females.map(f => [SAVE_FEM.indexOf(f.st), Math.round(f.x), Math.round(f.y), Math.round(f.t || 0)]), fd: mateDebt.map(t => Math.ceil(t)), px: Math.round(state.px), py: Math.round(state.py),
   })));
   // beavers growing up always tick, so this is written every save
@@ -3053,6 +3057,7 @@ function updateCycle(dt) {
   if (wasNight && !isNight()) {
     nightSpawned = false; warned = false; hordeTwo = false;
     state.day++;
+    rollDayWx();
     if (WEATHER_ON && !state.storm && state.day % STORM_EVERY === 0) startStorm();
     if (zombies.some(z => z.night)) floatText(player.x, player.y - 110, '☀️ The zombies crumble in the sun', '#d4f5a8', 18);
     floatText(player.x, player.y - 80, '☀️ Morning! The wolves slink away.', '#fff3a0', 20);
@@ -3573,7 +3578,8 @@ function updateEagles(dt) {
     e.hurt = Math.max(0, e.hurt - dt); e.flap += dt; e.t += dt;
     // ONE DIVE EVERY EAGLE_EVERY (3) SECONDS, no exceptions (the owner's rule): e.cd is the time until the next dive may
     // start. It is set when a dive starts and runs down in every state, so a kill doesn't bring the next one sooner.
-    e.cd -= dt;
+    const fz = frenzy(e);
+    e.cd -= dt * fz;
     let gx, gy, sp = 170;
     if (e.target && (!targets.includes(e.target) || Math.hypot(e.target.x - e.hx, e.target.y - e.hy) > B.leash)) { e.target = null; e.st = 'circle'; }
     if (e.st === 'circle') {
@@ -3609,6 +3615,7 @@ function updateEagles(dt) {
       if (e.t > 0.9) e.st = e.target ? 'hunt' : 'circle';
     }
     const dx = gx - e.x, dy = gy - e.y, d = Math.hypot(dx, dy) || 1;
+    sp *= fz;
     const turn = e.st === 'dive' ? 9 : 3;
     e.vx += (dx / d * sp - e.vx) * Math.min(1, dt * turn);
     e.vy += (dy / d * sp - e.vy) * Math.min(1, dt * turn);
@@ -3675,7 +3682,7 @@ function updateSnakes(dt) {
   if (!snakes.length) return;
   const targets = beaverTargets();
   for (const s of snakes) {
-    s.biteCd -= dt; s.bite = Math.max(0, s.bite - dt * 4); s.hurt = Math.max(0, s.hurt - dt);
+    s.biteCd -= dt * frenzy(s); s.bite = Math.max(0, s.bite - dt * 4); s.hurt = Math.max(0, s.hurt - dt);
     const D = s.den;
     if (s.target && (!targets.includes(s.target) || Math.hypot(s.target.x - D.x, s.target.y - D.y) > SNAKE_LEASH)) s.target = null;
     if (!s.target) s.target = nearestTarget(targets, s.x, s.y, SNAKE_AGGRO, t => Math.hypot(t.x - D.x, t.y - D.y) < SNAKE_LEASH);
@@ -3790,7 +3797,7 @@ function updateWilds(dt) {
   const targets = beaverTargets();
   for (const w of wilds) {
     const S = WILD[w.sp], H = w.home;
-    w.biteCd -= dt; w.bite = Math.max(0, w.bite - dt * 4); w.hurt = Math.max(0, w.hurt - dt);
+    w.biteCd -= dt * frenzy(w); w.bite = Math.max(0, w.bite - dt * 4); w.hurt = Math.max(0, w.hurt - dt);
     if (w.target && (!targets.includes(w.target) || Math.hypot(w.target.x - H.x, w.target.y - H.y) > S.leash)) w.target = null;
     if (!w.target) w.target = nearestTarget(targets, w.x, w.y, S.aggro, t => Math.hypot(t.x - H.x, t.y - H.y) < S.leash);
     let tx = w.x, ty = w.y, sp = S.speed;
@@ -4857,6 +4864,86 @@ function updateZombies(dt) {
   }
 }
 
+// ---------- day weather ----------
+// Each biome has one passive (the owner's), rolled for it alone at every dawn (WX_CHANCE) and on until sunset. Not the
+// storms below, which are off. None in the home woods or before you venture forth. dayAt(x, y) is the one at a place.
+//   N Extra cold       beavers and you MOVE 20% slower, on land and in water; nothing else slows
+//   E Extra hot        beavers and you lose 1 health every HEAT_EVERY seconds, never the last one; water and dams stop it
+//   S Thick mist       a light fog round the screen's edge, and neither map works
+//   W Feeding frenzy   animals move and attack 10% faster (hunters are people: not them)
+const WX_CHANCE = 0.3, COLD_X = 0.8, HEAT_EVERY = 5, FRENZY_X = 1.1;
+const DAY_WX = {
+  N: { ic: '❄️', nm: 'Extra cold', col: '#bfe6ff', hint: 'Everyone moves slower until sunset' },
+  E: { ic: '🥵', nm: 'Extra hot', col: '#ffb14a', hint: 'Heat drains health. Water cools you' },
+  S: { ic: '🌫️', nm: 'Thick mist', col: '#cfe3d6', hint: 'Your map is useless until sunset' },
+  W: { ic: '🦊', nm: 'Feeding frenzy', col: '#ff8a4a', hint: 'Animals are faster until sunset' },
+};
+let heatT = 0, wxSeen = ''; // wxSeen: today's weathers that have had their banner
+const wxFade = { N: 0, E: 0, S: 0, W: 0 };
+function rollDayWx() { state.wx = 'NESW'.split('').filter(() => Math.random() < WX_CHANCE).join(''); wxSeen = ''; }
+function dayAt(x, y) {
+  const on = WX_FORCE || state.wx;
+  if (!on || !state.ventured || isNight()) return '';
+  const b = biome(Math.floor(x / CELL), Math.floor(y / CELL));
+  for (const k of on) if (b[k] > 0.5) return k;
+  return '';
+}
+function coldSlow(x, y) { return dayAt(x, y) === 'N' ? COLD_X : 1; }
+function hotAt(x, y) { return dayAt(x, y) === 'E' && !inWaterAt(x, y) && !damAt(x, y); }
+function frenzy(e) { return dayAt(e.x, e.y) === 'W' ? FRENZY_X : 1; }
+function updateDayWx(dt) {
+  if ((heatT += dt) >= HEAT_EVERY) { // straight off the health: not a hit, so no blinking tail and nobody runs from it
+    heatT -= HEAT_EVERY;
+    for (const b of [player, ...buddies]) if (b.hp > 1 && hotAt(b.x, b.y)) b.hp = Math.max(1, b.hp - 1);
+  }
+  const k = dayAt(player.x, player.y);
+  if (k && !wxSeen.includes(k) && !eventBanner) { wxSeen += k; eventBanner = { ev: DAY_WX[k], t0: now }; } // once a day each
+}
+// screen space, over the night's dark and under the arrows; light on purpose
+function drawDayWx() {
+  const here = dayAt(player.x, player.y), R = Math.max(W, H);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  for (const k in wxFade) {
+    const f = wxFade[k] += ((here === k ? 1 : 0) - wxFade[k]) * 0.03;
+    if (f < 0.02) continue;
+    const [col, a, r0] = { N: ['80,140,215', 0.42, 0.14], E: ['255,150,40', 0.3, 0.15], S: ['214,226,220', 0.62, 0.16], W: ['225,95,30', 0.22, 0.25] }[k];
+    const g = ctx.createRadialGradient(W / 2, H / 2, R * r0, W / 2, H / 2, R * 0.62);
+    g.addColorStop(0, `rgba(${col},0)`); g.addColorStop(1, `rgba(${col},${a * f})`);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < (k === 'S' ? 7 : k === 'E' ? 16 : 40); i++) {
+      const h1 = hash(i, 1, 311), h2 = hash(i, 2, 312), h3 = hash(i, 3, 313), wrap = (v, n, m) => ((v % (n + 2 * m)) + n + 2 * m) % (n + 2 * m) - m;
+      if (k === 'N') {
+        ctx.fillStyle = `rgba(255,255,255,${0.8 * f})`; ctx.beginPath();
+        ctx.arc(wrap(h1 * W + now * 18 + Math.sin(now + i) * 14, W, 5), wrap(h2 * H + now * (30 + h3 * 40), H, 5), 1.8 + h3 * 2, 0, 7); ctx.fill(); ctx.strokeStyle = `rgba(90,140,200,${0.6 * f})`; ctx.lineWidth = 1; ctx.stroke(); // (edged, to show on snow)
+      } else if (k === 'E') { // wavering lines of hot air
+        const x = h1 * W, y = wrap(h2 * H - now * (18 + h3 * 16), H, 50);
+        ctx.strokeStyle = `rgba(255,244,205,${0.22 * f})`; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath();
+        for (let j = 0; j <= 8; j++) ctx.lineTo(x + Math.sin(now * 3 + i + j * 0.9) * 5, y - j * 6);
+        ctx.stroke();
+      } else if (k === 'S') { // slow banks of mist
+        const r = R * (0.16 + h3 * 0.12), x = wrap(h1 * (W + 2 * r) + now * (8 + h3 * 10), W, r), y = (i + 0.5) / 7 * H;
+        const m = ctx.createRadialGradient(x, y, 0, x, y, r);
+        m.addColorStop(0, `rgba(${col},${0.2 * f})`); m.addColorStop(1, `rgba(${col},0)`);
+        ctx.fillStyle = m; ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+      } else {
+        const x = wrap(h1 * W + now * (70 + h3 * 70), W, 8), y = wrap(h2 * H + now * (25 + h3 * 25) + Math.sin(now * 2 + i) * 12, H, 8);
+        ctx.save(); ctx.globalAlpha = 0.85 * f; ctx.translate(x, y); ctx.rotate(now * 3 + i);
+        ctx.fillStyle = AUTUMN[i % AUTUMN.length][0]; ctx.beginPath(); ctx.ellipse(0, 0, 4.5, 2.2, 0, 0, 7); ctx.fill(); ctx.restore();
+      }
+    }
+  }
+}
+// covers a map (either one) in mist
+function mapFog(c, w, h) {
+  c.fillStyle = '#aebfb6'; c.fillRect(0, 0, w, h);
+  for (let i = 0; i < 9; i++) {
+    const r = w * (0.2 + hash(i, 3, 321) * 0.2), x = hash(i, 1, 321) * w + Math.sin(performance.now() / 2500 + i) * w * 0.06, y = hash(i, 2, 321) * h;
+    const g = c.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, 'rgba(232,240,235,0.75)'); g.addColorStop(1, 'rgba(232,240,235,0)');
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+  }
+}
+
 // ---------- weather ----------
 // Every STORM_EVERY-th day a storm rolls in at dawn and lasts STORM_LEN seconds (it was a whole day and night;
 // the owner found that too long). It's regional:
@@ -5029,6 +5116,7 @@ function updateStorm(dt) {
     const left = STORM_EVERY - (state.day % STORM_EVERY);
     if (WEATHER_ON && left <= 2) txt = `🌩️ Storm ${left === 1 ? 'tomorrow' : 'in 2 days'} (hits whichever biome you're in)`;
   }
+  if (!txt) { const w = DAY_WX[dayAt(player.x, player.y)]; if (w) txt = `${w.ic} ${w.nm}`; } // today's weather here
   if (txt !== stormHud) {
     stormHud = txt;
     const el = document.getElementById('storm');
@@ -5441,7 +5529,7 @@ function updateWolves(dt) {
   const targets = beaverTargets();
   for (let i = wolves.length - 1; i >= 0; i--) {
     const w = wolves[i];
-    w.biteCd -= dt; w.bite = Math.max(0, w.bite - dt * 4); w.hurt = Math.max(0, (w.hurt || 0) - dt);
+    w.biteCd -= dt * frenzy(w); w.bite = Math.max(0, w.bite - dt * 4); w.hurt = Math.max(0, (w.hurt || 0) - dt);
     let tx, ty, sp = WOLF_SPEED;
     if (w.leaving) {
       const dx = w.x - player.x, dy = w.y - player.y, d = Math.hypot(dx, dy) || 1;
@@ -5558,6 +5646,7 @@ function ventureForth() {
   setVenture(false); if (state.ventured) return;
   state.ventured = true;
   state.grace = GRACE_T; // threat 1's nuisances wait a day (see graced)
+  rollDayWx(); // the first day out has its own roll
   floatText(player.x, player.y - 80, '⚠️ The safe zone is gone. Enemies roam now.', '#ffd0a0', 20);
   save();
 }
@@ -5599,7 +5688,7 @@ function movePlayer(dt) {
     const inWater = inWaterAt(player.x, player.y);
     // no swimming speed in a canal while you're digging it (the owner's rule: digging must not be a fast way to travel)
     const slowDig = digging && canals.has(Math.floor(player.x / CELL) + ',' + Math.floor(player.y / CELL));
-    const sp = SPEED * (slowDig ? 1 : inWater ? SWIM : stormSlow(player.x, player.y));
+    const sp = SPEED * (slowDig ? 1 : inWater ? SWIM : stormSlow(player.x, player.y)) * coldSlow(player.x, player.y);
     if (inWater && Math.random() < dt * 14) parts.push({ x: player.x - mx * 18 + (Math.random() - .5) * 14, y: player.y - my * 18 + 4, vx: -mx * 40 + (Math.random() - .5) * 30, vy: -my * 40 - 30, life: 0.4, t: 0, c: 'rgba(220,240,255,0.8)', s: 3 }); // wake
     moveCollide(player, player.x + mx * sp * dt, player.y + my * sp * dt, 16);
     player.a = Math.atan2(my, mx);
@@ -5618,13 +5707,13 @@ function updateWasps(dt) {
     let tx = player.x + Math.cos(w.ph * 0.7) * 18, ty = player.y - 10 + Math.sin(w.ph) * 18;
     if (leaving) { tx = w.x + (w.x - player.x); ty = w.y - 300; }
     const dx = tx - w.x, dy = ty - w.y, d = Math.hypot(dx, dy) || 1;
-    const sp = w.sp;
+    const fz = frenzy(w), sp = w.sp * fz;
     w.vx += (dx / d * sp - w.vx) * Math.min(1, dt * 3);
     w.vy += (dy / d * sp - w.vy) * Math.min(1, dt * 3);
     w.x += w.vx * dt + Math.sin(w.ph * 2.3) * 0.8; w.y += w.vy * dt + Math.cos(w.ph * 1.9) * 0.8;
     // wasps can't get into the dam's safe zone either: they buzz around its edge
     pushOutOfZones(w, 10);
-    w.cd -= dt;
+    w.cd -= dt * fz;
     if (!leaving && w.cd <= 0 && Math.hypot(w.x - player.x, w.y - (player.y - 6)) < 22) {
       w.cd = 1.1; hurtPlayer(WASP_DMG);
       if (!wasps.length) break; // fainted: swarm cleared
@@ -5756,7 +5845,7 @@ function update(dt) {
   if (pDam) { damIn.add(pDam); if (player.hp < top) hurtIn(pDam, player.hp / top); }
   healSignal();
   if (player.hp < top) {
-    const rate = pDam ? top / HEAL_T * floodHeal(player.x, player.y) : now - hurtT > 4 ? 0.02 * top : 0;
+    const rate = pDam ? top / HEAL_T * floodHeal(player.x, player.y) : now - hurtT > 4 && !hotAt(player.x, player.y) ? 0.02 * top : 0; // (no trickle in the heat, or it would undo it)
     player.hp = Math.min(top, player.hp + rate * dt);
   }
   state.hp = player.hp;
@@ -5849,6 +5938,7 @@ function update(dt) {
   updateHunters(dt);
   updateMate(dt);
   updatePonds(dt);
+  updateDayWx(dt);
   updateStorm(dt);
   updateDigging();
   updateLeavers(dt);
@@ -6999,6 +7089,7 @@ function draw() {
   if (event && event.ev.sky) event.ev.sky(); // (over the dark, or it wouldn't show)
   drawHunterSight();
   drawStormSky();
+  drawDayWx();
 
   // hurt vignette
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -7634,6 +7725,11 @@ function drawMap() {
   mctx.fillStyle = '#ffd98a'; mctx.strokeStyle = '#3b2412'; mctx.lineWidth = 2;
   mctx.beginPath(); mctx.moveTo(11, 0); mctx.lineTo(-7, -7); mctx.lineTo(-3, 0); mctx.lineTo(-7, 7); mctx.closePath(); mctx.fill(); mctx.stroke();
   mctx.restore();
+  if (dayAt(player.x, player.y) === 'S') { // too misty to read it
+    mapFog(mctx, w, h);
+    mctx.font = '900 18px Trebuchet MS, sans-serif'; mctx.textAlign = 'center'; mctx.lineWidth = 4; mctx.strokeStyle = '#3b2412'; mctx.fillStyle = '#fff3dc';
+    mctx.strokeText('Too misty to see', w / 2, h / 2); mctx.fillText('Too misty to see', w / 2, h / 2);
+  }
   // the chips over it: how far you are from home, and the zoom (100% is the map's first scale, 2 px a cell)
   const z = `Zoom ${Math.round(mapScale / 2 * 100)}%`, wh = homeDist();
   if ($mapZoom.textContent !== z) $mapZoom.textContent = z;
@@ -7691,6 +7787,11 @@ const miniCv = document.getElementById('miniCv'), mini = miniCv && miniCv.getCon
 let miniBuf = null, miniAt = null, miniT = 0;
 function drawMini() {
   if (!mini || !miniCv.clientWidth) return;
+  if (dayAt(player.x, player.y) === 'S') { // no minimap in the mist
+    const S = miniCv.clientWidth, dpr = Math.min(2, window.devicePixelRatio || 1), px = Math.round(S * dpr);
+    if (miniCv.width !== px) miniCv.width = miniCv.height = px;
+    mini.setTransform(dpr, 0, 0, dpr, 0, 0); mapFog(mini, S, S); return;
+  }
   const pcx = Math.floor(player.x / CELL), pcy = Math.floor(player.y / CELL), tNow = performance.now() / 1000;
   if (!miniBuf || Math.abs(pcx - miniAt[0]) >= MINI_STEP || Math.abs(pcy - miniAt[1]) >= MINI_STEP || tNow - miniT > MINI_SECS) {
     if (!miniBuf) { miniBuf = document.createElement('canvas'); miniBuf.width = miniBuf.height = MINI_CELLS; }
@@ -7876,6 +7977,7 @@ window.__beaver = {
   eventSpot, eventWood, get grove() { return grove; }, get vein() { return vein; }, get bloodMoon() { return bloodMoon; }, get lostF() { return lostF; }, get alphaEv() { return alphaEv; }, cliffLv,
   EVENTS, RARITY, get eventBanner() { return eventBanner; }, EVENT_NIGHT, EVENT_DAY, eventPool, rollEvent, startEvent, endEvent, get event() { return event; }, eventRolled,
   // weather
+  DAY_WX, dayAt, rollDayWx, frenzy, coldSlow, hotAt, HEAT_EVERY,
   beasts, fires, strikes, topples, startStorm, endStorm, stormAt, stormCell, spawnBeast, windV,
   // the map and the screen
   FORMTEST, formCfg, formAt, formUnit, formLayout, FORM_PRESETS,

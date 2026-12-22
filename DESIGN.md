@@ -274,7 +274,7 @@ Names differ in places: the code and the game's own screens still say **worker**
 | Fog of war | None. The map shows everything. | All of it. |
 | Dying costs the player | Fainting sends the player to the nearest dam at full health and costs nothing. | The cost. |
 | Areas of interest to walk toward | None. The old treasure chests and gear were removed. | Deliberately later. |
-| Biomes, day/night, weather | Built: four biomes (looks only), 3 min day + 3 min night (the night skippable with Sleep at a dam), and a regional storm every 7th day, switched off for now. | Biomes don't change stats. Species by biome: one mid-level animal each (fox, warthog, jaguar, moose) and one rock-throwing rodent each (marmot, groundhog, agouti, ground squirrel), plus the storm beasts. |
+| Biomes, day/night, weather | Built: four biomes (looks only), 3 min day + 3 min night (the night skippable with Sleep at a dam), a passive day weather for each biome (30% each dawn until sunset: cold, heat, mist, feeding frenzy), and a regional storm every 7th day, switched off for now. | Biomes don't change stats. Species by biome: one mid-level animal each (fox, warthog, jaguar, moose) and one rock-throwing rodent each (marmot, groundhog, agouti, ground squirrel), plus the storm beasts. |
 | Save to a database | Cookies and localStorage in the browser. | Later. |
 | Vehicles, loot | Both existed in the first version and were removed. | Future ideas; they come back in a new form, not as the old code. |
 
