@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797902129;
+const BUILD = 1797903044;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -239,6 +239,39 @@ function coveClear(cx, cy) {
   for (const o of outposts) if (inCove(o, x, y, 30)) return true;
   return false;
 }
+// THE STORAGE AREA (the owner's, 2026-12-21): every dam has a small clearing just outside its ring where the family drops
+// off what it carries: wood, meat and ore are stashed there (STORE_R px round its middle), not by walking into the
+// ring, which is shut to the family unless you are in it (see the nap). It sits on dry ground: the first place round
+// the ring, from due south outward, whose clearing has no water or cliff, keeping clear of the lily cove; memoised per
+// dam and level. It is tree-free (storeClear, in treeAt). The pile on it is only a picture (drawStore): it does not
+// show what you have.
+const STORE_R = 36, STORE_MEMO = new Map();
+function storeOf(d) { // d: anything with cx, cy, lv
+  const k = (d.cx * 100003 + d.cy) * 512 + d.lv; let st = STORE_MEMO.get(k);
+  if (st) return st;
+  const cx0 = (d.cx + 0.5) * CELL, cy0 = (d.cy + 0.5) * CELL, R = damZone(d.lv) + 7 + STORE_R + 6, cove = coveOf(d);
+  let best = null, bs = -1;
+  for (let i = 0; i < 18 && bs < 1; i++) {
+    const a = Math.PI / 2 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.35;
+    const off = Math.abs(((a - cove.a) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI);
+    if (off < 1.25) continue; // not on the cove
+    const x = cx0 + Math.cos(a) * R, y = cy0 + Math.sin(a) * R;
+    let ok = 0, n = 0;
+    for (let gy = Math.floor((y - STORE_R) / CELL); gy <= Math.floor((y + STORE_R) / CELL); gy++)
+      for (let gx = Math.floor((x - STORE_R) / CELL); gx <= Math.floor((x + STORE_R) / CELL); gx++) { n++; if (!isWater(gx, gy) && !isCliff(gx, gy)) ok++; }
+    if (ok / n > bs) { bs = ok / n; best = { x, y, a }; }
+  }
+  STORE_MEMO.set(k, best);
+  return best;
+}
+function storeClear(cx, cy) {
+  const x = (cx + 0.5) * CELL, y = (cy + 0.5) * CELL, near = d => { const st = storeOf(d); return Math.hypot(x - st.x, y - st.y) < STORE_R + 24; };
+  if (near(HOME_CELL)) return true;
+  for (const o of outposts) if (near(o)) return true;
+  return false;
+}
+// the storage area a beaver at (x, y) is standing in, if any
+function atStore(x, y) { for (const d of allDams()) { const st = storeOf(d); if (Math.hypot(x - st.x, y - st.y) < STORE_R + 6) return d; } return null; }
 const damKey = d => d.cx + ',' + d.cy;
 // Players can name their dams (the owner asked). Names live in db3_build.nm by damKey ('0,0' is home); a dam
 // with no name shows its old one ("Home" / "Dam 2"). DAM_NAME_MAX keeps labels short on a phone screen.
@@ -465,7 +498,7 @@ function cellNear(cx, cy, x, y) {
 }
 // the water cell this worker should make for ([cx, cy]), or null when walking straight to the nearest dam is as quick
 function haulRoute(b) {
-  const m = waterDist(), hd = nearestDam(b.x, b.y), cx = Math.floor(b.x / CELL), cy = Math.floor(b.y / CELL);
+  const m = waterDist(), hd = storeOf(nearestDam(b.x, b.y)), cx = Math.floor(b.x / CELL), cy = Math.floor(b.y / CELL);
   let best = Math.hypot(hd.x - b.x, hd.y - b.y) - 30, cell = null; // 30px in hand, so it doesn't flip between the two
   for (let dy = -CANAL_SEEK; dy <= CANAL_SEEK; dy++) for (let dx = -CANAL_SEEK; dx <= CANAL_SEEK; dx++) {
     const wd = m.get((cx + dx) + ',' + (cy + dy));
@@ -494,8 +527,10 @@ function swimAhead(b, path, i, has) {
 function haulHome(b, sp, dt) {
   b.routeT = (b.routeT || 0) - dt;
   if (b.routeT <= 0) { b.route = haulRoute(b); b.routeT = 1.2; }
-  const hd = nearestDam(b.x, b.y);
-  if (!b.route) return kitWalk(b, hd.x, hd.y, sp, dt, 0);
+  const dam = nearestDam(b.x, b.y), hd = storeOf(dam); // (it goes to the dam's storage area, outside the ring)
+  // straight there when not going by water, or once near the dam (the ring is shut, so it never swims in: it gets out
+  // and walks round to the storage area)
+  if (!b.route || Math.hypot(b.x - dam.x, b.y - dam.y) < dam.r + 160) return kitWalk(b, hd.x, hd.y, sp, dt, 0);
   const m = waterDist(), cx = Math.floor(b.x / CELL), cy = Math.floor(b.y / CELL), here = m.get(cx + ',' + cy);
   if (here === undefined) { const [x, y] = cellNear(b.route[0], b.route[1], b.x, b.y); return kitWalk(b, x, y, sp, dt, 0); } // on land: make for the water
   if (here === 0) return kitWalk(b, hd.x, hd.y, sp, dt, 0);
@@ -914,11 +949,33 @@ function navTo(b, tx, ty) {
 }
 // Walk kit b toward (tx, ty) at speed sp, around cliffs. Stops within `stop` px.
 // Returns false if no path was found (it then walks straight and slides along the cliff, as before).
+// Round a shut dam (see the nap): when the way to (tx, ty) cuts through a dam's ring or its cove, a point a little
+// way round that circle on the shorter side, else null. Only for a beaver on a job while you are out of the dams.
+function damDetour(b, tx, ty) {
+  if (napDam || !b.job || b.job === 'idle' || b.down || b.exiting || !buddies.includes(b)) return null;
+  const hit = (cx, cy, R) => { // does the walk from b to the goal pass within R of (cx, cy), with the goal outside it?
+    if (Math.hypot(tx - cx, ty - cy) < R) return false;
+    const vx = tx - b.x, vy = ty - b.y, L = vx * vx + vy * vy || 1, u = Math.max(0, Math.min(1, ((cx - b.x) * vx + (cy - b.y) * vy) / L));
+    return Math.hypot(b.x + vx * u - cx, b.y + vy * u - cy) < R;
+  };
+  for (const d of allDams()) {
+    if (Math.abs(d.x - b.x) > d.r + 400 || Math.abs(d.y - b.y) > d.r + 400) continue;
+    const c = coveOf(d);
+    for (const [cx, cy, r] of [[d.x, d.y, d.r + 16], [c.x, c.y, c.r + 16]]) {
+      if (!hit(cx, cy, r)) continue;
+      const ab = Math.atan2(b.y - cy, b.x - cx), at = Math.atan2(ty - cy, tx - cx), turn = Math.atan2(Math.sin(at - ab), Math.cos(at - ab));
+      const R = Math.max(r + 8, Math.hypot(b.x - cx, b.y - cy)), a = ab + Math.sign(turn || 1) * 0.45;
+      return [cx + Math.cos(a) * R, cy + Math.sin(a) * R];
+    }
+  }
+  return null;
+}
 function kitWalk(b, tx, ty, sp, dt, stop = 6) {
   if (!state.ventured) { const R = zoneR(), d = Math.hypot(tx, ty); if (d > R) { tx *= R / d; ty *= R / d; } } // no goal beyond the safe zone while it stands
   const d0 = Math.hypot(tx - b.x, ty - b.y);
   b.moving = false;
   if (d0 <= stop) return true;
+  const det = damDetour(b, tx, ty); if (det) { tx = det[0]; ty = det[1]; } // round a shut dam
   const w = navTo(b, tx, ty) || [tx, ty];
   const dx = w[0] - b.x, dy = w[1] - b.y, d = Math.hypot(dx, dy);
   if (d < 0.5) return true;
@@ -1067,7 +1124,7 @@ function treeAt(cx, cy) {
   if (hash(cx, cy, 1) > TREE_DENSITY) return null; // first: the cheapest test, and it empties about 1 cell in 7
   if (blasted.size && blasted.has(cx + ',' + cy)) return null; // rubble, not forest
   if (Math.abs(cx - START_CX) <= 1 && Math.abs(cy) <= 1) return null;
-  if (isWater(cx, cy) || coveClear(cx, cy) || riverTree(cx, cy)) return null;
+  if (isWater(cx, cy) || coveClear(cx, cy) || riverTree(cx, cy) || storeClear(cx, cy)) return null;
   if (isCliff(cx, cy)) return null;
   if (campClearing(cx, cy)) return null;
   const key = cx + ',' + cy;
@@ -1466,7 +1523,7 @@ const jabDmg = () => spearDmg();
 // Night wolves and zombies are the fourth tier: they see anywhere and never give up (only death, a dam's ring or dawn).
 // Everything lets go of prey that reaches a dam's ring. A new placed enemy takes one of these, not numbers of its own.
 const SENSE = { predator: { see: 300, leash: 600 }, territorial: { see: 200, leash: 420 }, grazer: { see: 120, leash: 280 } };
-const EAGLE_HP = 400, EAGLE_DMG = 200, /* the owner's, 2026-12-21: a fragile beast that one-shots a lot; levels multiply it from its first appearance (700 / 250 before) */ /* the owner's, 2026-12-20 (200 before; 120 before that, 80 before health was doubled) */ /* the owner's: solo, so strong; a dive almost one-shots a kit worker (they were 260 and 25) */ EAGLE_EVERY = 3, /* seconds between dives; 2 until the owner asked for 3 */ EAGLE_AGGRO = SENSE.predator.see, EAGLE_LEASH = SENSE.predator.leash, /* 165 / 520 before the tiers */ EAGLE_RESPAWN = 240;
+const EAGLE_HP = 450, EAGLE_DMG = 200, /* the owner's, 2026-12-21: a fragile beast that one-shots a lot; levels multiply it from its first appearance (700 / 250 before) */ /* the owner's, 2026-12-20 (200 before; 120 before that, 80 before health was doubled) */ /* the owner's: solo, so strong; a dive almost one-shots a kit worker (they were 260 and 25) */ EAGLE_EVERY = 3, /* seconds between dives; 2 until the owner asked for 3 */ EAGLE_AGGRO = SENSE.predator.see, EAGLE_LEASH = SENSE.predator.leash, /* 165 / 520 before the tiers */ EAGLE_RESPAWN = 240;
 const eagles = [];
 let nightSpawned = false, warned = false, hordeTwo = false, packCd = 0;
 const isNight = () => state.cycle >= DAY_LEN;
@@ -3652,13 +3709,13 @@ function hitSnake(s, amt) {
 const WILD_RESPAWN = 240;
 const wildKinds = rows => rows.map(([nm, sc, coat, mid, dark, tip, hurt], k) => ({ nm, sc, coat, mid, dark, tip, hurt, hp: kindX(k), dmg: kindX(k) }));
 const WILD = {
-  fox: { biome: 'W', n: 3, hp: 150, dmg: 60, /* the owner's, 2026-12-21: groups of 3, 150 / 60 (4 of 250 / 40 before) */ speed: MED_SP, aggro: SENSE.predator.see, leash: SENSE.predator.leash, rad: 9, gap: 24, roam: 34, bar: [26, 26], icon: '🦊', nm: 'FOX', draw: drawFox,
+  fox: { biome: 'W', n: 3, hp: 175, dmg: 60, /* the owner's, 2026-12-21: groups of 3, 150 / 60 (4 of 250 / 40 before) */ speed: MED_SP, aggro: SENSE.predator.see, leash: SENSE.predator.leash, rad: 9, gap: 24, roam: 34, bar: [26, 26], icon: '🦊', nm: 'FOX', draw: drawFox,
     kinds: wildKinds([['Brown fox', 1, '#b8622a', '#96481c', '#3a2418', '#f4ead8', '#f0d8b8'], ['Gray fox', 1.12, '#858a94', '#646974', '#33363d', '#eceef2', '#e8e0d0'], ['White fox', 1.25, '#f3f5f8', '#d3d9e2', '#8f98a8', '#ffffff', '#ffb3a6']]) },
-  hog: { biome: 'E', n: 2, hp: 750, dmg: 25, /* the owner's, 2026-12-21: pairs, 750 / 25 (4 of 1,200 / 20 before) */ speed: MED_SP, aggro: SENSE.grazer.see, leash: SENSE.grazer.leash, rad: 12, gap: 32, roam: 40, bar: [34, 32], icon: '🐗', nm: 'WARTHOG', draw: drawHog,
+  hog: { biome: 'E', n: 2, hp: 800, dmg: 25, /* the owner's, 2026-12-21: pairs, 750 / 25 (4 of 1,200 / 20 before) */ speed: MED_SP, aggro: SENSE.grazer.see, leash: SENSE.grazer.leash, rad: 12, gap: 32, roam: 40, bar: [34, 32], icon: '🐗', nm: 'WARTHOG', draw: drawHog,
     kinds: wildKinds([['Brown warthog', 1, '#7a5a40', '#4e3524', '#3a281c', '#f3ead2', '#e8d0b0'], ['Gray warthog', 1.12, '#7d7f86', '#4c4e56', '#36383f', '#f3ead2', '#e8e0d0'], ['White warthog', 1.25, '#eceae4', '#b9b6ae', '#8a8780', '#fffdf2', '#ffb3a6']]) },
-  jaguar: { biome: 'S', n: 1, hp: 750, dmg: 90, /* the owner's, 2026-12-21 (900 / 120 before) */ speed: FAST_SP, aggro: SENSE.predator.see, leash: SENSE.predator.leash, rad: 12, gap: 30, roam: 30, bar: [38, 34], icon: '🐆', nm: 'JAGUAR', draw: drawJaguar,
+  jaguar: { biome: 'S', n: 1, hp: 800, dmg: 100, /* the owner's, 2026-12-21 (900 / 120 before) */ speed: FAST_SP, aggro: SENSE.predator.see, leash: SENSE.predator.leash, rad: 12, gap: 30, roam: 30, bar: [38, 34], icon: '🐆', nm: 'JAGUAR', draw: drawJaguar,
     kinds: wildKinds([['Brown jaguar', 1, '#c98f3c', '#a8702a', '#2a1c10', '#f6e6c4', '#f4e0b8'], ['Gray jaguar', 1.12, '#8f939c', '#6f737c', '#22242a', '#e4e6ea', '#e8e0d0'], ['White jaguar', 1.25, '#f1f3f6', '#d2d7df', '#5a6170', '#ffffff', '#ffb3a6']]) },
-  moose: { biome: 'N', n: 1, hp: 1700, dmg: 40, /* the owner's, 2026-12-21 (1,800 / 40 before) */ speed: SLOW_SP, aggro: SENSE.grazer.see, leash: SENSE.grazer.leash, rad: 16, gap: 40, roam: 30, bar: [48, 50], icon: '🦌', nm: 'MOOSE', draw: drawMoose,
+  moose: { biome: 'N', n: 1, hp: 1800, dmg: 40, /* the owner's, 2026-12-21 (1,800 / 40 before) */ speed: SLOW_SP, aggro: SENSE.grazer.see, leash: SENSE.grazer.leash, rad: 16, gap: 40, roam: 30, bar: [48, 50], icon: '🦌', nm: 'MOOSE', draw: drawMoose,
     kinds: wildKinds([['Brown moose', 1, '#6a4a30', '#4a3120', '#2e1e14', '#d9c39a', '#e8d0b0'], ['Gray moose', 1.12, '#767a84', '#555962', '#32353c', '#dcd6c6', '#e8e0d0'], ['White moose', 1.25, '#f0f2f5', '#c9cfd9', '#7c8494', '#e6d9b8', '#ffb3a6']]) },
 };
 // THE ROCK-THROWING RODENTS (2026-12-19, the owner asked for "a new common enemy for each biome that is based on a
@@ -5724,20 +5781,24 @@ function update(dt) {
   for (let bi = 0; bi < buddies.length; bi++) {
     const b = buddies[bi], dd = damAt(b.x, b.y); // the dam whose ring (or cove) it is in, if any
     if (FORMTEST) { formMove(b, dt); continue; } // the formation test: everyone just holds its place
-    if (b.carry > 0 && dd) {
+    // free kits and the wounded may rest in any dam; everyone else only in yours, while you are in it
+    const free = b.down || b.job === 'idle', home = dd && (free || (napDam && damKey(napDam) === damKey(dd)));
+    const stash = home || atStore(b.x, b.y); // loads are dropped off at a storage area (or by a beaver napping at its dam)
+    b.exiting = false;
+    if (b.carry > 0 && stash) {
       const paid = b.carry; // no dam bonus (the owner's, 2026-12-19)
       state.wood += paid; state.total += paid; b.carry = 0;
       if (b.hauling) { b.back = true; b.bT = 0; } // dumped: now it runs back to the crew (HAUL_SPEED), by water if quicker
       floatText(b.x, b.y - 36, '+' + fmt(Math.max(1, paid)) + ' 🪵', '#7fffa0', 15);
       for (let i = 0; i < 6; i++) chip(b.x + (Math.random() - .5) * 20, b.y - 6, i % 2 ? '#8b5a2b' : '#e1b77e');
     }
-    if (b.meat > 0 && dd) { // meat too
+    if (b.meat > 0 && stash) { // meat too
       state.meat += b.meat;
       if (b.hauling) { b.back = true; b.bT = 0; }
       floatText(b.x, b.y - 50, `+${b.meat} ${MEAT_IC} meat`, '#ffb3a0', 15);
       b.meat = 0;
     }
-    if (b.ore > 0 && dd) { // ore is stashed the same way, whoever carries it
+    if (b.ore > 0 && stash) { // ore is stashed the same way, whoever carries it
       state.ore += b.ore;
       floatText(b.x, b.y - 36, `+${b.ore} ${ORE_IC} ore`, '#bfe6ff', 15);
       b.ore = 0;
@@ -5746,7 +5807,7 @@ function update(dt) {
     const MX = maxHpOf(b);
     b.chomp = Math.max(0, b.chomp - dt * 5); b.jab = Math.max(0, b.jab - dt * 4); b.jabCd -= dt;
     if (b.hp > MX) b.hp = MX; // (a worker with a Health tier that changes job)
-    if (dd) { damIn.add(dd); if (b.hp < MX) hurtIn(dd, b.hp / MX); b.hp = Math.min(MX, b.hp + MX / HEAL_T * floodHeal(b.x, b.y) * dt); }
+    if (home) { damIn.add(dd); if (b.hp < MX) hurtIn(dd, b.hp / MX); b.hp = Math.min(MX, b.hp + MX / HEAL_T * floodHeal(b.x, b.y) * dt); }
     if (b.down && b.hp >= MX) { b.down = false; b.target = null; }
     // the nap takes everyone, fighters in a fight included (the owner's rule: in the safe zone everything naps)
     if (b.down || napDam || b.job === 'idle') {
@@ -5758,12 +5819,19 @@ function update(dt) {
       kitWalk(b, bed.x, bed.y, b.down ? 140 : SPEED, dt);
       continue;
     }
+    if (dd) { // you have left this dam: it walks straight out, doing nothing else until it is out
+      const ex = exitSpot(dd, b);
+      b.exiting = true; b.foe = null; b.fighting = false; b.target = null;
+      kitWalk(b, ex.x, ex.y, SPEED, dt, 0);
+      continue;
+    }
     if (b.job === 'warrior') { warriorAI(b, dt); continue; }
     if (b.job === 'archer') { archerAI(b, dt); continue; }
     if (b.job === 'demo') { demoAI(b, dt); continue; }
     workerAI(b, dt, fan);
   }
   if (!state.ventured) for (const b of buddies) holdKit(b); // nobody ends a frame beyond the safe zone (catch-up jumps, paths round cliffs)
+  if (!napDam && !FORMTEST) for (const b of buddies) if (!b.down && b.job !== 'idle' && !b.exiting) pushOutOfZones(b, 2); // the dams are shut while you are out
 
   updateCycle(dt);
   updateEvents(dt);
@@ -6756,6 +6824,7 @@ function draw() {
   }
   for (const d of nearDams) drawCove(d);
   for (const d of nearDams) drawDam(d);
+  for (const d of nearDams) drawStoreGround(d);
   drawStormGround(c0x, c1x, c0y, c1y);
 
   // stumps
@@ -6817,7 +6886,7 @@ function draw() {
     ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🪦', g.x, g.y);
     ctx.globalAlpha = 1;
   } });
-  for (const d of nearDams) if (Math.abs(d.x - player.x) < VW() + 600 && Math.abs(d.y - player.y) < VH() + 600) lilySprites(d, sprites);
+  for (const d of nearDams) if (Math.abs(d.x - player.x) < VW() + 600 && Math.abs(d.y - player.y) < VH() + 600) { lilySprites(d, sprites); storeSprite(d, sprites); }
   buddies.forEach((b, i) => sprites.push({ y: b.y, f: () => drawKit(b, i) }));
   for (const m of state.females) sprites.push({ y: m.y, f: () => drawMate(m) });
   if (event && event.ev.sprites) event.ev.sprites(sprites);
@@ -7216,10 +7285,23 @@ function formTestStart() {
 // ---------- the nap ----------
 // There are no SLEEP / WORK buttons any more (the owner asked for them out): the family sleeps while you are inside
 // a dam's ring and works while you are outside. napDam is the dam you're in; everyone on a job walks to it and
-// dozes (wounded and free kits go to the dam nearest them, as always). You're "inside" until NAP_OUT px past the
-// ring, so standing on the edge doesn't flip them back and forth. Sleep comes before the strategy modes.
-const NAP_OUT = 16;
+// dozes (wounded and free kits go to the dam nearest them, as always). Sleep comes before the strategy modes.
+// THE DAM IS SHUT UNLESS YOU ARE IN IT (the owner's, 2026-12-21): napDam is set the moment you step into a ring (or
+// its cove) and cleared the moment you step out (there used to be a NAP_OUT 16px lag, which let beavers heal and fight
+// at once). While it is clear no beaver on a job enters any ring: each ends its frame pushed out of every ring and
+// cove (pushOutOfZones), so it stops at the edge as enemies do, and drops off its load at the storage area outside.
+// One still inside when you leave walks straight out toward you (exitSpot), and until it is out it neither heals,
+// works nor fights. Beavers heal in a dam only while napping in yours (free kits and the wounded anywhere, as before).
 let napDam = null;
+// where a beaver inside dam d goes when you have left it: just past the ring on your side (or past the cove when you
+// left through the cove)
+function exitSpot(d, b) {
+  const c = coveOf(d), out = (ox, oy, r) => { const a = Math.atan2(player.y - oy, player.x - ox); return { x: ox + Math.cos(a) * (r + 18), y: oy + Math.sin(a) * (r + 18) }; };
+  let p = out(d.x, d.y, d.r);
+  if (damAt(p.x, p.y)) p = out(c.x, c.y, c.r);
+  if (damAt(p.x, p.y)) { const a = Math.atan2(b.y - d.y, b.x - d.x); p = { x: d.x + Math.cos(a) * (d.r + 18), y: d.y + Math.sin(a) * (d.r + 18) }; }
+  return p;
+}
 // Where everyone sleeps (the owner's layout): in the water above the dam's logs, one huddle to a job, side by side
 // across the upper half of the circle in NAP_ORDER. A huddle is a round pack (a sunflower spiral, NAP_C px a beaver,
 // wider for teens and adults), the biggest beavers in the middle; when the family is too big for the water the
@@ -7259,10 +7341,60 @@ function napSpots() {
 const nestSpot = (d, i) => [d.x + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 36, d.y + damLogTop(d) - 22];
 function updateNap() {
   const d = damAt(player.x, player.y), was = !!napDam;
-  if (d) napDam = d;
-  else if (napDam && Math.hypot(player.x - napDam.x, player.y - napDam.y) > napDam.r + NAP_OUT) napDam = null;
+  napDam = d || null; // in the moment you step in, out the moment you step out
   if (was === !!napDam) return;
   for (const b of buddies) { b.target = null; b.pickT = 0; }
+}
+
+// ---------- the storage area: drawing ----------
+// A trodden dirt clearing just outside the ring, a worn track to the water, and a heap on it: a stack of logs, a
+// couple of steaks on a leaf and a few blue-grey ore stones. Only a picture: it does not show what you have.
+function drawStoreGround(d) {
+  const st = storeOf(d), R = STORE_R + 8, seed = d.cx * 7 + d.cy * 13;
+  // the track to the ring
+  const ax = Math.cos(st.a), ay = Math.sin(st.a);
+  ctx.strokeStyle = 'rgba(150,118,76,0.75)'; ctx.lineWidth = 18; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(st.x - ax * (R - 6), st.y - ay * (R - 6)); ctx.lineTo(st.x - ax * (R + 14), st.y - ay * (R + 14)); ctx.stroke();
+  ctx.fillStyle = 'rgba(120,92,58,0.55)'; ctx.beginPath(); ctx.ellipse(st.x, st.y + 2, R + 4, (R + 4) * 0.74, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#a88a5c'; ctx.beginPath(); ctx.ellipse(st.x, st.y, R, R * 0.72, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#b89a6a'; ctx.beginPath(); ctx.ellipse(st.x - 4, st.y - 3, R * 0.7, R * 0.46, 0, 0, 7); ctx.fill();
+  for (let i = 0; i < 9; i++) { // chips and pebbles
+    const a = hash(i, seed, 71) * 7, r = R * (0.55 + hash(i, seed, 72) * 0.4), x = st.x + Math.cos(a) * r, y = st.y + Math.sin(a) * r * 0.7;
+    ctx.fillStyle = i % 3 ? '#c9a46c' : '#8f8a80'; ctx.beginPath(); ctx.ellipse(x, y, 2.6, 1.7, a, 0, 7); ctx.fill();
+  }
+}
+function drawLog(x, y, len, r) { // a log lying across the screen, its cut end toward the viewer's left
+  ctx.fillStyle = '#6e4423'; ctx.beginPath(); ctx.roundRect(x - len / 2, y - r, len, r * 2, r); ctx.fill();
+  ctx.fillStyle = '#8b5a2b'; ctx.beginPath(); ctx.roundRect(x - len / 2, y - r, len, r * 1.3, r * 0.8); ctx.fill();
+  ctx.strokeStyle = 'rgba(60,36,18,0.55)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x - len / 2 + r, y + r * 0.2); ctx.lineTo(x + len / 2 - 3, y + r * 0.1); ctx.stroke();
+  ctx.fillStyle = '#e1b77e'; ctx.beginPath(); ctx.ellipse(x - len / 2 + 1, y, r * 0.62, r, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#b07d45'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(x - len / 2 + 1, y, r * 0.34, r * 0.55, 0, 0, 7); ctx.stroke();
+}
+function drawOreStone(x, y, r, rot) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+  ctx.fillStyle = '#4e5c6e'; ctx.beginPath(); ctx.moveTo(-r, r * 0.4); ctx.lineTo(-r * 0.7, -r * 0.6); ctx.lineTo(r * 0.2, -r); ctx.lineTo(r, -r * 0.2); ctx.lineTo(r * 0.8, r * 0.6); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#7f93ab'; ctx.beginPath(); ctx.moveTo(-r * 0.7, -r * 0.6); ctx.lineTo(r * 0.2, -r); ctx.lineTo(r, -r * 0.2); ctx.lineTo(0, -r * 0.1); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#cfe6ff'; ctx.beginPath(); ctx.arc(r * 0.25, -r * 0.55, r * 0.16, 0, 7); ctx.fill();
+  ctx.restore();
+}
+function storeSprite(d, sprites) {
+  const st = storeOf(d);
+  sprites.push({ y: st.y + 6, f: () => {
+    ctx.save(); ctx.translate(st.x, st.y); ctx.scale(1.35, 1.35); // drawn round (0, 0), a third bigger
+    const x = 0, y = 0;
+    shadow(x - 4, y + 10, 30, 8, 0.22);
+    // the log stack: three, two, one
+    drawLog(x - 20, y + 6, 30, 5.5); drawLog(x - 9, y + 6, 30, 5.5); drawLog(x + 2, y + 7, 26, 5);
+    drawLog(x - 15, y - 3, 30, 5.5); drawLog(x - 4, y - 3, 28, 5.5);
+    drawLog(x - 10, y - 12, 28, 5.5);
+    // meat on a leaf, to the right
+    ctx.fillStyle = '#4f8a3c'; ctx.beginPath(); ctx.ellipse(x + 20, y + 2, 13, 7, -0.2, 0, 7); ctx.fill();
+    ctx.fillStyle = '#66a34c'; ctx.beginPath(); ctx.ellipse(x + 19, y + 1, 10, 4.5, -0.2, 0, 7); ctx.fill();
+    drawSteak(x + 15, y - 1, 17, -0.3); drawSteak(x + 24, y + 2, 17, 0.25);
+    // ore in front
+    drawOreStone(x + 8, y + 15, 5.5, 0.2); drawOreStone(x + 16, y + 17, 4.5, -0.5); drawOreStone(x + 3, y + 19, 4, 0.9);
+    ctx.restore();
+  } });
 }
 
 // ---------- night, dams and the joystick: drawing ----------
@@ -7787,7 +7919,7 @@ window.__beaver = {
   // enemies
   wilds, WILD, wildAt, wildHome, newWild, updateWilds, hitWild, rocks, RODENT_OF, rodentHome, throwRock, updateRocks, RODENT_HP, RODENT_DMG, ROCK_RANGE,
   snakes, SNAKE_KINDS, SNAKE_HP, SNAKE_DMG, snakeDen, snakeGroup, updateSnakes, hitSnake,
-  GRACE_T, graced, wolves, WOLF_KINDS, packSize, HUNTER_KINDS, kindRoll, wildMix, popNest, wolfMix, kindShares, KIND_X, lvMul, LV_PACK, LV_SOLO, LV_STEP, mainLevel, EAGLE_KINDS, EAGLE_HP, EAGLE_DMG, BIRD, HAWK_HP, HAWK_DMG, birdTerritory, hawkTerritory, spawnPack, zombies, spawnZombie, spawnHorde, eagles, eagleTerritory,
+  GRACE_T, graced, storeOf, atStore, exitSpot, STORE_R, get napDamNow() { return napDam; }, wolves, WOLF_KINDS, packSize, HUNTER_KINDS, kindRoll, wildMix, popNest, wolfMix, kindShares, KIND_X, lvMul, LV_PACK, LV_SOLO, LV_STEP, mainLevel, EAGLE_KINDS, EAGLE_HP, EAGLE_DMG, BIRD, HAWK_HP, HAWK_DMG, birdTerritory, hawkTerritory, spawnPack, zombies, spawnZombie, spawnHorde, eagles, eagleTerritory,
   hunters, camps, shots, huntCamp, campClearing, hitHunter, hitEagle, fireMusket, razeCamp,
   // stranded beavers
   startRescue: () => startEvent('rescue'), endRescue: endEvent, get rescue() { return rescue; }, RESCUE_AGGRO,
