@@ -63,7 +63,7 @@ So a ladder at the start of tier T is T times what it started at (Chop 10, 20, 3
 
 Tools past tier 7 are drawn as the tier 7 tool for now. A Blast throw also spills into the cliff blocks beside its target: none on the first tool, then 25%, 50%, 75% and all of it from tier 5.
 
-🧥 **Worker Health** is not a ladder: **7 upgrades, each +100 health** (a worker has 100, so 200 … 800), costing 🪵**2,000, 4,000, 6,000 … 14,000** (56,000 in all). Free kits and demolition beavers stay at 100.
+🧥 **Worker Health** is not a ladder: **10 levels, each +50 health** (a worker has 100, so 150 … 600). The first costs 🪵**1,000** and each after 500 more (1,000, 1,500, 2,000 … 5,500; 32,500 in all). Free kits and demolition beavers stay at 100.
 
 Workers can't break rock: cliffs are the demolition beavers' job alone. There are no machines either; an older version had trucks, harvesters and an Earth Mover.
 

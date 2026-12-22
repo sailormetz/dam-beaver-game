@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797977865;
+const BUILD = 1797978098;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1374,12 +1374,13 @@ const tierUpCost = (id, T) => TIER_X * levelCost(id, T, TIER_L);           // fr
 const trackCost = (id, l = state.lv[id]) => Math.round(isTierUp(id, l) ? tierUpCost(id, tierOf(id, l)) : levelCost(id, tierOf(id, l), stepOf(id, l) + 1));
 const UP_X = 1.25; // only load()'s refunds for very old saves read it now
 const handLv = (id, l = state.lv[id]) => Math.min(l, trackMax(id));
-// Workers' health (the owner's, 2026-12-18): not a ladder but COAT_N (7) upgrades with no levels, each adding
-// COAT_ADD (100) health and costing COAT_COST (2,000) x its number: 2,000, 4,000 ... 14,000 (56,000 in all), so 100 -> 800.
+// Workers' health (the owner's, 2026-12-22): not a ladder but COAT_N (10) levels, each adding COAT_ADD (50) health.
+// The first costs COAT_COST (1,000) and each after COAT_STEP (500) more: 1,000, 1,500 ... 5,500 (32,500 in all), so
+// 100 -> 600. (Before: 7 of +100 at 2,000 x its number, 56,000 in all, to 800; load() converts those, save v11.)
 // It is in UPS (bought with buy()), shown in the Workers section. state.lv.coat = how many are bought.
-const W_HP = 100, COAT_N = 7, COAT_ADD = 100, COAT_COST = 2000;
+const W_HP = 100, COAT_N = 10, COAT_ADD = 50, COAT_COST = 1000, COAT_STEP = 500;
 const workerHp = (l = state.lv.coat) => W_HP + COAT_ADD * Math.min(l, COAT_N); // W_HP is BUDDY_HP
-const coatCost = l => COAT_COST * (l + 1);
+const coatCost = l => COAT_COST + COAT_STEP * l;
 // Chop: [damage a swing, seconds a swing, trees a swing]. Damage is CHOP_DMG (10, the owner's base), +1 a level and +5 a tier.
 const CHOP_DMG = 10, CHOP_CD = 0.45;
 const chopHand = (l = state.lv.chop) => ({ dmg: CHOP_DMG + ladAdd(handLv('chop', l), 1, 4), cd: CHOP_CD, n: 1 }); // +1 a level, +4 a tier (the owner's, 2026-12-20; was +5)
@@ -2122,6 +2123,15 @@ function load() {
       }
       s.wood = (s.wood || 0) + Math.max(0, back);
     }
+    // v11: Worker Health went from 7 upgrades of +100 (2,000 x n) to 10 levels of +50. Each old one becomes two new, so
+    // workers keep their health up to the new top, and whatever was paid above today's prices comes back
+    if (v < 11) {
+      const o = Math.max(0, Math.min(7, lv.coat | 0));
+      let back = 1000 * o * (o + 1);
+      lv.coat = Math.min(COAT_N, o * 2);
+      for (let l = 0; l < lv.coat; l++) back -= coatCost(l);
+      s.wood = (s.wood || 0) + Math.max(0, back);
+    }
     for (const t of TRACKS) state.lv[t.id] = Math.max(0, Math.min(trackMax(t.id), lv[t.id] | 0));
     state.lv.dam = Math.max(0, lv.dam | 0);
     state.lv.coat = Math.max(0, Math.min(COAT_N, lv.coat | 0));
@@ -2178,7 +2188,7 @@ function save() {
   if (NOSAVE) return;
   const r = n => Math.round(n * 100) / 100;
   setCookie('db3_save', encodeURIComponent(JSON.stringify({
-    v: 10, vf: state.ventured ? 1 : 0, gr: Math.ceil(state.grace), wood: r(state.wood), or: state.ore, mt: state.meat, total: r(state.total), felledCount: state.felledCount,
+    v: 11, vf: state.ventured ? 1 : 0, gr: Math.ceil(state.grace), wood: r(state.wood), or: state.ore, mt: state.meat, total: r(state.total), felledCount: state.felledCount,
     lv: state.lv, hp: Math.ceil(player.hp), cycle: Math.round(state.cycle),
     fam: perJob(j => state.fam[j]), fa: JOBS.map(j => [0, 1, 2].map(a => ageN(j, a))), mates: state.mates,
     sm: SAVE_STANCE.indexOf(state.stance), dy: state.day, wx: state.wx, kk: state.kills, kl: state.lost, qk: state.quick, st: state.storm ? [state.storm.k, Math.round(state.storm.t)] : 0,

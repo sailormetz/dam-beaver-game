@@ -194,14 +194,14 @@ Tools past tier 7 are drawn as the tier 7 tool. Blast's **spill** (share of a th
 
 These aren't ladders: one step at a time, no tiers.
 
-**🧥 Worker Health** (all workers): 7 upgrades of +100.
+**🧥 Worker Health** (all workers): 10 levels of +50, the first 1,000 wood and each after 500 more.
 
-| Upgrade | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
-|---|---|---|---|---|---|---|---|---|
-| Worker health | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 |
-| Cost | — | 2,000 | 4,000 | 6,000 | 8,000 | 10,000 | 12,000 | 14,000 |
+| Level | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Worker health | 100 | 150 | 200 | 250 | 300 | 350 | 400 | 450 | 500 | 550 | 600 |
+| Cost | — | 1,000 | 1,500 | 2,000 | 2,500 | 3,000 | 3,500 | 4,000 | 4,500 | 5,000 | 5,500 |
 
-Whole thing: 56,000. Free kits and demolitionists stay at 100.
+Whole thing: 32,500. Free kits and demolitionists stay at 100.
 
 **❤️ Your Health** (the player): 10 levels of +50.
 
