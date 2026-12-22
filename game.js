@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797977651;
+const BUILD = 1797977865;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1919,31 +1919,27 @@ const homeReady = (kind, t, r) => !homeResting(kind, t.key) && Math.hypot(t.x - 
 // ENEMY LEVELS (the owner's, 2026-12-20; this replaced whole-base levels and LV_BLEND's 10 / 30 / 50 / 10 by whole
 // threat). Level 2 adds LV_STEP (25%) of the enemy's base health and damage and each level after LV_GROW (5%) of base more than the last: level 1 x1, 2 x1.25, 3 x1.55, 4 x1.9 ... 20 x14.3 (a flat half a level before: x1.5, x2 ... x10.5),
 // so a step up is one beaver tier's five levels' worth, not a doubling. Level k + 1 is stored as e.k = k.
-// Which levels a place sends: threat 1 is all level 1. From threat 2 the MAIN level rises one every half threat,
-// 2 at threat 2.0, 3 at 2.5, 4 at 3.0 ... 19 at 10.5 (mainLevel), and a place sends levels around it by its kind
+// Which levels a place sends: all level 1 before threat 3 (LV_FROM). From there the MAIN level rises one every half
+// threat, 2 at threat 3.0, 3 at 3.5, 4 at 4.0 ... 17 at 10.5 (mainLevel), and a place sends levels around it by its kind
 // (the owner's, 2026-12-20): PACKS (each member rolls: wolves, snakes, foxes, warthogs) LV_PACK, two below 20%, one
 // below 50%, the main level 30%, never above, since packs grow in number; SOLOS (one roll for a whole home: eagles,
 // jaguars, moose, rodents, hunter camps) LV_SOLO, one below 35%, the main level 55%, one above 10%, harder on purpose,
 // since the family grows to swamp them. THE ONE ABOVE ONLY IN THE SECOND HALF OF A THREAT (the owner's, after a level
 // 3 eagle at the very start of threat 2): in the first half its 10% goes to the main level. A level under 1 counts as
-// level 1. So the toughest thing in threat T is a level 2T solo (a hawk; a later arrival 2T - 2), only past T.5. Levels aren't capped past threat 10.
+// level 1. So the toughest thing in threat T is a level 2T - 2 solo, only past T.5. Levels aren't capped past threat 10.
 // Every enemy is drawn as its first kind; a "Lv" tag shows the level.
 // RE-CUT 2026-12-21 (the owner's, after 21 beavers swept threat 2's foxes): solos one below 30%, main 60%, one above
-// 10% (30 / 70 in a threat's first half; were 35 / 55 / 10). Packs keep 20 / 50 / 30 except in threat 2.0-2.4,
-// which is level 1 / 2 at LV_PACK_T2 50 / 50 (it was 70 / 30 there).
-// A LATER ARRIVAL STARTS AT LEVEL 1 (the owner's, 2026-12-22): threat 2 only levels up what threat 1 already had
-// (wolves, snakes, hawks); what first appears there (eagles, hunters, the biome animals) is all level 1 for its whole
-// first threat and then follows the same blends that much behind, for good. So an enemy that starts at threat `from`
-// rolls its level at lvThreat(th, from), not at th: from 2, threat 3 gives it what threat 2 gives a wolf. Only the
-// level: group sizes still go by the real threat. Every new enemy with levels must roll through it.
-const lvThreat = (th, from) => th - Math.max(0, from - 1);
-const LV_PACK_T2 = [0.5, 0.5];
+// 10% (30 / 70 in a threat's first half; were 35 / 55 / 10). Packs keep 20 / 50 / 30 except in the first half threat of leveling,
+// which is level 1 / 2 at LV_PACK_FIRST 50 / 50 (it was 70 / 30 there).
+// LEVELING STARTS AT THREAT LV_FROM 3, FOR EVERY ENEMY (the owner's, 2026-12-22; it was threat 2, and for a moment only
+// threat 2's newcomers waited): threats 1 and 2 are all level 1. The curve above already counts from 3. Group sizes don't wait: packs still grow in threat 2.
+const LV_FROM = 3, LV_PACK_FIRST = [0.5, 0.5];
 const LV_STEP = 0.25, LV_GROW = 0.05, /* the owner's, 2026-12-21: level 2 adds 25% of base, and each level after adds 5% of base more than the last (30%, 35% ...); 30% and 2%, and 40% and 5%, earlier that day, a flat 50% before */ LV_PACK = [[-2, 0.2], [-1, 0.5], [0, 0.3]], LV_SOLO = [[-1, 0.3], [0, 0.6], [1, 0.1]], LV_TOP_FROM = 0.5;
 const lvMul = k => 1 + LV_STEP * k + LV_GROW * k * (k - 1) / 2; // level 1 x1, 2 x1.25, 3 x1.55, 4 x1.9, 5 x2.3, 6 x2.75, 10 x5.05, 20 x14.3
-const mainLevel = th => th < 2 ? 1 : 2 + Math.floor((th - 2) * 2);
+const mainLevel = th => th < LV_FROM ? 1 : 2 + Math.floor((th - LV_FROM) * 2);
 function kindShares(th, blend = LV_SOLO) {
-  if (th < 2) return [1];
-  if (blend === LV_PACK && th < 2.5) return LV_PACK_T2.slice();
+  if (th < LV_FROM) return [1];
+  if (blend === LV_PACK && th < LV_FROM + 0.5) return LV_PACK_FIRST.slice();
   const M = mainLevel(th), early = th - Math.floor(th) < LV_TOP_FROM, out = [];
   for (const [d, f] of blend) { const k = Math.max(0, M + Math.min(d, early ? 0 : d) - 1); out[k] = (out[k] || 0) + f; }
   for (let k = 0; k < out.length; k++) out[k] = out[k] || 0;
@@ -3728,7 +3724,7 @@ function birdTerritory(kind, kx, ky) {
   const B = BIRD[kind], t = homeSite(kind, kx, ky, (cx, cy) => foeThreat(cx, cy) >= B.from());
   if (!t) return null;
   // its level, fixed for this home area: a solo's roll against the levels' shares at the threat here
-  t.k = kindRoll(lvThreat(foeThreat(t.cx, t.cy), B.from()), hash(kx, ky, B.seed));
+  t.k = kindRoll(foeThreat(t.cx, t.cy), hash(kx, ky, B.seed));
   t.bird = kind;
   return t;
 }
@@ -3942,7 +3938,7 @@ function wildHome(kx, ky, kind = 'wild') {
   if (!t) return null;
   t.kind = kind;
   t.sp = (kind === 'rodent' ? RODENT_OF : WILD_OF)[biomeOf(t.cx, t.cy)];
-  t.k = kindRoll(lvThreat(foeThreat(t.cx, t.cy), from), hash(kx, ky, kind === 'rodent' ? 123 : 113));
+  t.k = kindRoll(foeThreat(t.cx, t.cy), hash(kx, ky, kind === 'rodent' ? 123 : 113));
   return t;
 }
 const rodentHome = (kx, ky) => wildHome(kx, ky, 'rodent');
@@ -3952,7 +3948,7 @@ const RODENTS_ON = false; // the owner's, 2026-12-21: rock-throwing rodents remo
 // recent low tier"), each extra one of the lowest level in the group, so the growing group fills out with the
 // weaker kind while the tougher kinds come in by their shares. (It was 3 at every threat.)
 function wildMix(n, th) {
-  return wolfMix(n + Math.max(0, Math.floor(th) - THREAT.WILD), lvThreat(th, THREAT.WILD)); // the group grows by one a threat; each rolls its level, as a later arrival (lvThreat)
+  return wolfMix(n + Math.max(0, Math.floor(th) - THREAT.WILD), th); // the group still grows by one a threat; each rolls its level
 }
 function newWild(sp, k, home, i = 0) {
   const S = WILD[sp], a = i * 2.1 + hash(home.kx, home.ky, 117) * 7, hp = Math.round(S.hp * lvMul(k)), r = S.n > 1 ? S.roam : 0;
@@ -4424,7 +4420,7 @@ function updateHunters(dt) {
       const t = huntCamp(kx, ky);
       if (!t || camps.some(c => c.key === t.key) || !homeReady('hunter', t, 2800)) return;
       if (damWithin(t.x, t.y, 350)) return; // dams keep hunters away
-      const c = { ...t, hunters: [], k: kindRoll(lvThreat(foeThreat(t.cx, t.cy), THREAT.HUNTER), hash(t.cx, t.cy, 127)) };
+      const c = { ...t, hunters: [], k: kindRoll(foeThreat(t.cx, t.cy), hash(t.cx, t.cy, 127)) };
       camps.push(c);
       for (let i = 0; i < HUNTERS_PER_CAMP; i++) { const h = newHunter(c, i); c.hunters.push(h); hunters.push(h); }
     });
@@ -8211,7 +8207,7 @@ window.__beaver = {
   // enemies
   wilds, WILD, wildAt, wildHome, newWild, updateWilds, hitWild, rocks, RODENT_OF, rodentHome, throwRock, updateRocks, RODENT_HP, RODENT_DMG, ROCK_RANGE,
   snakes, SNAKE_KINDS, SNAKE_HP, SNAKE_DMG, snakeDen, snakeGroup, updateSnakes, hitSnake,
-  GRACE_T, graced, dropSpot, atStore, exitSpot, STORE_PAD, get napDamNow() { return napDam; }, wolves, WOLF_KINDS, packSize, HUNTER_KINDS, kindRoll, wildMix, popNest, wolfMix, kindShares, KIND_X, lvMul, LV_PACK, LV_SOLO, LV_STEP, LV_GROW, mainLevel, lvThreat, EAGLE_KINDS, EAGLE_HP, EAGLE_DMG, BIRD, HAWK_HP, HAWK_DMG, birdTerritory, hawkTerritory, spawnPack, zombies, spawnZombie, spawnHorde, eagles, eagleTerritory,
+  GRACE_T, graced, dropSpot, atStore, exitSpot, STORE_PAD, get napDamNow() { return napDam; }, wolves, WOLF_KINDS, packSize, HUNTER_KINDS, kindRoll, wildMix, popNest, wolfMix, kindShares, KIND_X, lvMul, LV_PACK, LV_SOLO, LV_STEP, LV_GROW, mainLevel, LV_FROM, EAGLE_KINDS, EAGLE_HP, EAGLE_DMG, BIRD, HAWK_HP, HAWK_DMG, birdTerritory, hawkTerritory, spawnPack, zombies, spawnZombie, spawnHorde, eagles, eagleTerritory,
   hunters, camps, shots, huntCamp, campClearing, hitHunter, hitEagle, fireMusket, razeCamp,
   // stranded beavers
   startRescue: () => startEvent('rescue'), endRescue: endEvent, get rescue() { return rescue; }, RESCUE_AGGRO,
