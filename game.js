@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797911288;
+const BUILD = 1797912250;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1527,7 +1527,7 @@ const jabDmg = () => spearDmg();
 // Night wolves and zombies are the fourth tier: they see anywhere and never give up (only death, a dam's ring or dawn).
 // Everything lets go of prey that reaches a dam's ring. A new placed enemy takes one of these, not numbers of its own.
 const SENSE = { predator: { see: 300, leash: 600 }, territorial: { see: 200, leash: 420 }, grazer: { see: 120, leash: 280 } };
-const EAGLE_HP = 450, EAGLE_DMG = 200, /* the owner's, 2026-12-21: a fragile beast that one-shots a lot; levels multiply it from its first appearance (700 / 250 before) */ /* the owner's, 2026-12-20 (200 before; 120 before that, 80 before health was doubled) */ /* the owner's: solo, so strong; a dive almost one-shots a kit worker (they were 260 and 25) */ EAGLE_EVERY = 3, /* seconds between dives; 2 until the owner asked for 3 */ EAGLE_AGGRO = SENSE.predator.see, EAGLE_LEASH = SENSE.predator.leash, /* 165 / 520 before the tiers */ EAGLE_RESPAWN = 240;
+const EAGLE_HP = 450, EAGLE_DMG = 200, /* the owner's, 2026-12-21: a fragile beast that one-shots a lot; levels multiply it from its first appearance (700 / 250 before) */ /* the owner's, 2026-12-20 (200 before; 120 before that, 80 before health was doubled) */ /* the owner's: solo, so strong; a dive almost one-shots a kit worker (they were 260 and 25) */ EAGLE_EVERY = 3, /* seconds between dives; 2 until the owner asked for 3 */ EAGLE_AGGRO = SENSE.predator.see, EAGLE_LEASH = SENSE.predator.leash; /* 165 / 520 before the tiers */
 const eagles = [];
 let nightSpawned = false, warned = false, hordeTwo = false, packCd = 0;
 const isNight = () => state.cycle >= DAY_LEN;
@@ -1717,9 +1717,13 @@ const HOME_SEED = { hunter: 80, eagle: 70, hawk: 75, snake: 90, wasp: 30, wild: 
 const homeSize = kind => Math.sqrt(1e6 / DENSITY_KM2[DENSITY[kind]]) / M_PER_CELL; // a home area's side, in cells
 const homeGen = (kind, key) => { const r = homes[kind].get(key); return r ? r.g : 0; };
 const homeResting = (kind, key) => { const r = homes[kind].get(key); return !!r && r.t > 0; };
-function homeCleared(kind, key, secs) {
+// Secs a cleared home stays empty, by the enemy's rarity level (THE OWNER'S, 2026-12-21: the rarer, the longer):
+// frequent 4 min, common 7, uncommon 9. Rare's 12 is a placeholder (nothing is rare yet); 5 and up rest as frequent.
+const HOME_REST = [0, 720, 540, 420, 240, 240, 240, 240];
+const homeRest = kind => HOME_REST[DENSITY[kind]];
+function homeCleared(kind, key) {
   const m = homes[kind], r = m.get(key) || { g: 0, t: 0 };
-  r.g++; r.t = secs; m.delete(key); m.set(key, r); homesDirty = true;
+  r.g++; r.t = homeRest(kind); m.delete(key); m.set(key, r); homesDirty = true;
   if (m.size > 3000) for (const [k, o] of m) { if (o.t <= 0) { m.delete(k); break; } } // forget the oldest one that is lived in again
 }
 function tickHomes(dt) { for (const k in homes) for (const r of homes[k].values()) if (r.t > 0) r.t = Math.max(0, r.t - dt); }
@@ -3535,10 +3539,10 @@ function killKit(b) {
 // dive every `every` seconds, perch and climb; a spear reaches them only low, arrows at any height. BIRD holds what
 // differs. A hawk is from threat 1 (once ventured) and stays everywhere; an eagle from threat 2. Hawk numbers: the
 // owner's damage and pace (60 every 2s), the rest mine (health 150, lock-on 130, leash 360, common, meat low).
-const HAWK_HP = 150, /* the owner's, 2026-12-21 (200 before) */ HAWK_DMG = 70, HAWK_EVERY = 2, HAWK_AGGRO = SENSE.predator.see, HAWK_LEASH = SENSE.predator.leash, HAWK_RESPAWN = 240;
+const HAWK_HP = 150, /* the owner's, 2026-12-21 (200 before) */ HAWK_DMG = 70, HAWK_EVERY = 2, HAWK_AGGRO = SENSE.predator.see, HAWK_LEASH = SENSE.predator.leash;
 const BIRD = {
-  eagle: { hp: EAGLE_HP, dmg: EAGLE_DMG, every: EAGLE_EVERY, aggro: EAGLE_AGGRO, leash: EAGLE_LEASH, respawn: EAGLE_RESPAWN, meat: 'eagle', seed: 73, ring: 150, from: () => THREAT.EAGLE },
-  hawk:  { hp: HAWK_HP,  dmg: HAWK_DMG,  every: HAWK_EVERY,  aggro: HAWK_AGGRO,  leash: HAWK_LEASH,  respawn: HAWK_RESPAWN,  meat: 'hawk',  seed: 77, ring: 110, from: () => THREAT.HAWK },
+  eagle: { hp: EAGLE_HP, dmg: EAGLE_DMG, every: EAGLE_EVERY, aggro: EAGLE_AGGRO, leash: EAGLE_LEASH, meat: 'eagle', seed: 73, ring: 150, from: () => THREAT.EAGLE },
+  hawk:  { hp: HAWK_HP,  dmg: HAWK_DMG,  every: HAWK_EVERY,  aggro: HAWK_AGGRO,  leash: HAWK_LEASH,  meat: 'hawk',  seed: 77, ring: 110, from: () => THREAT.HAWK },
 };
 // A bird's territory is its home area's place (see enemy density): one to an area, none before threat BIRD.from
 // (eagles: the owner's, 2026-12-20; they were from PEACE_EAGLE, 138 m, inside threat 1), and it moves within the area each time the bird is killed.
@@ -3633,7 +3637,7 @@ function hitEagle(e, amt) {
   if (e.hp > 0) return;
   const B = BIRD[e.bird || 'eagle'];
   eagles.splice(eagles.indexOf(e), 1); tally(); dropMeat(B.meat, e.x, e.y, e.k);
-  homeCleared(e.bird || 'eagle', e.key, B.respawn); // its home rests, then it is back at another place in it
+  homeCleared(e.bird || 'eagle', e.key); // its home rests, then it is back at another place in it
   for (let i = 0; i < 18; i++) chip(e.x + (Math.random() - .5) * 40, e.y - Math.random() * 20, i % 3 ? '#5a3b1f' : '#f2eee0');
   shake = Math.max(shake, 6);
 }
@@ -3648,10 +3652,10 @@ function hitEagle(e, amt) {
 // when you're near, off screen; they lie coiled round it until a beaver comes within
 // SNAKE_AGGRO, then lock onto it (rule 1 of targeting, see hitFoe) and slither after it at SNAKE_SPEED (slower than
 // any beaver, so you can outrun them), letting go past SNAKE_LEASH from their den. Kill a den's last snake and it
-// rests for SNAKE_RESPAWN seconds and then is somewhere else in its home area; a den you leave half-killed fills up
+// rests (homeRest) and then is somewhere else in its home area; a den you leave half-killed fills up
 // again, where it was, once you're far away.
 const SNAKE_HP = 150, /* the owner's, 2026-12-21 (200 before) */ SNAKE_DMG = 25, SNAKE_BITE_CD = ATK_CD, SNAKE_SPEED = SLOW_SP;
-const SNAKE_AGGRO = SENSE.territorial.see, SNAKE_LEASH = SENSE.territorial.leash, /* 170 / 420 before the tiers */ SNAKE_RESPAWN = 240, SNAKE_PER = 0.5;
+const SNAKE_AGGRO = SENSE.territorial.see, SNAKE_LEASH = SENSE.territorial.leash, /* 170 / 420 before the tiers */ SNAKE_PER = 0.5;
 const snakeGroup = th => Math.round(1.5 + SNAKE_PER * th); // 2 in threat 1, +1 for every 2 points
 const SNAKE_KINDS = [
   { nm: 'Green snake', sc: 1,   body: '#4f9a3a', belly: '#c9e39a', dark: '#2f6a22', hurt: '#f0e8c0' },
@@ -3697,7 +3701,7 @@ function hitSnake(s, amt) {
   for (let i = 0; i < 3; i++) chip(s.x, s.y - 4, SNAKE_KINDS[0].body);
   if (s.hp > 0) return;
   snakes.splice(snakes.indexOf(s), 1); tally(); dropMeat('snake', s.x, s.y, s.k);
-  if (!s.den.ev && !snakes.some(o => o.den === s.den)) homeCleared('snake', s.den.key, SNAKE_RESPAWN); // the den rests, then is back at another place in its home area
+  if (!s.den.ev && !snakes.some(o => o.den === s.den)) homeCleared('snake', s.den.key); // the den rests, then is back at another place in its home area
   for (let i = 0; i < 12; i++) chip(s.x + (Math.random() - .5) * 26, s.y - Math.random() * 10, i % 2 ? SNAKE_KINDS[0].body : SNAKE_KINDS[0].belly);
   shake = Math.max(shake, 3);
 }
@@ -3713,9 +3717,8 @@ function hitSnake(s, amt) {
 // biome is strongest at the home's place, so each is only ever in its own biome, right up to the borders. A group
 // stays 3 at every threat; only the levels rise (packs mix them as wolf packs do, a lone one has one level per home).
 // They behave as snakes do: stay by their home, lock onto the nearest beaver that comes within `aggro` px, let go
-// past `leash` px from home, bite once a second at MELEE. Clear a home and it rests WILD_RESPAWN seconds, then is at
+// past `leash` px from home, bite once a second at MELEE. Clear a home and it rests (homeRest), then is at
 // another place in its area. Not saved.
-const WILD_RESPAWN = 240;
 const wildKinds = rows => rows.map(([nm, sc, coat, mid, dark, tip, hurt], k) => ({ nm, sc, coat, mid, dark, tip, hurt, hp: kindX(k), dmg: kindX(k) }));
 const WILD = {
   fox: { biome: 'W', n: 3, hp: 150, dmg: 60, /* the owner's, 2026-12-21: groups of 3, 150 / 60 (175 for a while the same day; 4 of 250 / 40 before) */ speed: MED_SP, aggro: SENSE.predator.see, leash: SENSE.predator.leash, rad: 9, gap: 24, roam: 34, bar: [26, 26], icon: '🦊', nm: 'FOX', draw: drawFox,
@@ -3904,7 +3907,7 @@ function hitWild(w, amt) {
   for (let i = 0; i < 3; i++) chip(w.x, w.y - 8, K.coat);
   if (w.hp > 0) return;
   wilds.splice(wilds.indexOf(w), 1); tally(); dropMeat(S.meat || w.sp, w.x, w.y, w.k); // its own MEAT_DROP (the rodents share one)
-  if (!wilds.some(o => o.home === w.home)) homeCleared(w.home.kind, w.home.key, WILD_RESPAWN); // the home rests, then is at another place in its area
+  if (!wilds.some(o => o.home === w.home)) homeCleared(w.home.kind, w.home.key); // the home rests, then is at another place in its area
   for (let i = 0; i < 14; i++) chip(w.x + (Math.random() - .5) * 30, w.y - Math.random() * 14, i % 2 ? K.coat : K.tip);
   shake = Math.max(shake, 3);
 }
@@ -4138,12 +4141,12 @@ const HUNTER_HP = 1250, MUSKET_DMG = 80, /* the owner's, 2026-12-21: one a camp,
 // Aiming: a shot every AIM_T seconds; the last LOCK_T of each the aim is frozen, so that's your window to dodge.
 const AIM_T = 2, LOCK_T = 0.5;
 const MUSKET_W = 16, LANE_W = 22; // hit half-width around the shot line; the drawn danger lane is a bit wider, to be fair
-const CAMP_RESPAWN = 300, HUNTER_LEASH = SENSE.predator.leash, /* 800 before the tiers */ HUNTER_MIN_D = Math.max(PEACE_HUNTER, THREAT.SAFE + THREAT.SPAN * Math.pow(Math.max(0, THREAT.HUNTER - 1), 1 / THREAT.CURVE) + 9); // cells: where threat reaches HUNTER, plus a hunter's sight
+const HUNTER_LEASH = SENSE.predator.leash, /* 800 before the tiers */ HUNTER_MIN_D = Math.max(PEACE_HUNTER, THREAT.SAFE + THREAT.SPAN * Math.pow(Math.max(0, THREAT.HUNTER - 1), 1 / THREAT.CURVE) + 9); // cells: where threat reaches HUNTER, plus a hunter's sight
 const camps = [];   // { key, cx, cy, x, y, hunters: [] }
 const hunters = [];
 const shots = [];   // musket tracers
 // A camp is its home area's place (see enemy density): one to an area, from HUNTER_MIN_D cells out. Raze it and the
-// area rests for CAMP_RESPAWN seconds, then there is a camp at another place in it. (It used to be razed for good,
+// area rests (homeRest), then there is a camp at another place in it. (It used to be razed for good,
 // with a new camp founded near wherever the player then stood: camps followed the player and piled up round them.)
 const campMemo = new Map(); // 'kx,ky' -> { g, c, old }: the camp for the home's present place, and its earlier places
 const campOk = (cx, cy) => Math.hypot(cx, cy) >= HUNTER_MIN_D && Math.abs(cx - riverXf(cy)) >= 5 && campFits(cx, cy);
@@ -4175,7 +4178,7 @@ function campClearing(cx, cy) {
 // the last hunter is down: the camp burns, its home area rests, and then hunters camp somewhere else in it
 function razeCamp(c) {
   camps.splice(camps.indexOf(c), 1);
-  homeCleared('hunter', c.key, CAMP_RESPAWN);
+  homeCleared('hunter', c.key);
   for (let i = 0; i < 40; i++) { const a = Math.random() * 7, v = 40 + Math.random() * 160; parts.push({ x: c.x + (Math.random() - .5) * 40, y: c.y - 20, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 100, life: 0.8 + Math.random() * 0.6, t: 0, c: i % 3 ? '#ff8a3d' : '#ffd23f', s: 3 + Math.random() * 5 }); }
   floatText(c.x, c.y - 80, '🔥 CAMP DESTROYED!', '#ffb347', 24);
   shake = Math.max(shake, 8);
@@ -8003,7 +8006,7 @@ window.__beaver = {
   // run the game fast for `secs` seconds of game time (balance tests)
   sim(secs, step = 1 / 30) { for (let t = 0; t < secs; t += step) update(step); refreshUI(); return { wood: Math.floor(state.wood), felled: state.felledCount }; },
   // the world: trees, terrain, paths, wasp nests
-  TYPES, TREE_CREW, NIGHT_WOOD, treeAt, treeKind, fell, biome, terrain, isCliff, isWater, findPath, clearLine, hasNest, popNest, nestCell, wasps, DENSITY, DENSITY_KM2, homes, homeSize, homeSite, homeGen, homeResting, homeCleared,
+  TYPES, TREE_CREW, NIGHT_WOOD, treeAt, treeKind, fell, biome, terrain, isCliff, isWater, findPath, clearLine, hasNest, popNest, nestCell, wasps, DENSITY, DENSITY_KM2, homes, homeSize, homeSite, homeGen, homeResting, homeCleared, HOME_REST, homeRest,
   // upgrades
   HEART_TIERS, HEART_N, maxHp, heartCost, workerHp, W_HP, COAT_N, coatCost, ORE_CHANCE, ORE_CAP, oreChance, dropOre, TRACKS, TR, UPS, TIER_L, TIER_N, LAD_LV, LAD_TIER, LAD_PRICE, TIER_X, ladAdd, LOOK_T, ladX, lvBought, levelCost, WOOD_TIERS, tierOf, stepOf, trackCost, trackMax, tierUpCost, trackDesc, buyTrack, buy,
   chopHand, kitCap, kitDmg, capOf, maxHpOf,
