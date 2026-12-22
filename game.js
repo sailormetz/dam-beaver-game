@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797911030;
+const BUILD = 1797911288;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -4961,10 +4961,15 @@ function drawDayWx() {
   for (const k in wxFade) {
     const f = wxFade[k] += ((here === k ? 1 : 0) - wxFade[k]) * ease;
     if (f < 0.02) continue;
-    const [col, a, r0] = { N: ['80,140,215', 0.42, 0.14], E: ['255,150,40', 0.3, 0.15], S: ['214,226,220', 0.62, 0.16], W: ['225,95,30', 0.22, 0.25] }[k];
-    const g = ctx.createRadialGradient(W / 2, H / 2, R * r0, W / 2, H / 2, R * 0.62);
+    const [col, a, r0] = { N: ['80,140,215', 0.42, 0.14], E: ['255,150,40', 0.3, 0.15], S: ['214,226,220', 0.88, 0.1], W: ['225,95,30', 0.22, 0.25] }[k];
+    const g = ctx.createRadialGradient(W / 2, H / 2, R * r0, W / 2, H / 2, R * (k === 'S' ? 0.48 : 0.62));
     g.addColorStop(0, `rgba(${col},0)`); g.addColorStop(1, `rgba(${col},${a * f})`);
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = g;
+    if (k === 'S') { // the mist closes in nearer than the rest, and fits the screen's shape, so a phone's sides fog too
+      const sx = Math.min(1, W * 0.62 / (R * 0.48)), sy = Math.min(1, H * 0.62 / (R * 0.48));
+      ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(sx, sy); ctx.translate(-W / 2, -H / 2);
+      ctx.fillRect(W / 2 - W / sx, H / 2 - H / sy, 2 * W / sx, 2 * H / sy); ctx.restore();
+    } else ctx.fillRect(0, 0, W, H);
     for (let i = 0; i < (k === 'S' ? 7 : k === 'E' ? 16 : 40); i++) {
       const h1 = hash(i, 1, 311), h2 = hash(i, 2, 312), h3 = hash(i, 3, 313), wrap = (v, n, m) => ((v % (n + 2 * m)) + n + 2 * m) % (n + 2 * m) - m;
       if (k === 'N') {
@@ -4978,7 +4983,7 @@ function drawDayWx() {
       } else if (k === 'S') { // slow banks of mist
         const r = R * (0.16 + h3 * 0.12), x = wrap(h1 * (W + 2 * r) + now * (8 + h3 * 10), W, r), y = (i + 0.5) / 7 * H;
         const m = ctx.createRadialGradient(x, y, 0, x, y, r);
-        m.addColorStop(0, `rgba(${col},${0.2 * f})`); m.addColorStop(1, `rgba(${col},0)`);
+        m.addColorStop(0, `rgba(${col},${0.3 * f})`); m.addColorStop(1, `rgba(${col},0)`);
         ctx.fillStyle = m; ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
       } else {
         const x = wrap(h1 * W + now * (70 + h3 * 70), W, 8), y = wrap(h2 * H + now * (25 + h3 * 25) + Math.sin(now * 2 + i) * 12, H, 8);
