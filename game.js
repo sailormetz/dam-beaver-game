@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797905029;
+const BUILD = 1797906135;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -239,38 +239,18 @@ function coveClear(cx, cy) {
   for (const o of outposts) if (inCove(o, x, y, 30)) return true;
   return false;
 }
-// THE STORAGE AREA (the owner's, 2026-12-21): every dam has a small clearing just outside its ring where the family drops
-// off what it carries: wood, meat and ore are stashed there (STORE_R px round its middle), not by walking into the
-// ring, which is shut to the family unless you are in it (see the nap). It sits on dry ground: the first place round
-// the ring, from due south outward, whose clearing has no water or cliff, keeping clear of the lily cove; memoised per
-// dam and level. It is tree-free (storeClear, in treeAt). Nothing is drawn on it (the owner had its picture removed).
-const STORE_R = 36, STORE_MEMO = new Map();
-function storeOf(d) { // d: anything with cx, cy, lv
-  const k = (d.cx * 100003 + d.cy) * 512 + d.lv; let st = STORE_MEMO.get(k);
-  if (st) return st;
-  const cx0 = (d.cx + 0.5) * CELL, cy0 = (d.cy + 0.5) * CELL, R = damZone(d.lv) + 7 + STORE_R + 6, cove = coveOf(d);
-  let best = null, bs = -1;
-  for (let i = 0; i < 18 && bs < 1; i++) {
-    const a = Math.PI / 2 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.35;
-    const off = Math.abs(((a - cove.a) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI);
-    if (off < 1.25) continue; // not on the cove
-    const x = cx0 + Math.cos(a) * R, y = cy0 + Math.sin(a) * R;
-    let ok = 0, n = 0;
-    for (let gy = Math.floor((y - STORE_R) / CELL); gy <= Math.floor((y + STORE_R) / CELL); gy++)
-      for (let gx = Math.floor((x - STORE_R) / CELL); gx <= Math.floor((x + STORE_R) / CELL); gx++) { n++; if (!isWater(gx, gy) && !isCliff(gx, gy)) ok++; }
-    if (ok / n > bs) { bs = ok / n; best = { x, y, a }; }
-  }
-  STORE_MEMO.set(k, best);
-  return best;
+// DROPPING OFF (the owner's, 2026-12-21): a beaver stashes what it carries (wood, meat, ore) anywhere along a dam's
+// edge, wherever is closest: the ring is shut to the family unless you are in it (see the nap), so it stops just
+// outside. (Each dam had one storage area on its south side for a few hours; its picture and then the place itself
+// were taken out.) dropSpot is where a hauler at b makes for: the point just outside the nearest dam's ring on its
+// own side, moved clear of the lily cove; atStore is true within STORE_PAD px of any ring or cove.
+const STORE_PAD = 16;
+function dropSpot(b) {
+  const d = nearestDam(b.x, b.y), a = Math.atan2(b.y - d.y, b.x - d.x), p = { x: d.x + Math.cos(a) * (d.r + 8), y: d.y + Math.sin(a) * (d.r + 8) };
+  outOfDams(p, 8);
+  return p;
 }
-function storeClear(cx, cy) {
-  const x = (cx + 0.5) * CELL, y = (cy + 0.5) * CELL, near = d => { const st = storeOf(d); return Math.hypot(x - st.x, y - st.y) < STORE_R + 24; };
-  if (near(HOME_CELL)) return true;
-  for (const o of outposts) if (near(o)) return true;
-  return false;
-}
-// the storage area a beaver at (x, y) is standing in, if any
-function atStore(x, y) { for (const d of allDams()) { const st = storeOf(d); if (Math.hypot(x - st.x, y - st.y) < STORE_R + 6) return d; } return null; }
+function atStore(x, y) { for (const d of allDams()) if (Math.hypot(x - d.x, y - d.y) < d.r + STORE_PAD || inCove(d, x, y, STORE_PAD)) return d; return null; }
 const damKey = d => d.cx + ',' + d.cy;
 // Players can name their dams (the owner asked). Names live in db3_build.nm by damKey ('0,0' is home); a dam
 // with no name shows its old one ("Home" / "Dam 2"). DAM_NAME_MAX keeps labels short on a phone screen.
@@ -497,7 +477,7 @@ function cellNear(cx, cy, x, y) {
 }
 // the water cell this worker should make for ([cx, cy]), or null when walking straight to the nearest dam is as quick
 function haulRoute(b) {
-  const m = waterDist(), hd = storeOf(nearestDam(b.x, b.y)), cx = Math.floor(b.x / CELL), cy = Math.floor(b.y / CELL);
+  const m = waterDist(), hd = dropSpot(b), cx = Math.floor(b.x / CELL), cy = Math.floor(b.y / CELL);
   let best = Math.hypot(hd.x - b.x, hd.y - b.y) - 30, cell = null; // 30px in hand, so it doesn't flip between the two
   for (let dy = -CANAL_SEEK; dy <= CANAL_SEEK; dy++) for (let dx = -CANAL_SEEK; dx <= CANAL_SEEK; dx++) {
     const wd = m.get((cx + dx) + ',' + (cy + dy));
@@ -526,9 +506,9 @@ function swimAhead(b, path, i, has) {
 function haulHome(b, sp, dt) {
   b.routeT = (b.routeT || 0) - dt;
   if (b.routeT <= 0) { b.route = haulRoute(b); b.routeT = 1.2; }
-  const dam = nearestDam(b.x, b.y), hd = storeOf(dam); // (it goes to the dam's storage area, outside the ring)
+  const dam = nearestDam(b.x, b.y), hd = dropSpot(b); // (the nearest point of the dam's edge: the ring is shut)
   // straight there when not going by water, or once near the dam (the ring is shut, so it never swims in: it gets out
-  // and walks round to the storage area)
+  // and walks to the edge)
   if (!b.route || Math.hypot(b.x - dam.x, b.y - dam.y) < dam.r + 160) return kitWalk(b, hd.x, hd.y, sp, dt, 0);
   const m = waterDist(), cx = Math.floor(b.x / CELL), cy = Math.floor(b.y / CELL), here = m.get(cx + ',' + cy);
   if (here === undefined) { const [x, y] = cellNear(b.route[0], b.route[1], b.x, b.y); return kitWalk(b, x, y, sp, dt, 0); } // on land: make for the water
@@ -1145,7 +1125,7 @@ function treeAt(cx, cy) {
   if (hash(cx, cy, 1) > TREE_DENSITY) return null; // first: the cheapest test, and it empties about 1 cell in 7
   if (blasted.size && blasted.has(cx + ',' + cy)) return null; // rubble, not forest
   if (Math.abs(cx - START_CX) <= 1 && Math.abs(cy) <= 1) return null;
-  if (isWater(cx, cy) || coveClear(cx, cy) || riverTree(cx, cy) || storeClear(cx, cy)) return null;
+  if (isWater(cx, cy) || coveClear(cx, cy) || riverTree(cx, cy)) return null;
   if (isCliff(cx, cy)) return null;
   if (campClearing(cx, cy)) return null;
   const key = cx + ',' + cy;
@@ -5804,7 +5784,7 @@ function update(dt) {
     if (FORMTEST) { formMove(b, dt); continue; } // the formation test: everyone just holds its place
     // free kits and the wounded may rest in any dam; everyone else only in yours, while you are in it
     const free = b.down || b.job === 'idle', home = dd && (free || (napDam && damKey(napDam) === damKey(dd)));
-    const stash = home || atStore(b.x, b.y); // loads are dropped off at a storage area (or by a beaver napping at its dam)
+    const stash = home || atStore(b.x, b.y); // loads are dropped off anywhere at a dam's edge (or by a beaver napping at its dam)
     b.exiting = false;
     if (b.carry > 0 && stash) {
       const paid = b.carry; // no dam bonus (the owner's, 2026-12-19)
@@ -7309,7 +7289,7 @@ function formTestStart() {
 // THE DAM IS SHUT UNLESS YOU ARE IN IT (the owner's, 2026-12-21): napDam is set the moment you step into a ring (or
 // its cove) and cleared the moment you step out (there used to be a NAP_OUT 16px lag, which let beavers heal and fight
 // at once). While it is clear no beaver on a job enters any ring: each ends its frame pushed out of every ring and
-// cove (pushOutOfZones), so it stops at the edge as enemies do, and drops off its load at the storage area outside.
+// cove (pushOutOfZones), so it stops at the edge as enemies do, and drops off its load there, wherever it arrives (atStore).
 // One still inside when you leave walks straight out toward you (exitSpot), and until it is out it neither heals,
 // works nor fights. Beavers heal in a dam only while napping in yours (free kits and the wounded anywhere, as before).
 let napDam = null;
@@ -7889,7 +7869,7 @@ window.__beaver = {
   // enemies
   wilds, WILD, wildAt, wildHome, newWild, updateWilds, hitWild, rocks, RODENT_OF, rodentHome, throwRock, updateRocks, RODENT_HP, RODENT_DMG, ROCK_RANGE,
   snakes, SNAKE_KINDS, SNAKE_HP, SNAKE_DMG, snakeDen, snakeGroup, updateSnakes, hitSnake,
-  GRACE_T, graced, storeOf, atStore, exitSpot, STORE_R, get napDamNow() { return napDam; }, wolves, WOLF_KINDS, packSize, HUNTER_KINDS, kindRoll, wildMix, popNest, wolfMix, kindShares, KIND_X, lvMul, LV_PACK, LV_SOLO, LV_STEP, mainLevel, EAGLE_KINDS, EAGLE_HP, EAGLE_DMG, BIRD, HAWK_HP, HAWK_DMG, birdTerritory, hawkTerritory, spawnPack, zombies, spawnZombie, spawnHorde, eagles, eagleTerritory,
+  GRACE_T, graced, dropSpot, atStore, exitSpot, STORE_PAD, get napDamNow() { return napDam; }, wolves, WOLF_KINDS, packSize, HUNTER_KINDS, kindRoll, wildMix, popNest, wolfMix, kindShares, KIND_X, lvMul, LV_PACK, LV_SOLO, LV_STEP, mainLevel, EAGLE_KINDS, EAGLE_HP, EAGLE_DMG, BIRD, HAWK_HP, HAWK_DMG, birdTerritory, hawkTerritory, spawnPack, zombies, spawnZombie, spawnHorde, eagles, eagleTerritory,
   hunters, camps, shots, huntCamp, campClearing, hitHunter, hitEagle, fireMusket, razeCamp,
   // stranded beavers
   startRescue: () => startEvent('rescue'), endRescue: endEvent, get rescue() { return rescue; }, RESCUE_AGGRO,
