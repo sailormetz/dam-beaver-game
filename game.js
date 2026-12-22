@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797903133;
+const BUILD = 1797905029;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -243,8 +243,7 @@ function coveClear(cx, cy) {
 // off what it carries: wood, meat and ore are stashed there (STORE_R px round its middle), not by walking into the
 // ring, which is shut to the family unless you are in it (see the nap). It sits on dry ground: the first place round
 // the ring, from due south outward, whose clearing has no water or cliff, keeping clear of the lily cove; memoised per
-// dam and level. It is tree-free (storeClear, in treeAt). The pile on it is only a picture (drawStore): it does not
-// show what you have.
+// dam and level. It is tree-free (storeClear, in treeAt). Nothing is drawn on it (the owner had its picture removed).
 const STORE_R = 36, STORE_MEMO = new Map();
 function storeOf(d) { // d: anything with cx, cy, lv
   const k = (d.cx * 100003 + d.cy) * 512 + d.lv; let st = STORE_MEMO.get(k);
@@ -956,6 +955,7 @@ function damDetour(b, tx, ty) {
   const hit = (cx, cy, R) => { // does the walk from b to the goal pass within R of (cx, cy), with the goal outside it?
     if (Math.hypot(tx - cx, ty - cy) < R) return false;
     const vx = tx - b.x, vy = ty - b.y, L = vx * vx + vy * vy || 1, u = Math.max(0, Math.min(1, ((cx - b.x) * vx + (cy - b.y) * vy) / L));
+    if (u <= 0) return false; // walking away from it: nothing to go round (a beaver standing just outside the ring was sent sideways each frame, to and fro)
     return Math.hypot(b.x + vx * u - cx, b.y + vy * u - cy) < R;
   };
   for (const d of allDams()) {
@@ -970,7 +970,28 @@ function damDetour(b, tx, ty) {
   }
   return null;
 }
+// Out of every dam's ring and lily cove together (pushOutOfZones takes them one after the other, and where the two
+// circles meet, the push out of one lands inside the other: a beaver there was thrown back and forth, counted as
+// inside, sent to its exit and back, for as long as its place lay in the dam). A few passes settle it outside both.
+function outOfDams(e, pad) {
+  let moved = false;
+  for (let k = 0; k < 6; k++) {
+    let hit = false;
+    for (const d of allDams()) {
+      if (Math.abs(e.x - d.x) > d.r + 300 || Math.abs(e.y - d.y) > d.r + 300) continue;
+      const c = coveOf(d);
+      for (const [cx, cy, r] of [[d.x, d.y, d.r + pad], [c.x, c.y, c.r + pad]]) {
+        const dx = e.x - cx, dy = e.y - cy, dd = Math.hypot(dx, dy);
+        if (dd < r) { const ux = dd > 0.01 ? dx / dd : 0, uy = dd > 0.01 ? dy / dd : 1; e.x = cx + ux * (r + 0.5); e.y = cy + uy * (r + 0.5); hit = moved = true; }
+      }
+    }
+    if (!hit) break;
+  }
+  return moved;
+}
+const shutTo = b => !napDam && !FORMTEST && b.job && b.job !== 'idle' && !b.down && !b.exiting && buddies.includes(b); // is every dam shut to this beaver?
 function kitWalk(b, tx, ty, sp, dt, stop = 6) {
+  if (shutTo(b)) { const g = { x: tx, y: ty }; if (outOfDams(g, 8)) { tx = g.x; ty = g.y; } } // a place inside a shut dam: it waits at the edge nearest it
   if (!state.ventured) { const R = zoneR(), d = Math.hypot(tx, ty); if (d > R) { tx *= R / d; ty *= R / d; } } // no goal beyond the safe zone while it stands
   const d0 = Math.hypot(tx - b.x, ty - b.y);
   b.moving = false;
@@ -5831,7 +5852,7 @@ function update(dt) {
     workerAI(b, dt, fan);
   }
   if (!state.ventured) for (const b of buddies) holdKit(b); // nobody ends a frame beyond the safe zone (catch-up jumps, paths round cliffs)
-  if (!napDam && !FORMTEST) for (const b of buddies) if (!b.down && b.job !== 'idle' && !b.exiting) pushOutOfZones(b, 2); // the dams are shut while you are out
+  if (!napDam && !FORMTEST) for (const b of buddies) if (!b.down && b.job !== 'idle' && !b.exiting) outOfDams(b, 2); // the dams are shut while you are out
 
   updateCycle(dt);
   updateEvents(dt);
@@ -6824,7 +6845,6 @@ function draw() {
   }
   for (const d of nearDams) drawCove(d);
   for (const d of nearDams) drawDam(d);
-  for (const d of nearDams) drawStoreGround(d);
   drawStormGround(c0x, c1x, c0y, c1y);
 
   // stumps
@@ -6886,7 +6906,7 @@ function draw() {
     ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🪦', g.x, g.y);
     ctx.globalAlpha = 1;
   } });
-  for (const d of nearDams) if (Math.abs(d.x - player.x) < VW() + 600 && Math.abs(d.y - player.y) < VH() + 600) { lilySprites(d, sprites); storeSprite(d, sprites); }
+  for (const d of nearDams) if (Math.abs(d.x - player.x) < VW() + 600 && Math.abs(d.y - player.y) < VH() + 600) lilySprites(d, sprites);
   buddies.forEach((b, i) => sprites.push({ y: b.y, f: () => drawKit(b, i) }));
   for (const m of state.females) sprites.push({ y: m.y, f: () => drawMate(m) });
   if (event && event.ev.sprites) event.ev.sprites(sprites);
@@ -7300,6 +7320,7 @@ function exitSpot(d, b) {
   let p = out(d.x, d.y, d.r);
   if (damAt(p.x, p.y)) p = out(c.x, c.y, c.r);
   if (damAt(p.x, p.y)) { const a = Math.atan2(b.y - d.y, b.x - d.x); p = { x: d.x + Math.cos(a) * (d.r + 18), y: d.y + Math.sin(a) * (d.r + 18) }; }
+  outOfDams(p, 18); // (never a spot that is itself in a ring or cove)
   return p;
 }
 // Where everyone sleeps (the owner's layout): in the water above the dam's logs, one huddle to a job, side by side
@@ -7344,57 +7365,6 @@ function updateNap() {
   napDam = d || null; // in the moment you step in, out the moment you step out
   if (was === !!napDam) return;
   for (const b of buddies) { b.target = null; b.pickT = 0; }
-}
-
-// ---------- the storage area: drawing ----------
-// A trodden dirt clearing just outside the ring, a worn track to the water, and a heap on it: a stack of logs, a
-// couple of steaks on a leaf and a few blue-grey ore stones. Only a picture: it does not show what you have.
-function drawStoreGround(d) {
-  const st = storeOf(d), R = STORE_R + 8, seed = d.cx * 7 + d.cy * 13;
-  // the track to the ring
-  const ax = Math.cos(st.a), ay = Math.sin(st.a);
-  ctx.strokeStyle = 'rgba(150,118,76,0.75)'; ctx.lineWidth = 18; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(st.x - ax * (R - 6), st.y - ay * (R - 6)); ctx.lineTo(st.x - ax * (R + 14), st.y - ay * (R + 14)); ctx.stroke();
-  ctx.fillStyle = 'rgba(120,92,58,0.55)'; ctx.beginPath(); ctx.ellipse(st.x, st.y + 2, R + 4, (R + 4) * 0.74, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = '#a88a5c'; ctx.beginPath(); ctx.ellipse(st.x, st.y, R, R * 0.72, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = '#b89a6a'; ctx.beginPath(); ctx.ellipse(st.x - 4, st.y - 3, R * 0.7, R * 0.46, 0, 0, 7); ctx.fill();
-  for (let i = 0; i < 9; i++) { // chips and pebbles
-    const a = hash(i, seed, 71) * 7, r = R * (0.55 + hash(i, seed, 72) * 0.4), x = st.x + Math.cos(a) * r, y = st.y + Math.sin(a) * r * 0.7;
-    ctx.fillStyle = i % 3 ? '#c9a46c' : '#8f8a80'; ctx.beginPath(); ctx.ellipse(x, y, 2.6, 1.7, a, 0, 7); ctx.fill();
-  }
-}
-function drawLog(x, y, len, r) { // a log lying across the screen, its cut end toward the viewer's left
-  ctx.fillStyle = '#6e4423'; ctx.beginPath(); ctx.roundRect(x - len / 2, y - r, len, r * 2, r); ctx.fill();
-  ctx.fillStyle = '#8b5a2b'; ctx.beginPath(); ctx.roundRect(x - len / 2, y - r, len, r * 1.3, r * 0.8); ctx.fill();
-  ctx.strokeStyle = 'rgba(60,36,18,0.55)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x - len / 2 + r, y + r * 0.2); ctx.lineTo(x + len / 2 - 3, y + r * 0.1); ctx.stroke();
-  ctx.fillStyle = '#e1b77e'; ctx.beginPath(); ctx.ellipse(x - len / 2 + 1, y, r * 0.62, r, 0, 0, 7); ctx.fill();
-  ctx.strokeStyle = '#b07d45'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(x - len / 2 + 1, y, r * 0.34, r * 0.55, 0, 0, 7); ctx.stroke();
-}
-function drawOreStone(x, y, r, rot) {
-  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
-  ctx.fillStyle = '#4e5c6e'; ctx.beginPath(); ctx.moveTo(-r, r * 0.4); ctx.lineTo(-r * 0.7, -r * 0.6); ctx.lineTo(r * 0.2, -r); ctx.lineTo(r, -r * 0.2); ctx.lineTo(r * 0.8, r * 0.6); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#7f93ab'; ctx.beginPath(); ctx.moveTo(-r * 0.7, -r * 0.6); ctx.lineTo(r * 0.2, -r); ctx.lineTo(r, -r * 0.2); ctx.lineTo(0, -r * 0.1); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#cfe6ff'; ctx.beginPath(); ctx.arc(r * 0.25, -r * 0.55, r * 0.16, 0, 7); ctx.fill();
-  ctx.restore();
-}
-function storeSprite(d, sprites) {
-  const st = storeOf(d);
-  sprites.push({ y: st.y + 6, f: () => {
-    ctx.save(); ctx.translate(st.x, st.y); ctx.scale(1.35, 1.35); // drawn round (0, 0), a third bigger
-    const x = 0, y = 0;
-    shadow(x - 4, y + 10, 30, 8, 0.22);
-    // the log stack: three, two, one
-    drawLog(x - 20, y + 6, 30, 5.5); drawLog(x - 9, y + 6, 30, 5.5); drawLog(x + 2, y + 7, 26, 5);
-    drawLog(x - 15, y - 3, 30, 5.5); drawLog(x - 4, y - 3, 28, 5.5);
-    drawLog(x - 10, y - 12, 28, 5.5);
-    // meat on a leaf, to the right
-    ctx.fillStyle = '#4f8a3c'; ctx.beginPath(); ctx.ellipse(x + 20, y + 2, 13, 7, -0.2, 0, 7); ctx.fill();
-    ctx.fillStyle = '#66a34c'; ctx.beginPath(); ctx.ellipse(x + 19, y + 1, 10, 4.5, -0.2, 0, 7); ctx.fill();
-    drawSteak(x + 15, y - 1, 17, -0.3); drawSteak(x + 24, y + 2, 17, 0.25);
-    // ore in front
-    drawOreStone(x + 8, y + 15, 5.5, 0.2); drawOreStone(x + 16, y + 17, 4.5, -0.5); drawOreStone(x + 3, y + 19, 4, 0.9);
-    ctx.restore();
-  } });
 }
 
 // ---------- night, dams and the joystick: drawing ----------
