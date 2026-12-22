@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797903133;
+const BUILD = 1797903528;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -245,11 +245,11 @@ function coveClear(cx, cy) {
 // the ring, from due south outward, whose clearing has no water or cliff, keeping clear of the lily cove; memoised per
 // dam and level. It is tree-free (storeClear, in treeAt). The pile on it is only a picture (drawStore): it does not
 // show what you have.
-const STORE_R = 36, STORE_MEMO = new Map();
+const STORE_R = 36, STORE_IN = 32, STORE_MEMO = new Map(); // STORE_IN: its middle is this far outside the ring, so the sand bed (drawStoreGround) overlaps the pond's edge
 function storeOf(d) { // d: anything with cx, cy, lv
   const k = (d.cx * 100003 + d.cy) * 512 + d.lv; let st = STORE_MEMO.get(k);
   if (st) return st;
-  const cx0 = (d.cx + 0.5) * CELL, cy0 = (d.cy + 0.5) * CELL, R = damZone(d.lv) + 7 + STORE_R + 6, cove = coveOf(d);
+  const cx0 = (d.cx + 0.5) * CELL, cy0 = (d.cy + 0.5) * CELL, R = damZone(d.lv) + 7 + STORE_R + 6, R1 = damZone(d.lv) + STORE_IN, cove = coveOf(d);
   let best = null, bs = -1;
   for (let i = 0; i < 18 && bs < 1; i++) {
     const a = Math.PI / 2 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.35;
@@ -259,13 +259,13 @@ function storeOf(d) { // d: anything with cx, cy, lv
     let ok = 0, n = 0;
     for (let gy = Math.floor((y - STORE_R) / CELL); gy <= Math.floor((y + STORE_R) / CELL); gy++)
       for (let gx = Math.floor((x - STORE_R) / CELL); gx <= Math.floor((x + STORE_R) / CELL); gx++) { n++; if (!isWater(gx, gy) && !isCliff(gx, gy)) ok++; }
-    if (ok / n > bs) { bs = ok / n; best = { x, y, a }; }
+    if (ok / n > bs) { bs = ok / n; best = { x: cx0 + Math.cos(a) * R1, y: cy0 + Math.sin(a) * R1, a }; } // the ground is tested where the clearing used to be, so no dam's storage changed side
   }
   STORE_MEMO.set(k, best);
   return best;
 }
 function storeClear(cx, cy) {
-  const x = (cx + 0.5) * CELL, y = (cy + 0.5) * CELL, near = d => { const st = storeOf(d); return Math.hypot(x - st.x, y - st.y) < STORE_R + 24; };
+  const x = (cx + 0.5) * CELL, y = (cy + 0.5) * CELL, near = d => { const st = storeOf(d); return Math.hypot(x - st.x, y - st.y) < STORE_R + 44; }; // (the sand bed is 48 across the middle, and crowns must not hang over its log ring)
   if (near(HOME_CELL)) return true;
   for (const o of outposts) if (near(o)) return true;
   return false;
@@ -7347,53 +7347,47 @@ function updateNap() {
 }
 
 // ---------- the storage area: drawing ----------
-// A trodden dirt clearing just outside the ring, a worn track to the water, and a heap on it: a stack of logs, a
-// couple of steaks on a leaf and a few blue-grey ore stones. Only a picture: it does not show what you have.
+// In the pond's own style (the owner's, 2026-12-21: "fit the pond in quality and simplicity"): a small round sand bed
+// that overlaps the dam's ring as the lily cove does, a ring of short logs laid end to end round it, and three small
+// bundles inside: logs tied with a cord, two steaks on a leaf, a few ore stones. Flat fills, true circles. Only a
+// picture: it does not show what you have.
+const STORE_DRAW = 48, STORE_LOGS = 11;
 function drawStoreGround(d) {
-  const st = storeOf(d), R = STORE_R + 8, seed = d.cx * 7 + d.cy * 13;
-  // the track to the ring
-  const ax = Math.cos(st.a), ay = Math.sin(st.a);
-  ctx.strokeStyle = 'rgba(150,118,76,0.75)'; ctx.lineWidth = 18; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(st.x - ax * (R - 6), st.y - ay * (R - 6)); ctx.lineTo(st.x - ax * (R + 14), st.y - ay * (R + 14)); ctx.stroke();
-  ctx.fillStyle = 'rgba(120,92,58,0.55)'; ctx.beginPath(); ctx.ellipse(st.x, st.y + 2, R + 4, (R + 4) * 0.74, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = '#a88a5c'; ctx.beginPath(); ctx.ellipse(st.x, st.y, R, R * 0.72, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = '#b89a6a'; ctx.beginPath(); ctx.ellipse(st.x - 4, st.y - 3, R * 0.7, R * 0.46, 0, 0, 7); ctx.fill();
-  for (let i = 0; i < 9; i++) { // chips and pebbles
-    const a = hash(i, seed, 71) * 7, r = R * (0.55 + hash(i, seed, 72) * 0.4), x = st.x + Math.cos(a) * r, y = st.y + Math.sin(a) * r * 0.7;
-    ctx.fillStyle = i % 3 ? '#c9a46c' : '#8f8a80'; ctx.beginPath(); ctx.ellipse(x, y, 2.6, 1.7, a, 0, 7); ctx.fill();
+  const st = storeOf(d), R = STORE_DRAW;
+  ctx.fillStyle = '#c9b27a'; ctx.beginPath(); ctx.arc(st.x, st.y, R, 0, 7); ctx.fill();                       // the pond's own sand
+  ctx.fillStyle = '#d8c48e'; ctx.beginPath(); ctx.ellipse(st.x - 3, st.y - 3, R * 0.7, R * 0.62, 0, 0, 7); ctx.fill(); // a paler middle, as the cove's water has
+  // the log ring: dark edge, bark, a pale strip along each log's top
+  const step = Math.PI * 2 / STORE_LOGS, gap = 0.1, a0 = st.a + step / 2;
+  ctx.lineCap = 'round';
+  for (const [col, w, rr, trim] of [['#4f3016', 13, R, 0], ['#8b5a2b', 9, R, 0], ['#a9743c', 3, R - 1.5, 0.06]]) {
+    ctx.strokeStyle = col; ctx.lineWidth = w;
+    for (let i = 0; i < STORE_LOGS; i++) { ctx.beginPath(); ctx.arc(st.x, st.y, rr, a0 + i * step + gap + trim, a0 + (i + 1) * step - gap - trim); ctx.stroke(); }
   }
+  ctx.lineCap = 'butt';
 }
-function drawLog(x, y, len, r) { // a log lying across the screen, its cut end toward the viewer's left
-  ctx.fillStyle = '#6e4423'; ctx.beginPath(); ctx.roundRect(x - len / 2, y - r, len, r * 2, r); ctx.fill();
-  ctx.fillStyle = '#8b5a2b'; ctx.beginPath(); ctx.roundRect(x - len / 2, y - r, len, r * 1.3, r * 0.8); ctx.fill();
-  ctx.strokeStyle = 'rgba(60,36,18,0.55)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x - len / 2 + r, y + r * 0.2); ctx.lineTo(x + len / 2 - 3, y + r * 0.1); ctx.stroke();
-  ctx.fillStyle = '#e1b77e'; ctx.beginPath(); ctx.ellipse(x - len / 2 + 1, y, r * 0.62, r, 0, 0, 7); ctx.fill();
-  ctx.strokeStyle = '#b07d45'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(x - len / 2 + 1, y, r * 0.34, r * 0.55, 0, 0, 7); ctx.stroke();
+function drawLog(x, y, len, r) { // a short log lying across the screen, its cut end toward the viewer's left
+  ctx.fillStyle = '#4f3016'; ctx.beginPath(); ctx.roundRect(x - len / 2 - 1, y - r - 1, len + 2, r * 2 + 2, r + 1); ctx.fill();
+  ctx.fillStyle = '#8b5a2b'; ctx.beginPath(); ctx.roundRect(x - len / 2, y - r, len, r * 2, r); ctx.fill();
+  ctx.fillStyle = '#e1b77e'; ctx.beginPath(); ctx.ellipse(x - len / 2 + r * 0.7, y, r * 0.6, r * 0.82, 0, 0, 7); ctx.fill();
 }
 function drawOreStone(x, y, r, rot) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
   ctx.fillStyle = '#4e5c6e'; ctx.beginPath(); ctx.moveTo(-r, r * 0.4); ctx.lineTo(-r * 0.7, -r * 0.6); ctx.lineTo(r * 0.2, -r); ctx.lineTo(r, -r * 0.2); ctx.lineTo(r * 0.8, r * 0.6); ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#7f93ab'; ctx.beginPath(); ctx.moveTo(-r * 0.7, -r * 0.6); ctx.lineTo(r * 0.2, -r); ctx.lineTo(r, -r * 0.2); ctx.lineTo(0, -r * 0.1); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#cfe6ff'; ctx.beginPath(); ctx.arc(r * 0.25, -r * 0.55, r * 0.16, 0, 7); ctx.fill();
   ctx.restore();
 }
 function storeSprite(d, sprites) {
-  const st = storeOf(d);
-  sprites.push({ y: st.y + 6, f: () => {
-    ctx.save(); ctx.translate(st.x, st.y); ctx.scale(1.35, 1.35); // drawn round (0, 0), a third bigger
-    const x = 0, y = 0;
-    shadow(x - 4, y + 10, 30, 8, 0.22);
-    // the log stack: three, two, one
-    drawLog(x - 20, y + 6, 30, 5.5); drawLog(x - 9, y + 6, 30, 5.5); drawLog(x + 2, y + 7, 26, 5);
-    drawLog(x - 15, y - 3, 30, 5.5); drawLog(x - 4, y - 3, 28, 5.5);
-    drawLog(x - 10, y - 12, 28, 5.5);
-    // meat on a leaf, to the right
-    ctx.fillStyle = '#4f8a3c'; ctx.beginPath(); ctx.ellipse(x + 20, y + 2, 13, 7, -0.2, 0, 7); ctx.fill();
-    ctx.fillStyle = '#66a34c'; ctx.beginPath(); ctx.ellipse(x + 19, y + 1, 10, 4.5, -0.2, 0, 7); ctx.fill();
-    drawSteak(x + 15, y - 1, 17, -0.3); drawSteak(x + 24, y + 2, 17, 0.25);
-    // ore in front
-    drawOreStone(x + 8, y + 15, 5.5, 0.2); drawOreStone(x + 16, y + 17, 4.5, -0.5); drawOreStone(x + 3, y + 19, 4, 0.9);
-    ctx.restore();
+  const st = storeOf(d), x = st.x, y = st.y;
+  sprites.push({ y: y - 6, f: () => { // the wood bundle, at the back: two logs and one on top, tied
+    shadow(x, y - 7, 17, 5, 0.18);
+    drawLog(x, y - 9, 30, 5); drawLog(x, y - 18, 30, 5); drawLog(x, y - 27, 30, 5);
+    ctx.fillStyle = '#e9d9a8'; ctx.fillRect(x + 3, y - 33, 3.5, 30);
+  } });
+  sprites.push({ y: y + 20, f: () => { // meat on a leaf, front left; ore, front right
+    ctx.fillStyle = '#4f8a3c'; ctx.beginPath(); ctx.ellipse(x - 17, y + 17, 15, 9, -0.15, 0, 7); ctx.fill();
+    drawSteak(x - 21, y + 15, 17, -0.3); drawSteak(x - 12, y + 18, 17, 0.25);
+    shadow(x + 17, y + 22, 13, 4, 0.18);
+    drawOreStone(x + 12, y + 17, 6.5, 0.2); drawOreStone(x + 22, y + 18, 5.5, -0.5); drawOreStone(x + 17, y + 11, 5.5, 0.9);
   } });
 }
 
