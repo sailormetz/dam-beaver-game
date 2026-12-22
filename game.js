@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797912504;
+const BUILD = 1797915370;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -69,16 +69,16 @@ function hash(x, y, s) {
 // THE OWNER'S NUMBERS (2026-12-18, for the linear ladders, where Chop does 10 a swing and +10 a tier): life 100,
 // 300, 600, 1,000, 1,500, 2,100, 2,800 (each step 100 more than the last) and wood on the Fibonacci line 2, 3, 5, 8,
 // 13, 21, 34. (Before: life 10 / 35 / 125 / 440 / 1,500 / 5,400 / 19,000, wood 2 / 13 / 45 / 170 / 630 / 2,500 / 9,500.)
-// NOW (the owner's, 2026-12-21): wood 3 / 6 / 9 / 12 / 15 / 18 / 21, the Sapling 3 and then +3 a kind (life as
+// NOW (the owner's, 2026-12-21): wood 4 / 9 / 14 / 19 / 24 / 29 / 34, the Sapling 4 and then +5 a kind (life as
 // before: 100 / 300 / 550 / 850 / 1,200 / 1,600 / 2,050).
 const TYPES = [
-  { name: 'Sapling', hp: 100,    wood: 3,    r: 13, leaf: '#6dbb4f', dark: '#4f9a3a', shape: 'round' },
-  { name: 'Pine',    hp: 300,    wood: 7,   r: 18, leaf: '#2f7d44', dark: '#235f33', shape: 'pine' },
-  { name: 'Birch',   hp: 550,   wood: 11,  r: 21, leaf: '#9ccf5e', dark: '#78ad40', shape: 'round', bark: '#e9e4d6' },
-  { name: 'Oak',     hp: 850,   wood: 15,  r: 26, leaf: '#3f8f35', dark: '#2e7128', shape: 'round', plumes: 5 },
-  { name: 'Cedar',   hp: 1200,  wood: 19,  r: 29, leaf: '#4c9488', dark: '#34706a', shape: 'pine', bark: '#6e5a48', flare: true },
-  { name: 'Redwood', hp: 1600,  wood: 23, r: 33, leaf: '#2b6a3a', dark: '#1f4f2b', shape: 'pine', bark: '#8b3a1e' },
-  { name: 'Ancient', hp: 2050, wood: 27, r: 46, leaf: '#1f5a4a', dark: '#153f34', shape: 'round', bark: '#4a3526' },
+  { name: 'Sapling', hp: 100,    wood: 4,    r: 13, leaf: '#6dbb4f', dark: '#4f9a3a', shape: 'round' },
+  { name: 'Pine',    hp: 300,    wood: 9,   r: 18, leaf: '#2f7d44', dark: '#235f33', shape: 'pine' },
+  { name: 'Birch',   hp: 550,   wood: 14,  r: 21, leaf: '#9ccf5e', dark: '#78ad40', shape: 'round', bark: '#e9e4d6' },
+  { name: 'Oak',     hp: 850,   wood: 19,  r: 26, leaf: '#3f8f35', dark: '#2e7128', shape: 'round', plumes: 5 },
+  { name: 'Cedar',   hp: 1200,  wood: 24,  r: 29, leaf: '#4c9488', dark: '#34706a', shape: 'pine', bark: '#6e5a48', flare: true },
+  { name: 'Redwood', hp: 1600,  wood: 29, r: 33, leaf: '#2b6a3a', dark: '#1f4f2b', shape: 'pine', bark: '#8b3a1e' },
+  { name: 'Ancient', hp: 2050, wood: 34, r: 46, leaf: '#1f5a4a', dark: '#153f34', shape: 'round', bark: '#4a3526' },
 ];
 // Looks only (the owner's, settled on a design sheet): plumes 5 = the Oak's crown is five clumps in three layers, so
 // it doesn't read as a Birch; flare = the Cedar's trunk spreads a little at the foot; the Ancient's r is 46 (15% up
@@ -749,7 +749,7 @@ function openCliff(cx, cy) {
 // one (snake, fox, wolf 50%; warthog 75%, over three times a wolf's health); A SOLO always drops, more pieces for a
 // harder fight (hawk 1, rodent 1, eagle and jaguar 3, moose 4, the alpha wolf 5). The numbers are mine, accepted.
 // SCALED BY LEVEL (the owner's, the same day): the drop's worth (chance x pieces) is multiplied by the enemy's level
-// multiplier (lvMul: x1.4 at level 2, x1.85 at 3 ...), so meat keeps pace with how tough it is; the whole part always
+// multiplier (lvMul: x1.3 at level 2, x1.62 at 3 ...), so meat keeps pace with how tough it is; the whole part always
 // falls and the leftover fraction is the chance of one more piece (a level 2 mid drops 1 or 2, half and half). The
 // owner's first idea was +1 piece every 2 levels; this matches it for 1-piece drops at odd levels and keeps the big
 // solos' lead at every level. Meat is always whole. A new enemy needs an entry here and a dropMeat call where it dies.
@@ -1187,9 +1187,9 @@ const isTierUp = (id, l = state.lv[id]) => l % TIER_N === TIER_L && l < trackMax
 //            fighters' weapons are the owner's own steps instead: +1 damage a level and +5 a tier-up (ladAdd), so
 //            Chop (base 10) goes 10, 11 ... 15, then 20 ... 25, then 30 ... up to 100 ... 105 at tier 10.
 //   price:   tier T (1-based) has a base price of p0 x T; its levels cost that plus 10% of it each (LAD_PRICE), so
-//            1.1, 1.2 ... 1.5 x it, and the tier-up costs TIER_X (5) times the level before it. Chop (p0 100): 110,
+//            1.1, 1.2 ... 1.5 x it, and the tier-up costs TIER_X (5 then, 4 now) times the level before it. Chop (p0 100): 110,
 //            120, 130, 140, 150, tier 2 750, 220, 240 ... 300, tier 3 1,500, 330 ... 450, tier 4 2,250 ...
-const LAD_LV = 0.2, LAD_TIER = 0.5, LAD_PRICE = 0.1, TIER_X = 5;
+const LAD_LV = 0.2, LAD_TIER = 0.5, LAD_PRICE = 0.1, TIER_X = 4; // TIER_X: the owner's, 2026-12-21 (5 before): a tier-up is worth 4 levels, so it costs 4
 const lvBought = l => Math.floor(l / TIER_N) * TIER_L + l % TIER_N;        // levels bought on the ladder so far (tier-ups not counted)
 const ladX = l => 1 + LAD_LV * lvBought(l) + LAD_TIER * Math.floor(l / TIER_N);
 const ladAdd = (l, lv, tier) => lv * lvBought(l) + tier * Math.floor(l / TIER_N); // what a ladder's fixed steps have added by level l
@@ -1201,14 +1201,14 @@ const LAD_PRICE2 = 0.2;
 // THE STAIRCASE (the owner's, 2026-12-19, for every ladder, which all give st; Blast joined later the same day): the 50 levels are one
 // staircase from the base st, each level costing the last plus LAD_STAIR (30) times its tier (1-based), so a new
 // tier's first level is always one step above the last tier's fifth. Chop and Haul (st 100): 130, 160 ... 250, tool
-// 1,250, then 310, 370 ... 550, tool 2,750, then 640 ... 1,000 ... up to 7,150 ... 8,350 at tier 10; 281,750 a ladder.
+// 1,000, then 310, 370 ... 550, tool 2,200, then 640 ... 1,000 ... up to 7,150 ... 8,350 at tier 10; 256,100 a ladder.
 // Blast (st 100) is the same.
-// The fighters' (st 200) take the same steps, 100 higher: 230 ... 350, tool 1,750 ... 291,250 a ladder. Tier k, level
+// The fighters' (st 200) take the same steps, 100 higher: 230 ... 350, tool 1,400 ... 264,700 a ladder. Tier k, level
 // s, in closed form: st + LAD_STAIR x (5 x k(k-1)/2 + k x s). (Before it, Chop and the fighters' had tier T start at
 // 100 x T, +20% of it a level: 79,000 a ladder.)
 const LAD_STAIR = 30;
 const levelCost = (id, T, s) => { const R = TR[id], k = T + 1; if (R.st) return R.st + LAD_STAIR * (5 * k * (k - 1) / 2 + k * s); return (R.pb || R.p0) * (T + 1) * (1 + (T > 0 ? LAD_PRICE2 : (R.t1 || LAD_PRICE)) * s); }; // the s-th level (1 to 5) of tier T (0-based)
-const tierUpCost = (id, T) => TIER_X * levelCost(id, T, TIER_L);           // from tier T (0-based) into the next: 5x the level before it
+const tierUpCost = (id, T) => TIER_X * levelCost(id, T, TIER_L);           // from tier T (0-based) into the next: TIER_X x the level before it
 const trackCost = (id, l = state.lv[id]) => Math.round(isTierUp(id, l) ? tierUpCost(id, tierOf(id, l)) : levelCost(id, tierOf(id, l), stepOf(id, l) + 1));
 const UP_X = 1.25; // only load()'s refunds for very old saves read it now
 const handLv = (id, l = state.lv[id]) => Math.min(l, trackMax(id));
@@ -1752,7 +1752,7 @@ function homesNear(kind, r, f) {
 const homeReady = (kind, t, r) => !homeResting(kind, t.key) && Math.hypot(t.x - player.x, t.y - player.y) < r && !onScreen(t.x, t.y, 160);
 // the share of each level at this threat, weakest first (they add up to 1)
 // ENEMY LEVELS (the owner's, 2026-12-20; this replaced whole-base levels and LV_BLEND's 10 / 30 / 50 / 10 by whole
-// threat). Level 2 adds LV_STEP (40%) of the enemy's base health and damage and each level after LV_GROW (5%) of base more than the last: level 1 x1, 2 x1.4, 3 x1.85, 4 x2.35 ... 20 x17.15 (a flat half a level before: x1.5, x2 ... x10.5),
+// threat). Level 2 adds LV_STEP (30%) of the enemy's base health and damage and each level after LV_GROW (2%) of base more than the last: level 1 x1, 2 x1.3, 3 x1.62, 4 x1.96 ... 20 x10.12 (a flat half a level before: x1.5, x2 ... x10.5),
 // so a step up is one beaver tier's five levels' worth, not a doubling. Level k + 1 is stored as e.k = k.
 // Which levels a place sends: threat 1 is all level 1. From threat 2 the MAIN level rises one every half threat,
 // 2 at threat 2.0, 3 at 2.5, 4 at 3.0 ... 19 at 10.5 (mainLevel), and a place sends levels around it by its kind
@@ -1767,8 +1767,8 @@ const homeReady = (kind, t, r) => !homeResting(kind, t.key) && Math.hypot(t.x - 
 // 10% (30 / 70 in a threat's first half; were 35 / 55 / 10). Packs keep 20 / 50 / 30 except in threat 2.0-2.4,
 // which is level 1 / 2 at LV_PACK_T2 50 / 50 (it was 70 / 30 there).
 const LV_PACK_T2 = [0.5, 0.5];
-const LV_STEP = 0.4, LV_GROW = 0.05, /* the owner's, 2026-12-21: level 2 adds 40% of base, and each level after adds 5% of base more than the last (45%, 50% ...); it was a flat 50% a level */ LV_PACK = [[-2, 0.2], [-1, 0.5], [0, 0.3]], LV_SOLO = [[-1, 0.3], [0, 0.6], [1, 0.1]], LV_TOP_FROM = 0.5;
-const lvMul = k => 1 + LV_STEP * k + LV_GROW * k * (k - 1) / 2; // level 1 x1, 2 x1.4, 3 x1.85, 4 x2.35, 5 x2.9, 6 x3.5 (where the old flat rule was too), 10 x6.4, 20 x17.15
+const LV_STEP = 0.3, LV_GROW = 0.02, /* the owner's, 2026-12-21: level 2 adds 30% of base, and each level after adds 2% of base more than the last (32%, 34% ...); 40% and 5% earlier that day, a flat 50% before */ LV_PACK = [[-2, 0.2], [-1, 0.5], [0, 0.3]], LV_SOLO = [[-1, 0.3], [0, 0.6], [1, 0.1]], LV_TOP_FROM = 0.5;
+const lvMul = k => 1 + LV_STEP * k + LV_GROW * k * (k - 1) / 2; // level 1 x1, 2 x1.3, 3 x1.62, 4 x1.96, 5 x2.32, 6 x2.7, 10 x4.42, 20 x10.12
 const mainLevel = th => th < 2 ? 1 : 2 + Math.floor((th - 2) * 2);
 function kindShares(th, blend = LV_SOLO) {
   if (th < 2) return [1];
