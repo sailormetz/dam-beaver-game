@@ -103,25 +103,25 @@ Wood is the primary resource. Loggers harvest it from trees, which come in types
 
 ## Trees
 
-Any tool cuts any tree. There is no "this tree needs that tool" rule: the life of a tree alone makes the wrong tool impractical. **Stats (the owner's, 2026-12-19):** life 100 / 300 / 550 / 850 / 1,200 / 1,600 / 2,050 (each step 50 more than the last) and wood 3 / 7 / 12 / 18 / 25 / 33 / 42 (+4, then each step one more than the last: the owner's, 2026-12-22; 3 / 8 / 13 … 33 earlier that day, 4 / 9 / 14 … 34 the day before, and earlier that day 3 / 7 / 11 … 27, 3 / 6 / 9 … 21, and before it 3 / 5 / 8 … 20), Sapling to Ancient. **Settled: wood per point of life falls with size, gently** (30 per 1,000 life for a Sapling, 23 for a Pine, down to 20.5 for an Ancient): with the same density everywhere, a square further out still holds more wood, and bigger and more mature crews make the bite cost matter less. Wood standing in each threat ring on its own (measured at 3 more a kind; 4 more adds about 9% in threat 1 rising to 28% by threat 10): threat 1 41k, 2 128k, 3 330k, 4 678k, 5 1.23M, 6 2.0M, 7 3.05M, 8 4.3M, 9 5.76M, 10 7.26M (2 / 4 … 14 for a moment the same day; it was 2.8 to 34 wood, Fibonacci, on life to 2,800).
+Any tool cuts any tree. There is no "this tree needs that tool" rule: the life of a tree alone makes the wrong tool impractical. **Stats (the owner's, 2026-12-19):** life 100 / 300 / 550 / 850 / 1,200 / 1,600 / 2,050 (each step 50 more than the last) and wood 3 / 7 / 12 / 18 / 25 / 33 / 42 (+4, then each step one more than the last: the owner's, 2026-12-22; 3 / 8 / 13 … 33 earlier that day, 4 / 9 / 14 … 34 the day before, and earlier that day 3 / 7 / 11 … 27, 3 / 6 / 9 … 21, and before it 3 / 5 / 8 … 20), Sapling to Ancient. **Settled: wood per point of life falls with size, gently** (30 per 1,000 life for a Sapling, 23 for a Pine, down to 20.5 for an Ancient): with the same density everywhere, a square further out still holds more wood, and bigger and more mature crews make the bite cost matter less. Wood standing in each threat ring on its own (2026-12-22, sampled): threat 1 49k, 2 302k, 3 745k, 4 1.48M, 5 2.5M, 6 3.9M, 7 5.7M, 8 7.8M, 9 10M (2 / 4 … 14 for a moment the same day; it was 2.8 to 34 wood, Fibonacci, on life to 2,800).
 
 Threat numbers in this section are the ones the screen shows and the rings mark. Since 2026-12-19 the code's tree knobs use the same number (`TREE_TOP` 11); they used to be one lower.
 
 | Tree | Life | Wood | Starts at threat | Reaches its half at threat |
 |---|---|---|---|---|
 | Sapling | 100 | 3 | home | |
-| Pine | 300 | 5 | home, 20% in the safe zone and 30% from its edge (the owner's) | 2.6 (310 m), at 45% |
-| Birch | 550 | 8 | 1.4 (115 m) | 4.33 (670 m) |
-| Oak | 850 | 11 | 2.8 (350 m) | 6 (1,105 m) |
-| Cedar | 1,200 | 14 | 4.27 (670 m) | 7.67 (1,595 m) |
-| Redwood | 1,600 | 17 | 5.73 (1,030 m) | 9.33 (2,095 m) |
-| Ancient | 2,050 | 20 | 7.2 (1,445 m) | 11 (2,665 m) |
+| Pine | 300 | 7 | home, 20% in the safe zone and 30% from its edge (the owner's) | 2.6 (365 m), at 45% |
+| Birch | 550 | 12 | 1.4 (115 m) | 4.33 (840 m) |
+| Oak | 850 | 18 | 2.8 (420 m) | 6 (1,300 m) |
+| Cedar | 1,200 | 25 | 4.27 (825 m) | 7.67 (1,760 m) |
+| Redwood | 1,600 | 33 | 5.73 (1,225 m) | 9.33 (2,215 m) |
+| Ancient | 2,050 | 42 | 7.2 (1,630 m) | 11 (2,675 m) |
 
 **Adding a kind keeps the ends fixed.** Cedar was the seventh, slotted between Oak and Redwood. The rule: Sapling and Ancient keep their stats and their places on the curve (home, and half the forest at threat 11); the kinds between are spread evenly and their stats re-read off the same curve. So the forest gets tougher with distance at the same pace, in finer steps. The next kind added should follow the same rule, unless it goes past the Ancient.
 
 **The mix changes slowly.** The knobs: the top (threat 11, where the biggest kind is half the forest); the kinds sit evenly below it, a step of 1.67 apart with seven; each grows in over a ramp that lengthens with the kind: the Birch from 1.4, the Oak from 2.8, and each bigger kind 0.2 sooner again relative to its step (Cedar 4.27, Redwood 5.73, Ancient 7.2; ramps 2.93, 3.2, 3.4, 3.6, 3.8 points; the owner's, 2026-12-19, for more variety sooner and a more gradual change; it was 2.5 points for every kind, Birch at 1.83), so the next kind is creeping in while this one is still spreading; **every kind from the Birch up peaks at 45% of the forest** (the owner's, the same day; the Ancient's 45% is where it stays, it was 50%), and so do Pines (at threat 2.6, where the big kinds leave just room for it); each big kind rises slowly at first (its way along its ramp to the power 1.5), so the Birch is only 7% at threat 2; once the Pines have peaked, Saplings are 0.9 of the Pines and the two thin out together (the owner's: a 10% difference); the big kinds take at most 96%, so Saplings and Pines never fall under about 2.5%; Pines start at 20% from the home dam. Working down from the biggest kind, each takes its share of what the bigger ones left, and Saplings get the rest.  Past threat 11 the mix is fixed.
 
-Measured (Sapling / Pine / Birch / Oak / Cedar / Redwood / Ancient %): the safe zone 80/20; just outside it 70/30; where threat 2 begins (200 m) 54/39/7; threat 2.6 41/44/15; threat 3 (380 m) 35/42/22/1; threat 4 (600 m) 21/24/41/14; threat 5 (840 m) 13/15/35/31/6; threat 7 (1,390 m) 5/6/11/28/38/12; threat 9 (2,000 m) 3/3/4/10/25/41/15; threat 11 (2,665 m) and beyond 2.5/3/2/5/13/30/45.
+Measured (Sapling / Pine / Birch / Oak / Cedar / Redwood / Ancient %): the safe zone 80/20; just outside it 70/30; where threat 2 begins (200 m) 54/39/7; threat 2.6 41/44/15; threat 3 (475 m) 37/40/22/1; threat 4 (750 m) 21/24/42/14; threat 5 (1,025 m) 13/15/35/31/6; threat 7 (1,575 m) 5/6/11/28/38/12; threat 9 (2,125 m) 3/3/4/10/25/41/15; threat 11 (2,675 m) and beyond 2.5/3/2/5/13/30/45.
 
 Earlier versions, rejected or replaced (in the land's old numbering, one lower than today's threat): kinds arriving at 1 / 2 / 4 / 6 with half Pines at home; one kind to each whole point; six kinds 2 points apart.
 
@@ -188,7 +188,7 @@ The list will be long. Some species live in one biome, some come out only by day
 
 Difficulty is a smooth curve with milestones on it, not fixed rings. One number, **threat**, is worked out from distance, and everything hostile reads it:
 
-`threat(d) = 1 + ((d − SAFE) / SPAN) ^ CURVE`, and exactly 1 inside `SAFE` (0 while the safe zone still stands). `d` is the distance from the start in cells. The land has the same curve without the 1; only trees and cliffs read that one.
+Inside the first circle (200 m) `threat(d) = 1 + ((d − SAFE) / SPAN) ^ CURVE`, and exactly 1 inside `SAFE` (0 while the safe zone still stands). Past it threat climbs in a straight line, **one level every 275 m** (`STEP`; the owner's, 2026-12-22: the early threats were too short, 182 m for threat 2, and there was no need for each to be longer than the last, since each ring already holds more land). `d` is the distance from the start in cells.
 
 **The safe zone** (the owner's rework): a circle 160 m across (80 m from the start to its edge). While it stands nothing hostile spawns anywhere, wild females keep to the inside of it, and neither the player nor the family can walk out (beavers only chop and blast what is inside it): at the edge a popup offers "Stay safe" or "Venture forth". Venturing forth is what ends the zone, for good.
 
@@ -197,8 +197,9 @@ Difficulty is a smooth curve with milestones on it, not fixed rings. One number,
 | Knob | Does | Starting value |
 |---|---|---|
 | `SAFE` | The safe zone's radius. Threat is exactly 1 out to here and climbs from here. | 26.67 cells (80 m; it was 40 cells) |
-| `SPAN` | How far past `SAFE` threat 2 begins. Bigger is gentler everywhere. It was 30; the owner asked for threat 1 to reach 30 m further and the later levels to scale from there. | 40 cells |
-| `CURVE` | The shape. 1 is a straight line; below 1 the climb slows with distance, so each next point of threat is farther away than the last. | 0.75 (0.6 at first, then 0.65 and 0.7; the owner found the levels too far apart far out) |
+| `SPAN` | How far past `SAFE` threat 2 begins. | 40 cells |
+| `STEP` | How long each threat from 2 on is. Bigger is gentler. | 91.67 cells (275 m) |
+| `CURVE` | The shape of the climb inside threat 1 only (it shaped every threat until `STEP`). | 0.75 (0.6 at first, then 0.65 and 0.7; the owner found the levels too far apart far out) |
 | `WOLF`, `ZOMBIE` | Extra night creatures for each point of threat (wolves by the whole level, so a pack is 5 everywhere in threat 1). | +1 wolf, +2 zombies |
 | `UNDEAD`, `HUNTER`, `WILD` | The threat where zombie hordes, hunter camps and the biome animals start. Below it the only enemies are wolves (night only), eagles, snakes and wasps: the owner found zombies and hunters far too advanced for threat 1. | 2, 2, 2 |
 | `GRAY`, `WHITE` | The threat where the second and third level of every enemy with levels start to appear. | 2, 5 |
@@ -263,12 +264,12 @@ Names differ in places: the code and the game's own screens still say **worker**
 | Wild females, 1 kit each | Built: 3 wild females kept 45–65 m from the player; one you pick up is replaced 90 s later, not at once; any number can follow, but only as many nest as there is population room for, plus 2 that wait for room (the rest go back to the wild). A nest gives its kit after 45 s; the first 4 nested at the home dam give theirs at once, so a new family starts quickly. | None. |
 | Nursery staffed by a female | Not built (the first, unstaffed lodge was removed on 2026-12-18). | All of it. |
 | Stranded beavers | A first form, the owner's rescue event, now the first entry in the bank of events, beside five more night events (Moonlit grove, Blood moon, The lost female, Ore vein, The alpha; no day events yet, on the owner's word) (a 40% roll each sunset, a 20% roll each dawn, then a weighted pick by rarity: see the README): as the sun goes down, 2 kits cry for help 100 m from the player, held by a wolf pack sized for that spot. Kill the pack before morning and the kits join as free kits; otherwise they're gone. | Only this one event: none found by exploring, no groups or other sizes, no other ways of helping, always kits. |
-| Population from dams, 1 a beaver | Built: 4, plus 4 for each dam built and 1 for each Grow. Every dam grows 4 times: the home dam for 50 / 100 / 150 / 250, a built dam for half its price each. A new dam costs 1,500, then 2,000, 3,000, 4,500, 6,500… (each jump 500 more than the last). Canals 10 wood a step. (2026-12-19, the owner's.) | Still to be judged in play. |
+| Population from dams, 1 a beaver | Built: 3, plus 2 for each dam built and 1 for each Grow. The home dam grows 5 times (50 / 100 / 150 / 250 / 400; 8 beavers), a built dam twice, for half its price each (4 beavers). A new dam costs 500, then 700, 1,000, 1,400, 1,900, 2,500… (each jump 100 more than the last). **Dams are meant to be frequent and small** (the owner's, 2026-12-22; they held 8 and cost 1,000, 1,500, 2,500, 4,000…); in the long run a beaver's room costs what it did. Canals 10 wood a step. | Still to be judged in play. |
 | Wood, then more resources | Wood, ore (nothing costs it yet) and meat, which pays for growing up (lilies and foragers were tried and removed). | Iron and ether, later. |
 | Dam does seven things | Built. A dam level no longer multiplies the wood deposited there (removed 2026-12-19, the owner's). Nothing else is built in a dam's zone now; canals go anywhere that touches water, and a new dam must sit on a canal. | Build zone for other buildings. |
 | Canals are roads with a speed boost | Canals are water: everyone swims 60% faster in any water, and wolves slow down. Dug with a round brush centred on the player (3 cells wide) and drawn as smooth curves; no upgrades. | Upgrades. (Haulers already take canals and other water home when it's quicker than walking.) |
 | Watch towers | Not built. | All of it. |
-| Building upgrades | Dams only (built dams capped at 5 Grows). | Canals, nurseries, towers. |
+| Building upgrades | Dams only (built dams capped at 2 Grows). | Canals, nurseries, towers. |
 | Species with type, weakness, variants | Wolves, eagles, snakes, hunters (muskets), zombies, wasps, four storm beasts (wolverines, bears, gators, raccoons) one animal to each biome from threat 2 (foxes in threes in the west, warthogs in threes in the east, a lone jaguar in the south, a lone moose in the north), and from threat 1 a lone rock-throwing ground rodent to each biome (marmot N, groundhog W, agouti S, ground squirrel E: the vision's ranged squirrels, one species a biome rather than colour variants). Wolves, eagles, snakes, hunters, the biome animals and the rodents have levels by threat; the rest one. No types or weaknesses. | The whole system. Zombies, wasps, wolverines and gators aren't on the vision's list (it is incomplete). |
 | Enemies scale with distance | Built: the threat curve sizes wolf packs, snake groups, zombie hordes and storm packs, and sets **enemy levels** (2026-12-18, the owner's): threat 1 is all level 1; each level adds a share of the base health and damage, 25% for level 2 and 5% of base more each level after (×1.25, ×1.55, ×1.9 … level 20 ×14.3, the owner's, 2026-12-21; 30% and 2%, and 40% and 5%, earlier that day, a flat half on 2026-12-20, so a step up matches a beaver tier's five levels rather than doubling); from threat 2 the main level rises one every half threat (2 at 2.0 … 19 at 10.5) and a place sends, for packs (each member rolls), two below / one below / main at 20 / 50 / 30% and never above (packs grow in number instead), and for solos (one level a home) one below / main / one above at 35 / 55 / 10%, the one above only in the second half of a threat (solos are the harder fights; the family grows to swamp them); eagles start at threat 2, and hawks, a small eagle that teaches its fight (200 health, 70 a dive every 2s), at threat 1. Every enemy but zombies, wasps and storm beasts has levels. Colours no longer mark levels (everything draws as its first kind; a "Lv" tag shows the level). Nothing reads family size. Enemies that live in one place sit on one shared density scale (20 / 40 / 70 / 120 / 200 a square km), flat with distance. | Gray and white are to become enemy types of their own (perhaps gray more damage and frailer, white tankier; undecided). The blend is to be dialled in later. Zombies don't get tougher with distance. |
 | Fog of war | None. The map shows everything. | All of it. |
@@ -284,7 +285,7 @@ Answers get written into the sections above, and the question is deleted.
 
 **World and distance**
 
-1. Tree kinds past the Ancient: the mix stops changing at threat 11 (2,665 m), and the world doesn't. (Cliffs follow the curve now: block heights of 100 / 200 / 400 health rise with threat, at a pace set per direction.)
+1. Tree kinds past the Ancient: the mix stops changing at threat 11 (2,675 m), and the world doesn't. (Cliffs follow the curve now: block heights of 100 / 200 / 400 health rise with threat, at a pace set per direction.)
 3. Fog of war: cleared for good, or does it close again behind the player? On the play view, the map, or both? Do dams, towers and beavers away from the player clear it?
 
 **Enemies**
