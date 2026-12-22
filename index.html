@@ -72,10 +72,8 @@
   /* ---------- the minimap and where you are (top right) ---------- */
   #nav { position: fixed; top: max(8px, env(safe-area-inset-top)); right: 8px; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 9px; }
   #mapBtn { width: 62px; height: 62px; border-radius: 14px; overflow: hidden; border: 2.5px solid var(--ink); box-shadow: 0 5px 0 var(--deep); background: var(--uFill); background-clip: padding-box; display: block; }
-  /* today's weather: beside the map, on the family card's side (the map sits in the middle of #nav) */
-  #wxBtn { position: absolute; top: 0; right: calc(50% + 40px); width: 46px; height: 46px; border-radius: 12px; border: 2.5px solid var(--ink); box-shadow: 0 5px 0 var(--deep); background: var(--uFill); background-clip: padding-box; display: flex; align-items: center; justify-content: center; font-size: 26px; }
-  #wxBtn::after { content: ''; position: absolute; inset: -9px -5px -14px; } /* a bigger place to tap */
-  @media (max-width: 400px) { #wxBtn { right: calc(50% + 35px); width: 38px; font-size: 22px; } } /* the card reaches this far with big numbers */
+  /* today's weather: under the card, at its left edge */
+  #wxBtn { pointer-events: auto; width: 46px; height: 46px; border-radius: 12px; border: 2.5px solid var(--ink); box-shadow: 0 5px 0 var(--deep); background: var(--uFill); background-clip: padding-box; display: flex; align-items: center; justify-content: center; font-size: 26px; }
   #miniCv { width: 100%; height: 100%; display: block; }
   .chip { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 99px; background: var(--glass); border: 2px solid var(--ink); font: 800 11px var(--font); text-shadow: var(--sh); white-space: nowrap; pointer-events: none; }
   #where { display: none; } /* the owner's, 2026-12-21: no distance tag under the map (their tuner has one); kept in the page for game.js */
@@ -359,6 +357,7 @@
     <div class="hRow hp" title="Your health"><i class="em">❤️</i><div class="track"><div class="fill" id="hpFill"></div></div><b id="hpN"></b></div>
     <button class="hRow" id="crew" aria-label="Family"><i class="em">🦫</i><b id="famHud">0/3</b><span id="famBrk"></span></button>
   </section>
+  <button id="wxBtn" class="hidden" aria-label="Today's weather"><i class="em" id="wxIc"></i></button>
   <div id="storm" class="hidden"></div>
   <button id="sleepBtn" aria-label="Sleep till dawn"><i class="em">😴</i><b>Sleep till dawn</b> <span class="key">[Z]</span></button>
   <!-- no longer shown, kept for an older game.js that writes to them -->
@@ -366,7 +365,6 @@
 </div>
 <div id="nav">
   <button id="mapBtn" aria-label="Open map" title="Map [M]"><canvas id="miniCv"></canvas></button>
-  <button id="wxBtn" class="hidden" aria-label="Today's weather"><i class="em" id="wxIc"></i></button>
   <span class="chip" id="where"></span>
   <span class="chip" id="threatTx"></span>
 </div>
@@ -472,7 +470,7 @@
 // then keeps that pair for ten minutes and through tab restores. If they differ: reload fresh (a new address, so the
 // phone's cache is skipped), every few seconds, up to MAX times; after that run whatever came (__pageV = 0).
 (function () {
-  var V = 1797910419, KEY = 'db3_vtry', MAX = 8, tries = 0;
+  var V = 1797910439, KEY = 'db3_vtry', MAX = 8, tries = 0;
   try { tries = +sessionStorage.getItem(KEY) || 0; } catch (e) {}
   window.__pageV = tries < MAX ? V : 0;
   function ok() {

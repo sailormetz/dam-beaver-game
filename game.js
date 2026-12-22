@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797910419;
+const BUILD = 1797910439;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -4898,7 +4898,7 @@ function updateDayWx(dt) {
     for (const b of [player, ...buddies]) if (b.hp > 1 && hotAt(b.x, b.y)) b.hp = Math.max(1, b.hp - 1);
   }
   const k = dayAt(player.x, player.y);
-  if (k !== wxHud) { // the icon by the map: there while you're in it
+  if (k !== wxHud) { // the icon under the HUD card: there while you're in it
     wxHud = k; setWxInfo(false);
     $('wxBtn').classList.toggle('hidden', !k);
     if (k) { const w = DAY_WX[k]; $('wxIc').textContent = $('wxI').textContent = w.ic; $('wxT').textContent = w.nm; $('wxP').textContent = w.tx; $('wxBtn').setAttribute('aria-label', `Today's weather: ${w.nm}`); }
