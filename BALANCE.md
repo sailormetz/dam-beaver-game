@@ -34,7 +34,7 @@ Stats of a **kit with tier 1 tools at 0/5** (no upgrades bought).
 | 🧨 Demolitionist | 100 | Blast 10 (cliffs only) | every 4 s | 2.5 on cliffs | 187 px | 150 |
 | Free kit | 100 | none | — | — | — | follows the dam |
 
-Anything following you moves at your speed (210) plus a catch-up. A worker carries 10 wood (Haul) and 4 meat.
+Anything following you moves at your speed (210) plus a catch-up. A worker carries 20 wood (Haul) and 4 meat.
 
 **The three base speeds** (shared by beavers and animals): slow 150, medium 180, fast 200.
 
@@ -65,7 +65,7 @@ Every ladder: **10 tiers × 5 levels, all wood.** A tier is a new tool; a level 
 | Ladder | Unit | Base | + a level | + a new tool |
 |---|---|---|---|---|
 | 🪓 Chop | Workers | 10 damage a swing | +1 | +5 |
-| 🧺 Haul | Workers | 10 wood carried | +1 | +5 |
+| 🧺 Haul | Workers | 20 wood carried | +3 | +12 |
 | 🧨 Blast | Demolition | 10 cliff damage a throw | +1 | +5 |
 | 🗡️ Weapon | Warriors | 10 a jab | +1 | +5 |
 | 🛡️ Armor | Warriors | 300 health | +30 | +150 |
@@ -102,16 +102,16 @@ Tools past tier 7 are drawn as the tier 7 tool. Blast's **spill** (share of a th
 
 | Tier | Tool | 0/5 | 1/5 | 2/5 | 3/5 | 4/5 | 5/5 | Level prices (L1–L5) | Next tool costs | Spent by end of tier |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 👝 Cheek pouch | 10 | 11 | 12 | 13 | 14 | 15 | 130, 160, 190, 220, 250 | 1,250 | 2,200 |
-| 2 | 🧺 Bark basket | 20 | 21 | 22 | 23 | 24 | 25 | 310, 370, 430, 490, 550 | 2,750 | 7,100 |
-| 3 | 🎒 Pack frame | 30 | 31 | 32 | 33 | 34 | 35 | 640, 730, 820, 910, 1,000 | 5,000 | 16,200 |
-| 4 | 🪵 Travois | 40 | 41 | 42 | 43 | 44 | 45 | 1,120, 1,240, 1,360, 1,480, 1,600 | 8,000 | 31,000 |
-| 5 | 🛒 Wheelbarrow | 50 | 51 | 52 | 53 | 54 | 55 | 1,750, 1,900, 2,050, 2,200, 2,350 | 11,750 | 53,000 |
-| 6 | 🛞 Hand cart | 60 | 61 | 62 | 63 | 64 | 65 | 2,530, 2,710, 2,890, 3,070, 3,250 | 16,250 | 83,700 |
-| 7 | 🛷 Log cart | 70 | 71 | 72 | 73 | 74 | 75 | 3,460, 3,670, 3,880, 4,090, 4,300 | 21,500 | 124,600 |
-| 8 | 🛞 Wagon | 80 | 81 | 82 | 83 | 84 | 85 | 4,540, 4,780, 5,020, 5,260, 5,500 | 27,500 | 177,200 |
-| 9 | 🛞 Big wagon | 90 | 91 | 92 | 93 | 94 | 95 | 5,770, 6,040, 6,310, 6,580, 6,850 | 34,250 | 243,000 |
-| 10 | 🛞 Freight wagon | 100 | 101 | 102 | 103 | 104 | 105 | 7,150, 7,450, 7,750, 8,050, 8,350 | — | 281,750 |
+| 1 | 👝 Cheek pouch | 20 | 23 | 26 | 29 | 32 | 35 | 130, 160, 190, 220, 250 | 1,250 | 2,200 |
+| 2 | 🧺 Bark basket | 47 | 50 | 53 | 56 | 59 | 62 | 310, 370, 430, 490, 550 | 2,750 | 7,100 |
+| 3 | 🎒 Pack frame | 74 | 77 | 80 | 83 | 86 | 89 | 640, 730, 820, 910, 1,000 | 5,000 | 16,200 |
+| 4 | 🪵 Travois | 101 | 104 | 107 | 110 | 113 | 116 | 1,120, 1,240, 1,360, 1,480, 1,600 | 8,000 | 31,000 |
+| 5 | 🛒 Wheelbarrow | 128 | 131 | 134 | 137 | 140 | 143 | 1,750, 1,900, 2,050, 2,200, 2,350 | 11,750 | 53,000 |
+| 6 | 🛞 Hand cart | 155 | 158 | 161 | 164 | 167 | 170 | 2,530, 2,710, 2,890, 3,070, 3,250 | 16,250 | 83,700 |
+| 7 | 🛷 Log cart | 182 | 185 | 188 | 191 | 194 | 197 | 3,460, 3,670, 3,880, 4,090, 4,300 | 21,500 | 124,600 |
+| 8 | 🛞 Wagon | 209 | 212 | 215 | 218 | 221 | 224 | 4,540, 4,780, 5,020, 5,260, 5,500 | 27,500 | 177,200 |
+| 9 | 🛞 Big wagon | 236 | 239 | 242 | 245 | 248 | 251 | 5,770, 6,040, 6,310, 6,580, 6,850 | 34,250 | 243,000 |
+| 10 | 🛞 Freight wagon | 263 | 266 | 269 | 272 | 275 | 278 | 7,150, 7,450, 7,750, 8,050, 8,350 | — | 281,750 |
 
 ### 🧨 Blast (Demolition): cliff damage a throw
 

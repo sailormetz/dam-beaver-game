@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797979305;
+const BUILD = 1797979319;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1386,9 +1386,10 @@ const CHOP_DMG = 10, CHOP_CD = 0.45;
 const chopHand = (l = state.lv.chop) => ({ dmg: CHOP_DMG + ladAdd(handLv('chop', l), 1, 4), cd: CHOP_CD, n: 1 }); // +1 a level, +4 a tier (the owner's, 2026-12-20; was +5)
 const kitDmg = l => chopHand(l).dmg;
 const timberChance = () => 0.03 * tierOf('chop');                             // a felled tree knocks the next one over: 3% a Chop tier
-// Haul: what one worker carries, HAUL (10, the owner's) +1 a level and +5 a tier, as Chop: 10 ... 15, 20 ... 25 ... 105.
-const HAUL = 10;
-const kitCap = (l = state.lv.haul) => HAUL + ladAdd(handLv('haul', l), 2, 10); // +2 a level and +10 a tier-up, 5 levels' worth (the owner's, 2026-12-21; was +1 / +4)
+// Haul: what one worker carries, HAUL (20), +HAUL_LV (3) a level and 4 levels' worth (12) a tier-up: 20 ... 35, 47 ... 62,
+// 74 ... 89, up to 263 ... 278 (all the owner's, 2026-12-22; it was 10, +2 and +10).
+const HAUL = 20, HAUL_LV = 3;
+const kitCap = (l = state.lv.haul) => HAUL + ladAdd(handLv('haul', l), HAUL_LV, 4 * HAUL_LV);
 // The haul: a worker with a full load goes to the dam, and comes back to the crew after dumping it, at HAUL_SPEED,
 // by age (kits, teens, adults), the same both ways. There is no slowdown for the load any
 // more (BURDEN, the wheelbarrow's "half the slowdown" and the separate RETURN_X speeds were removed: the owner

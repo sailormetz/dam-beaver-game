@@ -73,6 +73,10 @@ Set number by number with the owner, each shown before the next. **Level 1 healt
 
 `TIER_X` 4 (was 5) on all seven ladders, "to match the actual skill increase": a tier-up is worth 4 levels. Haul's is worth 5 and is left as a slight bargain, to keep one rule. Level prices (the staircase) are unchanged. Chop, Haul and Blast: tools 1,000 / 2,200 / 4,000 / 6,400 / 9,400 / 13,000 / 17,200 / 22,000 / 27,400, 256,100 a ladder (was 281,750). The fighters' four: 1,400 / 2,600 / 4,400 / 6,800 / 9,800 / 13,400 / 17,600 / 22,400 / 27,800, 264,700 (was 291,250). All seven through tier 1 / 2 / 3 / 4: 17,250 / 51,300 / 111,600 / 207,600. Nothing refunded to saves. Checked: every price read back in the game; the first Chop tool refused at 999 wood and bought at 1,000.
 
+## HAUL 20, +3 A LEVEL, +12 A TOOL (2026-12-22, the owner's). Where any entry gives other Haul loads, this wins.
+
+`HAUL` 20 (was 10), `HAUL_LV` 3 a level (was 2), a tier-up 4 levels' worth (12, was 10). Tools start at 20 / 47 / 74 / 101 … 263 and end at 278 (was 10 / 30 / 50 / 70 … 190 and 200). Prices, haul speed and Chop (10, +1 / +4) are unchanged. (These numbers were on Chop for a few minutes the same day: the owner had written "chop" for "haul". Reverted whole.)
+
 ## BUILT DAMS GROW 3 TIMES, 12% EACH (2026-12-22, the owner's). Where any entry gives other Grows, room or sizes for a built dam, this wins.
 
 `DAM_GROWS` 3 (was 2), so a built dam holds 5 beavers when full (`POP_DAM` 2 + 1 a Grow; was 4). `BUILT_GROW` 12% of its built size a Grow (was 20%): the ring is 173 / 193 / 214 / 235 px (9 to 12.5 m; was 173 / 207 / 242). Prices are unchanged: a Grow is still 50% of the build price, so a full dam costs 2.5x its build price (was 2x). The home dam is unchanged (5 Grows, 15%; the owner's "20" was the built dams' figure). Saves need nothing: `db3_build` stays `dv: 2`, a dam that was full can be grown once more, and grown dams' rings shrink a little on load.

@@ -40,14 +40,14 @@ Every job has its own ladders, and every ladder is the same shape: **10 tiers of
 | Ladder | Starts at | Each level adds | Each new tool adds |
 |---|---|---|---|
 | 🪓 **Chop** (workers) | 10 damage a swing | +1 | +4 |
-| 🧺 **Haul** (workers) | 10 wood a worker | +2 | +10 |
+| 🧺 **Haul** (workers) | 20 wood a worker | +3 | +12 |
 | 🧨 **Blast** (demolition) | 10 cliff damage a throw | +1 | +4 |
 | 🗡️ **Weapon** (warriors) | 10 a jab | +1 | +4 |
 | 🛡️ **Armor** (warriors) | 250 health | +25 | +100 |
 | 🏹 **Weapon** (archers) | 20 a shot (always twice a warrior's jab) | +2 | +8 |
 | 🧣 **Armor** (archers) | 150 health | +15 | +60 |
 
-So a ladder at the start of tier T is T times what it started at (Chop 10, 20, 30 … 100 at tier 10), and 5/5 on a tool is half a step short of the next one.
+So each new tool starts 9 levels' worth above the last one's start: Chop's tools start at 10, 19, 28 … 91 at tier 10, Haul's at 20, 47, 74 … 263 (278 at 5/5).
 
 **Prices.** A new tool costs **4 times the tier's last level**. **Chop, Haul and Blast** are one staircase: each level costs the one before plus 30 × its tier, so tier 1 is 🪵130, 160, 190, 220, 250 and the second tool 1,000, tier 2 310 … 550 and the third tool 2,200, tier 3 640 … 1,000; 256,100 a ladder. **The fighters' four ladders** take the same steps from 100 higher (230, 260 … 350, tool 1,400; 264,700 a ladder).
 
