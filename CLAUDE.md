@@ -89,7 +89,11 @@ Wood 3 / 8 / 13 / 18 / 23 / 28 / 33 (was 4 / 9 … 34): one less on every kind, 
 
 Wood 4 / 9 / 14 / 19 / 24 / 29 / 34 (was 3 / 7 / 11 … 27); life unchanged. The average tree pays 26 to 29% more at every threat (threat 1 4.6 → 5.9, 2 5.9 → 7.6, 3 7.8 → 10, 5 12.4 → 15.8, 9 21.1 → 26.6). The owner chose it over +6 a kind (4 / 10 … 40, about +40%) and a rising curve (4 / 9 / 15 … 49). Wood standing, counted cell by cell: threat 1 (home woods included) 64k, 2 215k, 3 573k, 4 1.2M. Checked: 3 kit workers felled 9 trees and stashed 51, all of it. This is the first of three changes on the branch; tool prices and enemy levels followed (threat lengths were left alone).
 
-## FOX, WARTHOG AND MOOSE TRIMMED (2026-12-22, the owner's). Where any entry gives other base stats for them, this wins.
+## BIOME ANIMALS TRIMMED AGAIN (2026-12-22, the owner's). Where any entry gives other base stats for them, this wins.
+
+Level 1 health / damage: jaguar 500 / 100, warthog 700 / 20, fox 150 / 40, moose 1,500 / 30. Match against a threat 2 group, all level 1 / all level 2 (calculated, no fights played): warthogs 4.3 / 5.4, foxes 4.2 / 5.3, jaguar 4.1 / 5.1, moose 3.9 / 4.8.
+
+## FOX, WARTHOG AND MOOSE TRIMMED (2026-12-22, the owner's; replaced the same day by the entry above)
 
 Level 1 health / damage: fox 150 / 50 (was 60), warthog 750 / 20 (was 25), moose 1,600 / 40 (was 1,700). Jaguar 600 / 100, hunter 1,250 / 80 and eagle 450 / 200 kept on purpose. Match against a threat 2 group, all level 1 / all level 2 (calculated, no fights played): foxes 4.7 / 5.9, warthogs 4.5 / 5.6, moose 4.6 / 5.8, jaguar 4.5 / 5.6, hunter 4.1 / 5.1, eagle 3.2 / 4.0.
 
