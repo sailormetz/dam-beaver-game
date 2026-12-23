@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797986898;
+const BUILD = 1797988189;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -178,7 +178,7 @@ const sizeLv = d => d.cx === 0 && d.cy === 0 ? d.lv : 1 + (d.lv - 1) * BUILT_SIZ
 const canals = new Set();          // 'cx,cy'
 const outposts = [];               // built dams: { cx, cy, x, y, lv, pd: [dx, dy] pond direction }
 // Home areas the player has cleared (see enemy density): per kind, 'kx,ky' -> { g: times cleared, t: secs until it
-// is lived in again }. Declared up here because load() fills it. Saved in localStorage `db3_homes`.
+// is lived in again, at: the place it picked then { cx, cy }, old: a camp's earlier places }. Declared up here because load() fills it. Saved in localStorage `db3_homes`.
 const homes = { eagle: new Map(), hawk: new Map(), snake: new Map(), hunter: new Map(), wild: new Map(), rodent: new Map() };
 let homesDirty = false;
 // the running event, the last one's id and the days whose night and day rolls are done (see events). Up here because save() reads them.
@@ -1932,42 +1932,116 @@ const KIND_X = 1.5, KIND_AT = [null, 'GRAY', 'WHITE'], kindX = k => Math.pow(KIN
 // one enemy a square gives its density (homeSize: 224 / 158 / 120 / 91 / 71 m a side for levels 1-5), and EVERY
 // square holds exactly one, somewhere inside it: no dice a square, so no big empty stretches and no piles. When the
 // player clears it (homeCleared) the square rests for the enemy's respawn time and then it is back at ANOTHER place
-// in the same square (homeSite: the next quarter of the square round, at a new hashed spot in it, at least a
+// in the same square (homePick: another quarter of the square, at a new hashed spot in it, at least a
 // quarter of the square's side from the last). So how common an enemy is sets how far it moves: one number each.
-// Which place a square is on (g) and its timer (t) are saved (`homes`, localStorage db3_homes), so a reload neither
+// The place it picked (at), the times cleared (g) and its timer (t) are saved (`homes`, localStorage db3_homes), so a reload neither
 // resets places nor refills what was just cleared. EVERY NEW PLACED ENEMY GOES THROUGH THESE (the owner's rule).
 // Changing a DENSITY_KM2 number or an enemy's level is safe at any time: it re-cuts that enemy's squares, so its
 // places all move once and its saved records point at other squares (harmless: at worst something comes back early).
 const DENSITY_KM2 = [0, 20, 40, 70, 120, 200, 400, 800];
-const DENSITY = { hunter: 2, eagle: 2, hawk: 4, snake: 4, wasp: 5, wild: 3, rodent: 3 }; // rare-ish camps, eagles here and there, snakes in many places, wasps all over; the rock-throwing rodents common
+const DENSITY = { hunter: 1, /* rare, the owner's, 2026-12-22 (uncommon, 2, before) */ eagle: 2, hawk: 4, snake: 4, wasp: 5, wild: 3, rodent: 3 }; // rare-ish camps, eagles here and there, snakes in many places, wasps all over; the rock-throwing rodents common
 const HOME_SEED = { hunter: 80, eagle: 70, hawk: 75, snake: 90, wasp: 30, wild: 110, rodent: 120 };
 const homeSize = kind => Math.sqrt(1e6 / DENSITY_KM2[DENSITY[kind]]) / M_PER_CELL; // a home area's side, in cells
 const homeGen = (kind, key) => { const r = homes[kind].get(key); return r ? r.g : 0; };
 const homeResting = (kind, key) => { const r = homes[kind].get(key); return !!r && r.t > 0; };
 // Secs a cleared home stays empty, by the enemy's rarity level (THE OWNER'S, 2026-12-21: the rarer, the longer):
-// frequent 4 min, common 7, uncommon 9. Rare's 12 is a placeholder (nothing is rare yet); 5 and up rest as frequent.
+// frequent 4 min, common 7, uncommon 9. Rare's 12 (hunter camps) is mine, not the owner's; 5 and up rest as frequent.
 const HOME_REST = [0, 720, 540, 420, 240, 240, 240, 240];
 const homeRest = kind => HOME_REST[DENSITY[kind]];
 function homeCleared(kind, key) {
-  const m = homes[kind], r = m.get(key) || { g: 0, t: 0 };
-  r.g++; r.t = homeRest(kind); m.delete(key); m.set(key, r); homesDirty = true;
+  const m = homes[kind], r = m.get(key) || { g: 0, t: 0 }, [kx, ky] = key.split(',').map(Number);
+  const was = homePlace(kind, kx, ky), B = homeSize(kind);
+  r.g++; r.t = homeRest(kind);
+  if (was) {
+    const q = (was.cx + 0.5 >= (kx + 0.5) * B ? 1 : 0) + (was.cy + 0.5 >= (ky + 0.5) * B ? 2 : 0);
+    if (kind === 'hunter') r.old = [...(r.old || []), was].slice(-CAMP_KEEP); // old campsites stay clear of trees
+    r.at = homePick(kind, kx, ky, r.g, q + 1, homesRound(kind, kx, ky, true)) || was;
+  }
+  m.delete(key); m.set(key, r); homesDirty = true;
   if (m.size > 3000) for (const [k, o] of m) { if (o.t <= 0) { m.delete(k); break; } } // forget the oldest one that is lived in again
 }
 function tickHomes(dt) { for (const k in homes) for (const r of homes[k].values()) if (r.t > 0) r.t = Math.max(0, r.t - dt); }
-// Where kind's enemy lives in home area (kx, ky) now: { key, kx, ky, cx, cy, x, y }, or null if nowhere in it will
-// do. ok(cx, cy) says whether a cell suits it. gen: which of its places (the times it has been cleared, by default).
-function homeSite(kind, kx, ky, ok, gen = homeGen(kind, kx + ',' + ky)) {
-  const B = homeSize(kind), sd = HOME_SEED[kind], base = Math.floor(hash(kx, ky, sd) * 4);
-  for (let qi = 0; qi < 4; qi++) {      // the quarter this place is in, then the others if nothing there will do
-    const q = (base + gen + qi) % 4;
+// NO STACKS (the owner's, 2026-12-22: a hawk by a snake is natural, a hawk on a hunter camp with a snake den is not).
+// Each kind has its own grid, so homes of different kinds used to land on each other blindly. Now a spot is taken
+// only if it leaves no home in a group of three or more: groups are homes within STACK_M metres of one another, and
+// two together are fine. Densities don't change. A home's FIRST place is a pure function of the world: kinds are placed
+// in HOME_ORDER, and within a kind square by square (homeTurn), each looking only at those placed before it. A home
+// that has been cleared picks its next place among everyone's PRESENT places, and that place is kept in its record
+// (r.at, saved), so one home moving never moves another. Wasp nests aren't in it: they are hidden in their trees.
+const STACK_M = 24; // about a phone screen's width (mine)
+const HOME_ORDER = ['hunter', 'eagle', 'wild', 'snake', 'hawk', 'rodent'];
+const HOME_OK = { // may this kind live on this cell?
+  hunter: (cx, cy) => campOk(cx, cy),
+  eagle: (cx, cy) => foeThreat(cx, cy) >= BIRD.eagle.from(),
+  hawk: (cx, cy) => foeThreat(cx, cy) >= BIRD.hawk.from(),
+  snake: (cx, cy) => !isCliff(cx, cy) && !isWater(cx, cy),
+  wild: (cx, cy) => foeThreat(cx, cy) >= THREAT.WILD && !isCliff(cx, cy) && !isWater(cx, cy),
+  rodent: (cx, cy) => foeThreat(cx, cy) >= THREAT.RODENT && !isCliff(cx, cy) && !isWater(cx, cy),
+};
+const homeTurn = (kx, ky) => (kx & 1) + 2 * (ky & 1); // neighbouring squares never share a turn
+// the places of every home that could matter to one in this square: all of them as they are now, or (now false) the
+// first places of those placed before it
+function homesRound(kind, kx, ky, now) {
+  const S = homeSize(kind), R = 2 * STACK_M / M_PER_CELL, rank = HOME_ORDER.indexOf(kind), out = [];
+  HOME_ORDER.forEach((k, i) => {
+    if ((!now && i > rank) || (k === 'rodent' && !RODENTS_ON)) return;
+    const B = homeSize(k);
+    for (let y = Math.floor((ky * S - R) / B); y <= Math.floor(((ky + 1) * S + R) / B); y++)
+      for (let x = Math.floor((kx * S - R) / B); x <= Math.floor(((kx + 1) * S + R) / B); x++) {
+        if (k === kind && ((x === kx && y === ky) || (!now && homeTurn(x, y) >= homeTurn(kx, ky)))) continue;
+        const c = now ? homePlace(k, x, y) : firstPlace(k, x, y);
+        if (c) out.push(c);
+      }
+  });
+  return out;
+}
+// how many homes too many a home at this cell would be with: 0 when it is alone or makes a pair
+function homeCrowd(cx, cy, others) {
+  const R = STACK_M / M_PER_CELL, by = (x, y) => others.filter(o => Math.hypot(o.cx - x, o.cy - y) < R);
+  const n = by(cx, cy);
+  return n.length > 1 ? n.length : n.length ? by(n[0].cx, n[0].cy).length - 1 : 0;
+}
+// a place in home area (kx, ky): the first spot that suits the kind and makes no stack, looking from quarter q
+// round, or the least crowded one if none will do; null if nowhere suits it
+function homePick(kind, kx, ky, gen, q0, others) {
+  const B = homeSize(kind), sd = HOME_SEED[kind], ok = HOME_OK[kind];
+  let best = null, least = Infinity;
+  for (let qi = 0; qi < 4; qi++) {
+    if (qi === 3 && gen && best) break; // a cleared home doesn't come back to the quarter it was in if it can help it
+    const q = (q0 + qi) % 4;
     for (let i = 0; i < 6; i++) {
       const n = gen * 64 + qi * 8 + i;
       const cx = Math.floor((kx + (q & 1) * 0.5 + 0.1 + hash(kx * 31 + n, ky, sd + 1) * 0.28) * B);
       const cy = Math.floor((ky + (q >> 1) * 0.5 + 0.1 + hash(kx, ky * 31 + n, sd + 2) * 0.28) * B);
-      if (ok(cx, cy)) return { key: kx + ',' + ky, kx, ky, cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL };
+      if (!ok(cx, cy)) continue;
+      const c = homeCrowd(cx, cy, others);
+      if (c < least) { least = c; best = { cx, cy }; }
+      if (!c) return best;
     }
   }
-  return null;
+  return best;
+}
+const firstMemo = new Map(); // 'kind,kx,ky' -> its first place, { cx, cy } or null
+function firstPlace(kind, kx, ky) {
+  const id = kind + ',' + kx + ',' + ky;
+  let c = firstMemo.get(id);
+  if (c === undefined) {
+    c = homePick(kind, kx, ky, 0, Math.floor(hash(kx, ky, HOME_SEED[kind]) * 4), homesRound(kind, kx, ky, false));
+    if (firstMemo.size > 20000) firstMemo.clear();
+    firstMemo.set(id, c);
+  }
+  return c;
+}
+// where it is now: the place it picked when last cleared, else its first (also for a record from before places were
+// saved, or one from another DENSITY, whose place isn't in this square)
+function homePlace(kind, kx, ky) {
+  const r = homes[kind].get(kx + ',' + ky), B = homeSize(kind);
+  return r && r.at && Math.floor(r.at.cx / B) === kx && Math.floor(r.at.cy / B) === ky ? r.at : firstPlace(kind, kx, ky);
+}
+// Where kind's enemy lives in home area (kx, ky) now: { key, kx, ky, cx, cy, x, y }, or null if nowhere in it will do
+function homeSite(kind, kx, ky) {
+  const c = homePlace(kind, kx, ky);
+  return c && { key: kx + ',' + ky, kx, ky, cx: c.cx, cy: c.cy, x: (c.cx + 0.5) * CELL, y: (c.cy + 0.5) * CELL };
 }
 // every home area of this kind that reaches within r px of the player
 function homesNear(kind, r, f) {
@@ -2138,7 +2212,12 @@ function load() {
     // (an older save's `db3_camps`, its razed and refounded hunter camps, is ignored: camps live in home areas now)
     try {
       const hm = JSON.parse(localStorage.getItem('db3_homes') || 'null');
-      if (hm) for (const k in homes) for (const [key, g, t] of hm[k] || []) if (typeof key === 'string' && g > 0) homes[k].set(key, { g: g | 0, t: Math.max(0, +t || 0) });
+      if (hm) for (const k in homes) for (const [key, g, t, at, old] of hm[k] || []) if (typeof key === 'string' && g > 0) {
+        const cell = c => Array.isArray(c) && Number.isFinite(c[0]) && Number.isFinite(c[1]) ? { cx: c[0], cy: c[1] } : null, r = { g: g | 0, t: Math.max(0, +t || 0) };
+        if (cell(at)) r.at = cell(at); // (none in an older save: it is at its first place)
+        if (Array.isArray(old)) r.old = old.map(cell).filter(Boolean);
+        homes[k].set(key, r);
+      }
     } catch (e) {}
     const lv = s.lv || {}, v = s.v | 0;
     // v2 removed every machine, and the machine tiers with them: a track past its last hand tier comes back to its
@@ -2260,7 +2339,7 @@ function save() {
   saveEvent();
   if (homesDirty) { // (a home's timer runs while it is dirty, so this is written until every one has run out)
     const out = {}; let ticking = false;
-    for (const k in homes) out[k] = [...homes[k]].map(([key, r]) => { if (r.t > 0) ticking = true; return [key, r.g, Math.ceil(r.t)]; });
+    for (const k in homes) out[k] = [...homes[k]].map(([key, r]) => { if (r.t > 0) ticking = true; const o = [key, r.g, Math.ceil(r.t)]; if (r.at) o.push([r.at.cx, r.at.cy]); if (r.at && r.old) o.push(r.old.map(c => [c.cx, c.cy])); return o; });
     try { localStorage.setItem('db3_homes', JSON.stringify(out)); homesDirty = ticking; } catch (e) {}
   }
   if (state.felled.size !== savedFelled) {
@@ -3805,7 +3884,7 @@ const BIRD = {
 // A bird's territory is its home area's place (see enemy density): one to an area, none before threat BIRD.from
 // (eagles: the owner's, 2026-12-20; they were from PEACE_EAGLE, 138 m, inside threat 1), and it moves within the area each time the bird is killed.
 function birdTerritory(kind, kx, ky) {
-  const B = BIRD[kind], t = homeSite(kind, kx, ky, (cx, cy) => foeThreat(cx, cy) >= B.from());
+  const B = BIRD[kind], t = homeSite(kind, kx, ky);
   if (!t) return null;
   // its level, fixed for this home area: a solo's roll against the levels' shares at the threat here
   t.k = kindRoll(foeThreat(t.cx, t.cy), hash(kx, ky, B.seed));
@@ -3923,7 +4002,7 @@ const SNAKE_KINDS = [
 const snakes = [];
 const SNAKE_STEP = { list: snakes, gap: SNAKE_GAP, rad: 10, pad: 12, push: 30, acc: 6, wade: 1, turn: 10, stride: 0.06,
   bite: (s, t) => { s.biteCd = SNAKE_BITE_CD; s.bite = 1; s.a = Math.atan2(t.y - s.y, t.x - s.x); hurtBeaver(t, SNAKE_DMG * lvMul(s.k), s); } };
-const snakeDen = (kx, ky) => homeSite('snake', kx, ky, (cx, cy) => !isCliff(cx, cy) && !isWater(cx, cy));
+const snakeDen = (kx, ky) => homeSite('snake', kx, ky);
 let snakeScanT = 0;
 function updateSnakes(dt) {
   snakeScanT -= dt;
@@ -4017,8 +4096,7 @@ function wildAt(cx, cy) { return WILD_OF[biomeOf(cx, cy)]; }
 // home area (kx, ky)'s place, with its animal (sp) and, for one that lives alone, its level (k), or null. kind:
 // 'wild' (the four animals) or 'rodent' (the rock throwers, a grid of their own)
 function wildHome(kx, ky, kind = 'wild') {
-  const from = kind === 'rodent' ? THREAT.RODENT : THREAT.WILD;
-  const t = homeSite(kind, kx, ky, (cx, cy) => foeThreat(cx, cy) >= from && !isCliff(cx, cy) && !isWater(cx, cy));
+  const t = homeSite(kind, kx, ky);
   if (!t) return null;
   t.kind = kind;
   t.sp = (kind === 'rodent' ? RODENT_OF : WILD_OF)[biomeOf(t.cx, t.cy)];
@@ -4414,8 +4492,7 @@ function campHome(kx, ky) {
   let m = campMemo.get(key);
   if (!m || m.g !== g) {
     if (campMemo.size > 4000) campMemo.clear();
-    m = { g, c: homeSite('hunter', kx, ky, campOk, g), old: [] };
-    for (let o = Math.max(0, g - CAMP_KEEP); o < g; o++) { const c = homeSite('hunter', kx, ky, campOk, o); if (c) m.old.push(c); }
+    m = { g, c: homeSite('hunter', kx, ky), old: (homes.hunter.get(key) || {}).old || [] };
     campMemo.set(key, m);
   }
   return m;
@@ -8283,7 +8360,7 @@ window.__beaver = {
   sim(secs, step = 1 / 30) { for (let t = 0; t < secs; t += step) update(step); refreshUI(); return { wood: Math.floor(state.wood), felled: state.felledCount }; },
   // the world: trees, terrain, paths, wasp nests
   canStand, openSpot, nearYou, yourSide, treePlaces, treeSlot,
-  TYPES, TREE_CREW, NIGHT_WOOD, treeAt, treeKind, fell, biome, terrain, isCliff, isWater, findPath, clearLine, hasNest, popNest, nestCell, wasps, DENSITY, DENSITY_KM2, homes, homeSize, homeSite, homeGen, homeResting, homeCleared, HOME_REST, homeRest,
+  TYPES, TREE_CREW, NIGHT_WOOD, treeAt, treeKind, fell, biome, terrain, isCliff, isWater, findPath, clearLine, hasNest, popNest, nestCell, wasps, DENSITY, DENSITY_KM2, homes, homeSize, homeSite, firstPlace, STACK_M, homeGen, homeResting, homeCleared, HOME_REST, homeRest,
   // upgrades
   HEART_TIERS, HEART_N, maxHp, heartCost, workerHp, W_HP, COAT_N, coatCost, ORE_CHANCE, ORE_CAP, oreChance, dropOre, TRACKS, TR, UPS, TIER_L, TIER_N, LAD_LV, LAD_TIER, LAD_PRICE, TIER_X, ladAdd, LOOK_T, ladX, lvBought, levelCost, WOOD_TIERS, tierOf, stepOf, trackCost, trackMax, tierUpCost, trackDesc, buyTrack, buy,
   chopHand, kitCap, kitDmg, capOf, maxHpOf,
