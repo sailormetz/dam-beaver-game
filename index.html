@@ -396,7 +396,7 @@
   <section id="buildMenu" class="glass" aria-label="Build">
     <div class="bHead"><i class="em">🪚</i><h2>Build</h2><small>Tap outside to close</small></div>
     <div class="bList">
-      <button class="bItem" id="bCanal"><span class="bIc em">🌊</span><span class="bTx"><span class="nm">Dig canal</span><span class="ds"></span></span><span class="bCost"><b class="cost"><i class="em">🪵</i>10</b><small>a step <span class="key">[C]</span></small></span></button>
+      <button class="bItem" id="bCanal"><span class="bIc em">🌊</span><span class="bTx"><span class="nm">Dig canal</span><span class="ds"></span></span><span class="bCost"><b class="cost"><i class="em">🪵</i>5</b><small>a step <span class="key">[C]</span></small></span></button>
       <button class="bItem" id="bDam"><span class="bIc em">🦫</span><span class="bTx"><span class="nm">New dam</span><span class="ds"></span></span><span class="bCost"><b class="cost"></b><small><span class="key">[V]</span></small></span></button>
       <button id="bNursery" hidden style="display:none"><span class="nm"></span><span class="ds"></span><span class="cost"></span></button>
     </div>
@@ -470,7 +470,7 @@
 // then keeps that pair for ten minutes and through tab restores. If they differ: reload fresh (a new address, so the
 // phone's cache is skipped), every few seconds, up to MAX times; after that run whatever came (__pageV = 0).
 (function () {
-  var V = 1797979319, KEY = 'db3_vtry', MAX = 8, tries = 0;
+  var V = 1797985292, KEY = 'db3_vtry', MAX = 8, tries = 0;
   try { tries = +sessionStorage.getItem(KEY) || 0; } catch (e) {}
   window.__pageV = tries < MAX ? V : 0;
   function ok() {

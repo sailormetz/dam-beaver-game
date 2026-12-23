@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797979319;
+const BUILD = 1797985292;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -200,7 +200,7 @@ let mateDebt = [];                 // seconds left on each of those waits (decla
 const GRACE_T = 360;
 function graced(cx, cy) { return state.grace > 0 && foeThreat(cx, cy) < 2; }
 const blasted = new Set();         // 'cx,cy' cliff cells the demolition crew blew up
-const CANAL_COST = 10, DAM_MIN_GAP = 12 * CELL;
+const CANAL_COST = 5, DAM_MIN_GAP = 12 * CELL;
 // Dam prices (the owner's, 2026-12-22: "more frequent, but house fewer beavers"): the first new dam costs DAM_FIRST 500,
 // and each after it costs DAM_ADD 300 more than the last, a jump that grows by DAM_MORE 100 a dam: 500, 800, 1,200,
 // 1,700, 2,300, 3,000, 3,800, 4,700... A built dam can be grown DAM_GROWS (3) times, each for GROW_PART (50%) of what it
