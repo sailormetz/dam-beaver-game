@@ -219,6 +219,7 @@ In metres (a cell is 3 m), threat 2 / 3 / 4 / 6 / 9 / 13 begins at 200 / 380 / 6
 
 - **More**: packs grow by one more each threat than the threat before (the owner's, 2026-12-23: the game turns into mini armies fighting each other): wolves +2, +3, +4 …, every other pack +1, +2, +3 …
 - **Tougher kinds that look different**: past a milestone a new variant starts to appear and gradually takes over (brown wolves 150 HP / 20 a bite, gray 225 / 30, white 338 / 45, each bigger than the last; eagles 300 / 80, 450 / 120, 675 / 180). **Each level is 50% stronger than the one before in health and damage** (the owner's rule for every enemy), and the levels share their colours across species: brown, gray, white. Variants have fixed stats of their own. Milestones come farther apart the farther out you are, because the curve flattens.
+- **Big solos are a pack in one body** (the owner's, 2026-12-23): the jaguar, moose and eagle hit 2 beavers a blow at threat 2, one more each threat up to 8, and gain extra health and size with threat, so they keep up with a growing family without coming in packs.
 - **Biome picks the species, threat picks the strength.**
 - Start shallow: too easy is better than too hard, and the knobs are there to be turned.
 - To try other values without touching the code, put them in the address: `?span=50&curve=0.7&wolf=1&zombie=2&gray=2&white=5&ramp=3`. They last until the page is opened without them. The top right of the screen always shows the distance from the start in metres (a cell is 3 m) and the threat there.

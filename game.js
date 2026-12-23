@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798056563;
+const BUILD = 1798064383;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1518,15 +1518,18 @@ const MELEE = 44, MELEE_STOP = MELEE - 8, FOE_GUARD = 0.16;
 // A fight stands still until it is over (the owner saw fights slide about): a melee foe that has reached its prey
 // (MELEE_STOP) is planted and doesn't step again until the prey is out of reach (MELEE), so being nudged a few px
 // doesn't set it walking. d: how far its prey is.
+// A big solo's body (e.big, px; see the big solos) pushes all of this out: everyone stands and reaches that much farther
+// from its middle, and more warriors fit round it.
+const bigOf = e => e.big || 0;
 function planted(e, d) {
-  if (d < MELEE_STOP) e.planted = true; else if (d > MELEE - 2) e.planted = false;
+  if (d < MELEE_STOP + bigOf(e)) e.planted = true; else if (d > MELEE + bigOf(e) - 2) e.planted = false;
   return e.planted;
 }
 // The ring round one foe: room for RING_FIT warriors of that size shoulder to shoulder (7 kits, 5 teens, 4 adults).
 // assignFighters sends no more than that at one foe; one left over waits a row back (RING_WAIT) instead of pushing
 // in: pushing in shoved its neighbours into the foe and slid the whole fight about (10 kit warriors on a moose, 19px
 // a second).
-const RING_FIT = g => Math.max(2, Math.floor(2 * Math.PI * (MELEE_STOP - 3) / g)), RING_WAIT = 30;
+const RING_FIT = (g, big = 0) => Math.max(2, Math.floor(2 * Math.PI * (MELEE_STOP + big - 3) / g)), RING_WAIT = 30;
 // Where a warrior walking in goes: the free place on the ring (MELEE_STOP round the foe) nearest the side it comes
 // from, between the warriors already standing there. They used to walk at the foe's middle, so those coming from
 // one side stood behind the first few and pushed, and never went round to the open side (in a forest, with
@@ -1536,18 +1539,18 @@ const RING_FIT = g => Math.max(2, Math.floor(2 * Math.PI * (MELEE_STOP - 3) / g)
 // RING_TRY places round the ring are tried, nearest b's side first.
 const RING_TRY = 24;
 function ringSpot(b, foe) {
-  const R = MELEE_STOP, gap = ageGap(WAR_GAP, b, b) * 0.9, N = RING_TRY;
+  const R = MELEE_STOP + bigOf(foe), gap = ageGap(WAR_GAP, b, b) * 0.9, N = RING_TRY;
   const mates = [], others = [];
   for (const o of buddies) if (o !== b && o.job === 'warrior' && o.foe === foe && o.inReach) mates.push(o);
   if (!mates.length) return null;
-  for (const l of MELEE_FOES) for (const o of l) if (o !== foe && FOE_UP(o) && Math.hypot(o.x - foe.x, o.y - foe.y) < R + CROSS_GAP + 4) others.push(o);
+  for (const l of MELEE_FOES) for (const o of l) if (o !== foe && FOE_UP(o) && Math.hypot(o.x - foe.x, o.y - foe.y) < R + CROSS_GAP + bigOf(o) + 4) others.push(o);
   const a0 = Math.atan2(b.y - foe.y, b.x - foe.x);
   let best = null, bd = Infinity;
   for (let i = 0; i < N; i++) {
     const a = a0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (Math.PI * 2 / N), d = Math.ceil(i / 2); // nearest the side it comes from first
     if (d >= bd) break;
     const x = foe.x + Math.cos(a) * R, y = foe.y + Math.sin(a) * R;
-    if (mates.some(o => Math.hypot(o.x - x, o.y - y) < gap) || others.some(o => Math.hypot(o.x - x, o.y - y) < CROSS_GAP + 4) || !canStand(x, y)) continue;
+    if (mates.some(o => Math.hypot(o.x - x, o.y - y) < gap) || others.some(o => Math.hypot(o.x - x, o.y - y) < CROSS_GAP + bigOf(o) + 4) || !canStand(x, y)) continue;
     best = [x, y]; bd = d;
   }
   return best || false;
@@ -1585,7 +1588,7 @@ function apartStep(e, list, gapOf, dt, ok) {
 // a melee foe with prey steps apart from its own kind (after it has moved)
 function foeApart(e, list, gap, dt, rad, ok) {
   if (!e.target) return;
-  const st = apartStep(e, list, () => gap, dt, ok), cr = apartStep(e, buddies, () => CROSS_GAP, dt); // its own kind, then the beavers
+  const st = apartStep(e, list, () => gap, dt, ok), cr = apartStep(e, buddies, () => CROSS_GAP + bigOf(e), dt); // its own kind, then the beavers
   if (st || cr) moveCollide(e, e.x + (st ? st[0] : 0) + (cr ? cr[0] : 0), e.y + (st ? st[1] : 0) + (cr ? cr[1] : 0), rad);
 }
 // ONE STEP FOR EVERY MELEE FOE (wolves, snakes, biome animals, zombies; they each had their own copy, and fixes had
@@ -1613,7 +1616,7 @@ function meleeStep(e, dt, C, tx, ty, sp) {
     tx = t.x; ty = t.y;
     const d = Math.hypot(tx - e.x, ty - e.y);
     if (planted(e, d)) sp = 0;
-    if (d < MELEE && e.biteCd <= 0) C.bite(e, t);
+    if (d < MELEE + bigOf(e) && e.biteCd <= 0) C.bite(e, t);
   }
   let nx = 0, ny = 0;
   for (const o of C.list) {
@@ -3879,6 +3882,52 @@ function killKit(b) {
   refreshUI(); save();
 }
 
+// ---------- the big solos ----------
+// The jaguar, the moose and the eagle are a pack in one body (the owner's, 2026-12-23: packs grew with the family while
+// big solos just got swamped). By the threat of its home, on top of its level:
+//   hits    every blow lands on this many beavers: its prey and those nearest its prey within SOLO_AREA px of the
+//           solo's body. 2 in threat 2 and one more a threat, 8 at most (the owner's).
+//   health  grows with the fox pack (packGrow: x1, 1.33, 2, 3, 4.33, 6, 8 at threats 2 to 8). hpShare is how much of
+//           that growth it takes (mine, fitted so 20 fighters geared for threat 6 lose about half their number there,
+//           as they do to its wolf pack; at a full share the jaguar and the eagle wiped them out).
+//   body    SOLO_SC 30% bigger from the start (the owner's) and SOLO_GROW 4% more a threat to threat 8 (mine). len is
+//           half its length, so its reach and the ring of warriors round it move out with it (e.big, see bigOf).
+// Hawks and hunters are not in it.
+const SOLO_SC = 1.3, SOLO_GROW = 0.04, SOLO_HITS = 2, SOLO_HITS_MAX = 8, SOLO_AREA = 90;
+const SOLO = { jaguar: { len: 33, hpShare: 0.5 }, moose: { len: 40, hpShare: 0.5 }, eagle: { len: 24, hpShare: 0.3 } };
+function soloStats(id, th) {
+  const S = SOLO[id]; if (!S) return { sc: 1, big: 0, hits: 1, hpX: 1 };
+  const n = Math.max(0, Math.floor(th) - 2), sc = SOLO_SC * (1 + SOLO_GROW * Math.min(n, 6));
+  return { sc, big: Math.round(S.len * (sc - 1)), hits: Math.min(SOLO_HITS_MAX, SOLO_HITS + n), hpX: 1 + S.hpShare * packGrow(n, 1) / 3 };
+}
+const swipes = []; // { e, x, y, r, a, t0, id }: the blows being drawn
+const SWIPE_T = 0.35;
+function soloHit(e, id, t, dmg, src) {
+  const R = SOLO_AREA + bigOf(e), near = [];
+  for (const o of beaverTargets()) if (o !== t && Math.hypot(o.x - e.x, o.y - e.y) < R) near.push([Math.hypot(o.x - t.x, o.y - t.y), o]);
+  near.sort((a, b) => a[0] - b[0]);
+  swipes.push({ x: e.x, y: e.y, r: R, a: Math.atan2(t.y - e.y, t.x - e.x), t0: now, id });
+  for (const o of [t, ...near.slice(0, e.hits - 1).map(p => p[1])]) hurtBeaver(o, dmg, src);
+}
+// a blow's reach, drawn for SWIPE_T: the jaguar's three claw lines and the moose's one broad sweep run round from its
+// prey, the eagle's landing throws out a ring of dust
+function drawSwipes() {
+  for (let i = swipes.length - 1; i >= 0; i--) {
+    const s = swipes[i], p = (now - s.t0) / SWIPE_T;
+    if (p >= 1 || p < 0) { swipes.splice(i, 1); continue; }
+    ctx.save(); ctx.translate(s.x, s.y); ctx.scale(1, 0.8); ctx.lineCap = 'round'; ctx.globalAlpha = 0.75 * (1 - p);
+    if (s.id === 'eagle') {
+      ctx.strokeStyle = '#efe2c4'; ctx.lineWidth = 12 * (1 - p) + 2;
+      ctx.beginPath(); ctx.arc(0, 0, s.r * (0.3 + 0.7 * Math.sqrt(p)), 0, 7); ctx.stroke();
+    } else {
+      const a = s.a - 1 + p * 3.6, claws = s.id === 'jaguar';
+      ctx.strokeStyle = claws ? '#fff4e0' : '#e8dcc0'; ctx.lineWidth = claws ? 3.5 : 16;
+      for (const f of claws ? [0.62, 0.74, 0.86] : [0.74]) { ctx.beginPath(); ctx.arc(0, 0, s.r * f, a - 1.7, a); ctx.stroke(); }
+    }
+    ctx.restore();
+  }
+}
+
 // ---------- eagles ----------
 // Eagles and hawks are one kind of enemy, the bird (the owner's hawk, 2026-12-20: "a small nuisance bird like snakes
 // that prepares the user to face eagles later on"). Both live in the `eagles` list, circle a territory, lock on,
@@ -3916,8 +3965,8 @@ function updateEagles(dt) {
         const t = birdTerritory(kind, kx, ky);
         if (!t || eagles.some(e => e.bird === kind && e.key === t.key) || !homeReady(kind, t, HOME_IN) || graced(t.cx, t.cy)) return;
         if (damWithin(t.x, t.y, 260)) return; // dams scare them off
-        const B = BIRD[kind], a = Math.random() * 7, ehp = Math.round(B.hp * lvMul(t.k));
-        eagles.push({ bird: kind, k: t.k, key: t.key, hx: t.x, hy: t.y, x: t.x + Math.cos(a) * B.ring, y: t.y + Math.sin(a) * B.ring, ang: a, a: 0, alt: 1,
+        const B = BIRD[kind], a = Math.random() * 7, { hpX, ...solo } = soloStats(kind, foeThreat(t.cx, t.cy)), ehp = Math.round(B.hp * lvMul(t.k) * hpX);
+        eagles.push({ ...solo, bird: kind, k: t.k, key: t.key, hx: t.x, hy: t.y, x: t.x + Math.cos(a) * B.ring, y: t.y + Math.sin(a) * B.ring, ang: a, a: 0, alt: 1,
           st: 'circle', target: null, cd: 0, hp: ehp, mhp: ehp, hurt: 0, t: 0, vx: 0, vy: 0, flap: Math.random() * 7 });
       });
     }
@@ -3950,7 +3999,8 @@ function updateEagles(dt) {
       gx = T.x; gy = T.y; sp = 430;
       e.alt = Math.min(1, d / 140);
       if (d < 24) {
-        hurtBeaver(T, Math.round(B.dmg * lvMul(e.k || 0)));
+        const dmg = Math.round(B.dmg * lvMul(e.k || 0));
+        if (e.hits > 1) soloHit(e, 'eagle', T, dmg); else hurtBeaver(T, dmg);
         shake = Math.max(shake, e.bird === 'hawk' ? 3 : 6);
         e.st = 'perch'; e.t = 0; e.vx *= 0.1; e.vy *= 0.1; // lands on its prey for a moment
       } else if (e.t > 1.4) { e.st = 'climb'; e.t = 0; }
@@ -4126,8 +4176,8 @@ function wildMix(n, th) {
   return wolfMix(n + packGrow(Math.floor(th) - Math.floor(THREAT.WILD), 1), th); // +1, +2, +3 ... a threat (packGrow); each rolls its level
 }
 function newWild(sp, k, home, i = 0, room = 1) { // room: how much wider than usual a big group roams
-  const S = WILD[sp], a = i * 2.1 + hash(home.kx, home.ky, 117) * 7, hp = Math.round(S.hp * lvMul(k)), r = S.n > 1 ? S.roam * room : 0;
-  return { sp, k, home, room, x: home.x + Math.cos(a) * r, y: home.y + Math.sin(a) * r, a, vx: 0, vy: 0, walk: Math.random() * 7, hp, mhp: hp, hurt: 0, biteCd: 0, bite: 0, target: null, ph: a, pr: r, roamT: 2 + Math.random() * 6 };
+  const S = WILD[sp], a = i * 2.1 + hash(home.kx, home.ky, 117) * 7, { hpX, ...solo } = soloStats(sp, foeThreat(home.cx, home.cy)), hp = Math.round(S.hp * lvMul(k) * hpX), r = S.n > 1 ? S.roam * room : 0;
+  return { ...solo, sp, k, home, room, x: home.x + Math.cos(a) * r, y: home.y + Math.sin(a) * r, a, vx: 0, vy: 0, walk: Math.random() * 7, hp, mhp: hp, hurt: 0, biteCd: 0, bite: 0, target: null, ph: a, pr: r, roamT: 2 + Math.random() * 6 };
 }
 let wildScanT = 0;
 function updateWilds(dt) {
@@ -4162,7 +4212,7 @@ function updateWilds(dt) {
       sp = d > 90 ? sp * 0.7 : d > 6 ? Math.min(sp, 45) : 0;
     }
     const C = S.step || (S.step = { list: wilds, gap: S.gap, rad: S.rad, pad: S.rad + 2, push: 30, acc: 6, wade: WOLF_WADE, turn: 8, stride: 0.07,
-      bite: (e, t) => { e.biteCd = ATK_CD; e.bite = 1; e.a = Math.atan2(t.y - e.y, t.x - e.x); hurtBeaver(t, S.dmg * lvMul(e.k), e); } });
+      bite: (e, t) => { e.biteCd = ATK_CD; e.bite = 1; e.a = Math.atan2(t.y - e.y, t.x - e.x); if (e.hits > 1) soloHit(e, e.sp, t, S.dmg * lvMul(e.k), e); else hurtBeaver(t, S.dmg * lvMul(e.k), e); } });
     w.throwing = false;
     if (!S.rock) { meleeStep(w, dt, C, tx, ty, sp); continue; }
     // a rodent stands off: it walks in until its prey is well inside ROCK_RANGE, then stands and throws once a
@@ -4263,13 +4313,13 @@ function hitWild(w, amt) {
 // Drawing: seen from above like the wolf, facing +x, each a shape of its own. K: the level's colours (coat, mid a
 // darker back, dark legs and markings, tip the pale parts), st the stride, b how far the bite has the head forward.
 function drawWild(w) {
-  const S = WILD[w.sp], K = S.kinds[0];
+  const S = WILD[w.sp], K = S.kinds[0], sc = K.sc * (w.sc || 1);
   ctx.save();
   ctx.translate(w.x, w.y);
-  ctx.scale(K.sc, K.sc);
+  ctx.scale(sc, sc);
   S.draw(w, K, Math.sin(w.walk) * 5, w.bite * 5, w.hurt > 0 ? K.hurt : K.coat);
   ctx.restore();
-  foeBar(w, w.y - S.bar[1] * K.sc, S.bar[0], 4, '#ffb347');
+  foeBar(w, w.y - S.bar[1] * sc, S.bar[0] * (w.sc || 1), 4, '#ffb347');
 }
 // a fox: small and slim, a huge brush of a tail with a pale tip, big pointed ears, pale muzzle, dark socks
 function drawFox(w, K, st, b, coat) {
@@ -4696,7 +4746,7 @@ function assignFighters() {
   if (!F.length) return;
   const claims = new Map(); // foe → { r: the highest aggro rank sent at it, war: warriors sent }
   const claim = (b, f) => { const c = claims.get(f) || { r: -1, war: 0 }; c.r = Math.max(c.r, aggroRank(b)); if (b.job === 'warrior') c.war++; claims.set(f, c); };
-  const room = (b, f) => b.job !== 'warrior' || ((claims.get(f) || {}).war || 0) < RING_FIT(ageGap(WAR_GAP, b, b));
+  const room = (b, f) => b.job !== 'warrior' || ((claims.get(f) || {}).war || 0) < RING_FIT(ageGap(WAR_GAP, b, b), bigOf(f));
   let left = [];
   for (const b of F) {
     const opts = [];
@@ -4825,20 +4875,20 @@ function warriorAI(b, dt) {
   // the owner had it removed: they hold their ranks until it swoops)
   if (!foe) holdRank(b, dt, far);
   else {
-    const fd = Math.hypot(foe.x - b.x, foe.y - b.y);
+    const fd = Math.hypot(foe.x - b.x, foe.y - b.y), big = bigOf(foe);
     if (wasp) kitWalk(b, foe.x, foe.y, FIGHTER_SPEED, dt, 30);
     else {
       // a place in its ring (assignFighters sends no more than fit): walk in, then stand until the foe is out of
       // reach. A reserve waits a row back until a place frees up.
-      if (fd <= MELEE_STOP + 1 && !b.reserve) b.inReach = true; else if (fd > MELEE - 2) b.inReach = false;
+      if (fd <= MELEE_STOP + big + 1 && !b.reserve) b.inReach = true; else if (fd > MELEE + big - 2) b.inReach = false;
       const spot = b.reserve || b.inReach ? null : ringSpot(b, foe);
-      if (b.reserve || spot === false) kitWalk(b, foe.x, foe.y, FIGHTER_SPEED, dt, MELEE_STOP + ageGap(WAR_GAP, b, b) + RING_WAIT);
+      if (b.reserve || spot === false) kitWalk(b, foe.x, foe.y, FIGHTER_SPEED, dt, MELEE_STOP + big + ageGap(WAR_GAP, b, b) + RING_WAIT);
       else if (spot) kitWalk(b, spot[0], spot[1], FIGHTER_SPEED, dt, 2);
-      else if (!b.inReach) kitWalk(b, foe.x, foe.y, FIGHTER_SPEED, dt, MELEE_STOP); else b.moving = false;
+      else if (!b.inReach) kitWalk(b, foe.x, foe.y, FIGHTER_SPEED, dt, MELEE_STOP + big); else b.moving = false;
     }
-    if (!b.moving || Math.hypot(foe.x - b.x, foe.y - b.y) < 60) b.a = Math.atan2(foe.y - b.y, foe.x - b.x);
+    if (!b.moving || Math.hypot(foe.x - b.x, foe.y - b.y) < 60 + bigOf(foe)) b.a = Math.atan2(foe.y - b.y, foe.x - b.x);
     if (!wasp) kitApart(b, dt, WAR_GAP, o => o.job === 'warrior' && o.foe, true); // fighting warriors never stand inside each other
-    if (b.jabCd <= 0 && Math.hypot(foe.x - b.x, foe.y - b.y) < (wasp ? 32 : MELEE) && (kind !== 'eagle' || foe.alt < 0.5) // eagles: only when they swoop low
+    if (b.jabCd <= 0 && Math.hypot(foe.x - b.x, foe.y - b.y) < (wasp ? 32 : MELEE + bigOf(foe)) && (kind !== 'eagle' || foe.alt < 0.5) // eagles: only when they swoop low
         && (wasp || !(foe.guardT > now))) { // no gang-jabbing: one jab per FOE_GUARD per foe
       b.jabCd = JAB_CD / ageSpd(b); b.jab = 1;
       if (wasp) splat(foe);
@@ -4864,7 +4914,7 @@ const ageGap = (gap, b, o) => gap * (AGE_SC[b.age || 0] + AGE_SC[o.age || 0]) / 
 function kitApart(b, dt, gap, ok, foes) {
   let st = apartStep(b, buddies, o => ageGap(gap, b, o), dt, ok);
   if (foes) for (const l of MELEE_FOES) { // (warriors) and off every melee foe too
-    const cr = apartStep(b, l, () => CROSS_GAP, dt, FOE_UP);
+    const cr = apartStep(b, l, o => CROSS_GAP + bigOf(o), dt, FOE_UP);
     if (cr) st = st ? [st[0] + cr[0], st[1] + cr[1]] : cr;
   }
   if (!st) return;
@@ -6759,7 +6809,7 @@ function drawWolfEyes(w, alpha) {
 // a hawk: about 60% of an eagle, brown back, pale head, rusty red tail (the look is mine)
 const HAWK_LOOK = { sc: 0.6, body: '#7a5234', wing: '#3e2a1a', head: '#d9c4a0', tail: '#b9532c', hurt: '#f0dcc0' };
 function drawEagle(e) {
-  const K = e.bird === 'hawk' ? HAWK_LOOK : EAGLE_KINDS[0], lift = e.alt * 70, sc = (0.9 + e.alt * 0.3) * K.sc;
+  const K = e.bird === 'hawk' ? HAWK_LOOK : EAGLE_KINDS[0], lift = e.alt * 70, sc = (0.9 + e.alt * 0.3) * K.sc * (e.sc || 1);
   ctx.save();
   ctx.translate(e.x, e.y - lift);
   const lk = now - (e.lockT ?? -9);
@@ -6792,7 +6842,7 @@ function drawEagle(e) {
   ctx.fillStyle = '#f2c230'; ctx.beginPath(); ctx.moveTo(15, -2.5); ctx.lineTo(22, 0.5); ctx.lineTo(15, 2.5); ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(13, -2.2, 1.1, 0, 7); ctx.arc(13, 2.2, 1.1, 0, 7); ctx.fill();
   ctx.restore();
-  foeBar(e, e.y - lift - 38 * K.sc, e.bird === 'hawk' ? 26 : 36, 4, '#ffb347');
+  foeBar(e, e.y - lift - 38 * K.sc * (e.sc || 1), e.bird === 'hawk' ? 26 : 36 * (e.sc || 1), 4, '#ffb347');
 }
 
 function drawWasp(w) {
@@ -7476,6 +7526,7 @@ function draw() {
     ctx.lineTo(s.x - cx * 2 - nx * 4, s.y - cy * 2 - ny * 4); ctx.closePath(); ctx.fill(); ctx.stroke();
   }
   drawRocks(); // the rodents' rocks
+  drawSwipes(); // the big solos' blows
   drawBloodDrops();
   for (const p of parts) {
     ctx.globalAlpha = 1 - p.t / p.life;
@@ -8401,7 +8452,7 @@ window.__beaver = {
   // enemies
   wilds, WILD, wildAt, wildHome, newWild, updateWilds, hitWild, rocks, RODENT_OF, rodentHome, throwRock, updateRocks, RODENT_HP, RODENT_DMG, ROCK_RANGE,
   snakes, SNAKE_KINDS, SNAKE_HP, SNAKE_DMG, snakeDen, snakeGroup, updateSnakes, hitSnake,
-  GRACE_T, graced, dropSpot, atStore, exitSpot, STORE_PAD, get napDamNow() { return napDam; }, wolves, WOLF_KINDS, packSize, packGrow, HUNTER_KINDS, kindRoll, wildMix, popNest, wolfMix, kindShares, KIND_X, lvMul, LV_PACK, LV_SOLO, LV_STEP, LV_GROW, mainLevel, LV_FROM, EAGLE_KINDS, EAGLE_HP, EAGLE_DMG, BIRD, HAWK_HP, HAWK_DMG, birdTerritory, hawkTerritory, spawnPack, zombies, spawnZombie, spawnHorde, eagles, eagleTerritory,
+  GRACE_T, graced, dropSpot, atStore, exitSpot, STORE_PAD, get napDamNow() { return napDam; }, wolves, WOLF_KINDS, packSize, packGrow, soloStats, SOLO, swipes, HUNTER_KINDS, kindRoll, wildMix, popNest, wolfMix, kindShares, KIND_X, lvMul, LV_PACK, LV_SOLO, LV_STEP, LV_GROW, mainLevel, LV_FROM, EAGLE_KINDS, EAGLE_HP, EAGLE_DMG, BIRD, HAWK_HP, HAWK_DMG, birdTerritory, hawkTerritory, spawnPack, zombies, spawnZombie, spawnHorde, eagles, eagleTerritory,
   hunters, camps, shots, huntCamp, campClearing, hitHunter, hitEagle, fireMusket, razeCamp,
   // stranded beavers
   startRescue: () => startEvent('rescue'), endRescue: endEvent, get rescue() { return rescue; }, RESCUE_AGGRO,
