@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797985602;
+const BUILD = 1797985909;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -281,6 +281,20 @@ const SWIM = 1.7, WOLF_WADE = 0.7;
 const inWaterAt = (x, y) => { const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL); return isWater(cx, cy) && !frozenAt(cx, cy); };
 const swim = (x, y) => (inWaterAt(x, y) ? SWIM : stormSlow(x, y)) * coldSlow(x, y);
 // a dam's pond fills its whole circle (cells whose centre is inside it)
+// a trunk at (x, y) in a dam's water or on its bank: 10px past the pond, 30 past the cove, the same clearance a new dam
+// asks for. Such a tree is gone (a dam destroys what it grows over, the owner's, 2026-12-22). By the trunk, not the
+// middle of its cell: trunks stand up to 24px off it, so some stood in the pond.
+function inDamWater(d, x, y) {
+  const far = Math.hypot(x - (d.cx + 0.5) * CELL, y - (d.cy + 0.5) * CELL), r = damZone(sizeLv(d));
+  if (far > r + 300) return false; // (past any cove; the cheap test first: this runs for every tree and dam)
+  const c = coveOf(d);
+  return far < r + 10 || Math.hypot(x - c.x, y - c.y) < c.r + 30;
+}
+function dammed(x, y) {
+  if (inDamWater(HOME_CELL, x, y)) return true;
+  for (const o of outposts) if (inDamWater(o, x, y)) return true;
+  return false;
+}
 function inPond(cx, cy, dcx, dcy, lv) {
   return Math.hypot(cx - dcx, cy - dcy) * CELL <= damZone(lv) - 8;
 }
@@ -1340,6 +1354,7 @@ function treeAt(cx, cy) {
   if (state.felled.has(key)) return null;
   const x = (cx + 0.2 + hash(cx, cy, 2) * 0.6) * CELL;
   const y = (cy + 0.2 + hash(cx, cy, 3) * 0.6) * CELL;
+  if (dammed(x, y)) return null;
   return { key, cx, cy, x, y, t: treeKind(cx, cy) };
 }
 
@@ -2707,8 +2722,7 @@ function buy(u) {
   state.wood -= c;
   if (u.id === 'dam') {
     const d = curDam();
-    if (d.main) state.lv.dam++; else d.ref.lv++;
-    clearDamGround(allDams().find(q => damKey(q) === damKey(d))); // the bigger pond and cove may reach into a cliff
+    growDam(d);
     floatText(d.x, d.y - 20, `🦫 Room ${popCap()}`, '#7fd3ff', 22);
     shake = Math.max(shake, 6);
   } else if (u.id === 'coat') {
@@ -2908,15 +2922,17 @@ function damBlockers(sp) {
   const reach = (x, y, pad, bank) => Math.hypot(x - d.x, y - d.y) < r + pad || Math.hypot(x - c.x, y - c.y) < c.r + pad + bank;
   const R = Math.ceil((Math.hypot(c.x - d.x, c.y - d.y) + c.r + 40) / CELL);
   for (let cy = sp.cy - R; cy <= sp.cy + R; cy++) for (let cx = sp.cx - R; cx <= sp.cx + R; cx++) {
-    if (isCliff(cx, cy) && cellTouches(cx, cy, d.x, d.y, r) || isCliff(cx, cy) && cellTouches(cx, cy, c.x, c.y, c.r)) out.push({ k: 'cliff', x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL });
+    if (isCliff(cx, cy) && (cliffTouches(cx, cy, d.x, d.y, r) || cliffTouches(cx, cy, c.x, c.y, c.r))) out.push({ k: 'cliff', x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL });
     else { const t = treeAt(cx, cy); if (t && reach(t.x, t.y, 10, 20)) out.push({ k: 'tree', x: t.x, y: t.y }); }
   }
   for (const f of foesNear(d.x, d.y, Math.hypot(c.x - d.x, c.y - d.y) + c.r + 60)) if (reach(f.x, f.y, 40, 0)) out.push({ k: 'foe', x: f.x, y: f.y });
   return out;
 }
 // does cell (cx, cy) reach into the circle at (x, y) of radius r?
-function cellTouches(cx, cy, x, y, r) {
-  const nx = Math.max(cx * CELL, Math.min(x, (cx + 1) * CELL)), ny = Math.max(cy * CELL, Math.min(y, (cy + 1) * CELL));
+// a cliff block reaches into the circle as it is DRAWN: raised up the screen by its height, so one just south of the
+// water stood over it
+function cliffTouches(cx, cy, x, y, r) {
+  const nx = Math.max(cx * CELL, Math.min(x, (cx + 1) * CELL)), ny = Math.max(cy * CELL - CLIFF_H * (rawCliff(cx, cy) + 1), Math.min(y, (cy + 1) * CELL));
   return Math.hypot(nx - x, ny - y) < r;
 }
 // A dam's pond and cove turn the cells whose centre is inside them to water, which hides cliffs there; a block whose
@@ -2926,8 +2942,17 @@ function clearDamGround(d) {
   const c = coveOf(d), R = Math.ceil((Math.hypot(c.x - d.x, c.y - d.y) + c.r) / CELL) + 1;
   let n = 0;
   for (let cy = d.cy - R; cy <= d.cy + R; cy++) for (let cx = d.cx - R; cx <= d.cx + R; cx++)
-    if (!blasted.has(cx + ',' + cy) && rawCliff(cx, cy) >= 0 && (cellTouches(cx, cy, d.x, d.y, d.r) || cellTouches(cx, cy, c.x, c.y, c.r))) { openCliff(cx, cy); n++; }
+    if (!blasted.has(cx + ',' + cy) && rawCliff(cx, cy) >= 0 && (cliffTouches(cx, cy, d.x, d.y, d.r) || cliffTouches(cx, cy, c.x, c.y, c.r))) { openCliff(cx, cy); n++; }
   return n;
+}
+// A Grow destroys whatever the wider water lands on, trees (dammed: no wood for them) and cliff blocks (the owner's);
+// only a NEW dam needs clear ground.
+function growDam(d) {
+  const R = Math.ceil((d.r + 400) / CELL), had = [];
+  for (let cy = d.cy - R; cy <= d.cy + R; cy++) for (let cx = d.cx - R; cx <= d.cx + R; cx++) { const t = treeAt(cx, cy); if (t) had.push(t); }
+  if (d.main) state.lv.dam++; else d.ref.lv++;
+  clearDamGround(allDams().find(q => damKey(q) === damKey(d)));
+  for (const t of had) if (!treeAt(t.cx, t.cy)) for (let i = 0; i < 6; i++) chip(t.x + (Math.random() - .5) * 30, t.y - Math.random() * 40, i % 2 ? '#8b5a2b' : TYPES[t.t].leaf);
 }
 function digCanal(sp) {
   if (sp.cost) { state.wood -= sp.cost; digAt = sp.cx + ',' + sp.cy; }
@@ -7214,6 +7239,7 @@ function draw() {
     if (!state.felled.has(key)) continue;
     if (hash(cx, cy, 1) > TREE_DENSITY || isWater(cx, cy) || riverTree(cx, cy)) continue;
     const x = (cx + 0.2 + hash(cx, cy, 2) * 0.6) * CELL, y = (cy + 0.2 + hash(cx, cy, 3) * 0.6) * CELL;
+    if (dammed(x, y)) continue; // no stumps in a pond either
     const t = treeKind(cx, cy);
     const tw = TYPES[t].tw;
     ctx.fillStyle = TYPES[t].bark || '#6b4423';
