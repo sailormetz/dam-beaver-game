@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797985909;
+const BUILD = 1797986413;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -2735,7 +2735,7 @@ function buy(u) {
   refreshUI();
 }
 const $meat = $('meat'), $ore = $('ore'), $wood = $('wood'), $ring = $('ring'), $ringArc = $('ringArc'), $ringIc = $('ringIc');
-const $hpFill = $('hpFill'), $hpN = $('hpN'), $brk = $('famBrk'), $upN = $('upN'), $pWood = $('pWood');
+const $hpFill = $('hpFill'), $hpN = $('hpN'), $famHud = $('famHud'), $brk = $('famBrk'), $upN = $('upN'), $pWood = $('pWood');
 const RING_C = 2 * Math.PI * 20;
 // the menus' header writes big numbers short, as the design does: 1.2K, 12K, 1.2M
 function fmtS(n) {
@@ -2766,7 +2766,9 @@ function refreshUI() {
   if ($ore) $ore.textContent = fmtS(state.ore);
   if ($meat) $meat.textContent = fmtS(state.meat);
   const capN = popCap(), fs = famSize();
-  $('famHud').textContent = `${fs}/${capN}`;
+  // the kits on the way, in pink: only from nests with room, so one waiting for room isn't counted (the owner's)
+  const due = LITTER * byState('nest').filter(nestHasRoom).length, fh = fs + (due ? `<i class="due">+${due}</i>` : '') + '/' + capN;
+  if ($famHud.dataset.h !== fh) { $famHud.dataset.h = fh; $famHud.innerHTML = fh; }
   // beside it, the family at a glance (the owner's): workers, demolition, warriors, archers and the free ones, each in
   // its colour, as long as its share
   const brk = FAM_BRK.concat('idle').map(j => [j, state.fam[j]]).filter(x => x[1]).map(([j, n]) => `<span style="flex:${n};background:${FAM_COL[j]}">${n}</span>`).join('');

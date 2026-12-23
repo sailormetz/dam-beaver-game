@@ -38,6 +38,10 @@ One passive a biome, each rolled for itself at every dawn (`rollDayWx`, `WX_CHAN
 - Shown by a banner once a day per biome (`wxSeen`), `drawDayWx`, and **one icon on the HUD under the top-left card, left aligned** (`#wxBtn`, the owner's; it was beside the map for a moment; ❄️ 🥵 ☁️ 🦊, my picks: 🌫️ draws as a gray square on Apple) which opens a small box saying what it does (`#wxInfo`, `DAY_WX[k].tx`; OK, Esc or a tap outside closes it; the game doesn't pause). Looks and wording mine. The numbers in `tx` are written by hand: change them with the constants.
 - Checked in the browser pane: 5,000 rolls gave the set chance each; a follower 212 > 168 px/s; 6 health in 30s, stopping at 1, none in water; a fox 180 > 198 px/s and its bite clock 10% quicker; the icon in all four; both maps fogged at 375x812. Not checked: real play, a real phone.
 
+## KITS ON THE WAY IN THE HUD (2026-12-22, the owner's)
+
+`#famHud` reads "12 +2/16" while females are making kits: the pink `.due` +N is `LITTER` x the nests that pass `nestHasRoom`, so a female waiting for room isn't counted, and the first number stays the real headcount. Written in `refreshUI`. Checked at 375x812: 2 nesting +2, one of them waiting +1, gone at the births; 44 +6/50 fits without widening the card.
+
 ## BIOME NAMES (2026-12-21, the owner's; branch `biome-weather`; `// ---------- biome names`)
 
 Crossing into a biome over any of its borders (from the home woods or the next biome) unrolls a small scroll with its name (`BIOME_NM`): S **The Painforest** (the owner's), W **Rustwood** and E **Tuskland** (the owner's picks), N Snowhere (mine). `drawBiomeBanner`: opens `BN_OPEN` 0.5s, holds `BN_HOLD` 2s (the owner's), rolls up in `BN_SHUT` 0.4s, at 41% of the screen's height so it doesn't cover the player's beaver (mine). `biomeNow` changes at `BN_IN` 0.7 / `BN_OUT` 0.3 of the land's share, so a border doesn't flicker. Nothing on load or on returning to the home woods. The day weather's banner waits for it to close.

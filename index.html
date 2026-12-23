@@ -60,6 +60,7 @@
   #crew { gap: 5px; padding: 0 0 0 3px; border: 0; background: none; pointer-events: auto; width: 100%; text-align: left; }
   #crew .em { font-size: 14px; }
   #famHud { font: 800 15px var(--hud); font-variant-numeric: tabular-nums; white-space: nowrap; text-shadow: var(--sh); }
+  #famHud .due { font-style: normal; color: #ff9ecf; margin: 0 1px 0 3px; } /* kits on the way */
   #famBrk { flex: 1; display: flex; gap: 1.5px; height: 16px; border-radius: 5px; overflow: hidden; background: var(--ink); border: 1.5px solid var(--ink); }
   #famBrk span { min-width: 14px; display: flex; align-items: center; justify-content: center; color: var(--deep); font: 800 11px var(--hud); font-variant-numeric: tabular-nums; }
   #storm { display: inline-block; max-width: 260px; padding: 4px 9px; border-radius: 10px; background: #3b2412cc; color: #ffe08a; font: 800 12px var(--font); line-height: 1.25; }
@@ -470,7 +471,7 @@
 // then keeps that pair for ten minutes and through tab restores. If they differ: reload fresh (a new address, so the
 // phone's cache is skipped), every few seconds, up to MAX times; after that run whatever came (__pageV = 0).
 (function () {
-  var V = 1797985909, KEY = 'db3_vtry', MAX = 8, tries = 0;
+  var V = 1797986413, KEY = 'db3_vtry', MAX = 8, tries = 0;
   try { tries = +sessionStorage.getItem(KEY) || 0; } catch (e) {}
   window.__pageV = tries < MAX ? V : 0;
   function ok() {
