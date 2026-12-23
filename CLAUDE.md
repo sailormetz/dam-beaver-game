@@ -54,6 +54,10 @@ One passive a biome, each rolled for itself at every dawn (`rollDayWx`, `WX_CHAN
 - A new placed enemy needs an entry in `HOME_OK` and `HOME_ORDER` as well as `DENSITY`, `HOME_SEED` and `homes`.
 - Measured, 230 to 1,500 m out, before > after: homes in a group of 3+ 422 of 2,692 (biggest 5) > 0 of 2,556 (biggest 2), Tuskland 139 of 683 > 0; pairs 791 > 1,036. After 1,500 random clears still 0, and no uncleared home moved. In the game: 16 live homes with no stack, a razed camp and a den kept their new places over a reload, the camp came back there, an old save's records loaded. A chase (32 m) can still reach another home. Not checked: real play, a phone.
 
+## GROWING UP TAKES 1 AND 2 MINUTES (2026-12-22, the owner's). Where any entry gives other times, this wins.
+
+`GROW_T` [60, 120]: a teen in 1 minute, an adult in 2 (both were 3). Meat prices and `POND_MAX` 3 are unchanged. A group already past its new time in a save comes out on load. Checked in the game: 60.0s and 120.0s.
+
 ## BIOME NAMES (2026-12-21, the owner's; branch `biome-weather`; `// ---------- biome names`)
 
 Crossing into a biome over any of its borders (from the home woods or the next biome) unrolls a small scroll with its name (`BIOME_NM`): S **The Painforest** (the owner's), W **Rustwood** and E **Tuskland** (the owner's picks), N Snowhere (mine). `drawBiomeBanner`: opens `BN_OPEN` 0.5s, holds `BN_HOLD` 2s (the owner's), rolls up in `BN_SHUT` 0.4s, at 41% of the screen's height so it doesn't cover the player's beaver (mine). `biomeNow` changes at `BN_IN` 0.7 / `BN_OUT` 0.3 of the land's share, so a border doesn't flicker. Nothing on load or on returning to the home woods. The day weather's banner waits for it to close.
