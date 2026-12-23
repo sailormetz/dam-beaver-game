@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1797986413;
+const BUILD = 1797986898;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -3768,6 +3768,7 @@ function hurtBeaver(t, amt, src) {
   if (t === player) { hurtPlayer(amt); return; }
   t.hp -= amt;
   t.hitT = HIT_T;
+  cryOut(t); // (out of view: an orange pulse on the screen's edge)
   if (t.job === 'archer' && src) t.backT = ARCHER_BACK;
   if (t.hp <= 0) killKit(t);
   else if (RETREAT_HURT && !t.down && t.hp <= maxHpOf(t) * WOUNDED) { // off: nobody limps home any more, see RETREAT_HURT
@@ -7464,19 +7465,20 @@ function fightsOff() {
 }
 // a soft glow on the edge of the screen where the line from the player to (wx, wy) leaves it; false when that point
 // is in view. a scales the strength; it fades in over the first GLOW_IN px past the edge.
-function edgeGlow(wx, wy, r, rgb, a) {
+// least: how strong it is at the very edge, 0 to 1. Returns where on the screen it sits.
+function edgeGlow(wx, wy, r, rgb, a, least = 0) {
   const dx = (wx - player.x) * ZOOM, dy = (wy - player.y) * ZOOM;
   const out = Math.max(Math.abs(dx) - W / 2, Math.abs(dy) - H / 2) / ZOOM;
   if (out <= 0) return false;
   const side = Math.abs(dx) * H > Math.abs(dy) * W, t = side ? (W / 2) / Math.abs(dx) : (H / 2) / Math.abs(dy);
   const ex = W / 2 + dx * t, ey = H / 2 + dy * t;
-  a *= Math.min(1, out / GLOW_IN);
+  a *= Math.max(least, Math.min(1, out / GLOW_IN));
   ctx.save(); ctx.translate(ex, ey); ctx.scale(side ? 1 : 1.7, side ? 1.7 : 1); // spread along the edge it sits on
   const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
   g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(0.45, `rgba(${rgb},${a * 0.45})`); g.addColorStop(1, `rgba(${rgb},0)`);
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
   ctx.restore();
-  return true;
+  return [ex, ey];
 }
 function drawFightGlow() {
   for (const f of fightsOff()) edgeGlow(f.x, f.y, Math.min(120, 64 + 7 * f.n), '255,45,30', GLOW_A * (0.78 + 0.22 * Math.sin(now * GLOW_BLINK)));
@@ -7487,14 +7489,32 @@ function drawFightGlow() {
 // the "AWOOOOO!" and "A horde is rising!" texts): pale blue for a wolf pack, green for a zombie horde. Nothing shows
 // when the place is in view. Colours, size and timing are mine.
 const PULSE_WOLF = '190,215,255', PULSE_HORDE = '150,230,90', PULSE_T = 1.6, PULSE_R = 130, PULSE_A = 0.7;
-const pulses = []; // {x, y, rgb, t0}
-function edgePulse(x, y, rgb) { pulses.push({ x, y, rgb, t0: now }); }
+const pulses = []; // {x, y, rgb, t0, ic, least}
+function edgePulse(x, y, rgb, ic = '', least = 0) { pulses.push({ x, y, rgb, t0: now, ic, least }); }
 function drawEdgePulses() {
   for (let i = pulses.length - 1; i >= 0; i--) {
     const p = pulses[i], f = (now - p.t0) / PULSE_T;
     if (f >= 1 || f < 0) { pulses.splice(i, 1); continue; }
-    edgeGlow(p.x, p.y, PULSE_R, p.rgb, PULSE_A * Math.abs(Math.sin(f * Math.PI * 2))); // two beats
+    const beat = Math.abs(Math.sin(f * Math.PI * 2)), at = edgeGlow(p.x, p.y, PULSE_R, p.rgb, PULSE_A * beat, p.least); // two beats
+    if (!at || !p.ic) continue;
+    ctx.save(); ctx.globalAlpha = beat; ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#000';
+    ctx.fillText(p.ic, Math.max(CRY_IN, Math.min(W - CRY_IN, at[0])), Math.max(CRY_IN, Math.min(H - CRY_IN, at[1])));
+    ctx.restore();
   }
+}
+// A beaver hit out of view pulses orange, with a small beaver, on that side of the screen (the owner's: workers were
+// lost off screen without a word). Debounced: one pulse an attack. Every further hit from about the same direction
+// (within CRY_ARC of it) only keeps that side quiet, until CRY_QUIET seconds pass with none; a hit on a clearly
+// different side has its own. A fighter that is fighting doesn't cry: its fight glows red already.
+const PULSE_HURT = '255,150,25', CRY_QUIET = 8, CRY_ARC = 1.1, CRY_OUT = 15, CRY_IN = 24; // rad; px past the edge before it counts; the icon's distance from the edge
+const cries = []; // the sides being kept quiet: {a: direction from the player, t: the last hit}
+function cryOut(b) {
+  if (isFighter(b) && b.fighting || onScreen(b.x, b.y, CRY_OUT)) return;
+  for (let i = cries.length - 1; i >= 0; i--) if (now - cries[i].t >= CRY_QUIET) cries.splice(i, 1);
+  const a = Math.atan2(b.y - player.y, b.x - player.x), c = cries.find(c => Math.abs(angTo(c.a, a)) < CRY_ARC);
+  if (c) { c.a = a; c.t = now; return; }
+  cries.push({ a, t: now });
+  edgePulse(b.x, b.y, PULSE_HURT, '🦫', 0.7);
 }
 
 // ---------- the eagle's mark
@@ -8270,7 +8290,7 @@ window.__beaver = {
   // the family: jobs, growing up, the fan, the nap, strategy
   newKit, addKits(n) { for (let i = 0; i < n; i++) { newKit('idle', player.x + (Math.random() - .5) * 60, player.y + (Math.random() - .5) * 60); state.fam.idle++; } refreshUI(); },
   assign, restAll, roleN, famSize, popCap, damGrowCost, damFull, damTop, sizeLv, DAM_GROWS, POP_BASE, POP_PER, hurtBeaver, killKit, graves,
-  fightsOff, edgePulse, pulses, PULSE_WOLF, PULSE_HORDE, growUp, ageN, setAge: a => { selAge = a; refreshUI(); }, ageSpd, AGE_X, AGE_HP, AGE_SPD, GROW_N, GROW_MEAT, GROW_T, meats, MEAT_DROP, MEAT_SPOIL, MEAT_CAP, meatCap, dropMeat, putMeat, updateMeat, growing, grownUp,
+  fightsOff, edgePulse, pulses, cries, hurtBeaver, PULSE_WOLF, PULSE_HORDE, growUp, ageN, setAge: a => { selAge = a; refreshUI(); }, ageSpd, AGE_X, AGE_HP, AGE_SPD, GROW_N, GROW_MEAT, GROW_T, meats, MEAT_DROP, MEAT_SPOIL, MEAT_CAP, meatCap, dropMeat, putMeat, updateMeat, growing, grownUp,
   workFan, fan: () => ({ a: fanA }), get napDam() { return napDam; }, setStance, cycleStance, STANCES,
   // fighters
   bloods, bloodSpray, jabExt, JAB_REACH, JAB_LUNGE, pickFoe, assignFighters, foeScan, CHASE_OFF, jabDmg, spearDmg, armorHp, bowDmg, garbHp, archerAI, arrows, foesNear, hitFoe,
