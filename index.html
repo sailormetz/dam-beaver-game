@@ -344,6 +344,7 @@
   #found .fRow p { text-align: left; }
   #found .fRow b { display: block; font: 800 19px var(--font); }
   #foundSub { color: var(--gold); font-weight: 700 !important; font-size: 14px !important; }
+  body:not(.safe) #bagBtn { display: none; } /* the stash is only at a dam (the owner's) */
   #bagBtn { width: 50px; height: 50px; margin-top: 3px; border: 2.5px solid var(--ink); border-radius: 14px; background: var(--uFill); background-clip: padding-box; box-shadow: 0 5px 0 var(--deep); font-size: 24px; display: grid; place-items: center; }
   #bagX { margin-left: auto; }
   #bagBody { flex: 1; overflow-y: auto; padding: 14px 12px 20px; display: flex; flex-direction: column; gap: 12px; }
@@ -365,8 +366,6 @@
   .pick p { margin: 4px 0 12px; font: 500 14px/1.35 var(--font); }
   #equipBtn { width: 100%; height: 52px; border: 2.5px solid var(--ink); border-radius: 12px; background: var(--green); box-shadow: var(--btnSh); font: 800 16px/1.15 var(--font); color: var(--cream); text-shadow: var(--sh); }
   #equipBtn.take { background: var(--btn); }
-  #equipBtn.no { background: var(--off); color: var(--offTx); box-shadow: inset 0 2px 0 rgba(255,255,255,.07), 0 6px 0 var(--deep); text-shadow: none; }
-  #equipBtn span { display: block; font: 700 12px var(--font); color: var(--bad); }
 
   /* what hides when: everything behind an open menu, the map, keyboard hints on touch screens */
   body.panelOpen #hud, body.panelOpen #nav, body.panelOpen #build, body.panelOpen #venture, body.panelOpen #wxInfo,
@@ -534,7 +533,7 @@
     </ul></section>
     <section><h3><i class="em">🎒</i>Ravens and treasures</h3><ul>
       <li><i class="em">🐦‍⬛</i><span>A <b>wise raven</b> sits in a tall dead tree. Feed him 🥩 and he marks a treasure on your map, farther out and in another biome.</span></li>
-      <li><i class="em">❓</i><span>A <b>red dragon</b> guards it. Beat him and he flies away, then walk up to the chest. You can equip <b>one item at a time</b>; swap at a dam.</span></li>
+      <li><i class="em">❓</i><span>A <b>red dragon</b> guards it. Beat him and he flies away, then walk up to the chest. At a dam, open your 🎒 stash and equip <b>one item at a time</b>.</span></li>
     </ul></section>
     <section class="desk"><h3><i class="em">⌨️</i>Keys</h3><ul>
       <li><i class="em">🔤</i><span>Q / E / R / T worker / warrior / archer / demolition · 1 / 2 Chop / Haul · 0 workers' Health · 3 Blast · 4 / 5 warriors' Weapon / Armor · 6 dam · 7 / 8 archers' Weapon / Armor · 9 your Health · F strategy · G family · U upgrades · M map · B build · C canal · V dam · Z sleep · I treasures · X use the equipped one</span></li>
@@ -549,7 +548,7 @@
 // then keeps that pair for ten minutes and through tab restores. If they differ: reload fresh (a new address, so the
 // phone's cache is skipped), every few seconds, up to MAX times; after that run whatever came (__pageV = 0).
 (function () {
-  var V = 1798135930, KEY = 'db3_vtry', MAX = 8, tries = 0;
+  var V = 1798136474, KEY = 'db3_vtry', MAX = 8, tries = 0;
   try { tries = +sessionStorage.getItem(KEY) || 0; } catch (e) {}
   window.__pageV = tries < MAX ? V : 0;
   function ok() {

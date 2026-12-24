@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798135930;
+const BUILD = 1798136474;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -7339,10 +7339,26 @@ function drawBeaver(b, scale, tint) {
     ctx.fillStyle = '#d94f93'; ctx.beginPath(); ctx.arc(hx - 5, 0, 2.2, 0, 7); ctx.fill();
   }
   ctx.restore();
+  if (b.job === 'archer' && hunt.item === 'fire') { // fire-tipped arrows on: an ember on the quiver (on the stone, with a sling), upright whichever way it faces
+    const [ex, ey] = tierOf('bow') ? [-15, -12] : [18 + (b.jab || 0) * 10, 16], c = Math.cos(b.a) * scale, s = Math.sin(b.a) * scale;
+    drawEmber(b.x + ex * c - ey * s, b.y + bob - 4 + ex * s + ey * c, scale, b.emb || (b.emb = 1 + Math.random() * 6)); // (its own flicker, the same while it walks)
+  }
   if (b === player) drawCrown(b.x + Math.cos(b.a) * hx * scale, b.y + bob - 4 + Math.sin(b.a) * hx * scale - 7 * scale, scale);
 }
 // The golden crown on your own beaver's head, so you can pick the leader out of the family at a glance. It's
 // drawn upright whichever way the beaver faces (a crown lying on its side or upside down doesn't read as one).
+// a small flame that flickers, with a spark rising off it now and then
+function drawEmber(x, y, s, ph) {
+  const f = 1 + 0.16 * Math.sin(now * 11 + ph) + 0.1 * Math.sin(now * 17 + ph * 2), sway = Math.sin(now * 7 + ph) * 1.6;
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  ctx.fillStyle = 'rgba(255,140,40,.28)'; blob(0, -3, 9 * f, 9 * f);
+  for (const [w, h, c] of [[4.6, 13, '#f0561d'], [3.1, 8.5, '#ffa62b'], [1.6, 4.6, '#fff0b0']]) {
+    ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(sway, 2 - h * f);
+    ctx.quadraticCurveTo(w * 1.3, -1, 0, 3); ctx.quadraticCurveTo(-w * 1.3, -1, sway, 2 - h * f); ctx.fill();
+  }
+  const u = (now * 0.8 + ph) % 1; ctx.globalAlpha = 1 - u; ctx.fillStyle = '#ffc04a'; blob(Math.sin(ph + u * 5) * 4, -9 - u * 13, 1.2, 1.2);
+  ctx.restore();
+}
 function drawCrown(x, y, s) {
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
   ctx.lineJoin = 'round';
@@ -8671,13 +8687,12 @@ function updateHunt(dt) {
 function openChest(t) {
   const q = ITEMS[t.i];
   t.open = true; t.openT = now; hunt.have.push(q.id);
-  const worn = !hunt.item; if (worn) hunt.item = q.id; // the first one found goes straight into the slot (mine)
   shake = Math.max(shake, 5);
   for (let i = 0; i < 26; i++) { const a = Math.random() * 7, v = 40 + Math.random() * 130; parts.push({ x: t.x, y: t.y - 20, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, life: 0.6 + Math.random() * 0.6, t: 0, c: i % 2 ? '#ffd98a' : '#fff3c4', s: 2 + Math.random() * 3 }); }
-  showFound(q, worn);
+  showFound(q);
   refreshBag(); save();
 }
-// one item at a time, changed only inside a dam's ring (you can look anywhere)
+// one item at a time, changed only inside a dam's ring
 function equipItem(id) {
   if (id && !hunt.have.includes(id)) return false;
   if (!inSafeZone(player.x, player.y)) return false;
@@ -8724,11 +8739,13 @@ function refreshOffer() {
 $feed.onclick = () => { const r = offerR; if (r && feedRaven(r)) setOffer(null); };
 $('ravenNo').onclick = () => setOffer(null);
 
-// The Treasures menu (🎒 under the map, once you own something; I): the slot, the stash and the one you tapped. Looking
+// The Treasures menu (🎒 under the map, once you own something; I), only inside a dam's ring, to look as well as to
+// equip (the owner's; the button is hidden elsewhere, body.safe): the slot, the stash and the one you tapped. It
 // pauses the game, as the map does.
 const bagEl = $('bag'); let bagOpen = false, bagPick = '';
 function setBag(open) {
   if (open && !hunt.have.length) return;
+  if (open && !inSafeZone(player.x, player.y)) return nag('🔒 Must be at a dam');
   if (open) { if (panelOpen()) setPanel(true); if (mapOpen) setMap(false); setOffer(null); setFound(null); bagPick = hunt.have.find(id => id !== hunt.item) || hunt.item; for (const k in keys) keys[k] = false; pointer = null; }
   bagOpen = open; bagEl.classList.toggle('hidden', !open); document.body.classList.toggle('bagOpen', open);
   if (open) refreshBag();
@@ -8742,10 +8759,10 @@ function itemCanvas(cv, id) { // an item's icon, on a canvas of the page
 function refreshBag() {
   $('bagBtn').classList.toggle('hidden', !hunt.have.length); refreshItemBtn();
   if (!bagOpen) return;
-  const w = itemOf(hunt.item), p = itemOf(bagPick), atDam = inSafeZone(player.x, player.y), on = bagPick === hunt.item;
+  const w = itemOf(hunt.item), p = itemOf(bagPick), on = bagPick === hunt.item;
   $('bagBody').innerHTML = `<div class="worn${w ? '' : ' none'}">${w ? `<canvas data-ic="${w.id}" data-s="82"></canvas><div><small>Equipped</small><b>${w.nm}</b><p>${w.tx}</p></div>` : '<div><small>Equipped</small><b>Nothing</b><p>Pick a treasure below.</p></div>'}</div>
     <p class="lab">Stash</p><div id="stash">${ITEMS.map(q => hunt.have.includes(q.id) ? `<button class="slot${q.id === bagPick ? ' on' : ''}" data-id="${q.id}"><canvas data-ic="${q.id}" data-s="56"></canvas><b>${q.nm}</b></button>` : '<div class="slot empty"><i>?</i><b>Not found</b></div>').join('')}</div>
-    ${p ? `<div class="pick"><b>${p.nm}</b><small>${cdTx(p)}</small><p>${p.tx}</p><button id="equipBtn" class="${atDam ? on ? 'take' : '' : 'no'}" aria-disabled="${!atDam}">${on ? 'Take off' : 'Equip'}${atDam ? '' : '<span>🔒 Must be at a dam</span>'}</button></div>` : ''}`;
+    ${p ? `<div class="pick"><b>${p.nm}</b><small>${cdTx(p)}</small><p>${p.tx}</p><button id="equipBtn" class="${on ? 'take' : ''}">${on ? 'Take off' : 'Equip'}</button></div>` : ''}`;
   for (const cv of $('bagBody').querySelectorAll('canvas')) itemCanvas(cv, cv.dataset.ic);
   for (const b of $('bagBody').querySelectorAll('.slot[data-id]')) b.onclick = () => { bagPick = b.dataset.id; refreshBag(); };
   if (p) $('equipBtn').onclick = () => equipItem(on ? '' : bagPick);
@@ -8755,8 +8772,8 @@ $('bagX').onclick = () => setBag(false);
 // what the chest held
 const foundEl = $('found');
 function setFound(q) { foundEl.classList.toggle('hidden', !q); }
-function showFound(q, worn) {
-  $('foundNm').textContent = q.nm; $('foundTx').textContent = q.tx; $('foundSub').textContent = worn ? 'Equipped' : 'In your 🎒 stash. Swap at a dam.';
+function showFound(q) {
+  $('foundNm').textContent = q.nm; $('foundTx').textContent = q.tx; $('foundSub').textContent = 'In your 🎒 stash. Equip it at a dam.';
   itemCanvas($('foundIc'), q.id); setFound(q);
 }
 $('foundOk').onclick = () => setFound(null);
