@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798071158;
+const BUILD = 1798071774;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1348,8 +1348,8 @@ function riverTree(cx, cy) {
 // game doesn't read any of this until CLEARINGS is true for it. ?godview&clear=0 shows the forest without them.
 // The forest was 85% trees everywhere, so a straight line held all the wood you needed. Now it has clearings, uneven
 // blobs where only CLEAR_IN 30% of the cells hold a tree (the owner's). Threat 1 has a few small ones and is 75%
-// trees overall (the owner's); from threat 2 they are 30-40 m across on a quarter of the land, growing evenly to
-// 50-70 m on 40% of it at threat 5 and the same after. They only ever take trees away.
+// trees overall (the owner's); from threat 2 they are 40-55 m across on 28% of the land, growing evenly to
+// 55-75 m on 40% of it at threat 4 and the same after (bigger sooner, the owner's; 30-40 m at 2 and 50-70 at 5 at first). They only ever take trees away.
 // How: the land is cut into squares of CLEAR_TILE cells, each with a chance of one clearing centred in it, of a size
 // that goes by the threat there. They may overlap and join, so the chance is set from the share wanted allowing for that.
 const CLEARINGS = GODVIEW && !/[?&]clear=0\b/.test(location.search);
@@ -1357,7 +1357,7 @@ const CLEAR_TILE = 13, CLEAR_IN = 0.3, CLEAR_HOME = 0.79; // CLEAR_HOME: the for
 const CLEAR_FIT = 1.15; // the blobs' wobble and spread of sizes cover a little more than a circle of the middle size (measured)
 const CLEAR_EDGE = 1.5; // cells either side of the edge over which the trees thin out
 // [threat, share of the land, narrowest, widest (m across)]
-const CLEAR_AT = [[2, 0.25, 30, 40], [3, 0.3, 35, 50], [4, 0.35, 45, 60], [5, 0.4, 50, 70]], CLEAR_T1 = [1, 0.08, 12, 20];
+const CLEAR_AT = [[2, 0.28, 40, 55], [3, 0.34, 50, 70], [4, 0.4, 55, 75]], CLEAR_T1 = [1, 0.08, 12, 20];
 function clearRule(th) {
   if (th < 2) return CLEAR_T1;
   const i = Math.min(CLEAR_AT.length - 1, Math.floor(th) - 2), a = CLEAR_AT[i], b = CLEAR_AT[i + 1];
@@ -1394,11 +1394,33 @@ function clearingAt(cx, cy) {
   }
   return v;
 }
+// WINDING GLADES (the owner's: "natural lines that meander that don't have trees", natural and unpredictable): treeless
+// strips that wander through forest and clearings alike. They follow the middle line of a noise whose grid is itself
+// bent by another (so no two bends match), GLADE_W cells wide by turns, and a third, broad noise decides where there
+// is one at all, narrowing it to nothing at its ends. None near home: they come in between the two GLADE_FROM threats.
+const GLADE = 30, GLADE_W = [2, 5], GLADE_CUT = 0.36, GLADE_FROM = [1.7, 2.2]; // the size of their bends (cells); full widths; how much of the noise has none
+function gladeLine(x, y) {
+  const u = x + 14 * (vnoise(x / 17, y / 17, 212) - 0.5), v = y + 14 * (vnoise(x / 17, y / 17, 213) - 0.5);
+  return 0.85 * vnoise(u / GLADE, v / GLADE, 210) + 0.15 * vnoise(u / 9, v / 9, 211) - 0.5;
+}
+function gladeAt(cx, cy) {
+  const here = Math.min(1, (vnoise(cx / 31, cy / 31, 214) - GLADE_CUT) / 0.12);
+  if (here <= 0) return false;
+  const near = Math.min(1, (foeThreat(cx, cy) - GLADE_FROM[0]) / (GLADE_FROM[1] - GLADE_FROM[0]));
+  if (near <= 0) return false;
+  const n = gladeLine(cx, cy);
+  if (Math.abs(n) > 0.25) return false;
+  const slope = Math.max(0.004, Math.hypot(gladeLine(cx + 1, cy) - n, gladeLine(cx, cy + 1) - n)); // a cell: turns the noise into a distance (a low floor, or the strip swells to a blob where two meet)
+  const w = GLADE_W[0] + (GLADE_W[1] - GLADE_W[0]) * vnoise(cx / 8, cy / 8, 215);
+  return Math.abs(n) / slope < w / 2 * here * near;
+}
 // does this cell's roll leave it without a tree? The cheapest test there is, so ask it first
 function bareCell(cx, cy) {
   const h = hash(cx, cy, 1);
   if (h > TREE_DENSITY) return true;
-  if (!CLEARINGS || h <= CLEAR_IN) return false;
+  if (!CLEARINGS) return false;
+  if (gladeAt(cx, cy)) return true;
+  if (h <= CLEAR_IN) return false;
   const full = foeThreat(cx, cy) < 2 ? CLEAR_HOME : TREE_DENSITY;
   return h > full + (CLEAR_IN - full) * clearingAt(cx, cy);
 }
@@ -8511,7 +8533,7 @@ window.__beaver = {
   // enemies
   wilds, WILD, wildAt, wildHome, newWild, updateWilds, hitWild, rocks, RODENT_OF, rodentHome, throwRock, updateRocks, RODENT_HP, RODENT_DMG, ROCK_RANGE,
   snakes, SNAKE_KINDS, SNAKE_HP, SNAKE_DMG, snakeDen, snakeGroup, updateSnakes, hitSnake,
-  GRACE_T, graced, dropSpot, atStore, exitSpot, STORE_PAD, get napDamNow() { return napDam; }, wolves, WOLF_KINDS, clearingAt, clearBlob, clearRule, bareCell, CLEARINGS, packSize, packGrow, soloStats, SOLO, swipes, HUNTER_KINDS, kindRoll, wildMix, popNest, wolfMix, kindShares, KIND_X, lvMul, LV_PACK, LV_SOLO, LV_STEP, LV_GROW, mainLevel, LV_FROM, EAGLE_KINDS, EAGLE_HP, EAGLE_DMG, BIRD, HAWK_HP, HAWK_DMG, birdTerritory, hawkTerritory, spawnPack, zombies, spawnZombie, spawnHorde, eagles, eagleTerritory,
+  GRACE_T, graced, dropSpot, atStore, exitSpot, STORE_PAD, get napDamNow() { return napDam; }, wolves, WOLF_KINDS, clearingAt, gladeAt, clearBlob, clearRule, bareCell, CLEARINGS, packSize, packGrow, soloStats, SOLO, swipes, HUNTER_KINDS, kindRoll, wildMix, popNest, wolfMix, kindShares, KIND_X, lvMul, LV_PACK, LV_SOLO, LV_STEP, LV_GROW, mainLevel, LV_FROM, EAGLE_KINDS, EAGLE_HP, EAGLE_DMG, BIRD, HAWK_HP, HAWK_DMG, birdTerritory, hawkTerritory, spawnPack, zombies, spawnZombie, spawnHorde, eagles, eagleTerritory,
   hunters, camps, shots, huntCamp, campClearing, hitHunter, hitEagle, fireMusket, razeCamp,
   // stranded beavers
   startRescue: () => startEvent('rescue'), endRescue: endEvent, get rescue() { return rescue; }, RESCUE_AGGRO,
