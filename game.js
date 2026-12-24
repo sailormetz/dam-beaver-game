@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798134209;
+const BUILD = 1798134573;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -9172,6 +9172,44 @@ function godDraw() {
   ctx.setTransform(z, 0, 0, z, -x0 * z, -y0 * z);
   drawThreatRings();
 }
+// Every raven (a disc with his threat's number) and every treasure (its item), the same size at any zoom. Tap a raven
+// for the two treasures he could show and how far each is; ❓ hides them all. Where they are before any save's dams.
+let godMarks = true, godPick = -1, godSpots = null, godIcons = null;
+const godXY = p => [(p.x - player.x) * ZOOM + W / 2, (p.y - player.y) * ZOOM + H / 2];
+function godMarkers() {
+  if (!godMarks) return;
+  if (!godSpots) godSpots = ITEMS.map((q, i) => { const [cx, cy] = treasureSite(i); return { x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }; });
+  godIcons = godIcons || itemArt(ctx);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.lineJoin = 'round'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const rv = RAVENS[godPick], his = rv ? ITEMS.map((q, i) => i).filter(i => ITEMS[i].th === rv.th + 1 && ITEMS[i].bi !== rv.bi) : [];
+  for (const i of his) {
+    const [ax, ay] = godXY(rv), [bx, by] = godXY(godSpots[i]);
+    ctx.setLineDash([9, 7]); for (const [w, c] of [[6, '#3b2412'], [3, '#ffd98a']]) { ctx.lineWidth = w; ctx.strokeStyle = c; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); }
+    ctx.setLineDash([]);
+  }
+  const disc = (x, y, R, f, st) => { ctx.fillStyle = f; ctx.strokeStyle = st; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fill(); ctx.stroke(); };
+  ITEMS.forEach((q, i) => {
+    const [x, y] = godXY(godSpots[i]); if (x < -80 || y < -40 || x > W + 80 || y > H + 40) return;
+    ctx.globalAlpha = rv && !his.includes(i) ? 0.4 : 1;
+    disc(x, y, 16, '#fff3dc', his.includes(i) ? '#e09a1c' : '#3b2412');
+    ctx.save(); ctx.translate(x, y); ctx.scale(0.36, 0.36); godIcons[q.id](); ctx.restore();
+    ctx.font = '700 12px Rubik, sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = '#3b2412';
+    const up = RAVENS.some(r => { const [a, b] = godXY(r); return Math.abs(a - x) < 65 && b - y > 4 && b - y < 44; }) ? -1 : 1; // (the name goes above when a raven's disc would cover it)
+    outText(q.nm, x, y + 26 * up, '#fff3dc');
+    if (his.includes(i)) outText(Math.round(Math.hypot(rv.x - godSpots[i].x, rv.y - godSpots[i].y) / CELL * M_PER_CELL).toLocaleString() + ' m', x, y + 41 * up, '#ffd98a');
+    ctx.globalAlpha = 1;
+  });
+  for (const r of RAVENS) {
+    const [x, y] = godXY(r);
+    disc(x, y, 12, '#2b2560', r === rv ? '#ffd98a' : '#cfc8ff');
+    ctx.font = '700 14px Rubik, sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText(r.th, x, y + 1);
+  }
+}
+function godTap(x, y) { // a tap: the raven under it, or none
+  let best = -1, bd = 26;
+  if (godMarks) for (const r of RAVENS) { const [a, b] = godXY(r), d = Math.hypot(a - x, b - y); if (d < bd) { bd = d; best = r.i; } }
+  godPick = best === godPick ? -1 : best;
+}
 function godStart() {
   state.ventured = true; // no safe-zone ring, and the threat reads as it does once ventured
   document.body.classList.add('god');
@@ -9188,13 +9226,14 @@ body.god #map:not(.hidden) ~ #godUi, body.god #help:not(.hidden) ~ #godUi { disp
   document.head.appendChild(st);
   const ui = document.createElement('div'); ui.id = 'godUi';
   ui.innerHTML = `<div id="godTx"></div><div id="godBtns"><button id="godOut" aria-label="Zoom out">−</button><button id="godIn" aria-label="Zoom in">+</button>` +
-    `<button id="godHome" aria-label="Back to the start">🏠</button><button id="godMap" aria-label="Map">🗺️</button><span id="godZ">100%</span></div>`;
+    `<button id="godHome" aria-label="Back to the start">🏠</button><button id="godMap" aria-label="Map">🗺️</button><button id="godMk" aria-label="Show or hide ravens and treasures">❓</button><span id="godZ">100%</span></div>`;
   document.body.appendChild(ui); $godTx = $('godTx');
   const at = (new URLSearchParams(location.search).get('at') || '').split(',').map(Number);
   if (at.length === 2 && at.every(Number.isFinite)) { player.x = at[0] / M_PER_CELL * CELL; player.y = at[1] / M_PER_CELL * CELL; godZoom(GOD_LIVE); }
   $('godOut').onclick = () => godZoom(1); $('godIn').onclick = () => godZoom(-1);
   $('godHome').onclick = () => { player.x = 0; player.y = 0; };
   $('godMap').onclick = () => setMap(true);
+  $('godMk').onclick = () => { godMarks = !godMarks; godPick = -1; $('godMk').style.opacity = godMarks ? 1 : 0.5; };
   // keys: ours, ahead of the game's handler, so no hotkey buys, builds or opens anything (M and Esc still reach the map)
   addEventListener('keydown', e => {
     const k = e.key.toLowerCase();
@@ -9209,16 +9248,17 @@ body.god #map:not(.hidden) ~ #godUi, body.god #help:not(.hidden) ~ #godUi { disp
   cv.addEventListener('pointerdown', e => {
     e.stopImmediatePropagation(); e.preventDefault();
     if (godDrag) return;
-    godDrag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    godDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, tap: true };
     try { cv.setPointerCapture(e.pointerId); } catch (err) {}
   }, true);
   cv.addEventListener('pointermove', e => {
     e.stopImmediatePropagation();
     if (!godDrag || e.pointerId !== godDrag.id) return;
+    if (Math.hypot(e.clientX - godDrag.x0, e.clientY - godDrag.y0) > 8) godDrag.tap = false;
     player.x -= (e.clientX - godDrag.x) / ZOOM; player.y -= (e.clientY - godDrag.y) / ZOOM;
     godDrag.x = e.clientX; godDrag.y = e.clientY;
   }, true);
-  const end = e => { e.stopImmediatePropagation(); if (godDrag && e.pointerId === godDrag.id) godDrag = null; };
+  const end = e => { e.stopImmediatePropagation(); if (godDrag && e.pointerId === godDrag.id) { if (godDrag.tap && e.type === 'pointerup') godTap(e.clientX, e.clientY); godDrag = null; } };
   cv.addEventListener('pointerup', end, true); cv.addEventListener('pointercancel', end, true);
   let wheelT = 0; // one step at a time: a trackpad sends dozens of wheel events a swipe
   cv.addEventListener('wheel', e => { e.preventDefault(); if (e.deltaY && e.timeStamp - wheelT > 120) { wheelT = e.timeStamp; godZoom(e.deltaY > 0 ? 1 : -1); } }, { passive: false });
@@ -9245,7 +9285,7 @@ function frame(t) {
   const dt = Math.max(0, Math.min(0.05, (t - last) / 1000)); last = t;
   if (mapOpen) { drawMap(); requestAnimationFrame(frame); return; } // the world waits while you read the map
   if (bagOpen) { requestAnimationFrame(frame); return; } // and while you look through your treasures
-  if (GODVIEW) { godStep(dt); godDraw(); requestAnimationFrame(frame); return; }
+  if (GODVIEW) { godStep(dt); godDraw(); godMarkers(); requestAnimationFrame(frame); return; }
   update(dt);
   document.body.classList.toggle('safe', inSafeZone(player.x, player.y));
   document.body.classList.toggle('canSleep', canSleep());
