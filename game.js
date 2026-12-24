@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798138885;
+const BUILD = 1798139169;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -254,6 +254,18 @@ const RIVER_W = 1.5; // half its width, cells
 function riverSide(cx, cy) {
   const q = Math.hypot(cx, cy) > RIVER_HOME ? riverNear(cx + 0.5, cy + 0.5) : null;
   return (q ? cx + 0.5 >= q[1] : cx >= Math.round(riverXf(cy))) ? 1 : -1;
+}
+// A save from before the river snaked: canals that joined the old river out past RIVER_HOME would hang in the air, so
+// the old river stays as canal from the home stretch out to the farthest of them, each way (once: `rv` in db3_build)
+function riverKeep() {
+  const far = [0, 0], old = (cx, cy) => Math.abs(cx - Math.round(riverXf(cy))) <= 1;
+  for (const k of canals) {
+    const [cx, cy] = k.split(',').map(Number), h = cy < 0 ? 0 : 1;
+    if (Math.abs(cy) > far[h] && (old(cx, cy) || old(cx - 1, cy) || old(cx + 1, cy) || old(cx, cy - 1) || old(cx, cy + 1))) far[h] = Math.abs(cy);
+  }
+  far.forEach((n, h) => { if (n >= RIVER_HOME - 2) for (let v = RIVER_HOME - 2; v <= n + 1; v++) for (let u = -1; u <= 1; u++) {
+    const cy = h ? v : -v, cx = Math.round(riverXf(cy)) + u; if (riverD(cx, cy) > RIVER_W) canals.add(cx + ',' + cy);
+  } });
 }
 // the stretches of river in view: [half, first point, last point] each
 function riverRuns(c0x, c0y, c1x, c1y) {
@@ -2429,6 +2441,7 @@ function load() {
       const bd = JSON.parse(localStorage.getItem('db3_build') || 'null');
       if (bd) {
         for (const k of bd.c || []) canals.add(k);
+        if (!bd.rv) riverKeep();
         for (const k of bd.x || []) blasted.add(k);
         for (const [k, d] of bd.h || []) cliffDmg.set(k, d); // damage on blocks still standing (saved since blocks got 10x the health)
         for (const [cx, cy, lv, px, py] of bd.d || []) outposts.push({ cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL, lv: lv || 1, pd: px === undefined ? pondDir(cx, cy) : [px, py] });
@@ -2451,7 +2464,7 @@ function load() {
       const hm = JSON.parse(localStorage.getItem('db3_homes') || 'null');
       if (hm) for (const k in homes) for (const [key, g, t, at, old] of hm[k] || []) if (typeof key === 'string' && g > 0) {
         const cell = c => Array.isArray(c) && Number.isFinite(c[0]) && Number.isFinite(c[1]) ? { cx: c[0], cy: c[1] } : null, r = { g: g | 0, t: Math.max(0, +t || 0) };
-        if (cell(at)) r.at = cell(at); // (none in an older save: it is at its first place)
+        if (cell(at) && (k === 'eagle' || k === 'hawk' || riverD(at[0], at[1]) > 3)) r.at = cell(at); // (one the river runs through now goes back to its first place) (none in an older save: it is at its first place)
         if (Array.isArray(old)) r.old = old.map(cell).filter(Boolean);
         homes[k].set(key, r);
       }
@@ -2572,7 +2585,7 @@ function save() {
     fem: state.females.map(f => [SAVE_FEM.indexOf(f.st), Math.round(f.x), Math.round(f.y), Math.round(f.t || 0)]), fd: mateDebt.map(t => Math.ceil(t)), px: Math.round(state.px), py: Math.round(state.py),
   })));
   // beavers growing up always tick, so this is written every save
-  try { localStorage.setItem('db3_build', JSON.stringify({ dv: 2, c: [...canals], x: [...blasted], h: [...cliffDmg].map(([k, d]) => [k, Math.round(d * 10) / 10]), d: outposts.map(o => [o.cx, o.cy, o.lv, o.pd[0], o.pd[1]]), nm: [...damNames], g: growing.map(g => [g.key, g.age, JOBS.indexOf(g.job), Math.round(g.t), r(g.carry)]) })); } catch (e) {}
+  try { localStorage.setItem('db3_build', JSON.stringify({ dv: 2, rv: 1, c: [...canals], x: [...blasted], h: [...cliffDmg].map(([k, d]) => [k, Math.round(d * 10) / 10]), d: outposts.map(o => [o.cx, o.cy, o.lv, o.pd[0], o.pd[1]]), nm: [...damNames], g: growing.map(g => [g.key, g.age, JOBS.indexOf(g.job), Math.round(g.t), r(g.carry)]) })); } catch (e) {}
   saveEvent(); saveHunt();
   if (homesDirty) { // (a home's timer runs while it is dirty, so this is written until every one has run out)
     const out = {}; let ticking = false;
@@ -8838,6 +8851,12 @@ function loadHunt() {
       const i = ITEMS.findIndex(q => q.id === id); if (i < 0) continue;
       hunt.found.push({ i, cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL, g: Array.isArray(g) && Array.isArray(g[2]) && !Array.isArray(g[0]) ? g : null, // (an older save's wolf pack is gone)
         out: false, done: s >= 1, open: s === 2, openT: -9 });
+    }
+    // one marked before the river snaked, and now in it, moves to the nearest good ground
+    for (const t of [...hunt.found]) if (riverD(t.cx, t.cy) < 4) {
+      hunt.found.splice(hunt.found.indexOf(t), 1);
+      const [cx, cy] = huntNear(t.cx, t.cy, ITEMS[t.i].th, ITEMS[t.i].bi);
+      Object.assign(t, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); hunt.found.push(t);
     }
   } catch (e) {}
 }
