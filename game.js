@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798073307;
+const BUILD = 1798073443;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1359,7 +1359,8 @@ const CLEAR_EDGE = 0.8; // cells either side of the edge over which the trees th
 // cells with a tree in thick forest; open: in clearings (glades hold none); layers: the clearings; glades: see below.
 //   W  autumn woods, and the home woods: the look the owner settled first. Keep it as it is
 //   S  rainforest: thick and closed in, small clearings, many thin trails that dead-end
-//   N  snow: solid woods broken by big, nearly empty snowfields, and a few long wind-swept lanes
+//   N  snow: solid woods broken by a few big, nearly empty snowfields and long wind-swept lanes; at least 75% trees at
+//      every threat, the owner's
 //   E  savanna: broad groves with grassland winding between them (open: the grass's own share of trees). At least 75%
 //      trees at every threat (the owner's; the first cut, mostly grass at 50%, was "way too low")
 const FOREST = {
@@ -1371,7 +1372,7 @@ const FOREST = {
   S: { clump: 0.97, open: 0.2, layers: [{ tile: 7, sd: 241, at: [[1, 0.03, 7, 12], [2, 0.05, 7, 20]] }],
     glades: [{ sd: 250, size: 17, w: [1.6, 2.6], cut: 0.44, warp: 12, wave: 13, fine: 7, fade: 0.08, len: 14 },
       { sd: 260, size: 13, w: [1.4, 2.1], cut: 0.44, warp: 10, wave: 11, fine: 6, fade: 0.08, len: 12 }] },
-  N: { clump: 0.95, open: 0.06, layers: [{ tile: 26, sd: 271, at: [[1, 0.1, 24, 36], [2, 0.26, 40, 65], [3, 0.28, 40, 80]] }],
+  N: { clump: 0.95, open: 0.06, layers: [{ tile: 26, sd: 271, at: [[1, 0.03, 24, 36], [2, 0.17, 40, 65], [3, 0.16, 40, 80]] }],
     glades: [{ sd: 280, size: 48, w: [3.5, 6], cut: 0.5, warp: 22, wave: 30, fine: 16, fade: 0.1, len: 34 }] },
   E: { clump: 0.95, open: 0.15, layers: [], glades: [], groves: { sd: 290, size: 17, fine: 6, cut: 0.36 } },
 };
