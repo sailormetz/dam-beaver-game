@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798073559;
+const BUILD = 1798093719;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -199,6 +199,10 @@ let mateDebt = [];                 // seconds left on each of those waits (decla
 // reach threat 1). Night wolves come as usual, and so do events. state.grace is the seconds left, saved as gr.
 const GRACE_T = 360;
 function graced(cx, cy) { return state.grace > 0 && foeThreat(cx, cy) < 2; }
+// Ravens and treasures (see their section): the ravens fed, the treasures marked on the map, the items owned and the one
+// equipped. Up here because save() and treeAt() read them; huntCells is null until huntSetup() runs on the last lines.
+const hunt = { fed: new Set(), found: [], have: [], item: '' };
+let huntCells = null;
 const blasted = new Set();         // 'cx,cy' cliff cells the demolition crew blew up
 const CANAL_COST = 5, DAM_MIN_GAP = 12 * CELL;
 // Dam prices (the owner's, 2026-12-22: "more frequent, but house fewer beavers"): the first new dam costs DAM_FIRST 500,
@@ -2300,7 +2304,7 @@ function load() {
   if (NOSAVE) return; // the formation test and the god's-eye view start from nothing and leave the save alone
   if (/[?&]reset\b/.test(location.search)) {
     delCookie('db3_save'); delCookie('db3_build_open');
-    for (const k of ['db3_forest', 'db3_build', 'db3_camps', 'db3_homes', 'db3_secs', 'db3_event']) localStorage.removeItem(k);
+    for (const k of ['db3_forest', 'db3_build', 'db3_camps', 'db3_homes', 'db3_secs', 'db3_event', 'db3_hunt']) localStorage.removeItem(k);
     { const q = new URLSearchParams(location.search); q.delete('reset'); const rest = q.toString(); history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '')); }
     return;
   }
@@ -2458,7 +2462,7 @@ function save() {
   })));
   // beavers growing up always tick, so this is written every save
   try { localStorage.setItem('db3_build', JSON.stringify({ dv: 2, c: [...canals], x: [...blasted], h: [...cliffDmg].map(([k, d]) => [k, Math.round(d * 10) / 10]), d: outposts.map(o => [o.cx, o.cy, o.lv, o.pd[0], o.pd[1]]), nm: [...damNames], g: growing.map(g => [g.key, g.age, JOBS.indexOf(g.job), Math.round(g.t), r(g.carry)]) })); } catch (e) {}
-  saveEvent();
+  saveEvent(); saveHunt();
   if (homesDirty) { // (a home's timer runs while it is dirty, so this is written until every one has run out)
     const out = {}; let ticking = false;
     for (const k in homes) out[k] = [...homes[k]].map(([key, r]) => { if (r.t > 0) ticking = true; const o = [key, r.g, Math.ceil(r.t)]; if (r.at) o.push([r.at.cx, r.at.cy]); if (r.at && r.old) o.push(r.old.map(c => [c.cx, c.cy])); return o; });
@@ -2574,7 +2578,7 @@ const panelKey = fam => { if (!panelOpen() || panelEl.classList.contains('famMod
 // what a key does, by its lower-case name (the number keys buy upgrades: HOTKEYS)
 const KEY_DO = {
   u: () => panelKey(false), g: () => panelKey(true), z: sleepNight, b: toggleBuild, c: () => setDigging(!digging), v: placeOutpost,
-  q: () => assign('worker', 1), e: () => assign('warrior', 1), r: () => assign('archer', 1), t: () => assign('demo', 1), f: cycleStance,
+  q: () => assign('worker', 1), e: () => assign('warrior', 1), r: () => assign('archer', 1), t: () => assign('demo', 1), f: cycleStance, i: () => setBag(true),
 };
 window.addEventListener('keydown', e => {
   if (e.target && e.target.matches && e.target.matches('input, textarea')) return; // typing a dam's name
@@ -2582,6 +2586,9 @@ window.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !helpEl.classList.contains('hidden')) { setHelp(false); return; }
   if (k === 'm' || (e.key === 'Escape' && mapOpen)) { setMap(!mapOpen); return; }
   if (mapOpen) return;
+  if (bagOpen) { if (k === 'i' || e.key === 'Escape') setBag(false); return; }
+  if (e.key === 'Escape' && !foundEl.classList.contains('hidden')) { setFound(null); return; }
+  if (e.key === 'Escape' && offerR) { setOffer(null); return; }
   keys[k] = true;
   const hk = /^\d$/.test(e.key) ? HOTKEYS[(+e.key + 9) % 10] : undefined;
   const hu = hk && UPS.find(u => u.id === hk);
@@ -2912,7 +2919,7 @@ $('upBtn').onclick = () => openUpgrades(false);
 $('toggle').onclick = () => setPanel(true);
 $('pClose').onclick = () => setPanel(true); // (hidden: the ✕ in the header closes it now)
 // the dim behind an open menu: a tap on it closes the topmost (How to play, then the map, then the panel)
-$('shade').onclick = () => { if (!helpEl.classList.contains('hidden')) setHelp(false); else if (mapOpen) setMap(false); else setPanel(true); };
+$('shade').onclick = () => { if (!helpEl.classList.contains('hidden')) setHelp(false); else if (mapOpen) setMap(false); else if (bagOpen) setBag(false); else setPanel(true); };
 setPanel(true);
 function buy(u) {
   const l = lvOf(u);
@@ -3066,7 +3073,7 @@ function canalSpot() {
   const spot = { cx, cy, ok: false, why: '', cells: [], cost: digAt === cx + ',' + cy ? 0 : CANAL_COST };
   const cand = [];
   for (let y = cy - R; y <= cy + R; y++) for (let x = cx - R; x <= cx + R; x++) {
-    if (Math.hypot(x + 0.5 - fx, y + 0.5 - fy) > DIG_R || isWater(x, y) || isCliff(x, y) || treeAt(x, y)) continue; // canals need clear ground (the owner's rule: they used to plough through trees)
+    if (Math.hypot(x + 0.5 - fx, y + 0.5 - fy) > DIG_R || isWater(x, y) || isCliff(x, y) || treeAt(x, y) || huntSoil.has(x + ',' + y)) continue; // canals need clear ground (the owner's rule: they used to plough through trees)
     cand.push([x, y]);
   }
   // keep the ones joined to water, through each other
@@ -3110,6 +3117,7 @@ function outpostSpot() {
   spot.ok = false;
   if (!best) spot.why = 'Must be in water';
   else if (allDams().some(d => Math.hypot(d.x - spot.x, d.y - spot.y) < DAM_MIN_GAP)) spot.why = 'Too close to a dam';
+  else if (huntBlocks(spot.x, spot.y)) spot.why = RAVENS.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a raven' : 'Too close to a treasure';
   else if ((spot.block = damBlockers(spot)).length) {
     spot.why = spot.block.some(q => q.k === 'foe') ? '⚠️ Enemies nearby' : 'Land must be clear';
   }
@@ -4682,6 +4690,7 @@ function campFits(cx, cy, dry) {
 // no trees on a camp's 5×5 clearing, nor on the last few places the camp stood (old campsites stay open ground).
 // A place is at least a tenth of the home area in from its edge, so a clearing never crosses into the next one.
 function campClearing(cx, cy) {
+  if (huntCells && huntCells.has(cx * 100003 + cy)) return true; // a raven's tree or a treasure: open ground too
   const B = homeSize('hunter'), m = campHome(Math.floor(cx / B), Math.floor(cy / B));
   const near = c => !!c && Math.abs(cx - c.cx) <= 2 && Math.abs(cy - c.cy) <= 2;
   return near(m.c) || m.old.some(near);
@@ -6237,6 +6246,10 @@ function moveCollide(e, nx, ny, rad) {
     const dx = e.x - t.x, dy = e.y - t.y, d = Math.hypot(dx, dy);
     if (d < tr && d > 0.001) { e.x = t.x + dx / d * tr; e.y = t.y + dy / d * tr; }
   }
+  for (const q of huntList) { // a raven's trunk, a chest
+    const tr = 12 + rad, dx = e.x - q.x, dy = e.y - q.y, d = Math.hypot(dx, dy);
+    if (d < tr && d > 0.001) { e.x = q.x + dx / d * tr; e.y = q.y + dy / d * tr; }
+  }
   cliffPush(e, rad);
 }
 
@@ -6496,6 +6509,7 @@ function update(dt) {
 
   updateCycle(dt);
   updateEvents(dt);
+  updateHunt(dt);
   updateWolves(dt);
   updateZombies(dt);
   updateArrows(dt);
@@ -7521,6 +7535,7 @@ function draw() {
   if (event && event.ev.ground) event.ev.ground();
   // y-sorted sprites
   const sprites = [];
+  huntSprites(sprites);
   for (const c of camps) sprites.push({ y: c.y - 34, f: () => drawTent(c) });
   for (const h of hunters) sprites.push({ y: h.y, f: () => drawHunter(h) });
   for (let cy = c0y; cy <= c1y; cy++) for (let cx = c0x; cx <= c1x; cx++) {
@@ -7657,6 +7672,7 @@ function draw() {
   ctx.globalAlpha = 1;
 
   if (event && event.ev.over) event.ev.over();
+  huntOver(); // a raven flying off
   drawBuildGhost();
   drawTwilight();
   drawNight(camX, camY);
@@ -7689,6 +7705,7 @@ function draw() {
   wildF.forEach((m, i) => edgeArrow(m.x, m.y, '#ff6fb0', i ? null : '♀', false, 0.5, 0.55));
   const mk = eventMark();
   if (mk) edgeArrow(mk.x, mk.y, mk.col || '#ffe14a', mk.label, true, 0.8);
+  drawRavenArrow();
   if (event) { // the running event's name, top centre
     ctx.font = '900 13px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#1b2b3b';
     outText(`${event.ev.ic} ${event.ev.nm}`, W / 2, 20, '#fff3dc');
@@ -8078,6 +8095,7 @@ function drawNight(camX, camY) {
   for (const m of state.females) if (m.st !== 'wild') light(m.x, m.y, 80);
   for (const d of allDams()) light(d.x, d.y, d.r + 60);
   { const mk = eventMark(); if (mk) light(mk.x, mk.y, mk.r || 150); } // the running event's place shows in the dark
+  for (const t of hunt.found) if (!t.open) light(t.x, t.y - 12, 110);
   for (const c of camps) if (c.hunters.length) light(c.x, c.y, 170 + Math.sin(now * 9) * 6); // campfire
   for (const h of hunters) light(h.x, h.y, 70); // lantern
   ctx.save();
@@ -8311,6 +8329,7 @@ function drawMap() {
     const [x, y] = mapToScreen(mk.x, mk.y, w, h);
     mctx.font = '900 16px Trebuchet MS, sans-serif'; mctx.textAlign = 'center'; mctx.fillText(mk.ic, x, y + 5);
   } }
+  for (const t of hunt.found) if (!t.open) { const [x, y] = mapToScreen(t.x, t.y, w, h); treasureMark(mctx, x, y, 0.85); } // marked treasures
   // you: a pulsing dot with a heading arrow (pinned to the edge if you're off the map view)
   let [px, py] = mapToScreen(player.x, player.y, w, h);
   px = Math.max(10, Math.min(w - 10, px)); py = Math.max(10, Math.min(h - 10, py));
@@ -8410,10 +8429,457 @@ function drawMini() {
     mini.fillStyle = 'rgba(127,255,160,.35)'; mini.beginPath(); mini.arc(x, y, Math.max(3, dm.r / CELL * k), 0, 7); mini.fill();
     mini.fillStyle = '#8b5a2b'; mini.strokeStyle = '#3b2412'; mini.lineWidth = 1; mini.beginPath(); mini.arc(x, y, 2.5, 0, 7); mini.fill(); mini.stroke();
   }
+  for (const t of hunt.found) if (!t.open) { // marked treasures, only while they are in its reach (no pointer to one outside it)
+    const x = S / 2 + (t.x - player.x) / CELL * k, y = S / 2 + (t.y - player.y) / CELL * k;
+    if (x > -6 && y > -6 && x < S + 6 && y < S + 6) treasureMark(mini, x, y, 0.55);
+  }
   mini.save(); mini.translate(S / 2, S / 2); mini.rotate(player.a);
   mini.fillStyle = '#ffd98a'; mini.strokeStyle = '#3b2412'; mini.lineWidth = 1.5;
   mini.beginPath(); mini.moveTo(6, 0); mini.lineTo(-4, -4); mini.lineTo(-2, 0); mini.lineTo(-4, 4); mini.closePath(); mini.fill(); mini.stroke();
   mini.restore();
+}
+
+// ---------- ravens and treasures ----------
+// The owner's, 2026-12-24 (branch `ravens`). Eight wise ravens sit in tall dead trees, two in each of threats 1 to 4 and
+// spread over the biomes. Feed one meat and he marks a hidden treasure on your map: always one threat past his own and in
+// another biome, picked at random between the two there. A pack guards each treasure; its chest holds an item.
+//   threat 1: ravens N S            threat 4: ravens E W, treasures E W
+//   threat 2: ravens E W, treasures E W      threat 5: treasures N S
+//   threat 3: ravens N S, treasures N S
+// So each raven has two treasures he could show and there is never a dead end, and a raven past threat 1 sits
+// RAVEN_BY of the way from a treasure of his own threat and biome: one find leads you toward the next (mine).
+// Places are the same for every player: a pure function of the world, then moved to the nearest good ground when a dam
+// or canal of this save is in the way (huntNear). A new dam or canal can't take their ground, so they never move again.
+// NOTHING IS SAID ON SCREEN about where a treasure is but the ? on the map and minimap (the owner's: no edge arrow).
+const RAVENS = [[1, 'N'], [1, 'S'], [2, 'E'], [2, 'W'], [3, 'N'], [3, 'S'], [4, 'E'], [4, 'W']].map(([th, bi], i) => ({ i, th, bi, x: 0, y: 0, cx: 0, cy: 0, armed: true, fly: -1 }));
+const RAVEN_MEAT = [0, 5, 10, 15, 20];   // the price by the raven's threat (it rises with where he sits, the owner's; the numbers mine)
+const RAVEN_BY = [70, 140];              // m from the treasure of his threat and biome
+const RAVEN_SEE = 40;                    // m: his arrow shows from here ("not too far", the owner's)
+const RAVEN_NEAR = 105, RAVEN_REARM = 230, RAVEN_FOES = 380; // px: he speaks; he may speak again; not with enemies this near
+const HUNT_CLEAR = 460;                  // px kept between any raven's tree or marked treasure and a dam you build (a full one's water reaches about 400)
+const CHEST_NEAR = 62, GUARD_IN = 1700, GUARD_OUT = 2600; // px: opens the chest; its guards turn out; they are put away (and remembered)
+// The items, one to a treasure. cd: seconds to recharge, for the ones you tap. WHAT THEY DO COMES NEXT (step 2): for
+// now they can be found, kept and equipped. tx is written by hand: change it with the numbers.
+const ITEMS = [
+  { id: 'river', th: 2, bi: 'E', cd: 0, nm: 'River charm', tx: 'The family swims at 2.5× walking speed, up from 1.7×.' },
+  { id: 'fire', th: 2, bi: 'W', cd: 0, nm: 'Fire-tipped arrows', tx: 'Each arrow burns for 15% more damage over 3 seconds.' },
+  { id: 'duck', th: 3, bi: 'N', cd: 60, nm: 'Duck decoy', tx: 'Enemies nearby attack a wooden duck for 3 seconds.' },
+  { id: 'termite', th: 3, bi: 'S', cd: 90, nm: 'Jar of termites', tx: 'Trees within 5 m crumble. Your loggers get the wood.' },
+  { id: 'whistle', th: 4, bi: 'E', cd: 60, nm: 'Death whistle', tx: 'Enemies within 10 m flee in fear for 3 seconds.' },
+  { id: 'wasp', th: 4, bi: 'W', cd: 0, nm: "Wasp queen's jar", tx: 'Four wasps circle you and sting whatever attacks the family.' },
+  { id: 'frost', th: 5, bi: 'N', cd: 60, nm: 'Frost orb', tx: 'Enemies within 8 m move and attack 50% slower for 5 seconds.' },
+  { id: 'shadow', th: 5, bi: 'S', cd: 0, nm: 'Shadow lantern', tx: 'Predators notice you from 30% closer and give up 30% sooner.' },
+];
+const itemOf = id => ITEMS.find(q => q.id === id);
+const BIOME_AT = { E: 0, S: Math.PI / 2, W: Math.PI, N: -Math.PI / 2 };
+// dry, cliff-free ground R cells round, by the world's own rules (nothing the player did changes the answer)
+function huntGround(cx, cy, th, bi, R = 2) {
+  if (Math.floor(foeThreat(cx, cy)) !== th || biomeOf(cx, cy) !== bi || Math.abs(cx - riverXf(cy)) < 6) return false;
+  for (let y = cy - R; y <= cy + R; y++) for (let x = cx - R; x <= cx + R; x++) if (rawCliff(x, y) >= 0) return false;
+  return true;
+}
+// where treasure i lies, before this save's dams and canals: somewhere in its biome's part of its threat's ring
+function treasureSite(i) {
+  const { th, bi } = ITEMS[i], lo = threatR(th) / CELL + 20, hi = threatR(th + 1) / CELL - 20;
+  for (let k = 0; k < 600; k++) {
+    const a = BIOME_AT[bi] + (hash(i, k, 401) - 0.5) * 1.1, r = lo + (hi - lo) * hash(i, k, 402), cx = Math.round(Math.cos(a) * r), cy = Math.round(Math.sin(a) * r);
+    if (huntGround(cx, cy, th, bi)) return [cx, cy];
+  }
+  return [Math.round(Math.cos(BIOME_AT[bi]) * (lo + 20)), Math.round(Math.sin(BIOME_AT[bi]) * (lo + 20))]; // (never seen: the sweep finds one within a few tries)
+}
+function ravenSite(rv) {
+  const { i, th, bi } = rv, t = ITEMS.findIndex(q => q.th === th && q.bi === bi), [ox, oy] = t < 0 ? [0, 0] : treasureSite(t);
+  for (let k = 0; k < 600; k++) {
+    // threat 1's are 125 to 185 m from the start (out of sight of the safe zone's wall), in their biome
+    const a = t < 0 ? BIOME_AT[bi] + (hash(i, k, 411) - 0.5) * 1.1 : hash(i, k, 411) * Math.PI * 2, by = t < 0 ? [125, 185] : RAVEN_BY;
+    const r = (by[0] + (by[1] - by[0]) * hash(i, k, 412)) / M_PER_CELL, cx = Math.round(ox + Math.cos(a) * r), cy = Math.round(oy + Math.sin(a) * r);
+    if (huntGround(cx, cy, th, bi)) return [cx, cy];
+  }
+  return [ox + 24, oy];
+}
+// the nearest good ground to (cx, cy) in this save: no water of yours, no dam within HUNT_CLEAR, no other raven or treasure close by
+function huntNear(cx, cy, th, bi) {
+  const ok = (x, y) => {
+    for (let v = y - 1; v <= y + 1; v++) for (let u = x - 1; u <= x + 1; u++) if (isWater(u, v)) return false;
+    const px = (x + 0.5) * CELL, py = (y + 0.5) * CELL;
+    return huntGround(x, y, th, bi) && allDams().every(d => Math.hypot(d.x - px, d.y - py) > HUNT_CLEAR) && !huntSpots().some(s => Math.hypot(s.x - px, s.y - py) < 300);
+  };
+  for (let R = 0; R <= 45; R++) for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) if (Math.max(Math.abs(x), Math.abs(y)) === R && ok(cx + x, cy + y)) return [cx + x, cy + y];
+  return [cx, cy];
+}
+// every raven's tree and every treasure on the map (opened ones too: the empty chest stays)
+function huntSpots() { return [...RAVENS.filter(r => r.x), ...hunt.found]; }
+let huntList = []; // the same, kept by huntGrounds() for what asks every frame
+// The ground kept free of trees: round a raven's tree, more of it to the south so no crown hides him, and round a chest.
+function huntClear() {
+  huntCells = new Set();
+  for (const r of RAVENS) if (r.x) for (let y = -1; y <= 3; y++) for (let x = -2; x <= 2; x++) if (Math.abs(x) < 2 || (y >= 0 && y < 3)) huntCells.add((r.cx + x) * 100003 + r.cy + y);
+  for (const t of hunt.found) for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) if (x * x + y * y < 11) huntCells.add((t.cx + x) * 100003 + t.cy + y);
+}
+const huntSoil = new Set(); // the cells nothing may be dug in: the trunk's and the chest's, and those round them
+function huntSetup() {
+  for (const r of RAVENS) { const [cx, cy] = huntNear(...ravenSite(r), r.th, r.bi); Object.assign(r, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); }
+  huntGrounds();
+}
+function huntGrounds() {
+  huntClear(); huntSoil.clear(); huntList = huntSpots();
+  for (const s of huntSpots()) for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) huntSoil.add((s.cx + x) + ',' + (s.cy + y));
+}
+const ravenGone = r => hunt.fed.has(r.i); // fed: he has flown and his tree stands empty
+// would a dam at (x, y) be too close to one?
+const huntBlocks = (x, y) => huntSpots().some(s => Math.hypot(s.x - x, s.y - y) < HUNT_CLEAR);
+
+// Feeding: the meat goes, he flies off for good, and one of the treasures he knows goes on the map.
+function feedRaven(r) {
+  const price = RAVEN_MEAT[r.th];
+  if (ravenGone(r) || state.meat < price) return false;
+  const known = ITEMS.map((q, i) => i).filter(i => ITEMS[i].th === r.th + 1 && ITEMS[i].bi !== r.bi && !hunt.found.some(t => t.i === i));
+  if (!known.length) return false; // (never: two ravens and two treasures a threat)
+  const i = known[Math.floor(Math.random() * known.length)], q = ITEMS[i], [cx, cy] = huntNear(...treasureSite(i), q.th, q.bi);
+  state.meat -= price; hunt.fed.add(r.i); r.fly = now;
+  hunt.found.push({ i, cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL, g: null, out: false, done: false, open: false, openT: -9 });
+  huntGrounds(); miniBuf = null;
+  floatText(player.x, player.y - 70, '❓ Marked on your map', '#ffd98a', 20);
+  refreshUI(); save();
+  return true;
+}
+// The guards: a night pack for that place (its size and levels), as guard wolves (w.guard = the treasure; see stranded
+// beavers): they circle the chest, go only for a beaver near it and let go past their leash. They turn out when you come
+// near and are put away when you leave, the living ones remembered (t.g, saved): a half-beaten pack stays half beaten.
+function guardsOut(t) {
+  if (!t.g) { const th = threatAt(t.x, t.y), mix = wolfMix(packSize(th), th); t.g = []; mix.forEach((n, k) => { for (let j = 0; j < n; j++) t.g.push([k, 0]); }); }
+  t.out = true;
+  t.g.forEach(([k, hp], j) => { const a = j * 2.4; newWolf(k, t.x + Math.cos(a) * 90, t.y + Math.sin(a) * 90, a, t); if (hp) wolves[wolves.length - 1].hp = hp; });
+}
+const guardsOf = t => wolves.filter(w => w.guard === t).map(w => [w.k, Math.ceil(w.hp)]);
+function updateHunt(dt) {
+  if (!state.ventured) return;
+  let by = null;
+  for (const r of RAVENS) {
+    if (ravenGone(r)) continue;
+    const d = Math.hypot(player.x - r.x, player.y - r.y);
+    if (d > RAVEN_REARM) { r.armed = true; continue; }
+    if (offerR === r) { if (foesNear(player.x, player.y, RAVEN_FOES).length) { setOffer(null); r.armed = true; } else by = r; } // (he asks again once they're gone)
+    else if (d < RAVEN_NEAR && r.armed && !offerR && !panelOpen() && !foesNear(player.x, player.y, RAVEN_FOES).length) { setOffer(r); by = r; }
+  }
+  if (offerR && !by) setOffer(null);
+  if (offerR) refreshOffer();
+  for (const t of hunt.found) {
+    if (t.open) continue;
+    const d = Math.hypot(player.x - t.x, player.y - t.y);
+    if (!t.done) {
+      if (t.out) {
+        t.g = guardsOf(t);
+        if (!t.g.length) { t.done = true; t.out = false; save(); }
+        else if (d > GUARD_OUT) { t.out = false; for (let i = wolves.length - 1; i >= 0; i--) if (wolves[i].guard === t) wolves.splice(i, 1); }
+      } else if (d < GUARD_IN) guardsOut(t);
+    }
+    if (d < CHEST_NEAR) { if (t.done) openChest(t); else nag('Beat its guards first'); }
+  }
+}
+function openChest(t) {
+  const q = ITEMS[t.i];
+  t.open = true; t.openT = now; hunt.have.push(q.id);
+  const worn = !hunt.item; if (worn) hunt.item = q.id; // the first one found goes straight into the slot (mine)
+  shake = Math.max(shake, 5);
+  for (let i = 0; i < 26; i++) { const a = Math.random() * 7, v = 40 + Math.random() * 130; parts.push({ x: t.x, y: t.y - 20, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, life: 0.6 + Math.random() * 0.6, t: 0, c: i % 2 ? '#ffd98a' : '#fff3c4', s: 2 + Math.random() * 3 }); }
+  showFound(q, worn);
+  refreshBag(); save();
+}
+// one item at a time, changed only inside a dam's ring (you can look anywhere)
+function equipItem(id) {
+  if (id && !hunt.have.includes(id)) return false;
+  if (!inSafeZone(player.x, player.y)) return false;
+  hunt.item = id; refreshBag(); save();
+  return true;
+}
+function saveHunt() {
+  try {
+    localStorage.setItem('db3_hunt', JSON.stringify({ f: [...hunt.fed], h: hunt.have, i: hunt.item,
+      t: hunt.found.map(t => [ITEMS[t.i].id, t.cx, t.cy, t.open ? 2 : t.done ? 1 : 0, t.out ? guardsOf(t) : t.g || 0]) }));
+  } catch (e) {}
+}
+// (called on the script's last lines, before huntSetup: it needs ITEMS)
+function loadHunt() {
+  if (NOSAVE || !getCookie('db3_save')) return;
+  try {
+    const d = JSON.parse(localStorage.getItem('db3_hunt') || 'null'); if (!d) return;
+    for (const i of d.f || []) if (RAVENS[i]) hunt.fed.add(i);
+    hunt.have = (d.h || []).filter(id => itemOf(id));
+    hunt.item = hunt.have.includes(d.i) ? d.i : '';
+    for (const [id, cx, cy, s, g] of d.t || []) {
+      const i = ITEMS.findIndex(q => q.id === id); if (i < 0) continue;
+      hunt.found.push({ i, cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL, g: Array.isArray(g) && g.length ? g : null, out: false, done: s >= 1, open: s === 2, openT: -9 });
+    }
+  } catch (e) {}
+}
+
+// The raven's offer: a popup low on the screen, so it doesn't cover him. The game doesn't pause for it.
+let offerR = null;
+const offerEl = $('raven'), $feed = $('ravenFeed');
+function setOffer(r) {
+  offerR = r; offerEl.classList.toggle('hidden', !r);
+  if (r) { $('ravenCost').textContent = RAVEN_MEAT[r.th]; r.armed = false; refreshOffer(); }
+}
+function refreshOffer() {
+  const ok = state.meat >= RAVEN_MEAT[offerR.th];
+  if ($feed.classList.contains('no') === ok || !$feed.dataset.on) {
+    $feed.dataset.on = '1'; $feed.classList.toggle('no', !ok); $feed.setAttribute('aria-disabled', String(!ok));
+    $('ravenWhy').textContent = ok ? '' : 'Not enough meat';
+  }
+}
+$feed.onclick = () => { const r = offerR; if (r && feedRaven(r)) setOffer(null); };
+$('ravenNo').onclick = () => setOffer(null);
+
+// The Treasures menu (🎒 under the map, once you own something; I): the slot, the stash and the one you tapped. Looking
+// pauses the game, as the map does.
+const bagEl = $('bag'); let bagOpen = false, bagPick = '';
+function setBag(open) {
+  if (open && !hunt.have.length) return;
+  if (open) { if (panelOpen()) setPanel(true); if (mapOpen) setMap(false); setOffer(null); setFound(null); bagPick = hunt.have.find(id => id !== hunt.item) || hunt.item; for (const k in keys) keys[k] = false; pointer = null; }
+  bagOpen = open; bagEl.classList.toggle('hidden', !open); document.body.classList.toggle('bagOpen', open);
+  if (open) refreshBag();
+  last = performance.now();
+}
+const cdTx = q => q.cd ? `Tap to use · ${q.cd >= 60 && q.cd % 60 === 0 ? q.cd / 60 + ' min' : q.cd + ' sec'} recharge` : 'Always on';
+function itemCanvas(cv, id) { // an item's icon, on a canvas of the page
+  const S = +cv.dataset.s || 64, dpr = Math.min(3, window.devicePixelRatio || 1); cv.width = cv.height = Math.round(S * dpr); cv.style.width = cv.style.height = S + 'px';
+  const c = cv.getContext('2d'); c.setTransform(cv.width / 68, 0, 0, cv.width / 68, cv.width / 2, cv.width / 2); itemArt(c)[id]();
+}
+function refreshBag() {
+  $('bagBtn').classList.toggle('hidden', !hunt.have.length);
+  if (!bagOpen) return;
+  const w = itemOf(hunt.item), p = itemOf(bagPick), atDam = inSafeZone(player.x, player.y), on = bagPick === hunt.item;
+  $('bagBody').innerHTML = `<div class="worn${w ? '' : ' none'}">${w ? `<canvas data-ic="${w.id}" data-s="82"></canvas><div><small>Equipped</small><b>${w.nm}</b><p>${w.tx}</p></div>` : '<div><small>Equipped</small><b>Nothing</b><p>Pick a treasure below.</p></div>'}</div>
+    <p class="lab">Stash</p><div id="stash">${ITEMS.map(q => hunt.have.includes(q.id) ? `<button class="slot${q.id === bagPick ? ' on' : ''}" data-id="${q.id}"><canvas data-ic="${q.id}" data-s="56"></canvas><b>${q.nm}</b></button>` : '<div class="slot empty"><i>?</i><b>Not found</b></div>').join('')}</div>
+    ${p ? `<div class="pick"><b>${p.nm}</b><small>${cdTx(p)}</small><p>${p.tx}</p><button id="equipBtn" class="${atDam ? on ? 'take' : '' : 'no'}" aria-disabled="${!atDam}">${on ? 'Take off' : 'Equip'}${atDam ? '' : '<span>🔒 Must be at a dam</span>'}</button></div>` : ''}`;
+  for (const cv of $('bagBody').querySelectorAll('canvas')) itemCanvas(cv, cv.dataset.ic);
+  for (const b of $('bagBody').querySelectorAll('.slot[data-id]')) b.onclick = () => { bagPick = b.dataset.id; refreshBag(); };
+  if (p) $('equipBtn').onclick = () => equipItem(on ? '' : bagPick);
+}
+$('bagBtn').onclick = () => setBag(true);
+$('bagX').onclick = () => setBag(false);
+// what the chest held
+const foundEl = $('found');
+function setFound(q) { foundEl.classList.toggle('hidden', !q); }
+function showFound(q, worn) {
+  $('foundNm').textContent = q.nm; $('foundTx').textContent = q.tx; $('foundSub').textContent = worn ? 'Equipped' : 'In your 🎒 stash. Swap at a dam.';
+  itemCanvas($('foundIc'), q.id); setFound(q);
+}
+$('foundOk').onclick = () => setFound(null);
+
+// ---------- raven and treasure art ----------
+// Settled with the owner on raven-preview.html (untracked): change it there first. In the world: flat shapes in two tones
+// and no outline, as the game's other things.
+// a bare limb: a curve that tapers from w0 to w1
+function limb(x0, y0, cx, cy, x1, y1, w0, w1, col, grow = 0) {
+  const L = [], R = [], N = 10;
+  for (let i = 0; i <= N; i++) {
+    const t = i / N, u = 1 - t, x = u * u * x0 + 2 * u * t * cx + t * t * x1, y = u * u * y0 + 2 * u * t * cy + t * t * y1;
+    const dx = 2 * u * (cx - x0) + 2 * t * (x1 - cx), dy = 2 * u * (cy - y0) + 2 * t * (y1 - cy), d = Math.hypot(dx, dy) || 1, w = (w0 + (w1 - w0) * t) / 2 + grow;
+    L.push([x - dy / d * w, y + dx / d * w]); R.push([x + dy / d * w, y - dx / d * w]);
+  }
+  ctx.fillStyle = col; ctx.beginPath(); L.concat(R.reverse()).forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.fill();
+}
+const RT_PERCH = [38, -103]; // where the raven's feet are, from the foot of the trunk
+// flat shapes in two tones and no outline, as the game's other trees
+const RT_BACK = [ // the far limbs, in the darker tone: x0,y0, bend, x1,y1, widths
+  [0, -56, -20, -66, -36, -94, 8, 3], [-24, -76, -38, -78, -46, -86, 4, 2],
+  [0, -40, 16, -46, 27, -64, 7, 2.5], [-1, -96, -12, -108, -16, -128, 6, 2],
+];
+const RT_FRONT = [
+  [0, 1, 3, -60, -1, -118, 19, 7],                                    // the trunk
+  [1, -72, 14, -96, 56, -106, 10, 5],                                 // the perch
+  [-1, -112, 3, -126, 12, -138, 6, 2], [-1, -112, -4, -124, -8, -134, 5, 2], // the forked top
+];
+function drawRavenTree(x, y) {
+  ctx.save(); ctx.translate(x, y);
+  for (const l of RT_BACK) limb(...l, '#6f6779');
+  for (const l of [[-3, -7, -6, -1, -17, 2, 8, 2], [3, -7, 6, -1, 17, 2, 8, 2]]) limb(...l, '#8b8394'); // the foot spreads a little
+  for (const l of RT_FRONT) limb(...l, '#8b8394');
+  ctx.fillStyle = '#6f6779'; // bark marks, as the birch has
+  ctx.fillRect(-8, -24, 8, 2); ctx.fillRect(1, -40, 6, 2); ctx.fillRect(-6, -58, 6, 2); ctx.fillRect(-1, -86, 5, 2);
+  ctx.restore();
+}
+const ease01 = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+// what the raven is doing at time t: something every 4s, a flap and a preen in turn
+function ravenPose(t, only) {
+  const T = 4; let u = t % (T * 2), flap = u < T; if (!flap) u -= T;
+  if (only) flap = only === 'flap';
+  u -= T - (flap ? 1.3 : 2.2);
+  const len = flap ? 1.3 : 2.2, k = only === 'still' || u < 0 ? 0 : Math.min(ease01(u / 0.25), ease01((len - u) / 0.3));
+  return flap ? { open: k, beat: Math.sin(u * 15), preen: 0, bob: 0 } : { open: 0, beat: 0, preen: k, bob: Math.sin(u * 17) };
+}
+// obsidian: near-black indigo, with cold glints where the light catches a feather
+const RV = { body: '#1d1848', wing: '#100d2b', far: '#0b091f', beak: '#08070f', glint: '#5a52b8', old: '#a6a2c4' };
+function ravenWing(x, y, ang, len, open, col) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+  const w = 11 + open * 7;
+  ctx.beginPath(); ctx.moveTo(-5, -5); ctx.quadraticCurveTo(len * 0.45, -w * 0.95, len, -1);
+  for (let i = 1; i <= 5; i++) { const fx = len * (1 - i * 0.17), fy = 2 + i * w * 0.2; ctx.lineTo(fx + len * 0.05, fy - 1 + open * 2); ctx.lineTo(fx + len * 0.09 * open, fy + open * 3); }
+  ctx.quadraticCurveTo(0, w * 0.9, -5, 4); ctx.closePath(); ctx.fillStyle = col; ctx.fill();
+  if (col !== RV.far) { ctx.strokeStyle = RV.glint; ctx.lineCap = 'round'; for (let i = 0; i < 3; i++) { ctx.lineWidth = 1.5 - i * 0.3; ctx.globalAlpha = 0.9 - i * 0.22; ctx.beginPath(); ctx.moveTo(len * (0.16 + i * 0.05), -2.5 + i * 3.4); ctx.lineTo(len * (0.76 - i * 0.16), 0 + i * 3.4); ctx.stroke(); } }
+  ctx.restore();
+}
+// feet at (x, y), facing right; s 1 is the game's size. Hunched, head low, hooded eye, a long shaggy beard
+function drawRaven(x, y, s, P, night) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  if (night) { const g = ctx.createRadialGradient(0, -26, 8, 0, -26, 74); g.addColorStop(0, 'rgba(176,170,255,.6)'); g.addColorStop(1, 'rgba(176,170,255,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, -26, 74, 0, 7); ctx.fill(); }
+  const lift = P.open * 2.5;
+  ctx.strokeStyle = RV.beak; ctx.lineCap = 'round'; ctx.lineWidth = 3; // legs and talons
+  for (const lx of [-3, 6]) { ctx.beginPath(); ctx.moveTo(lx, -10 - lift); ctx.lineTo(lx + 1, -1); ctx.moveTo(lx - 4, 1); ctx.lineTo(lx + 1, -1); ctx.lineTo(lx + 7, 1); ctx.stroke(); }
+  ctx.translate(0, -lift);
+  const fold = 2.5, up = 4.2 + P.beat * 0.5, ang = fold + (up - fold) * P.open, len = 42 + P.open * 18;
+  if (P.open > 0.05) ravenWing(6, -32, ang + 0.42 * P.open, len, P.open, RV.far);
+  ctx.fillStyle = RV.far; ctx.beginPath(); ctx.moveTo(-8, -22); ctx.lineTo(-41, 7); ctx.lineTo(-37, 9); ctx.lineTo(-36, 13); ctx.lineTo(-31, 11); ctx.lineTo(-28, 14); ctx.lineTo(-3, -8); ctx.closePath(); ctx.fill(); // ragged tail
+  ctx.fillStyle = RV.body; // the body, high hunched shoulders
+  ctx.beginPath(); ctx.moveTo(-18, -14); ctx.bezierCurveTo(-17, -34, -8, -49, 8, -49); ctx.bezierCurveTo(24, -48, 25, -30, 21, -20); ctx.quadraticCurveTo(15, -6, 0, -7); ctx.quadraticCurveTo(-13, -7, -18, -14); ctx.closePath(); ctx.fill();
+  const hx = 20 + (3 - 20) * P.preen, hy = -44 + 4 * P.preen + P.preen * P.bob * 1.4, f = 1 - 2 * P.preen, tilt = 0.1 + P.preen * 0.7;
+  const head = () => {
+    ctx.save(); ctx.translate(hx, hy); ctx.scale(Math.abs(f) < 0.3 ? (f < 0 ? -0.3 : 0.3) : f, 1); ctx.rotate(tilt);
+    ctx.fillStyle = RV.beak; ctx.beginPath(); ctx.moveTo(5, -8); ctx.quadraticCurveTo(24, -9, 33, 4.5); ctx.quadraticCurveTo(28, 2.6, 23, 3.4); ctx.lineTo(6, 6.5); ctx.closePath(); ctx.fill(); // the heavy hooked beak
+    ctx.strokeStyle = '#4a4668'; ctx.lineWidth = 1.3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(13, -4.6); ctx.quadraticCurveTo(22, -4.6, 27.5, 0); ctx.stroke();
+    ctx.fillStyle = RV.body; ctx.beginPath(); // the skull and its beard of long throat feathers
+    ctx.moveTo(-12, 6); ctx.quadraticCurveTo(-14, -11, 0, -12); ctx.quadraticCurveTo(9, -12, 11, -4); ctx.lineTo(11, 5);
+    ctx.lineTo(13, 14); ctx.lineTo(8, 11); ctx.lineTo(8, 21); ctx.lineTo(3, 15); ctx.lineTo(0, 24); ctx.lineTo(-4, 14); ctx.lineTo(-9, 18); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = RV.glint; ctx.lineWidth = 1.1; ctx.globalAlpha = 0.8; for (const [a, b, c, d] of [[7, 9, 7.5, 17], [2, 10, 1, 20], [-3, 9, -5, 14]]) { ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke(); }
+    ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(-9, -5); ctx.quadraticCurveTo(-5, -10, 2, -10); ctx.stroke(); ctx.globalAlpha = 1;
+    ctx.fillStyle = '#e0ab4c'; ctx.beginPath(); ctx.arc(5, -1.6, 3.5, 0, 7); ctx.fill(); ctx.fillStyle = '#08070f'; ctx.beginPath(); ctx.arc(5.4, -1.1, 1.6, 0, 7); ctx.fill(); // the eye...
+    ctx.fillStyle = RV.far; ctx.beginPath(); ctx.moveTo(-2, -2.6); ctx.quadraticCurveTo(5, -2.6, 11, -1.2); ctx.lineTo(11, -5.4); ctx.quadraticCurveTo(4, -8.6, -2, -2.6); ctx.closePath(); ctx.fill(); // ...half hidden under a heavy brow
+    ctx.strokeStyle = RV.old; ctx.lineWidth = 1.5; for (const [a, b, c, d, e, g] of [[9.5, -4.6, 1, -7.6, -10, -5], [1, -4.8, -4, -4.6, -10, -1.2]]) { ctx.beginPath(); ctx.moveTo(a, b); ctx.quadraticCurveTo(c, d, e, g); ctx.stroke(); } // grey with age
+    ctx.restore();
+  };
+  if (P.preen < 0.5) head();
+  ravenWing(3, -31, ang, len, P.open, RV.wing);
+  if (P.preen >= 0.5) head();
+  ctx.restore();
+}
+// the treasure: an old bound chest with the raven's feather on its lock. Flat shapes, no outline, as the world's other things
+function drawChest(x, y, s, open, t, glow = 1) {
+  shadow(x, y + 1, 30 * s, 8 * s, 0.22);
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  const box = (a, b, w, h, r, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.roundRect(a, b, w, h, r); ctx.fill(); };
+  const wood = '#7a4a26', lid = '#8d5930', dk = '#54301a', gold = '#e5b13a', gd = '#b98620';
+  if (open) {
+    box(-25, -46, 50, 25, [9, 9, 0, 0], dk); box(-21, -42, 42, 21, [6, 6, 0, 0], '#2f1a0d'); for (const bx of [-19, 12]) box(bx, -46, 7, 5, 0, gd);
+    if (glow > 0) { ctx.globalAlpha = glow; const g = ctx.createRadialGradient(0, -25, 3, 0, -25, 54); g.addColorStop(0, 'rgba(255,230,150,.95)'); g.addColorStop(0.4, 'rgba(255,205,90,.4)'); g.addColorStop(1, 'rgba(255,200,80,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, -25, 54, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fff3c4'; for (let i = 0; i < 6; i++) { const u = (t * 0.45 + i / 6) % 1, a = i * 2.4; ctx.globalAlpha = (1 - u) * glow; blob(Math.cos(a) * 20, -26 - u * 34, 2, 2); } ctx.globalAlpha = 1; }
+  } else { box(-25, -39, 50, 18, [13, 13, 0, 0], lid); ctx.fillStyle = 'rgba(255,255,255,.12)'; blob(-9, -34, 11, 2.6); for (const bx of [-19, 12]) box(bx, -38, 7, 17, [3, 3, 0, 0], gold); }
+  box(-25, -22, 50, 23, [0, 0, 3, 3], wood); box(-25, -22, 50, 3, 0, dk); box(-25, -9, 50, 2, 0, dk);
+  for (const bx of [-19, 12]) box(bx, -22, 7, 23, 0, gd);
+  box(-7, -26, 14, 15, 3, gold);
+  ctx.fillStyle = '#1d1848'; ctx.beginPath(); ctx.ellipse(0, -18.5, 2.8, 5.8, 0.5, 0, 7); ctx.fill();
+  ctx.restore();
+}
+// The items' icons on a 64 x 64 square, middle at (0, 0), drawn on whatever context they are given (a button's or a
+// menu's own canvas). `flat`: out in the world an item has no outline.
+const itemArt = (ctx, flat = false) => {
+  const st = (w = 2.4, c = '#2a180b') => { if (flat && c === '#2a180b') return; ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineJoin = ctx.lineCap = 'round'; ctx.stroke(); };
+  const P = (f, d) => { ctx.fillStyle = f; ctx.beginPath(); d(); ctx.fill(); };
+  function jar(fill, top) {
+    P('rgba(214,238,240,.92)', () => ctx.roundRect(-17, -13, 34, 38, 9)); st();
+    P(fill, () => ctx.roundRect(-14, top, 28, 22 - top, 7));
+    P('#a8763e', () => ctx.roundRect(-14, -23, 28, 10, 3)); st();
+    P('rgba(255,255,255,.65)', () => ctx.roundRect(-12, -8, 4, 21, 2));
+  }
+  return {
+    river() {
+      P('#0000', () => { ctx.moveTo(-17, -27); ctx.quadraticCurveTo(-13, -10, 0, -8); ctx.quadraticCurveTo(13, -10, 17, -27); }); st(5); st(2.4, '#c98a4a');
+      P('#2f9fc4', () => { ctx.moveTo(0, -14); ctx.bezierCurveTo(26, 8, 18, 27, 0, 27); ctx.bezierCurveTo(-18, 27, -26, 8, 0, -14); }); st();
+      P('#0000', () => { for (const y of [7, 15]) { ctx.moveTo(-11, y); ctx.quadraticCurveTo(-5.5, y - 6, 0, y); ctx.quadraticCurveTo(5.5, y + 6, 11, y); } }); st(3, '#d8f6ff');
+    },
+    fire() {
+      P('#0000', () => { ctx.moveTo(-24, 24); ctx.lineTo(10, -10); }); st(7); st(3.6, '#b98548');
+      P('#d0453a', () => { ctx.moveTo(-26, 14); ctx.lineTo(-15, 15); ctx.lineTo(-14, 26); ctx.lineTo(-22, 29); ctx.lineTo(-29, 22); ctx.closePath(); }); st(2);
+      P('#e8551f', () => { ctx.moveTo(4, 6); ctx.bezierCurveTo(-12, -4, -4, -16, 2, -26); ctx.quadraticCurveTo(5, -19, 9, -18); ctx.quadraticCurveTo(13, -28, 26, -30); ctx.quadraticCurveTo(20, -19, 25, -12); ctx.bezierCurveTo(28, 0, 14, 12, 4, 6); }); st();
+      P('#ffc23d', () => { ctx.moveTo(7, 2); ctx.bezierCurveTo(-3, -4, 3, -11, 7, -15); ctx.quadraticCurveTo(11, -11, 17, -19); ctx.bezierCurveTo(24, -4, 15, 6, 7, 2); });
+      P('#fff2b8', () => ctx.ellipse(10, -5, 4, 5, 0.7, 0, 7));
+    },
+    duck() {
+      P('#b9803f', () => { ctx.moveTo(-28, -4); ctx.quadraticCurveTo(-14, 2, -3, -2); ctx.quadraticCurveTo(-6, -24, 10, -25); ctx.quadraticCurveTo(23, -24, 20, -9); ctx.quadraticCurveTo(28, 8, 16, 18); ctx.lineTo(-16, 18); ctx.quadraticCurveTo(-28, 12, -28, -4); }); st();
+      P('#2f7d44', () => { ctx.moveTo(-3, -8); ctx.quadraticCurveTo(-3, -24, 10, -25); ctx.quadraticCurveTo(22, -24, 20, -10); ctx.closePath(); }); st(2);
+      P('#f0a53a', () => { ctx.moveTo(20, -18); ctx.lineTo(31, -13); ctx.lineTo(20, -10); ctx.closePath(); }); st(2);
+      P('#8a5a2e', () => { ctx.moveTo(-18, 5); ctx.quadraticCurveTo(-4, -1, 10, 5); ctx.quadraticCurveTo(0, 15, -18, 5); }); st(2);
+      P('#111', () => ctx.arc(12, -17, 2.4, 0, 7));
+      P('#0000', () => { ctx.moveTo(-28, 25); ctx.quadraticCurveTo(-18, 19, -9, 25); ctx.quadraticCurveTo(0, 30, 9, 25); ctx.quadraticCurveTo(18, 19, 28, 25); }); if (!flat) st(3, '#7cc6e8');
+    },
+    termite() {
+      jar('#c89a62', 12);
+      for (const [x, y, a] of [[-4, 2, 0.4], [7, 9, -0.7], [-6, 17, -0.2], [7, -4, 1.1]]) { ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+        P('#0000', () => { for (const k of [-3, 0, 3]) { ctx.moveTo(k, -4); ctx.lineTo(k, 4); } }); st(1.2, '#54301a');
+        P('#f4e3bd', () => ctx.ellipse(-3, 0, 4.6, 2.9, 0, 0, 7)); st(1.2, '#54301a'); P('#c0562b', () => ctx.arc(3.4, 0, 2.6, 0, 7)); st(1.2, '#54301a'); ctx.restore(); }
+    },
+    whistle() {
+      P('#d8cbb0', () => { ctx.moveTo(-17, -13); ctx.quadraticCurveTo(-14, -26, 3, -26); ctx.quadraticCurveTo(24, -25, 23, -4); ctx.quadraticCurveTo(23, 6, 16, 10); ctx.lineTo(15, 21); ctx.lineTo(-7, 21); ctx.lineTo(-8, 11); ctx.quadraticCurveTo(-18, 6, -17, -13); }); st();
+      P('#a5673f', () => ctx.roundRect(-30, -21, 17, 9, 3)); st(2);
+      P('#2b1a10', () => { ctx.ellipse(-5, -3, 5, 6, 0.2, 0, 7); ctx.moveTo(18, -3); ctx.ellipse(12, -3, 5, 6, -0.2, 0, 7); ctx.moveTo(3.5, 4); ctx.lineTo(0, 10); ctx.lineTo(7, 10); });
+      P('#0000', () => { ctx.moveTo(-5, 14.5); ctx.lineTo(14, 14.5); for (const x of [-1, 4, 9]) { ctx.moveTo(x, 11.5); ctx.lineTo(x, 20); } }); st(1.7);
+      P('#0000', () => { ctx.moveTo(-8, -15); ctx.lineTo(-2, -19); ctx.lineTo(4, -15); ctx.lineTo(10, -19); ctx.lineTo(16, -15); }); st(2.6, '#2f9a8a');
+      P('#c0392b', () => { ctx.arc(-5, -3, 1.8, 0, 7); ctx.moveTo(14, -3); ctx.arc(12, -3, 1.8, 0, 7); });
+    },
+    wasp() {
+      jar('#f0a92a', 4);
+      P('rgba(255,255,255,.9)', () => { ctx.ellipse(-3, -6, 4, 7, -0.6, 0, 7); ctx.moveTo(9, -6); ctx.ellipse(5, -6, 4, 7, 0.6, 0, 7); }); st(1.2);
+      P('#ffd400', () => ctx.ellipse(1, 6, 7, 10, 0, 0, 7)); st(1.8);
+      P('#1a1a1a', () => { ctx.rect(-5.4, 3, 12.8, 3); ctx.rect(-5, 9, 12, 3); });
+      P('#1a1a1a', () => ctx.arc(1, -4, 4.4, 0, 7));
+      P('#ffe680', () => { ctx.moveTo(-4, -7); ctx.lineTo(-5, -13); ctx.lineTo(-1.5, -10.4); ctx.lineTo(1, -14.5); ctx.lineTo(3.5, -10.4); ctx.lineTo(7, -13); ctx.lineTo(6, -7); ctx.closePath(); }); st(1.2);
+    },
+    frost() {
+      P('#7a5a3a', () => { ctx.moveTo(-15, 17); ctx.lineTo(15, 17); ctx.lineTo(20, 28); ctx.lineTo(-20, 28); ctx.closePath(); }); st();
+      const g = ctx.createRadialGradient(-7, -12, 2, 0, -3, 25); g.addColorStop(0, '#fff'); g.addColorStop(0.45, '#a9e2fb'); g.addColorStop(1, '#4a9fdc'); P(g, () => ctx.arc(0, -4, 23, 0, 7)); st();
+      P('#0000', () => { for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + Math.PI / 6, c = Math.cos(a), s = Math.sin(a); ctx.moveTo(0, -4); ctx.lineTo(c * 15, -4 + s * 15); for (const k of [-1, 1]) { ctx.moveTo(c * 9, -4 + s * 9); ctx.lineTo(c * 9 + Math.cos(a + k * 0.8) * 5, -4 + s * 9 + Math.sin(a + k * 0.8) * 5); } } }); st(4, '#2f78b5'); st(2, '#fff');
+    },
+    shadow() {
+      const g = ctx.createRadialGradient(0, 5, 4, 0, 5, 32); g.addColorStop(0, 'rgba(120,80,210,.85)'); g.addColorStop(1, 'rgba(60,30,120,0)'); P(g, () => ctx.arc(0, 5, 32, 0, 7));
+      P('#0000', () => ctx.arc(0, -19, 8, Math.PI, 0)); st(5.4); st(2.4, '#8d8598');
+      P('#8a62e0', () => ctx.roundRect(-13, -9, 26, 28, 4)); st();
+      P('#1c1430', () => { ctx.moveTo(0, -7); ctx.bezierCurveTo(12, 4, 9, 17, 0, 17); ctx.bezierCurveTo(-9, 17, -12, 4, 0, -7); });
+      P('#4e4560', () => { ctx.moveTo(-9, -19); ctx.lineTo(9, -19); ctx.lineTo(17, -8); ctx.lineTo(-17, -8); ctx.closePath(); }); st();
+      P('#4e4560', () => ctx.roundRect(-17, 18, 34, 8, 3)); st();
+      P('#0000', () => { ctx.moveTo(-13, -8); ctx.lineTo(-13, 18); ctx.moveTo(13, -8); ctx.lineTo(13, 18); }); st(3.4, '#4e4560');
+    },
+  };
+};
+
+const RAVEN_POSE_OFF = 1.3; // so no two ravens move together
+function drawRavenPlace(r) {
+  shadow(r.x, r.y + 2, 24, 7, 0.22);
+  drawRavenTree(r.x, r.y);
+  if (!ravenGone(r)) drawRaven(r.x + RT_PERCH[0], r.y + RT_PERCH[1], 1, ravenPose(now + r.i * RAVEN_POSE_OFF), darkness() > 0.3);
+}
+const RAVEN_FLY = 3; // seconds: once fed he beats his wings and is gone, up and away to the right
+function drawRavenFlight(r) {
+  const u = (now - r.fly) / RAVEN_FLY, x = r.x + RT_PERCH[0] + 620 * u * u + 40 * u, y = r.y + RT_PERCH[1] - 420 * u * u - 60 * u;
+  ctx.save(); ctx.globalAlpha = Math.min(1, (1 - u) * 3);
+  drawRaven(x, y, 1, { open: Math.min(1, u * 8), beat: Math.sin(now * 15), preen: 0, bob: 0 }, darkness() > 0.3);
+  ctx.restore();
+}
+function huntSprites(sprites) {
+  for (const r of RAVENS) if (r.x && onScreen(r.x, r.y, 220)) sprites.push({ y: r.y, f: () => drawRavenPlace(r) });
+  for (const t of hunt.found) if (onScreen(t.x, t.y, 120)) sprites.push({ y: t.y, f: () => { // the lid's glow fades once it's open
+    drawChest(t.x, t.y, 1, t.open, now, t.open ? Math.max(0, 1 - (now - t.openT) / 6) : 0);
+  } });
+}
+const huntOver = () => { for (const r of RAVENS) if (r.fly >= 0 && now - r.fly < RAVEN_FLY) drawRavenFlight(r); };
+// The raven's own arrow (the owner's: "a raven indicator when the player is nearby. Not too far"): obsidian, with him
+// beside the distance. Only for the nearest unfed one within RAVEN_SEE metres and off screen; treasures have none.
+function drawRavenArrow() {
+  if (!state.ventured) return;
+  let r = null, best = RAVEN_SEE / M_PER_CELL * CELL;
+  for (const q of RAVENS) if (!ravenGone(q)) { const d = Math.hypot(q.x - player.x, q.y - player.y); if (d < best) { best = d; r = q; } }
+  if (!r || (Math.abs(r.x - player.x) < VW() / 2 && Math.abs(r.y - player.y) < VH() / 2)) return;
+  const a = Math.atan2(r.y - player.y, r.x - player.x), R = Math.min(W / 2 - 40, H / 2 - 40), p = 1 + Math.sin(now * 3) * 0.06, tx = Math.round(best / CELL * M_PER_CELL) + 'm';
+  ctx.save(); ctx.translate(W / 2 + Math.cos(a) * R, H / 2 + Math.sin(a) * R);
+  ctx.save(); ctx.rotate(a); ctx.scale(p, p); ctx.fillStyle = '#1d1848'; ctx.strokeStyle = '#fff3dc'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-10, -12); ctx.lineTo(-5, 0); ctx.lineTo(-10, 12); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
+  drawRaven(-16, 40, 0.42, ravenPose(0, 'still')); ctx.font = '800 13px Rubik, sans-serif'; ctx.textAlign = 'left'; ctx.lineWidth = 3.5; ctx.strokeStyle = '#241c38'; outText(tx, 2, 37, '#fff3dc');
+  ctx.restore();
+}
+// a marked treasure on the map or minimap (c: its context), gone once it is opened
+function treasureMark(c, x, y, s) {
+  c.save(); c.translate(x, y); c.scale(s, s); c.beginPath(); c.arc(0, 0, 13, 0, 7); c.fillStyle = '#1d1848'; c.fill(); c.strokeStyle = '#ffd98a'; c.lineWidth = 2.6; c.stroke();
+  c.fillStyle = '#ffd98a'; c.font = '800 20px Rubik, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('?', 0, 1.5); c.restore();
 }
 
 // ---------- the god's-eye view ----------
@@ -8502,6 +8968,7 @@ function frame(t) {
   // ripple was drawn with a negative radius, which throws and stops this loop for good (seen in a throttled test page).
   const dt = Math.max(0, Math.min(0.05, (t - last) / 1000)); last = t;
   if (mapOpen) { drawMap(); requestAnimationFrame(frame); return; } // the world waits while you read the map
+  if (bagOpen) { requestAnimationFrame(frame); return; } // and while you look through your treasures
   if (GODVIEW) { godStep(dt); draw(); requestAnimationFrame(frame); return; }
   update(dt);
   document.body.classList.toggle('safe', inSafeZone(player.x, player.y));
@@ -8518,6 +8985,7 @@ function frame(t) {
 // exists: opening it asks canalSpot() -> treeAt() -> campClearing(), which reads constants declared far below the
 // build section, and run from there it threw before the first frame whenever a tree cell was in reach of the player
 // (a green screen on every load until the cookie was cleared).
+loadHunt(); huntSetup(); refreshBag(); // (before anything asks for a tree near one)
 setBuild(getCookie('db3_build_open') === '1');
 loadEvent(); // (an event that was running when the game was last saved)
 for (const d of allDams()) clearDamGround(d); // (dams built before ponds needed clear ground: no block over the water)
@@ -8571,6 +9039,8 @@ window.__beaver = {
   snakes, SNAKE_KINDS, SNAKE_HP, SNAKE_DMG, snakeDen, snakeGroup, updateSnakes, hitSnake,
   GRACE_T, graced, dropSpot, atStore, exitSpot, STORE_PAD, get napDamNow() { return napDam; }, wolves, WOLF_KINDS, clearingAt, gladeAt, bareCell, CLEARINGS, packSize, packGrow, soloStats, SOLO, swipes, HUNTER_KINDS, kindRoll, wildMix, popNest, wolfMix, kindShares, KIND_X, lvMul, LV_PACK, LV_SOLO, LV_STEP, LV_GROW, mainLevel, LV_FROM, EAGLE_KINDS, EAGLE_HP, EAGLE_DMG, BIRD, HAWK_HP, HAWK_DMG, birdTerritory, hawkTerritory, spawnPack, zombies, spawnZombie, spawnHorde, eagles, eagleTerritory,
   hunters, camps, shots, huntCamp, campClearing, hitHunter, hitEagle, fireMusket, razeCamp,
+  // ravens and treasures
+  RAVENS, ITEMS, hunt, feedRaven, treasureSite, ravenSite, huntSpots, huntBlocks, openChest, equipItem, setBag, setOffer, get offerR() { return offerR; }, updateHunt, saveHunt,
   // stranded beavers
   startRescue: () => startEvent('rescue'), endRescue: endEvent, get rescue() { return rescue; }, RESCUE_AGGRO,
   eventSpot, eventWood, get grove() { return grove; }, get vein() { return vein; }, get bloodMoon() { return bloodMoon; }, get lostF() { return lostF; }, get alphaEv() { return alphaEv; }, cliffLv,

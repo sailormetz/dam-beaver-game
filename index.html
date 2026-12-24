@@ -138,9 +138,9 @@
 
   /* ---------- modals: one look for Family, Upgrades, the map and How to play ---------- */
   #shade { position: fixed; inset: 0; z-index: 15; background: rgba(20,12,6,.35); display: none; }
-  body.panelOpen #shade, body.mapOpen #shade { display: block; }
+  body.panelOpen #shade, body.mapOpen #shade, body.bagOpen #shade { display: block; }
   .modal { position: fixed; top: 16px; bottom: 24px; left: 50%; width: 440px; margin-left: -220px; display: flex; flex-direction: column; background: var(--grain), var(--wood); border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 8px 0 var(--deep); overflow: hidden; color: var(--cream); }
-  #panel { z-index: 18; }
+  #panel, #bag { z-index: 18; }
   #map { z-index: 20; top: 36px; bottom: 40px; width: 720px; margin-left: -360px; }
   #help { z-index: 22; top: 36px; bottom: 40px; }
   .mHead { display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 12px; background: var(--woodHd); border-bottom: 3px solid var(--ink); flex: none; }
@@ -302,39 +302,81 @@
   body.touch #help .desk { display: none; }
 
   /* ---------- the edge of the safe zone ---------- */
-  :is(#venture, #wxInfo) { position: fixed; inset: 0; z-index: 9; pointer-events: none; }
-  :is(#venture, #wxInfo) .vShade { position: absolute; inset: 0; background: rgba(20,12,6,.35); }
-  :is(#venture, #wxInfo) .vBox { position: absolute; left: 50%; top: 31.25%; width: 400px; margin-left: -200px; display: flex; flex-direction: column; background: var(--grain), var(--wood); border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 8px 0 var(--deep); overflow: hidden; pointer-events: auto; }
-  :is(#venture, #wxInfo) .vHead { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 14px; background: var(--woodHd); border-bottom: 3px solid var(--ink); }
-  :is(#venture, #wxInfo) .vHead .em { font-size: 22px; }
-  :is(#venture, #wxInfo) h2 { margin: 0; font: 800 18px var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--gold); text-shadow: var(--sh); }
-  :is(#venture, #wxInfo) .vBody { padding: 16px 18px 20px; display: flex; flex-direction: column; gap: 18px; }
-  :is(#venture, #wxInfo) p { margin: 0; text-align: center; font: 600 16px/1.4 var(--font); text-shadow: var(--sh); }
-  :is(#venture, #wxInfo) p em { font-style: normal; color: var(--bad); }
-  :is(#venture, #wxInfo) .vBtns { display: flex; gap: 10px; }
-  :is(#venture, #wxInfo) .vBtns button { flex: 1; height: 56px; padding: 1px 6px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 2.5px solid var(--ink); border-radius: 12px; box-shadow: var(--btnSh); font: 800 16px var(--font); text-shadow: var(--sh); white-space: nowrap; }
-  :is(#venture, #wxInfo) .vBtns .em { font-size: 20px; }
+  :is(#venture, #wxInfo, #raven, #found) { position: fixed; inset: 0; z-index: 9; pointer-events: none; }
+  :is(#venture, #wxInfo, #raven, #found) .vShade { position: absolute; inset: 0; background: rgba(20,12,6,.35); }
+  :is(#venture, #wxInfo, #raven, #found) .vBox { position: absolute; left: 50%; top: 31.25%; width: 400px; margin-left: -200px; display: flex; flex-direction: column; background: var(--grain), var(--wood); border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 8px 0 var(--deep); overflow: hidden; pointer-events: auto; }
+  :is(#venture, #wxInfo, #raven, #found) .vHead { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 14px; background: var(--woodHd); border-bottom: 3px solid var(--ink); }
+  :is(#venture, #wxInfo, #raven, #found) .vHead .em { font-size: 22px; }
+  :is(#venture, #wxInfo, #raven, #found) h2 { margin: 0; font: 800 18px var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--gold); text-shadow: var(--sh); }
+  :is(#venture, #wxInfo, #raven, #found) .vBody { padding: 16px 18px 20px; display: flex; flex-direction: column; gap: 18px; }
+  :is(#venture, #wxInfo, #raven, #found) p { margin: 0; text-align: center; font: 600 16px/1.4 var(--font); text-shadow: var(--sh); }
+  :is(#venture, #wxInfo, #raven, #found) p em { font-style: normal; color: var(--bad); }
+  :is(#venture, #wxInfo, #raven, #found) .vBtns { display: flex; gap: 10px; }
+  :is(#venture, #wxInfo, #raven, #found) .vBtns button { flex: 1; height: 56px; padding: 1px 6px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 2.5px solid var(--ink); border-radius: 12px; box-shadow: var(--btnSh); font: 800 16px var(--font); text-shadow: var(--sh); white-space: nowrap; }
+  :is(#venture, #wxInfo, #raven, #found) .vBtns .em { font-size: 20px; }
   #wxInfo { pointer-events: auto; }
   #wxOk { background: var(--btn); color: var(--cream); }
   #wxInfo .vHead .em { font-size: 26px; }
   #ventStay { background: var(--green); }
   #ventGo { background: var(--red); }
 
+  /* ---------- ravens and treasures: the offer (low, so it doesn't cover him), what a chest held, the 🎒 and its menu ---------- */
+  :is(#raven, #found) .vShade { background: rgba(20,12,6,.18); }
+  :is(#raven, #found) .vBox { top: auto; bottom: calc(var(--bot) + 24px); }
+  #raven p b { color: var(--gold); white-space: nowrap; }
+  #raven #ravenFeed { background: var(--green); flex-direction: column; gap: 1px; }
+  #raven #ravenFeed.no { background: var(--off); color: var(--offTx); box-shadow: inset 0 2px 0 rgba(255,255,255,.07), 0 6px 0 var(--deep); text-shadow: none; }
+  #ravenFeed.no .em { filter: grayscale(1); opacity: .6; }
+  #ravenWhy { font: 700 12px var(--font); color: var(--bad); }
+  #ravenWhy:empty { display: none; }
+  #ravenNo, #foundOk { background: var(--btn); color: var(--cream); }
+  #found .fRow { display: flex; align-items: center; gap: 14px; }
+  #found .fRow canvas { flex: none; border-radius: 12px; background: var(--deep); padding: 4px; }
+  #found .fRow p { text-align: left; }
+  #found .fRow b { display: block; font: 800 19px var(--font); }
+  #foundSub { color: var(--gold); font-weight: 700 !important; font-size: 14px !important; }
+  #bagBtn { width: 50px; height: 50px; margin-top: 3px; border: 2.5px solid var(--ink); border-radius: 14px; background: var(--uFill); background-clip: padding-box; box-shadow: 0 5px 0 var(--deep); font-size: 24px; display: grid; place-items: center; }
+  #bagX { margin-left: auto; }
+  #bagBody { flex: 1; overflow-y: auto; padding: 14px 12px 20px; display: flex; flex-direction: column; gap: 12px; }
+  .worn { display: flex; gap: 14px; align-items: center; padding: 12px; border: 2px solid var(--gold); border-radius: 14px; background: var(--deep); }
+  .worn canvas { flex: none; background: var(--card); border-radius: 12px; }
+  .worn small { display: block; font: 700 12px var(--font); color: var(--gold); }
+  .worn b { font: 800 19px var(--font); }
+  .worn p { margin: 2px 0 0; font: 500 14px/1.35 var(--font); }
+  .lab { font: 800 14px var(--font); color: var(--gold); margin: 0; }
+  #stash { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .slot { height: 104px; min-width: 0; box-sizing: border-box; padding: 6px 2px 4px; border: 2px solid var(--ink); border-radius: 12px; background: var(--card); color: var(--cream); display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center; }
+  .slot b { font: 700 11.5px/1.15 var(--font); min-height: 27px; display: grid; place-items: center; }
+  .slot.on { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+  .slot.empty { background: var(--tabOff); color: var(--muted); }
+  .slot.empty i { font: 800 30px var(--font); opacity: .5; margin-top: 10px; }
+  .pick { border: 2px solid var(--ink); border-radius: 14px; background: var(--card); padding: 12px 12px 18px; }
+  .pick b { font: 800 17px var(--font); }
+  .pick small { float: right; font: 700 12px/22px var(--font); color: var(--gold); }
+  .pick p { margin: 4px 0 12px; font: 500 14px/1.35 var(--font); }
+  #equipBtn { width: 100%; height: 52px; border: 2.5px solid var(--ink); border-radius: 12px; background: var(--green); box-shadow: var(--btnSh); font: 800 16px/1.15 var(--font); color: var(--cream); text-shadow: var(--sh); }
+  #equipBtn.take { background: var(--btn); }
+  #equipBtn.no { background: var(--off); color: var(--offTx); box-shadow: inset 0 2px 0 rgba(255,255,255,.07), 0 6px 0 var(--deep); text-shadow: none; }
+  #equipBtn span { display: block; font: 700 12px var(--font); color: var(--bad); }
+
   /* what hides when: everything behind an open menu, the map, keyboard hints on touch screens */
   body.panelOpen #hud, body.panelOpen #nav, body.panelOpen #build, body.panelOpen #venture, body.panelOpen #wxInfo,
-  body.mapOpen #hud, body.mapOpen #nav, body.mapOpen #build, body.mapOpen #venture, body.mapOpen #wxInfo { display: none; }
+  body.mapOpen #hud, body.mapOpen #nav, body.mapOpen #build, body.mapOpen #venture, body.mapOpen #wxInfo,
+  body.bagOpen #hud, body.bagOpen #nav, body.bagOpen #build, body.bagOpen #venture, body.bagOpen #wxInfo,
+  :is(body.panelOpen, body.mapOpen, body.bagOpen) :is(#raven, #found) { display: none; }
   .key { display: none; } /* the design shows no key hints: How to play lists the keys (desktop only) */
   /* phones: the dock runs edge to edge and the menus fill the screen */
   @media (max-width: 520px) {
     #buildMenu, #damRow { width: auto; align-self: stretch; }
     .modal { inset: 6px; width: auto; margin-left: 0; bottom: max(6px, env(safe-area-inset-bottom)); }
-    :is(#venture, #wxInfo) .vBox { left: 18px; right: 18px; width: auto; margin-left: 0; top: 32%; }
+    :is(#venture, #wxInfo, #raven, #found) .vBox { left: 18px; right: 18px; width: auto; margin-left: 0; top: 32%; }
     #panel, #panel.famMode { top: 6px; bottom: max(6px, env(safe-area-inset-bottom)); }
     #panel.famMode #ups { padding: 12px 10px 14px; }
     .pane.fam { gap: 11px; }
     .kRows { gap: 7px; }
     .kRow { height: 62px; }
     .kB { height: 46px; }
+    :is(#raven, #found) .vBox { left: 14px; right: 14px; top: auto; }
     #map, #help { left: 6px; right: 6px; width: auto; margin-left: 0; top: 36px; bottom: max(40px, env(safe-area-inset-bottom)); }
   }
   @media (max-width: 380px) {
@@ -366,6 +408,7 @@
 </div>
 <div id="nav">
   <button id="mapBtn" aria-label="Open map" title="Map [M]"><canvas id="miniCv"></canvas></button>
+  <button id="bagBtn" class="hidden" aria-label="Treasures" title="Treasures [I]">🎒</button>
   <span class="chip" id="where"></span>
   <span class="chip" id="threatTx"></span>
 </div>
@@ -386,7 +429,28 @@
     <div class="vBody"><p id="wxP"></p><div class="vBtns"><button id="wxOk">OK</button></div></div>
   </section>
 </div>
+<div id="raven" class="hidden" role="dialog" aria-labelledby="ravenT">
+  <div class="vShade"></div>
+  <section class="vBox">
+    <div class="vHead"><h2 id="ravenT">A wise raven</h2></div>
+    <div class="vBody">
+      <p>“Feed me, little beaver, and I will show you where a treasure lies hidden.”<br><b>He wants 🥩 <span id="ravenCost">5</span></b></p>
+      <div class="vBtns"><button id="ravenFeed"><span><i class="em">🥩</i> Feed the raven</span><span id="ravenWhy"></span></button><button id="ravenNo">Ignore him</button></div>
+    </div>
+  </section>
+</div>
+<div id="found" class="hidden" role="dialog" aria-labelledby="foundT">
+  <div class="vShade"></div>
+  <section class="vBox">
+    <div class="vHead"><h2 id="foundT">Treasure!</h2></div>
+    <div class="vBody"><div class="fRow"><canvas id="foundIc" data-s="72"></canvas><p><b id="foundNm"></b><span id="foundTx"></span></p></div><p id="foundSub"></p><div class="vBtns"><button id="foundOk">OK</button></div></div>
+  </section>
+</div>
 <div id="shade"></div>
+<div id="bag" class="modal hidden" role="dialog" aria-labelledby="bagT">
+  <div class="mHead"><i class="em">🎒</i><h2 id="bagT">Treasures</h2><button class="xBtn" id="bagX" aria-label="Close">✕</button></div>
+  <div id="bagBody"></div>
+</div>
 <div id="panel" class="modal hidden" role="dialog" aria-labelledby="pTitle">
   <div class="mHead"><i class="em" id="pIc">🛠️</i><h2 id="pTitle">Upgrades</h2><span class="mRes" id="pWood"></span><button class="xBtn" id="toggle" aria-label="Close">✕</button></div>
   <div id="pTabs" role="tablist"></div>
@@ -458,8 +522,12 @@
     <section><h3><i class="em">🪚</i>Build</h3><ul>
       <li><i class="em">🌊</i><span>Dig canals out from the water, then build new dams beside them for shorter hauls.</span></li>
     </ul></section>
+    <section><h3><i class="em">🎒</i>Ravens and treasures</h3><ul>
+      <li><i class="em">🐦‍⬛</i><span>A <b>wise raven</b> sits in a tall dead tree. Feed him 🥩 and he marks a treasure on your map, farther out and in another biome.</span></li>
+      <li><i class="em">❓</i><span>Beat the pack that guards it, then walk up to the chest. You can equip <b>one item at a time</b>; swap at a dam.</span></li>
+    </ul></section>
     <section class="desk"><h3><i class="em">⌨️</i>Keys</h3><ul>
-      <li><i class="em">🔤</i><span>Q / E / R / T worker / warrior / archer / demolition · 1 / 2 Chop / Haul · 0 workers' Health · 3 Blast · 4 / 5 warriors' Weapon / Armor · 6 dam · 7 / 8 archers' Weapon / Armor · 9 your Health · F strategy · G family · U upgrades · M map · B build · C canal · V dam · Z sleep</span></li>
+      <li><i class="em">🔤</i><span>Q / E / R / T worker / warrior / archer / demolition · 1 / 2 Chop / Haul · 0 workers' Health · 3 Blast · 4 / 5 warriors' Weapon / Armor · 6 dam · 7 / 8 archers' Weapon / Armor · 9 your Health · F strategy · G family · U upgrades · M map · B build · C canal · V dam · Z sleep · I treasures</span></li>
     </ul></section>
   </div>
   <div class="hFoot"><button id="restart"><i class="em">🔄</i>Restart game</button></div>
@@ -471,7 +539,7 @@
 // then keeps that pair for ten minutes and through tab restores. If they differ: reload fresh (a new address, so the
 // phone's cache is skipped), every few seconds, up to MAX times; after that run whatever came (__pageV = 0).
 (function () {
-  var V = 1798073559, KEY = 'db3_vtry', MAX = 8, tries = 0;
+  var V = 1798093719, KEY = 'db3_vtry', MAX = 8, tries = 0;
   try { tries = +sessionStorage.getItem(KEY) || 0; } catch (e) {}
   window.__pageV = tries < MAX ? V : 0;
   function ok() {

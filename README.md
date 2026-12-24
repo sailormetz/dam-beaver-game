@@ -150,6 +150,14 @@ A kit with teeth bites for 10 about twice a second, so three kits fell a Sapling
 - 🪷 **Lily ponds.** Every dam has a lily pond: a small cove on the bank, bulging out of the dam's circle on the side away from the river, with reeds along its shore. It's part of the safe zone. It has one lily; beavers that are growing up spend their 1 or 2 minutes there eating a steak, the first group on the lily's pad and any more round the cove (see Growing up); they aren't a resource and there are no foragers any more.
 - Water is a beaver highway: you and your family swim 70% faster in the river and canals. Wolves slow down in water.
 
+## Ravens and treasures
+
+- **Eight wise ravens** sit in tall, dead trees, two in each of threats 1 to 4 and spread over the biomes. The trees can't be chopped. A small dark arrow points to a raven once you're within 40 m.
+- **Walk up to one and he makes an offer**: feed him 🥩 (**5 / 10 / 15 / 20** by the threat he sits in) and he marks a hidden treasure with a **?** on your map and minimap, then flies off for good. Ignore him and he asks again when you come back. He won't talk with enemies close by.
+- **The treasure is always one threat farther out and in another biome.** There's no arrow to it: read the map.
+- **A wolf pack guards every treasure**, as big as a night pack there. It stays as beaten as you left it. Beat it, then walk up to the chest.
+- **Each chest holds one of eight items.** The first goes on at once; the rest go in your stash (🎒 under the map, or I). **One item is equipped at a time**, and you can only swap at a dam. *(The items don't do anything yet: that comes next.)*
+
 ## What's out there
 
 - 🎲 **Events.** Once you've ventured forth, every sunset there is a 40% chance that the night brings an event, and every dawn a 20% chance that the day does (no day events exist yet). Which event is a second roll among those that can happen where you stand, common ones coming up more than uncommon and rare ones (weights 6 / 3 / 1), never the same twice running when there's another. One event at a time; you have until that night (or day) ends, and sleeping till dawn gives a night event up. The running event is saved with your game.
