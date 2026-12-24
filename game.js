@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798072809;
+const BUILD = 1798072950;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1357,8 +1357,8 @@ const CLEAR_EDGE = 0.8; // cells either side of the edge over which the trees th
 // may overlap and join, so the chance is set from the share wanted allowing for that. at: [threat, share of the land,
 // narrowest, widest (m across)], evenly in between, the last one from there on.
 const CLEAR_LAYERS = [
-  { tile: 13, sd: 201, at: [[1, 0.03, 20, 30], [2, 0.11, 30, 55], [3, 0.14, 35, 70], [4, 0.16, 35, 75]] },
-  { tile: 6, sd: 221, at: [[1, 0.06, 8, 16], [2, 0.08, 8, 20]] },
+  { tile: 13, sd: 201, at: [[1, 0.025, 14, 20], [2, 0.08, 20, 36], [3, 0.1, 23, 46], [4, 0.12, 23, 50]] },
+  { tile: 6, sd: 221, at: [[1, 0.05, 7, 12], [2, 0.07, 7, 14]] },
 ];
 function clearRule(L, th) {
   const at = L.at, i = Math.min(at.length, Math.max(1, Math.floor(th))) - 1, a = at[i], b = at[i + 1];
@@ -1398,9 +1398,10 @@ function clearingAt(cx, cy) {
 // strips that wander through the forest. Each kind follows the middle line of a noise whose grid is itself bent by
 // another (so no two bends match), its width coming and going between w's two (cells), and a third, broad noise
 // decides where there is one at all (cut: how much of it has none), narrowing it to nothing at its ends. Two kinds:
-// long broad ones and smaller, tighter ones. Under about 3 cells wide the crowns either side hide a strip.
+// long broad ones and smaller, tighter ones. Under about 3 cells wide the crowns either side start to
+// hide a strip, more so far out where they are wide.
 // (8 to 13 cells wide and hundreds of metres long was tried: too big, the owner's)
-const GLADES = [{ sd: 210, size: 30, w: [2.8, 4.4], cut: 0.47, warp: 14, wave: 17, fine: 9, fade: 0.08 }, { sd: 230, size: 19, w: [2, 3.2], cut: 0.5, warp: 14, wave: 17, fine: 9, fade: 0.08 }];
+const GLADES = [{ sd: 210, size: 30, w: [2, 3.2], cut: 0.47, warp: 14, wave: 17, fine: 9, fade: 0.08 }, { sd: 230, size: 19, w: [1.5, 2.3], cut: 0.5, warp: 14, wave: 17, fine: 9, fade: 0.08 }];
 const GLADE_FROM = [1, 1.5]; // they come in between these threats: none in the home woods
 function gladeLine(G, x, y) {
   const u = x + G.warp * (vnoise(x / G.wave, y / G.wave, G.sd + 2) - 0.5), v = y + G.warp * (vnoise(x / G.wave, y / G.wave, G.sd + 3) - 0.5);
