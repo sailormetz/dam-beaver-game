@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798134774;
+const BUILD = 1798135609;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -843,7 +843,7 @@ const MEAT_IC = '🥩', MEAT_SPOIL = 60, MEAT_CAP = 4;
 const MEAT_DROP = {
   // (the owner's, 2026-12-21: too much meat before threat 2; packs were 50%, hawks and rodents always)
   snake: [0.33, 1], fox: [0.33, 1], wolf: [0.33, 1], hog: [0.75, 1],                      // packs: a chance of 1, per member
-  hawk: [0.75, 1], rodent: [0.75, 1], eagle: [1, 3], jaguar: [1, 3], moose: [1, 4], alpha: [1, 5], // solos: always, by the fight
+  hawk: [0.75, 1], rodent: [0.75, 1], eagle: [1, 3], jaguar: [1, 3], moose: [1, 4], drake: [0.33, 1], alpha: [1, 5], // solos: always, by the fight
 };
 const meats = []; // piles on the ground: {x, y, n pieces, t secs left, by: the logger coming for it, no: loggers that can't reach it}
 const meatCap = b => Math.round(MEAT_CAP * ageX(b));
@@ -4022,14 +4022,15 @@ function killKit(b) {
 //           half its length, so its reach and the ring of warriors round it move out with it (e.big, see bigOf).
 // Hawks and hunters are not in it.
 const SOLO_SC = 1.3, SOLO_GROW = 0.04, SOLO_HITS = 2, SOLO_HITS_MAX = 8, SOLO_AREA = 90;
-const SOLO = { jaguar: { len: 33, hpShare: 0.5 }, moose: { len: 40, hpShare: 0.5 }, eagle: { len: 24, hpShare: 0.3 } };
+const SOLO = { jaguar: { len: 33, hpShare: 0.5 }, moose: { len: 40, hpShare: 0.5 }, eagle: { len: 24, hpShare: 0.3 },
+  dragon: { len: 46, hpShare: 0.3, base: 30 } }; // the treasures' guardian (the owner's: he scales as a big solo does); base: his reach before any growth, he is long
 function soloStats(id, th) {
   const S = SOLO[id]; if (!S) return { sc: 1, big: 0, hits: 1, hpX: 1 };
   const n = Math.max(0, Math.floor(th) - 2), sc = SOLO_SC * (1 + SOLO_GROW * Math.min(n, 6));
-  return { sc, big: Math.round(S.len * (sc - 1)), hits: Math.min(SOLO_HITS_MAX, SOLO_HITS + n), hpX: 1 + S.hpShare * packGrow(n, 1) / 3 };
+  return { sc, big: Math.round(S.len * (sc - 1)) + (S.base || 0), hits: Math.min(SOLO_HITS_MAX, SOLO_HITS + n), hpX: 1 + S.hpShare * packGrow(n, 1) / 3 };
 }
 const swipes = []; // { e, x, y, r, a, t0, id }: the blows being drawn
-const SWIPE_T = 0.35;
+const SWIPE_T = 0.35, FIRE_T = 0.55; // (the dragon's fire hangs longer)
 function soloHit(e, id, t, dmg, src) {
   const R = SOLO_AREA + bigOf(e), near = [];
   if (!t.duck) for (const o of beaverTargets()) if (o !== t && Math.hypot(o.x - e.x, o.y - e.y) < R) near.push([Math.hypot(o.x - t.x, o.y - t.y), o]);
@@ -4041,8 +4042,9 @@ function soloHit(e, id, t, dmg, src) {
 // prey, the eagle's landing throws out a ring of dust
 function drawSwipes() {
   for (let i = swipes.length - 1; i >= 0; i--) {
-    const s = swipes[i], p = (now - s.t0) / SWIPE_T;
+    const s = swipes[i], p = (now - s.t0) / (s.id === 'dragon' ? FIRE_T : SWIPE_T);
     if (p >= 1 || p < 0) { swipes.splice(i, 1); continue; }
+    if (s.id === 'dragon') { drawFire(s, p); continue; }
     ctx.save(); ctx.translate(s.x, s.y); ctx.scale(1, 0.8); ctx.lineCap = 'round'; ctx.globalAlpha = 0.75 * (1 - p);
     if (s.id === 'eagle') {
       ctx.strokeStyle = '#efe2c4'; ctx.lineWidth = 12 * (1 - p) + 2;
@@ -4054,6 +4056,19 @@ function drawSwipes() {
     }
     ctx.restore();
   }
+}
+
+// the dragon's fire: a fan of flame from his mouth over all his blow reaches
+function drawFire(s, p) {
+  ctx.save();
+  for (const [k, c] of [[1, '#e8481c'], [0.68, '#ff9a26'], [0.36, '#ffe9a0']]) {
+    ctx.fillStyle = c; ctx.globalAlpha = 0.85 * Math.min(1, (1 - p) * 2);
+    for (let i = 0; i < 18; i++) {
+      const h = hash(i, Math.round(s.t0 * 60), 431), a = s.a + (i / 17 - 0.5) * 1.15 + Math.sin(now * 20 + i) * 0.04, d = 70 + (s.r - 60) * Math.min(1, p * 2.4) * (0.15 + 0.85 * h);
+      blob(s.x + Math.cos(a) * d, s.y - 10 + Math.sin(a) * d * 0.9 - p * 14, (8 + 13 * h) * k * (1 - p * 0.4), (8 + 13 * h) * k * (1 - p * 0.4));
+    }
+  }
+  ctx.restore();
 }
 
 // ---------- eagles ----------
@@ -4249,6 +4264,7 @@ function hitSnake(s, amt) {
 // They behave as snakes do: stay by their home, lock onto the nearest beaver that comes within `aggro` px, let go
 // past `leash` px from home, bite once a second at MELEE. Clear a home and it rests (homeRest), then is at
 // another place in its area. Not saved.
+const DRAGON_HP = 1600, DRAGON_DMG = 30, DRAKE_HP = 120, DRAKE_DMG = 15, DRAKE_N = 3; // level 1, before a treasure's threat; DRAKE_N of the small ones in threat 3, then +1, +2, +3 a threat
 const wildKinds = rows => rows.map(([nm, sc, coat, mid, dark, tip, hurt], k) => ({ nm, sc, coat, mid, dark, tip, hurt, hp: kindX(k), dmg: kindX(k) }));
 const WILD = {
   fox: { biome: 'W', n: 3, hp: 150, dmg: 40, /* the owner's, 2026-12-22 (60, then 50 before); groups of 3 (175 for a while the same day; 4 of 250 / 40 before) */ speed: MED_SP, aggro: SENSE.predator.see, leash: SENSE.predator.leash, rad: 9, gap: 24, roam: 34, bar: [26, 26], icon: '🦊', nm: 'FOX', draw: drawFox,
@@ -4280,6 +4296,16 @@ Object.assign(WILD, {
   groundhog: rodent('W', '🐿️', 'GROUNDHOG', { tail: 'flat', rock: '#8a8178', mound: '#6e5236' }, ['Groundhog', 1.3, '#8a6236', '#6a4726', '#33231a', '#c9a77a', '#f0d8b8']),
   agouti: rodent('S', '🐿️', 'AGOUTI', { tail: 'stub', rump: true, rock: '#6f7768', mound: '#3e3324' }, ['Agouti', 1.3, '#b8742c', '#6e401a', '#2c1c12', '#e0b070', '#f4e0b8']),
   squirrel: rodent('E', '🐿️', 'GROUND SQUIRREL', { tail: 'plume', stripe: true, rock: '#b0603c', mound: '#b27a4e' }, ['Ground squirrel', 1.2, '#c9a06a', '#a57d4c', '#4a3622', '#f6eedc', '#f4e0b8']),
+});
+// THE GUARDIAN OF THE TREASURES (the owner's, 2026-12-24; see the dragon in ravens and treasures): one red dragon, a
+// big solo by scaling, with small orange dragons that grow as packs do. In `wilds` with a treasure as their home
+// (home.t), so every fighting, targeting and item rule reaches them; no home area ever spawns one. The base stats,
+// speeds and distances are mine.
+Object.assign(WILD, {
+  dragon: { n: 1, hp: DRAGON_HP, dmg: DRAGON_DMG, speed: MED_SP, aggro: 420, leash: 700, rad: 20, gap: 60, roam: 70, bar: [64, 66], icon: '🐉', nm: 'DRAGON', draw: drawDragon,
+    kinds: wildKinds([['Red dragon', 1.12, '#c9301f', '#96201a', '#4a1212', '#f0c987', '#dc4a34']]) },
+  drake: { n: DRAKE_N, hp: DRAKE_HP, dmg: DRAKE_DMG, speed: MED_SP, aggro: 420, leash: 700, rad: 10, gap: 32, roam: 80, bar: [28, 34], icon: '🐉', nm: 'SMALL DRAGON', draw: drawDragon,
+    kinds: wildKinds([['Orange dragon', 0.58, '#ee8a2a', '#c5651b', '#5e2c10', '#ffe3a6', '#f8a24a']]) },
 });
 const WILD_OF = { W: 'fox', E: 'hog', S: 'jaguar', N: 'moose' }, RODENT_OF = { W: 'groundhog', E: 'squirrel', S: 'agouti', N: 'marmot' };
 const wilds = [], rocks = []; // rocks: { x0, y0, tx, ty, t, arc, dmg, by, col } lobbed by the rodents
@@ -4325,7 +4351,7 @@ function updateWilds(dt) {
     };
     homesNear('wild', HOME_IN, (kx, ky) => come(wildHome(kx, ky)));
     if (RODENTS_ON) homesNear('rodent', HOME_IN, (kx, ky) => come(rodentHome(kx, ky)));
-    for (let i = wilds.length - 1; i >= 0; i--) if (Math.hypot(wilds[i].home.x - player.x, wilds[i].home.y - player.y) > HOME_OUT) wilds.splice(i, 1);
+    for (let i = wilds.length - 1; i >= 0; i--) if (!wilds[i].home.t && Math.hypot(wilds[i].home.x - player.x, wilds[i].home.y - player.y) > HOME_OUT) wilds.splice(i, 1);
   }
   if (!wilds.length) return;
   const targets = beaverTargets();
@@ -4437,8 +4463,9 @@ function hitWild(w, amt) {
   w.hp -= amt; w.hurt = 0.18;
   for (let i = 0; i < 3; i++) chip(w.x, w.y - 8, K.coat);
   if (w.hp > 0) return;
+  if (w.sp === 'dragon') { dragonBeaten(w); return; } // he never dies: he flies away
   wilds.splice(wilds.indexOf(w), 1); tally(); dropMeat(S.meat || w.sp, w.x, w.y, w.k); // its own MEAT_DROP (the rodents share one)
-  if (!wilds.some(o => o.home === w.home)) homeCleared(w.home.kind, w.home.key); // the home rests, then is at another place in its area
+  if (!w.home.t && !wilds.some(o => o.home === w.home)) homeCleared(w.home.kind, w.home.key); // the home rests, then is at another place in its area
   for (let i = 0; i < 14; i++) chip(w.x + (Math.random() - .5) * 30, w.y - Math.random() * 14, i % 2 ? K.coat : K.tip);
   shake = Math.max(shake, 3);
 }
@@ -8477,7 +8504,7 @@ const RAVEN_OFF = 300, RAVEN_APART = 220; // m kept from every treasure, and fro
 const RAVEN_SEE = 40;                    // m: his arrow shows from here ("not too far", the owner's)
 const RAVEN_NEAR = 105, RAVEN_REARM = 230, RAVEN_FOES = 380; // px: he speaks; he may speak again; not with enemies this near
 const HUNT_CLEAR = 460;                  // px kept between any raven's tree or marked treasure and a dam you build (a full one's water reaches about 400)
-const CHEST_NEAR = 62, GUARD_IN = 1700, GUARD_OUT = 2600; // px: opens the chest; its guards turn out; they are put away (and remembered)
+const CHEST_NEAR = 62;                   // px: opens the chest
 // The items, one to a treasure. cd: seconds to recharge, for the ones you tap. What they do is
 // in the section below (what the items do). tx is written by hand: change it with the numbers.
 const ITEMS = [
@@ -8565,17 +8592,60 @@ function feedRaven(r) {
   refreshUI(); save();
   return true;
 }
-// The guards: a night pack for that place (its size and levels), as guard wolves (w.guard = the treasure; see stranded
-// beavers): they circle the chest, go only for a beaver near it and let go past their leash. They turn out when you come
-// near and are put away when you leave, the living ones remembered (t.g, saved): a half-beaten pack stays half beaten.
-function guardsOut(t) {
-  if (!t.g) { const th = threatAt(t.x, t.y), mix = wolfMix(packSize(th), th); t.g = []; mix.forEach((n, k) => { for (let j = 0; j < n; j++) t.g.push([k, 0]); }); }
-  t.out = true;
-  t.g.forEach(([k, hp], j) => { const a = j * 2.4; newWolf(k, t.x + Math.cos(a) * 90, t.y + Math.sin(a) * 90, a, t); if (hp) wolves[wolves.length - 1].hp = hp; });
+// THE DRAGON (the owner's, 2026-12-24; he replaced a wolf pack at each treasure). One red dragon guards every treasure:
+// come within DRAGON_IN of one and he drops out of the sky beside it with his small orange dragons. Beat him and he
+// flies away, his small ones with him, and only then does the chest open. He never dies: he is there at the next.
+// He scales as the big solos do (soloStats, one level a treasure), the small ones as packs do (packGrow, each its own
+// level). Get more than DRAGON_GO away and he flies off unbeaten; they come back as beaten as you left them (t.g, saved:
+// [his level, his health, [[level, health] of each small one]]).
+const DRAGON_IN = 5 / M_PER_CELL * CELL, DRAGON_GO = 1100; // px (5 m is the owner's)
+const DRAGON_DOWN = 2.2, DRAGON_UP = 2.6, DRAGON_SKY = 780; // secs coming down and flying off; px up the screen he comes from
+const flights = []; // { w, t, up, t0, dur, dx }: dragons in the air, out of anyone's reach
+const drakesAt = th => DRAKE_N + packGrow(Math.floor(th) - 3, 1);
+const guardsOf = t => {
+  const all = [...wilds, ...flights.filter(f => !f.up).map(f => f.w)].filter(w => w.home.t === t), d = all.find(w => w.sp === 'dragon');
+  return d ? [d.k, Math.ceil(d.hp), all.filter(w => w !== d).map(w => [w.k, Math.ceil(w.hp)])] : t.g;
+};
+// open ground about r px from the chest, as near angle a as can be
+function dragonSpot(t, a, r) {
+  for (let k = 0; k < 24; k++) { const b = a + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.27, q = r * (1 - 0.02 * k), x = t.x + Math.cos(b) * q, y = t.y + Math.sin(b) * q; if (canStand(x, y)) return [x, y]; }
+  return [t.x, t.y + 30];
 }
-const guardsOf = t => wolves.filter(w => w.guard === t).map(w => [w.k, Math.ceil(w.hp)]);
+function dragonComes(t) {
+  const th = foeThreat(t.cx, t.cy);
+  if (!t.g) { const ks = []; wolfMix(drakesAt(th), th).forEach((n, k) => { for (let j = 0; j < n; j++) ks.push([k, 0]); }); t.g = [kindRoll(th, hash(t.i, 0, 421)), 0, ks]; }
+  const home = { kind: 'dragon', key: 'dragon' + t.i, kx: t.i, ky: 0, cx: t.cx, cy: t.cy, x: t.x, y: t.y, t }, [dk, dhp, ks] = t.g, a = Math.atan2(t.y - player.y, t.x - player.x);
+  const send = (sp, k, hp, i, b, r, wait) => {
+    const w = newWild(sp, k, home, i, packRoom(ks.length || 1, 3)); [w.x, w.y] = dragonSpot(t, b, r); w.a = Math.atan2(player.y - w.y, player.x - w.x); if (hp) w.hp = hp;
+    flights.push({ w, t, up: false, t0: now + wait, dur: DRAGON_DOWN, dx: (i % 2 ? -1 : 1) * (140 + 60 * hash(i, 1, 423)) });
+  };
+  t.out = true; t.told = false;
+  send('dragon', dk, dhp, 0, a, 105, 0);
+  ks.forEach(([k, hp], i) => send('drake', k, hp, i + 1, a + (i + 0.5 - ks.length / 2) * Math.min(0.75, 5.2 / ks.length), 150 + 34 * (i % 2), 0.35 + 0.8 * i / ks.length));
+}
+// they take off: the ones on the ground, and any still on the way down turn back up
+function dragonsLeave(t) {
+  for (let i = flights.length - 1; i >= 0; i--) if (flights[i].t === t && !flights[i].up) flights.splice(i, 1);
+  let n = 0;
+  for (let i = wilds.length - 1; i >= 0; i--) { const w = wilds[i]; if (w.home.t !== t) continue;
+    wilds.splice(i, 1); flights.push({ w, t, up: true, t0: now + (w.sp === 'dragon' ? 0 : 0.15 + 0.12 * n++), dur: DRAGON_UP, dx: 420 + 90 * hash(i, 2, 423) }); }
+  t.out = false;
+}
+function dragonBeaten(w) {
+  const t = w.home.t; w.hp = 1; w.target = null; t.g = null; t.done = true;
+  dragonsLeave(t); shake = Math.max(shake, 6); save();
+}
+function updateFlights() {
+  for (let i = flights.length - 1; i >= 0; i--) {
+    const f = flights[i]; if (now < f.t0 + f.dur) continue;
+    flights.splice(i, 1); if (f.up) continue;
+    f.w.biteCd = 0.6; wilds.push(f.w); // down: a moment before his first blow
+    const big = f.w.sp === 'dragon'; if (big) shake = Math.max(shake, 10);
+    swipes.push({ x: f.w.x, y: f.w.y, r: big ? 170 : 50, a: 0, t0: now, id: 'eagle' });
+  }
+}
 function updateHunt(dt) {
-  updateItems(dt);
+  updateItems(dt); updateFlights();
   if (!state.ventured) return;
   let by = null;
   for (const r of RAVENS) {
@@ -8591,13 +8661,10 @@ function updateHunt(dt) {
     if (t.open) continue;
     const d = Math.hypot(player.x - t.x, player.y - t.y);
     if (!t.done) {
-      if (t.out) {
-        t.g = guardsOf(t);
-        if (!t.g.length) { t.done = true; t.out = false; save(); }
-        else if (d > GUARD_OUT) { t.out = false; for (let i = wolves.length - 1; i >= 0; i--) if (wolves[i].guard === t) wolves.splice(i, 1); }
-      } else if (d < GUARD_IN) guardsOut(t);
+      if (t.out) { if (d > DRAGON_GO) { t.g = guardsOf(t); dragonsLeave(t); } }
+      else if (d < DRAGON_IN && !flights.some(f => f.t === t)) dragonComes(t); // (not while he is still flying off)
     }
-    if (d < CHEST_NEAR) { if (t.done) openChest(t); else nag('Beat its guards first'); }
+    if (d < CHEST_NEAR) { if (!t.done) { if (t.out && !t.told) { t.told = true; nag('Beat the dragon first'); } } else if (!flights.some(f => f.t === t)) openChest(t); } // (once they are gone)
   }
 }
 function openChest(t) {
@@ -8633,7 +8700,8 @@ function loadHunt() {
     for (const id of hunt.have) if (d.c && d.c[id] > 0) hunt.cd[id] = Math.min(d.c[id], itemOf(id).cd);
     for (const [id, cx, cy, s, g] of d.t || []) {
       const i = ITEMS.findIndex(q => q.id === id); if (i < 0) continue;
-      hunt.found.push({ i, cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL, g: Array.isArray(g) && g.length ? g : null, out: false, done: s >= 1, open: s === 2, openT: -9 });
+      hunt.found.push({ i, cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL, g: Array.isArray(g) && Array.isArray(g[2]) && !Array.isArray(g[0]) ? g : null, // (an older save's wolf pack is gone)
+        out: false, done: s >= 1, open: s === 2, openT: -9 });
     }
   } catch (e) {}
 }
@@ -9098,13 +9166,57 @@ function drawRavenFlight(r) {
   drawRaven(x, y, 1, { open: Math.min(1, u * 8), beat: Math.sin(now * 15), preen: 0, bob: 0 }, darkness() > 0.3);
   ctx.restore();
 }
+// The dragons, from above: heading +x, one body for both (the kind's colours and size). open: 0 wings half folded on
+// the ground, 1 spread in flight; flap -1 to 1.
+function drawDragon(w, K, st, b, coat, open = 0, flap = 0) {
+  if (!open) shadow(-6, 10, 58, 22, 0.24);
+  ctx.save(); ctx.translate(0, -8); ctx.rotate(w.a); ctx.lineCap = ctx.lineJoin = 'round';
+  const red = w.sp === 'dragon', web = red ? '#e0563a' : '#ffb14a', tw = Math.sin(w.walk * 0.4 + now * 1.6) * 9;
+  ctx.strokeStyle = coat; // tail, thinning to a spade
+  let px = -22, py = 0; for (let i = 1; i <= 7; i++) { const u = i / 7, x = -22 - 52 * u, y = tw * u * u * Math.cos(u * 2); ctx.lineWidth = 15 * (1 - u) + 3.5; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(x, y); ctx.stroke(); px = x; py = y; }
+  ctx.fillStyle = K.dark; ctx.beginPath(); ctx.moveTo(px - 15, py); ctx.lineTo(px + 1, py - 8); ctx.lineTo(px - 3, py); ctx.lineTo(px + 1, py + 8); ctx.closePath(); ctx.fill();
+  for (const [lx, m] of [[-16, 1], [14, -1]]) for (const q of [-1, 1]) { const x = lx + st * m * q; ctx.fillStyle = K.mid; blob(x, q * 14, 8, 5); ctx.fillStyle = K.tip; for (const c of [-3, 0, 3]) blob(x + 8, q * 14 + c, 2.4, 1.2); }
+  const span = (40 + 42 * open) * (1 - 0.3 * Math.max(0, flap) * open), back = open ? -14 : -30; // wings
+  for (const q of [-1, 1]) {
+    const W1 = [14 + 8 * open, q * span * 0.62], W2 = [back - 6, q * span], W3 = [back - 16, q * span * 0.6], W4 = [back + 4, q * 9];
+    ctx.fillStyle = web; ctx.beginPath(); ctx.moveTo(10, q * 7); ctx.lineTo(...W1); ctx.lineTo(...W2);
+    ctx.quadraticCurveTo(back + 2, q * span * 0.76, ...W3); ctx.quadraticCurveTo(back + 4, q * span * 0.36, ...W4); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = K.mid; ctx.lineWidth = 2.6; for (const e of [W2, W3, W4]) { ctx.beginPath(); ctx.moveTo(...W1); ctx.lineTo(...e); ctx.stroke(); }
+    ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(8, q * 6); ctx.lineTo(...W1); ctx.stroke();
+    ctx.fillStyle = K.tip; blob(W1[0] + 3, W1[1], 3.4, 1.8);
+  }
+  const hx = 42 + b; // body, neck, head
+  ctx.strokeStyle = coat; ctx.lineWidth = 14; ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(hx - 6, 0); ctx.stroke();
+  ctx.fillStyle = coat; blob(-4, 0, 27, 13.5);
+  ctx.fillStyle = 'rgba(255,255,255,.1)'; blob(-2, -5, 20, 4);
+  ctx.fillStyle = K.dark; for (let i = 0; i < 8; i++) { const x = 30 - i * 8, z = 3.4 + 2.2 * Math.sin((i + 1) / 9 * Math.PI); ctx.beginPath(); ctx.moveTo(x + 3, -z * 0.75); ctx.lineTo(x - 6, 0); ctx.lineTo(x + 3, z * 0.75); ctx.closePath(); ctx.fill(); }
+  ctx.strokeStyle = K.tip; for (const q of [-1, 1]) { ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(hx - 3, q * 7); ctx.quadraticCurveTo(hx - 11, q * 13, hx - 21, q * 11); ctx.stroke(); } // horns
+  ctx.fillStyle = coat; blob(hx, 0, 11.5, 9.5); blob(hx + 9, 0, 9, 6.4);
+  ctx.fillStyle = K.mid; for (const q of [-1, 1]) blob(hx + 3, q * 6.4, 5.5, 2, q * 0.35); // brows
+  ctx.fillStyle = '#ffe14d'; for (const q of [-1, 1]) blob(hx + 5, q * 4.6, 2.6, 1.5, q * 0.5);
+  ctx.fillStyle = '#1a0808'; for (const q of [-1, 1]) { blob(hx + 5.6, q * 4.6, 0.9, 1.3); blob(hx + 15, q * 2.4, 1.2, 1); }
+  if (w.bite > 0.3) { ctx.fillStyle = red ? '#ffb52e' : '#fff'; blob(hx + 18, 0, 4.5, 4); }
+  ctx.restore();
+}
+function drawFlights() {
+  for (const f of flights) {
+    const u = Math.max(0, Math.min(1, (now - f.t0) / f.dur)), alt = f.up ? u * u : (1 - u) ** 1.7, w = f.w, K = WILD[w.sp].kinds[0], sc = K.sc * (w.sc || 1);
+    const sh = sc * (1.5 - 0.7 * alt); shadow(w.x, w.y + 6, 62 * sh, 30 * sh, 0.34 * (1 - alt) + 0.03);
+    if (!f.up && now < f.t0) continue;
+    ctx.save(); ctx.globalAlpha = f.up ? Math.min(1, (1 - u) * 5) : Math.min(1, u * 6);
+    ctx.translate(w.x + f.dx * alt, w.y - DRAGON_SKY * alt); ctx.scale(sc * (1 + alt * 0.5), sc * (1 + alt * 0.5));
+    const a = f.up ? Math.atan2(-DRAGON_SKY, f.dx) : Math.atan2(DRAGON_SKY, -f.dx), k = f.up ? Math.min(1, u * 5) : Math.min(1, (1 - u) * 5); // turns to his prey as he lands
+    drawDragon({ ...w, a: w.a + angTo(w.a, a) * k, bite: 0 }, K, 0, 0, K.coat, Math.max(0.05, k), Math.sin(now * (w.sp === 'dragon' ? 9 : 14) + w.ph));
+    ctx.restore();
+  }
+}
 function huntSprites(sprites) {
   for (const r of RAVENS) if (r.x && onScreen(r.x, r.y, 220)) sprites.push({ y: r.y, f: () => drawRavenPlace(r) });
   for (const t of hunt.found) if (onScreen(t.x, t.y, 120)) sprites.push({ y: t.y, f: () => { // the lid's glow fades once it's open
     drawChest(t.x, t.y, 1, t.open, now, t.open ? Math.max(0, 1 - (now - t.openT) / 6) : 0);
   } });
 }
-const huntOver = () => { for (const r of RAVENS) if (r.fly >= 0 && now - r.fly < RAVEN_FLY) drawRavenFlight(r); };
+const huntOver = () => { drawFlights(); for (const r of RAVENS) if (r.fly >= 0 && now - r.fly < RAVEN_FLY) drawRavenFlight(r); };
 // The raven's own arrow (the owner's: "a raven indicator when the player is nearby. Not too far"): obsidian, with him
 // beside the distance. Only for the nearest unfed one within RAVEN_SEE metres and off screen; treasures have none.
 function drawRavenArrow() {
@@ -9358,7 +9470,7 @@ window.__beaver = {
   GRACE_T, graced, dropSpot, atStore, exitSpot, STORE_PAD, get napDamNow() { return napDam; }, wolves, WOLF_KINDS, clearingAt, gladeAt, bareCell, CLEARINGS, packSize, packGrow, soloStats, SOLO, swipes, HUNTER_KINDS, kindRoll, wildMix, popNest, wolfMix, kindShares, KIND_X, lvMul, LV_PACK, LV_SOLO, LV_STEP, LV_GROW, mainLevel, LV_FROM, EAGLE_KINDS, EAGLE_HP, EAGLE_DMG, BIRD, HAWK_HP, HAWK_DMG, birdTerritory, hawkTerritory, spawnPack, zombies, spawnZombie, spawnHorde, eagles, eagleTerritory,
   hunters, camps, shots, huntCamp, campClearing, hitHunter, hitEagle, fireMusket, razeCamp,
   // ravens and treasures
-  RAVENS, ITEMS, hunt, feedRaven, treasureSite, ravenSite, huntSpots, huntBlocks, openChest, equipItem, setBag, setOffer, get offerR() { return offerR; }, updateHunt, saveHunt, useItem, updateItems, guardWasps, burning, eating, feared, lured, frostX, get duck() { return duck; },
+  flights, dragonComes, dragonsLeave, drakesAt, soloStats, RAVENS, ITEMS, hunt, feedRaven, treasureSite, ravenSite, huntSpots, huntBlocks, openChest, equipItem, setBag, setOffer, get offerR() { return offerR; }, updateHunt, saveHunt, useItem, updateItems, guardWasps, burning, eating, feared, lured, frostX, get duck() { return duck; },
   // stranded beavers
   startRescue: () => startEvent('rescue'), endRescue: endEvent, get rescue() { return rescue; }, RESCUE_AGGRO,
   eventSpot, eventWood, get grove() { return grove; }, get vein() { return vein; }, get bloodMoon() { return bloodMoon; }, get lostF() { return lostF; }, get alphaEv() { return alphaEv; }, cliffLv,
