@@ -154,7 +154,7 @@ A kit with teeth bites for 10 about twice a second, so three kits fell a Sapling
 
 - **Eight wise ravens** sit in tall, dead trees, two in each of threats 1 to 4 and spread over the biomes. The trees can't be chopped. A small dark arrow points to a raven once you're within 40 m.
 - **Walk up to one and he makes an offer**: feed him 🥩 (**5 / 10 / 15 / 20** by the threat he sits in) and he marks a hidden treasure with a **?** on your map and minimap, then flies off for good. Ignore him and he asks again when you come back. He won't talk with enemies close by.
-- **The treasure is always one threat farther out and in another biome.** There's no arrow to it: read the map.
+- **The treasure is always two threats farther out than the raven and in another biome**, so in threats 3 to 6. There's no arrow to it: read the map.
 - **A wolf pack guards every treasure**, as big as a night pack there. It stays as beaten as you left it. Beat it, then walk up to the chest.
 - **Each chest holds one of eight items.** The first goes on at once; the rest go in your stash (🎒 under the map, or I). **One item is equipped at a time**, and you can only swap at a dam.
 

@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798134573;
+const BUILD = 1798134774;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -8461,19 +8461,19 @@ function drawMini() {
 
 // ---------- ravens and treasures ----------
 // The owner's, 2026-12-24 (branch `ravens`). Eight wise ravens sit in tall dead trees, two in each of threats 1 to 4 and
-// spread over the biomes. Feed one meat and he marks a hidden treasure on your map: always one threat past his own and in
+// spread over the biomes. Feed one meat and he marks a hidden treasure on your map: always RAVEN_FAR 2 threats past his own (the owner's) and in
 // another biome, picked at random between the two there. A pack guards each treasure; its chest holds an item.
-//   threat 1: ravens N S            threat 4: ravens E W, treasures E W
-//   threat 2: ravens E W, treasures E W      threat 5: treasures N S
-//   threat 3: ravens N S, treasures N S
-// So each raven has two treasures he could show and there is never a dead end, and a raven past threat 1 sits
-// RAVEN_BY of the way from a treasure of his own threat and biome: one find leads you toward the next (mine).
+//   threat 1: ravens N S      threat 3: ravens N S, treasures E W      threat 5: treasures E W
+//   threat 2: ravens E W      threat 4: ravens E W, treasures N S      threat 6: treasures N S
+// So each raven has two treasures he could show and there is never a dead end. No raven sits within RAVEN_OFF of any
+// treasure (the owner's: a tree beside a treasure he doesn't tell of looks odd; the distance mine).
 // Places are the same for every player: a pure function of the world, then moved to the nearest good ground when a dam
 // or canal of this save is in the way (huntNear). A new dam or canal can't take their ground, so they never move again.
 // NOTHING IS SAID ON SCREEN about where a treasure is but the ? on the map and minimap (the owner's: no edge arrow).
 const RAVENS = [[1, 'N'], [1, 'S'], [2, 'E'], [2, 'W'], [3, 'N'], [3, 'S'], [4, 'E'], [4, 'W']].map(([th, bi], i) => ({ i, th, bi, x: 0, y: 0, cx: 0, cy: 0, armed: true, fly: -1 }));
 const RAVEN_MEAT = [0, 5, 10, 15, 20];   // the price by the raven's threat (it rises with where he sits, the owner's; the numbers mine)
-const RAVEN_BY = [70, 140];              // m from the treasure of his threat and biome
+const RAVEN_FAR = 2;                     // threats from a raven out to what he shows
+const RAVEN_OFF = 300, RAVEN_APART = 220; // m kept from every treasure, and from the ravens before him
 const RAVEN_SEE = 40;                    // m: his arrow shows from here ("not too far", the owner's)
 const RAVEN_NEAR = 105, RAVEN_REARM = 230, RAVEN_FOES = 380; // px: he speaks; he may speak again; not with enemies this near
 const HUNT_CLEAR = 460;                  // px kept between any raven's tree or marked treasure and a dam you build (a full one's water reaches about 400)
@@ -8481,14 +8481,14 @@ const CHEST_NEAR = 62, GUARD_IN = 1700, GUARD_OUT = 2600; // px: opens the chest
 // The items, one to a treasure. cd: seconds to recharge, for the ones you tap. What they do is
 // in the section below (what the items do). tx is written by hand: change it with the numbers.
 const ITEMS = [
-  { id: 'river', th: 2, bi: 'E', cd: 0, nm: 'River charm', tx: 'The family swims at 2.5× walking speed, up from 1.7×.' },
-  { id: 'fire', th: 2, bi: 'W', cd: 0, nm: 'Fire-tipped arrows', tx: 'Each arrow burns for 15% more damage over 3 seconds.' },
-  { id: 'duck', th: 3, bi: 'N', cd: 60, nm: 'Duck decoy', tx: 'Enemies nearby attack a wooden duck for 3 seconds.' },
-  { id: 'termite', th: 3, bi: 'S', cd: 90, nm: 'Jar of termites', tx: 'Trees within 5 m crumble. Your loggers get the wood.' },
-  { id: 'whistle', th: 4, bi: 'E', cd: 60, nm: 'Death whistle', tx: 'Enemies within 10 m flee in fear for 3 seconds.' },
-  { id: 'wasp', th: 4, bi: 'W', cd: 0, nm: "Wasp queen's jar", tx: 'Four wasps circle you and sting whatever attacks the family.' },
-  { id: 'frost', th: 5, bi: 'N', cd: 60, nm: 'Frost orb', tx: 'Enemies within 8 m move and attack 50% slower for 5 seconds.' },
-  { id: 'shadow', th: 5, bi: 'S', cd: 0, nm: 'Shadow lantern', tx: 'Predators notice you from 30% closer and give up 30% sooner.' },
+  { id: 'river', th: 3, bi: 'E', cd: 0, nm: 'River charm', tx: 'The family swims at 2.5× walking speed, up from 1.7×.' },
+  { id: 'fire', th: 3, bi: 'W', cd: 0, nm: 'Fire-tipped arrows', tx: 'Each arrow burns for 15% more damage over 3 seconds.' },
+  { id: 'duck', th: 4, bi: 'N', cd: 60, nm: 'Duck decoy', tx: 'Enemies nearby attack a wooden duck for 3 seconds.' },
+  { id: 'termite', th: 4, bi: 'S', cd: 90, nm: 'Jar of termites', tx: 'Trees within 5 m crumble. Your loggers get the wood.' },
+  { id: 'whistle', th: 5, bi: 'E', cd: 60, nm: 'Death whistle', tx: 'Enemies within 10 m flee in fear for 3 seconds.' },
+  { id: 'wasp', th: 5, bi: 'W', cd: 0, nm: "Wasp queen's jar", tx: 'Four wasps circle you and sting whatever attacks the family.' },
+  { id: 'frost', th: 6, bi: 'N', cd: 60, nm: 'Frost orb', tx: 'Enemies within 8 m move and attack 50% slower for 5 seconds.' },
+  { id: 'shadow', th: 6, bi: 'S', cd: 0, nm: 'Shadow lantern', tx: 'Predators notice you from 30% closer and give up 30% sooner.' },
 ];
 const itemOf = id => ITEMS.find(q => q.id === id);
 const BIOME_AT = { E: 0, S: Math.PI / 2, W: Math.PI, N: -Math.PI / 2 };
@@ -8507,15 +8507,17 @@ function treasureSite(i) {
   }
   return [Math.round(Math.cos(BIOME_AT[bi]) * (lo + 20)), Math.round(Math.sin(BIOME_AT[bi]) * (lo + 20))]; // (never seen: the sweep finds one within a few tries)
 }
+const ravenSites = []; // worked out once, in order: each keeps clear of the treasures and of the ravens before him
 function ravenSite(rv) {
-  const { i, th, bi } = rv, t = ITEMS.findIndex(q => q.th === th && q.bi === bi), [ox, oy] = t < 0 ? [0, 0] : treasureSite(t);
-  for (let k = 0; k < 600; k++) {
-    // threat 1's are 125 to 185 m from the start (out of sight of the safe zone's wall), in their biome
-    const a = t < 0 ? BIOME_AT[bi] + (hash(i, k, 411) - 0.5) * 1.1 : hash(i, k, 411) * Math.PI * 2, by = t < 0 ? [125, 185] : RAVEN_BY;
-    const r = (by[0] + (by[1] - by[0]) * hash(i, k, 412)) / M_PER_CELL, cx = Math.round(ox + Math.cos(a) * r), cy = Math.round(oy + Math.sin(a) * r);
-    if (huntGround(cx, cy, th, bi)) return [cx, cy];
+  const { i, th, bi } = rv; if (ravenSites[i]) return ravenSites[i];
+  // threat 1's are 125 to 185 m from the start (out of sight of the safe zone's wall), the rest anywhere in their ring
+  const [lo, hi] = th === 1 ? [125 / M_PER_CELL, 185 / M_PER_CELL] : [threatR(th) / CELL + 12, threatR(th + 1) / CELL - 12];
+  const off = (list, cx, cy, m) => list.every(([x, y]) => Math.hypot(x - cx, y - cy) * M_PER_CELL >= m), T = ITEMS.map((q, k) => treasureSite(k)), R = RAVENS.slice(0, i).map(ravenSite);
+  for (let k = 0; k < 900; k++) {
+    const a = BIOME_AT[bi] + (hash(i, k, 411) - 0.5) * 1.1, r = lo + (hi - lo) * hash(i, k, 412), cx = Math.round(Math.cos(a) * r), cy = Math.round(Math.sin(a) * r);
+    if (huntGround(cx, cy, th, bi) && off(T, cx, cy, RAVEN_OFF) && off(R, cx, cy, RAVEN_APART)) return ravenSites[i] = [cx, cy];
   }
-  return [ox + 24, oy];
+  return ravenSites[i] = [Math.round(Math.cos(BIOME_AT[bi]) * (lo + hi) / 2), Math.round(Math.sin(BIOME_AT[bi]) * (lo + hi) / 2)]; // (never seen)
 }
 // the nearest good ground to (cx, cy) in this save: no water of yours, no dam within HUNT_CLEAR, no other raven or treasure close by
 function huntNear(cx, cy, th, bi) {
@@ -8553,7 +8555,7 @@ const huntBlocks = (x, y) => huntSpots().some(s => Math.hypot(s.x - x, s.y - y) 
 function feedRaven(r) {
   const price = RAVEN_MEAT[r.th];
   if (ravenGone(r) || state.meat < price) return false;
-  const known = ITEMS.map((q, i) => i).filter(i => ITEMS[i].th === r.th + 1 && ITEMS[i].bi !== r.bi && !hunt.found.some(t => t.i === i));
+  const known = ITEMS.map((q, i) => i).filter(i => ITEMS[i].th === r.th + RAVEN_FAR && ITEMS[i].bi !== r.bi && !hunt.found.some(t => t.i === i));
   if (!known.length) return false; // (never: two ravens and two treasures a threat)
   const i = known[Math.floor(Math.random() * known.length)], q = ITEMS[i], [cx, cy] = huntNear(...treasureSite(i), q.th, q.bi);
   state.meat -= price; hunt.fed.add(r.i); r.fly = now;
@@ -9181,7 +9183,7 @@ function godMarkers() {
   if (!godSpots) godSpots = ITEMS.map((q, i) => { const [cx, cy] = treasureSite(i); return { x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }; });
   godIcons = godIcons || itemArt(ctx);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.lineJoin = 'round'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const rv = RAVENS[godPick], his = rv ? ITEMS.map((q, i) => i).filter(i => ITEMS[i].th === rv.th + 1 && ITEMS[i].bi !== rv.bi) : [];
+  const rv = RAVENS[godPick], his = rv ? ITEMS.map((q, i) => i).filter(i => ITEMS[i].th === rv.th + RAVEN_FAR && ITEMS[i].bi !== rv.bi) : [];
   for (const i of his) {
     const [ax, ay] = godXY(rv), [bx, by] = godXY(godSpots[i]);
     ctx.setLineDash([9, 7]); for (const [w, c] of [[6, '#3b2412'], [3, '#ffd98a']]) { ctx.lineWidth = w; ctx.strokeStyle = c; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); }
