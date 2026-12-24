@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798068815;
+const BUILD = 1798071158;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1343,8 +1343,67 @@ function riverTree(cx, cy) {
   const sl = (riverXf(v + 0.1) - riverXf(v - 0.1)) / 0.2; // how the line slants there: a slanting band is wider across
   return Math.abs(x - riverXf(v) - 0.5) < (1.5 + (7 + RIVER_PAD) / CELL) * Math.hypot(1, sl);
 }
+// ---------- clearings ----------
+// ON TRIAL, ONLY IN THE GOD'S-EYE VIEW (the owner's, 2026-12-23: "only in godview first, so I can see it"): the played
+// game doesn't read any of this until CLEARINGS is true for it. ?godview&clear=0 shows the forest without them.
+// The forest was 85% trees everywhere, so a straight line held all the wood you needed. Now it has clearings, uneven
+// blobs where only CLEAR_IN 30% of the cells hold a tree (the owner's). Threat 1 has a few small ones and is 75%
+// trees overall (the owner's); from threat 2 they are 30-40 m across on a quarter of the land, growing evenly to
+// 50-70 m on 40% of it at threat 5 and the same after. They only ever take trees away.
+// How: the land is cut into squares of CLEAR_TILE cells, each with a chance of one clearing centred in it, of a size
+// that goes by the threat there. They may overlap and join, so the chance is set from the share wanted allowing for that.
+const CLEARINGS = GODVIEW && !/[?&]clear=0\b/.test(location.search);
+const CLEAR_TILE = 13, CLEAR_IN = 0.3, CLEAR_HOME = 0.79; // CLEAR_HOME: the forest between threat 1's clearings
+const CLEAR_FIT = 1.15; // the blobs' wobble and spread of sizes cover a little more than a circle of the middle size (measured)
+const CLEAR_EDGE = 1.5; // cells either side of the edge over which the trees thin out
+// [threat, share of the land, narrowest, widest (m across)]
+const CLEAR_AT = [[2, 0.25, 30, 40], [3, 0.3, 35, 50], [4, 0.35, 45, 60], [5, 0.4, 50, 70]], CLEAR_T1 = [1, 0.08, 12, 20];
+function clearRule(th) {
+  if (th < 2) return CLEAR_T1;
+  const i = Math.min(CLEAR_AT.length - 1, Math.floor(th) - 2), a = CLEAR_AT[i], b = CLEAR_AT[i + 1];
+  return b ? a.map((v, k) => v + (b[k] - v) * (th - a[0])) : a;
+}
+// the clearing centred in square (tx, ty), or null: middle, radius (cells), its stretch and the wobble of its edge
+function clearBlob(tx, ty) {
+  const x = (tx + hash(tx, ty, 202)) * CLEAR_TILE, y = (ty + hash(tx, ty, 203)) * CLEAR_TILE;
+  const [, share, lo, hi] = clearRule(foeThreat(x, y)), mid = (lo + hi) / 4 / M_PER_CELL;
+  if (hash(tx, ty, 201) > -Math.log(1 - share) * CLEAR_TILE * CLEAR_TILE / (Math.PI * mid * mid * CLEAR_FIT)) return null;
+  const R = (lo + (hi - lo) * hash(tx, ty, 204)) / 2 / M_PER_CELL;
+  return { x, y, R, turn: hash(tx, ty, 205) * Math.PI, st: 1 + 0.25 * hash(tx, ty, 206), a: hash(tx, ty, 207) * 7, b: hash(tx, ty, 208) * 7, c: hash(tx, ty, 209) * 7 };
+}
+const clearMemo = new Map(); // square → the clearings that could reach into it
+function clearingsNear(tx, ty) {
+  const key = tx + ',' + ty; let l = clearMemo.get(key);
+  if (l) return l;
+  l = [];
+  for (let y = ty - 2; y <= ty + 2; y++) for (let x = tx - 2; x <= tx + 2; x++) { const b = clearBlob(x, y); if (b) l.push(b); }
+  if (clearMemo.size > 6000) clearMemo.clear();
+  clearMemo.set(key, l);
+  return l;
+}
+// 0 in the forest, 1 inside a clearing, in between along its edge
+function clearingAt(cx, cy) {
+  let v = 0;
+  for (const b of clearingsNear(Math.floor(cx / CLEAR_TILE), Math.floor(cy / CLEAR_TILE))) {
+    const dx = cx - b.x, dy = cy - b.y, c = Math.cos(b.turn), s = Math.sin(b.turn);
+    const u = (dx * c + dy * s) / b.st, w = (dy * c - dx * s) * b.st, d = Math.hypot(u, w);
+    if (d > b.R * 1.4 + CLEAR_EDGE) continue;
+    const q = Math.atan2(w, u), R = b.R * (1 + 0.16 * Math.sin(2 * q + b.a) + 0.11 * Math.sin(3 * q + b.b) + 0.07 * Math.sin(5 * q + b.c));
+    v = Math.max(v, Math.min(1, (R - d) / (2 * CLEAR_EDGE) + 0.5));
+    if (v >= 1) break;
+  }
+  return v;
+}
+// does this cell's roll leave it without a tree? The cheapest test there is, so ask it first
+function bareCell(cx, cy) {
+  const h = hash(cx, cy, 1);
+  if (h > TREE_DENSITY) return true;
+  if (!CLEARINGS || h <= CLEAR_IN) return false;
+  const full = foeThreat(cx, cy) < 2 ? CLEAR_HOME : TREE_DENSITY;
+  return h > full + (CLEAR_IN - full) * clearingAt(cx, cy);
+}
 function treeAt(cx, cy) {
-  if (hash(cx, cy, 1) > TREE_DENSITY) return null; // first: the cheapest test, and it empties about 1 cell in 7
+  if (bareCell(cx, cy)) return null; // first: the cheapest test, and it empties about 1 cell in 7
   if (blasted.size && blasted.has(cx + ',' + cy)) return null; // rubble, not forest
   if (Math.abs(cx - START_CX) <= 1 && Math.abs(cy) <= 1) return null;
   if (isWater(cx, cy) || coveClear(cx, cy) || riverTree(cx, cy)) return null;
@@ -2128,7 +2187,7 @@ function nestCell(kx, ky) {
   const B = homeSize('wasp'); let key = null;
   for (let i = 0; i < 40 && !key; i++) {
     const cx = Math.floor((kx + hash(kx * 31 + i, ky, 31)) * B), cy = Math.floor((ky + hash(kx, ky * 31 + i, 32)) * B);
-    if (hash(cx, cy, 1) <= TREE_DENSITY && treeKind(cx, cy) > 0 && !isWater(cx, cy) && !riverTree(cx, cy) && !isCliff(cx, cy)) key = cx + ',' + cy;
+    if (!bareCell(cx, cy) && treeKind(cx, cy) > 0 && !isWater(cx, cy) && !riverTree(cx, cy) && !isCliff(cx, cy)) key = cx + ',' + cy;
   }
   if (nestMemo.size > 20000) nestMemo.clear();
   nestMemo.set(mk, key);
@@ -7380,7 +7439,7 @@ function draw() {
   for (let cy = c0y; cy <= c1y; cy++) for (let cx = c0x; cx <= c1x; cx++) {
     const key = cx + ',' + cy;
     if (!state.felled.has(key)) continue;
-    if (hash(cx, cy, 1) > TREE_DENSITY || isWater(cx, cy) || riverTree(cx, cy)) continue;
+    if (bareCell(cx, cy) || isWater(cx, cy) || riverTree(cx, cy)) continue;
     const x = (cx + 0.2 + hash(cx, cy, 2) * 0.6) * CELL, y = (cy + 0.2 + hash(cx, cy, 3) * 0.6) * CELL;
     if (dammed(x, y)) continue; // no stumps in a pond either
     const t = treeKind(cx, cy);
@@ -8118,7 +8177,7 @@ function mapCell(cx, cy) {
   const k = cx + ',' + cy, bl = blasted.size && blasted.has(k);
   const lv = bl ? -1 : rawCliff(cx, cy); // the raw rule: skip the memo so a big map doesn't flush it
   if (lv >= 0) return M_COL.cliff[lv];
-  if ((Math.abs(cx - START_CX) <= 1 && Math.abs(cy) <= 1) || hash(cx, cy, 1) > TREE_DENSITY || riverTree(cx, cy) || campClearing(cx, cy)) return bl ? M_COL.cleared : M_COL.open;
+  if ((Math.abs(cx - START_CX) <= 1 && Math.abs(cy) <= 1) || bareCell(cx, cy) || riverTree(cx, cy) || campClearing(cx, cy)) return bl ? M_COL.cleared : M_COL.open;
   if (bl || state.felled.has(k)) return M_COL.cleared;
   return M_COL.tree[treeKind(cx, cy)];
 }
@@ -8452,7 +8511,7 @@ window.__beaver = {
   // enemies
   wilds, WILD, wildAt, wildHome, newWild, updateWilds, hitWild, rocks, RODENT_OF, rodentHome, throwRock, updateRocks, RODENT_HP, RODENT_DMG, ROCK_RANGE,
   snakes, SNAKE_KINDS, SNAKE_HP, SNAKE_DMG, snakeDen, snakeGroup, updateSnakes, hitSnake,
-  GRACE_T, graced, dropSpot, atStore, exitSpot, STORE_PAD, get napDamNow() { return napDam; }, wolves, WOLF_KINDS, packSize, packGrow, soloStats, SOLO, swipes, HUNTER_KINDS, kindRoll, wildMix, popNest, wolfMix, kindShares, KIND_X, lvMul, LV_PACK, LV_SOLO, LV_STEP, LV_GROW, mainLevel, LV_FROM, EAGLE_KINDS, EAGLE_HP, EAGLE_DMG, BIRD, HAWK_HP, HAWK_DMG, birdTerritory, hawkTerritory, spawnPack, zombies, spawnZombie, spawnHorde, eagles, eagleTerritory,
+  GRACE_T, graced, dropSpot, atStore, exitSpot, STORE_PAD, get napDamNow() { return napDam; }, wolves, WOLF_KINDS, clearingAt, clearBlob, clearRule, bareCell, CLEARINGS, packSize, packGrow, soloStats, SOLO, swipes, HUNTER_KINDS, kindRoll, wildMix, popNest, wolfMix, kindShares, KIND_X, lvMul, LV_PACK, LV_SOLO, LV_STEP, LV_GROW, mainLevel, LV_FROM, EAGLE_KINDS, EAGLE_HP, EAGLE_DMG, BIRD, HAWK_HP, HAWK_DMG, birdTerritory, hawkTerritory, spawnPack, zombies, spawnZombie, spawnHorde, eagles, eagleTerritory,
   hunters, camps, shots, huntCamp, campClearing, hitHunter, hitEagle, fireMusket, razeCamp,
   // stranded beavers
   startRescue: () => startEvent('rescue'), endRescue: endEvent, get rescue() { return rescue; }, RESCUE_AGGRO,
