@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798072491;
+const BUILD = 1798072605;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1399,17 +1399,19 @@ function clearingAt(cx, cy) {
 // another (so no two bends match), its width coming and going between w's two (cells), and a third, broad noise
 // decides where there is one at all (cut: how much of it has none), narrowing it to nothing at its ends. Two kinds:
 // long broad ones and smaller, tighter ones. Under about 3 cells wide the crowns either side hide a strip.
-const GLADES = [{ sd: 210, size: 30, w: [3.5, 6.5], cut: 0.42 }, { sd: 230, size: 19, w: [2.5, 4.5], cut: 0.55 }];
+// A TEST (the owner's: "very noticeable, and long. we will probably go back"): the long kind was size 30, w [3.5, 6.5],
+// cut 0.42, warp 14, wave 17, fine 9, fade 0.08.
+const GLADES = [{ sd: 210, size: 62, w: [8, 13], cut: 0.12, warp: 34, wave: 40, fine: 24, fade: 0.1 }, { sd: 230, size: 19, w: [2.5, 4.5], cut: 0.55, warp: 14, wave: 17, fine: 9, fade: 0.08 }];
 const GLADE_FROM = [1, 1.5]; // they come in between these threats: none in the home woods
 function gladeLine(G, x, y) {
-  const u = x + 14 * (vnoise(x / 17, y / 17, G.sd + 2) - 0.5), v = y + 14 * (vnoise(x / 17, y / 17, G.sd + 3) - 0.5);
-  return 0.85 * vnoise(u / G.size, v / G.size, G.sd) + 0.15 * vnoise(u / 9, v / 9, G.sd + 1) - 0.5;
+  const u = x + G.warp * (vnoise(x / G.wave, y / G.wave, G.sd + 2) - 0.5), v = y + G.warp * (vnoise(x / G.wave, y / G.wave, G.sd + 3) - 0.5);
+  return 0.85 * vnoise(u / G.size, v / G.size, G.sd) + 0.15 * vnoise(u / G.fine, v / G.fine, G.sd + 1) - 0.5;
 }
 function gladeAt(cx, cy) {
   const near = Math.min(1, (foeThreat(cx, cy) - GLADE_FROM[0]) / (GLADE_FROM[1] - GLADE_FROM[0]));
   if (near <= 0) return false;
   for (const G of GLADES) {
-    const here = Math.min(1, (vnoise(cx / 31, cy / 31, G.sd + 4) - G.cut) / 0.08);
+    const here = Math.min(1, (vnoise(cx / 31, cy / 31, G.sd + 4) - G.cut) / G.fade);
     if (here <= 0) continue;
     const n = gladeLine(G, cx, cy);
     if (Math.abs(n) > 0.25) continue;
