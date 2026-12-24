@@ -278,7 +278,7 @@ Names differ in places: the code and the game's own screens still say **worker**
 | Areas of interest to walk toward | **Ravens and treasures** (the owner's, 2026-12-24): eight ravens who, fed meat, mark a guarded treasure on the map, one threat farther out and in another biome. | More kinds, later. |
 | Biomes, day/night, weather | Built: four biomes (looks only), 3 min day + 3 min night (the night skippable with Sleep at a dam), a passive day weather for each biome (20% each dawn until sunset: cold, heat, mist, feeding frenzy), and a regional storm every 7th day, switched off for now. | Biomes don't change stats. Species by biome: one mid-level animal each (fox, warthog, jaguar, moose) and one rock-throwing rodent each (marmot, groundhog, agouti, ground squirrel), plus the storm beasts. |
 | Save to a database | Cookies and localStorage in the browser. | Later. |
-| Vehicles, loot | Both existed in the first version and were removed. Loot is back in a new form: eight items from the ravens' treasures, one equipped at a time (their effects are being built). | Vehicles stay a future idea. A riddle leading to greater items, and the Ghost lantern, wait for later (the owner's). |
+| Vehicles, loot | Both existed in the first version and were removed. Loot is back in a new form: eight items from the ravens' treasures, one equipped at a time, four always on and four tapped. | Vehicles stay a future idea. A riddle leading to greater items, and the Ghost lantern, wait for later (the owner's). |
 
 ## Open questions
 

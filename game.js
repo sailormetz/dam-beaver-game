@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798093719;
+const BUILD = 1798094199;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -201,7 +201,7 @@ const GRACE_T = 360;
 function graced(cx, cy) { return state.grace > 0 && foeThreat(cx, cy) < 2; }
 // Ravens and treasures (see their section): the ravens fed, the treasures marked on the map, the items owned and the one
 // equipped. Up here because save() and treeAt() read them; huntCells is null until huntSetup() runs on the last lines.
-const hunt = { fed: new Set(), found: [], have: [], item: '' };
+const hunt = { fed: new Set(), found: [], have: [], item: '', cd: {} };
 let huntCells = null;
 const blasted = new Set();         // 'cx,cy' cliff cells the demolition crew blew up
 const CANAL_COST = 5, DAM_MIN_GAP = 12 * CELL;
@@ -283,7 +283,7 @@ let fisheryRefund = 0; // from the save: wood owed for removed things (fisheries
 const SWIM = 1.7, WOLF_WADE = 0.7;
 // frozen water (blizzard) counts as land; snow drifts slow you on land
 const inWaterAt = (x, y) => { const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL); return isWater(cx, cy) && !frozenAt(cx, cy); };
-const swim = (x, y) => (inWaterAt(x, y) ? SWIM : stormSlow(x, y)) * coldSlow(x, y);
+const swim = (x, y) => (inWaterAt(x, y) ? swimX() : stormSlow(x, y)) * coldSlow(x, y);
 // a dam's pond fills its whole circle (cells whose centre is inside it)
 // a trunk at (x, y) in a dam's water or on its bank: 10px past the pond, 30 past the cove, the same clearance a new dam
 // asks for. Such a tree is gone (a dam destroys what it grows over, the owner's, 2026-12-22). By the trunk, not the
@@ -520,7 +520,7 @@ function haulRoute(b) {
     if (wd === undefined) continue;
     const [x, y] = cellNear(cx + dx, cy + dy, b.x, b.y);
     if (!inZone(x, y)) continue; // (no water beyond the safe zone's edge while it stands)
-    const c = Math.hypot(x - b.x, y - b.y) + wd / SWIM;
+    const c = Math.hypot(x - b.x, y - b.y) + wd / swimX();
     if (c < best) { best = c; cell = [cx + dx, cy + dy]; }
   }
   return cell;
@@ -618,7 +618,7 @@ function backRoute(b, gx, gy) {
       if (t < best) { best = t; end = k0; }
     }
     swimSteps(cx, cy, has, (x, y, w) => {
-      const k = x + ',' + y, nc = c + w / SWIM, was = cost.get(k);
+      const k = x + ',' + y, nc = c + w / swimX(), was = cost.get(k);
       if (was !== undefined && was <= nc) return;
       cost.set(k, nc); from.set(k, k0); heapPush(h, [nc, x, y]);
     });
@@ -1727,7 +1727,11 @@ function meleeStep(e, dt, C, tx, ty, sp) {
     const n = nearestTarget(beaverTargets(), e.x, e.y, Math.hypot(e.target.x - e.x, e.target.y - e.y) - RETREAT_MARGIN);
     if (n) e.target = n;
   }
-  if (C !== ZOMBIE_STEP) sp *= frenzy(e);
+  if (!C.ok || C.ok(e)) { // the death whistle and the duck (see what the items do)
+    if (feared(e)) { e.target = null; [tx, ty] = fleeFrom(e); sp = Math.max(sp, C.run); }
+    else if (lured(e)) { e.target = duck; sp = Math.max(sp, C.run); }
+  }
+  sp *= C === ZOMBIE_STEP ? frostX(e) : frenzy(e);
   const t = C.ok && !C.ok(e) ? null : e.target; // (a leaving wolf is after nobody)
   if (t) {
     tx = t.x; ty = t.y;
@@ -2578,7 +2582,7 @@ const panelKey = fam => { if (!panelOpen() || panelEl.classList.contains('famMod
 // what a key does, by its lower-case name (the number keys buy upgrades: HOTKEYS)
 const KEY_DO = {
   u: () => panelKey(false), g: () => panelKey(true), z: sleepNight, b: toggleBuild, c: () => setDigging(!digging), v: placeOutpost,
-  q: () => assign('worker', 1), e: () => assign('warrior', 1), r: () => assign('archer', 1), t: () => assign('demo', 1), f: cycleStance, i: () => setBag(true),
+  q: () => assign('worker', 1), e: () => assign('warrior', 1), r: () => assign('archer', 1), t: () => assign('demo', 1), f: cycleStance, i: () => setBag(true), x: () => useItem(),
 };
 window.addEventListener('keydown', e => {
   if (e.target && e.target.matches && e.target.matches('input, textarea')) return; // typing a dam's name
@@ -3470,6 +3474,7 @@ function damage(t, amt, fromX, by) {
 
 function popNest(t) {
   nestPopped.add(t.key);
+  if (hunt.item === 'wasp') return; // the queen's jar: wild nests leave you alone
   const T = TYPES[t.t];
   const nx = t.x + T.r * 0.5, ny = t.y - T.r * 0.9;
   const n = 3 + Math.floor(hash(t.cx, t.cy, 31) * 3);
@@ -3977,6 +3982,7 @@ function biteBeaver(w, t) {
 // its tree and runs back to its place in the fan until the blinking stops (a hauling one keeps running to its dam).
 const HIT_T = 5, FIGHT_BLINK = 3; // FIGHT_BLINK: how long a fighter's tail goes on blinking after its fight ends (the owner's)
 function hurtBeaver(t, amt, src) {
+  if (t.duck) { t.hit = now; for (let i = 0; i < 3; i++) chip(t.x, t.y - 10, '#b9803f'); return; } // the decoy
   if (t === player) { hurtPlayer(amt); return; }
   t.hp -= amt;
   t.hitT = HIT_T;
@@ -4025,7 +4031,7 @@ const swipes = []; // { e, x, y, r, a, t0, id }: the blows being drawn
 const SWIPE_T = 0.35;
 function soloHit(e, id, t, dmg, src) {
   const R = SOLO_AREA + bigOf(e), near = [];
-  for (const o of beaverTargets()) if (o !== t && Math.hypot(o.x - e.x, o.y - e.y) < R) near.push([Math.hypot(o.x - t.x, o.y - t.y), o]);
+  if (!t.duck) for (const o of beaverTargets()) if (o !== t && Math.hypot(o.x - e.x, o.y - e.y) < R) near.push([Math.hypot(o.x - t.x, o.y - t.y), o]);
   near.sort((a, b) => a[0] - b[0]);
   swipes.push({ x: e.x, y: e.y, r: R, a: Math.atan2(t.y - e.y, t.x - e.x), t0: now, id });
   for (const o of [t, ...near.slice(0, e.hits - 1).map(p => p[1])]) hurtBeaver(o, dmg, src);
@@ -4102,12 +4108,15 @@ function updateEagles(dt) {
     const fz = frenzy(e);
     e.cd -= dt * fz;
     let gx, gy, sp = 170;
-    if (e.target && (!targets.includes(e.target) || Math.hypot(e.target.x - e.hx, e.target.y - e.hy) > B.leash)) { e.target = null; e.st = 'circle'; }
-    if (e.st === 'circle') {
+    const lu = !feared(e) && lured(e); // (the duck; the death whistle just below)
+    if (lu) { if (e.st === 'circle') { e.st = 'hunt'; e.cd = Math.max(e.cd, 0.7); } e.target = duck; }
+    else if (e.target && (!targets.includes(e.target) || Math.hypot(e.target.x - e.hx, e.target.y - e.hy) > B.leash * shadeX())) { e.target = null; e.st = 'circle'; }
+    if (feared(e)) { e.target = null; e.st = 'circle'; e.t = 0; [gx, gy] = fleeFrom(e); sp = 230; e.alt = Math.min(1, e.alt + dt * 1.5); }
+    else if (e.st === 'circle') {
       e.ang += dt * 0.55;
       gx = e.hx + Math.cos(e.ang) * B.ring; gy = e.hy + Math.sin(e.ang) * B.ring;
       e.alt = Math.min(1, e.alt + dt);
-      e.target = nearestTarget(targets, e.x, e.y, B.aggro); // (a circling eagle has no target)
+      e.target = nearestTarget(targets, e.x, e.y, B.aggro * shadeX()); // (a circling eagle has no target)
       if (e.target) { e.st = 'hunt'; e.cd = Math.max(e.cd, 0.7); e.lockT = now; }
     } else if (e.st === 'hunt') {
       // hover around the prey, then dive
@@ -4182,7 +4191,7 @@ const SNAKE_KINDS = [
   { nm: 'Red snake',   sc: 1.2, body: '#c0392b', belly: '#f4c06a', dark: '#6e1a12', hurt: '#ffe0b0' },
 ].map((s, k) => ({ ...s, hp: kindX(k), dmg: kindX(k) }));
 const snakes = [];
-const SNAKE_STEP = { list: snakes, gap: SNAKE_GAP, rad: 10, pad: 12, push: 30, acc: 6, wade: 1, turn: 10, stride: 0.06,
+const SNAKE_STEP = { run: SNAKE_SPEED, list: snakes, gap: SNAKE_GAP, rad: 10, pad: 12, push: 30, acc: 6, wade: 1, turn: 10, stride: 0.06,
   bite: (s, t) => { s.biteCd = SNAKE_BITE_CD; s.bite = 1; s.a = Math.atan2(t.y - s.y, t.x - s.x); hurtBeaver(t, SNAKE_DMG * lvMul(s.k), s); } };
 const snakeDen = (kx, ky) => homeSite('snake', kx, ky);
 let snakeScanT = 0;
@@ -4322,8 +4331,9 @@ function updateWilds(dt) {
   for (const w of wilds) {
     const S = WILD[w.sp], H = w.home;
     w.biteCd -= dt * frenzy(w); w.bite = Math.max(0, w.bite - dt * 4); w.hurt = Math.max(0, w.hurt - dt);
-    if (w.target && (!targets.includes(w.target) || Math.hypot(w.target.x - H.x, w.target.y - H.y) > S.leash)) w.target = null;
-    if (!w.target) w.target = nearestTarget(targets, w.x, w.y, S.aggro, t => Math.hypot(t.x - H.x, t.y - H.y) < S.leash);
+    const sh = S.leash === SENSE.predator.leash ? shadeX() : 1, leash = S.leash * sh;
+    if (w.target && (!targets.includes(w.target) || Math.hypot(w.target.x - H.x, w.target.y - H.y) > leash)) w.target = null;
+    if (!w.target) w.target = nearestTarget(targets, w.x, w.y, S.aggro * sh, t => Math.hypot(t.x - H.x, t.y - H.y) < leash);
     let tx = w.x, ty = w.y, sp = S.speed;
     if (!w.target) { // at home: amble from spot to spot around it
       w.roamT -= dt;
@@ -4332,10 +4342,10 @@ function updateWilds(dt) {
       const d = Math.hypot(tx - w.x, ty - w.y);
       sp = d > 90 ? sp * 0.7 : d > 6 ? Math.min(sp, 45) : 0;
     }
-    const C = S.step || (S.step = { list: wilds, gap: S.gap, rad: S.rad, pad: S.rad + 2, push: 30, acc: 6, wade: WOLF_WADE, turn: 8, stride: 0.07,
+    const C = S.step || (S.step = { list: wilds, run: S.speed, gap: S.gap, rad: S.rad, pad: S.rad + 2, push: 30, acc: 6, wade: WOLF_WADE, turn: 8, stride: 0.07,
       bite: (e, t) => { e.biteCd = ATK_CD; e.bite = 1; e.a = Math.atan2(t.y - e.y, t.x - e.x); if (e.hits > 1) soloHit(e, e.sp, t, S.dmg * lvMul(e.k), e); else hurtBeaver(t, S.dmg * lvMul(e.k), e); } });
     w.throwing = false;
-    if (!S.rock) { meleeStep(w, dt, C, tx, ty, sp); continue; }
+    if (!S.rock || feared(w)) { meleeStep(w, dt, C, tx, ty, sp); continue; }
     // a rodent stands off: it walks in until its prey is well inside ROCK_RANGE, then stands and throws once a
     // second, walking again only once the prey is out of range (so it doesn't dither at the edge)
     const t = w.target;
@@ -4705,7 +4715,7 @@ function razeCamp(c) {
   save();
 }
 const angDiff = (a, b) => { let d = (a - b) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
-const sightOf = () => HUNTER_SIGHT * (isNight() ? 0.7 : 1);
+const sightOf = () => HUNTER_SIGHT * (isNight() ? 0.7 : 1) * shadeX();
 const shooting = h => h.st === 'aim'; // it has a beaver in its sights
 function newHunter(c, i) {
   const k = c.k || 0, hp = Math.round(HUNTER_HP * lvMul(k));
@@ -4722,7 +4732,7 @@ function hunterSees(h, t, wide) {
 }
 function alertCamp(h, t) {
   for (const m of h.camp.hunters) {
-    if (shooting(m)) continue;
+    if (shooting(m) || feared(m)) continue;
     m.st = 'aim'; m.t = m === h ? 0 : -0.5; m.target = t; m.locked = false; m.lx = t.x; m.ly = t.y;
     floatText(m.x, m.y - 50, '❗', '#ff5a4a', 22);
   }
@@ -4732,7 +4742,7 @@ function fireMusket(h) {
   h.a = ang;
   const ca = Math.cos(ang), sa = Math.sin(ang), mx = h.x + ca * 50, my = h.y - 8 + sa * 50;
   let hit = null, along = sightOf() * 1.4; // the first beaver on the line of the shot, out to its range
-  for (const t of beaverTargets()) {
+  for (const t of lured(h) ? [duck, ...beaverTargets()] : beaverTargets()) {
     const dx = t.x - mx, dy = t.y - my, al = dx * ca + dy * sa;
     if (al < 0 || al > along) continue;
     const perp = Math.abs(-dx * sa + dy * ca);
@@ -4758,8 +4768,8 @@ function hitHunter(h, amt, from) {
 }
 let campScanT = 0;
 const HUNTERS_PER_CAMP = 1; // the owner's, 2026-12-21 (2 before)
-function updateHunters(dt) {
-  campScanT -= dt;
+function updateHunters(dt0) {
+  campScanT -= dt0;
   if (campScanT <= 0) {
     campScanT = 1;
     homesNear('hunter', 2800, (kx, ky) => {
@@ -4778,12 +4788,15 @@ function updateHunters(dt) {
   for (let i = shots.length - 1; i >= 0; i--) if (now - shots[i].t0 > 0.25) shots.splice(i, 1);
   const targets = beaverTargets();
   const spot = h => nearestTarget(targets, h.x, h.y, 1e9, t => hunterSees(h, t));
-  const turnTo = (h, ang, rate) => { const d = angDiff(ang, h.a); h.a += Math.max(-rate * dt, Math.min(rate * dt, d)); };
+  const turnTo = (h, ang, rate, dt) => { const d = angDiff(ang, h.a); h.a += Math.max(-rate * dt, Math.min(rate * dt, d)); };
   for (const h of hunters) {
+    const dt = dt0 * frostX(h); // (the frost orb slows all it does)
     h.hurt = Math.max(0, h.hurt - dt); h.t += dt;
+    if (feared(h)) { h.target = null; h.locked = false; h.st = 'return'; h.t = 0; const [fx, fy] = fleeFrom(h); kitWalk(h, fx, fy, MED_SP, dt); pushOutOfZones(h, 10); continue; }
+    if (lured(h) && !h.locked && h.target !== duck) { if (h.st !== 'aim') { h.st = 'aim'; h.t = 0; } h.target = duck; h.lx = duck.x; h.ly = duck.y; }
     const T = h.target;
-    if (T && !targets.includes(T) && shooting(h)) { h.target = null; h.st = 'search'; h.t = 0; }
-    if (Math.hypot(h.x - h.camp.x, h.y - h.camp.y) > HUNTER_LEASH && h.st !== 'return') { h.st = 'return'; h.target = null; }
+    if (T && !targets.includes(T) && !(T === duck && lured(h)) && shooting(h)) { h.target = null; h.st = 'search'; h.t = 0; }
+    if (Math.hypot(h.x - h.camp.x, h.y - h.camp.y) > HUNTER_LEASH * shadeX() && h.st !== 'return') { h.st = 'return'; h.target = null; }
     if (h.st === 'watch') {
       if (Math.hypot(h.post[0] - h.x, h.post[1] - h.y) > 8) { kitWalk(h, h.post[0], h.post[1], SLOW_SP * 0.5, dt); }
       else { h.moving = false; h.a = h.base + Math.sin(now * 0.7 + h.ph) * 1.1; }
@@ -4797,8 +4810,8 @@ function updateHunters(dt) {
       const t = spot(h); if (t) alertCamp(h, t);
     } else if (h.st === 'aim') {
       h.moving = false;
-      if (h.t < 0) { turnTo(h, Math.atan2(T.y - h.y, T.x - h.x), 6); continue; } // a campmate still getting up
-      if (!h.locked) turnTo(h, Math.atan2(T.y - h.y, T.x - h.x), 5);
+      if (h.t < 0) { turnTo(h, Math.atan2(T.y - h.y, T.x - h.x), 6, dt); continue; } // a campmate still getting up
+      if (!h.locked) turnTo(h, Math.atan2(T.y - h.y, T.x - h.x), 5, dt);
       if (hunterSees(h, T, true)) { h.lx = T.x; h.ly = T.y; }
       else if (!h.locked) { h.st = 'search'; h.t = 0; continue; }
       if (!h.locked && h.t >= AIM_T - LOCK_T) { h.locked = true; h.aimX = T.x; h.aimY = T.y; }
@@ -4811,7 +4824,7 @@ function updateHunters(dt) {
     } else if (h.st === 'return') {
       kitWalk(h, h.post[0], h.post[1], SLOW_SP * 0.6, dt, 8);
       if (!h.moving) { h.st = 'watch'; h.t = 0; }
-      const t = Math.hypot(h.x - h.camp.x, h.y - h.camp.y) < HUNTER_LEASH * 0.8 ? spot(h) : null; if (t) alertCamp(h, t);
+      const t = Math.hypot(h.x - h.camp.x, h.y - h.camp.y) < HUNTER_LEASH * 0.8 * shadeX() ? spot(h) : null; if (t) alertCamp(h, t);
     }
     pushOutOfZones(h, 10);
   }
@@ -5254,7 +5267,7 @@ function updateArrows(dt) {
     s.t += dt;
     if (d <= step + 8 || s.t > 2) { // there: it hits, or lands where the foe fell
       arrows.splice(i, 1);
-      if (live && s.t <= 2) hitFoe(s.foe, s.dmg, s.by, true);
+      if (live && s.t <= 2) { hitFoe(s.foe, s.dmg, s.by, true); if (hunt.item === 'fire' && foeAlive(s.foe)) burn(s.foe, s.dmg, s.by); }
       continue;
     }
     s.a = Math.atan2(dy, dx); s.x += dx / d * step; s.y += dy / d * step;
@@ -5358,7 +5371,7 @@ const ZOMBIE_REACH = MELEE; // the same reach as everyone
 // A zombie stops and bites once its prey is in reach, like every melee foe (meleeStep). It used to need 26px, nearer
 // than a warrior stands to its foe: so it walked at its warrior for ever, the warrior backed off, and each such pair
 // wandered off across the map (the owner saw the mob drift off screen). It lurches as it walks and can't swim.
-const ZOMBIE_STEP = { list: zombies, gap: ZOMBIE_GAP, rad: 12, pad: 14, push: 28, acc: 4, wade: 0.5, turn: 0, stride: 0.09, ok: o => o.rise >= 1 && !o.dust,
+const ZOMBIE_STEP = { run: ZOMBIE_SPEED, list: zombies, gap: ZOMBIE_GAP, rad: 12, pad: 14, push: 28, acc: 4, wade: 0.5, turn: 0, stride: 0.09, ok: o => o.rise >= 1 && !o.dust,
   wob: z => Math.sin(now * 3 + z.lurch) * 0.5, bite: (z, t) => { z.biteCd = ZOMBIE_BITE_CD; z.bite = 1; hurtBeaver(t, ZOMBIE_DMG, z); } };
 function updateZombies(dt) {
   if (!zombies.length) return;
@@ -5366,7 +5379,7 @@ function updateZombies(dt) {
   const day = !isNight();
   for (let i = zombies.length - 1; i >= 0; i--) {
     const z = zombies[i];
-    z.biteCd -= dt; z.bite = Math.max(0, z.bite - dt * 4); z.hurt = Math.max(0, z.hurt - dt);
+    z.biteCd -= dt * frostX(z); z.bite = Math.max(0, z.bite - dt * 4); z.hurt = Math.max(0, z.hurt - dt);
     const pd = Math.hypot(z.x - player.x, z.y - player.y);
     // night hordes crumble in the morning sun
     if (z.night && day) {
@@ -5458,7 +5471,7 @@ function dayAt(x, y) {
 }
 function coldSlow(x, y) { return dayAt(x, y) === 'N' ? COLD_X : 1; }
 function hotAt(x, y) { return dayAt(x, y) === 'E' && !inWaterAt(x, y) && !damAt(x, y); }
-function frenzy(e) { return dayAt(e.x, e.y) === 'W' ? FRENZY_X : 1; }
+function frenzy(e) { return (dayAt(e.x, e.y) === 'W' ? FRENZY_X : 1) * frostX(e); } // (and the frost orb's slow)
 function updateDayWx(dt) {
   if ((heatT += dt) >= HEAT_EVERY) { // straight off the health: not a hit, so no blinking tail and nobody runs from it
     heatT -= HEAT_EVERY;
@@ -6105,7 +6118,7 @@ function facePrey(e, dt) {
   e.a += angTo(e.a, Math.atan2(t.y - e.y, t.x - e.x)) * Math.min(1, dt * 12);
   return true;
 }
-const WOLF_STEP = { list: wolves, gap: WOLF_GAP, rad: 12, pad: 14, push: 40, acc: 6, wade: WOLF_WADE, turn: 0, stride: 0.07, ok: o => !o.leaving, bite: biteBeaver };
+const WOLF_STEP = { run: WOLF_SPEED, list: wolves, gap: WOLF_GAP, rad: 12, pad: 14, push: 40, acc: 6, wade: WOLF_WADE, turn: 0, stride: 0.07, ok: o => !o.leaving, bite: biteBeaver };
 function updateWolves(dt) {
   if (!wolves.length) return;
   const targets = beaverTargets();
@@ -6164,7 +6177,7 @@ function updateWolves(dt) {
 
 // `by` is whoever felled it and so gets the wood: a worker kit (its own load). With no `by` the wood is lost.
 const NIGHT_WOOD = 2;
-function fell(t, dir, chained, by) {
+function fell(t, dir, chained, by, eaten) { // (eaten: crumbled by termites, so nothing falls)
   if (state.felled.has(t.key)) return;
   state.felled.add(t.key);
   if (hasNest(t)) popNest(t);
@@ -6190,9 +6203,9 @@ function fell(t, dir, chained, by) {
     }
   }
   state.felledCount++;
-  falling.push({ ...t, dir, t0: now, chained, by });
+  if (!eaten) falling.push({ ...t, dir, t0: now, chained, by });
   if (gain + shared > 0) floatText(t.x, t.y - T.r * 2, '+' + fmt(Math.max(1, gain + shared)) + (night ? ' 🧺🌙' : ' 🧺'), chained ? '#ffb347' : '#ffe0b0', 13 + t.t * 3);
-  shake = Math.max(shake, 2 + t.t * 1.5);
+  if (!eaten) shake = Math.max(shake, 2 + t.t * 1.5);
 }
 
 function onFallLanded(f) {
@@ -6274,7 +6287,7 @@ function movePlayer(dt) {
     const inWater = inWaterAt(player.x, player.y);
     // no swimming speed in a canal while you're digging it (the owner's rule: digging must not be a fast way to travel)
     const slowDig = digging && canals.has(Math.floor(player.x / CELL) + ',' + Math.floor(player.y / CELL));
-    const sp = SPEED * (slowDig ? 1 : inWater ? SWIM : stormSlow(player.x, player.y)) * coldSlow(player.x, player.y);
+    const sp = SPEED * (slowDig ? 1 : inWater ? swimX() : stormSlow(player.x, player.y)) * coldSlow(player.x, player.y);
     if (inWater && Math.random() < dt * 14) parts.push({ x: player.x - mx * 18 + (Math.random() - .5) * 14, y: player.y - my * 18 + 4, vx: -mx * 40 + (Math.random() - .5) * 30, vy: -my * 40 - 30, life: 0.4, t: 0, c: 'rgba(220,240,255,0.8)', s: 3 }); // wake
     moveCollide(player, player.x + mx * sp * dt, player.y + my * sp * dt, 16);
     player.a = Math.atan2(my, mx);
@@ -6292,6 +6305,8 @@ function updateWasps(dt) {
     const leaving = age > WASP_LIFE - 1;
     let tx = player.x + Math.cos(w.ph * 0.7) * 18, ty = player.y - 10 + Math.sin(w.ph) * 18;
     if (leaving) { tx = w.x + (w.x - player.x); ty = w.y - 300; }
+    if (hunt.item === 'wasp' && !leaving) { w.born = now - WASP_LIFE + 1; continue; }
+    if (feared(w)) { [tx, ty] = fleeFrom(w); w.cd = Math.max(w.cd, 0.5); }
     const dx = tx - w.x, dy = ty - w.y, d = Math.hypot(dx, dy) || 1;
     const fz = frenzy(w), sp = w.sp * fz;
     w.vx += (dx / d * sp - w.vx) * Math.min(1, dt * 3);
@@ -7533,14 +7548,16 @@ function draw() {
   drawEagleMarks();
   drawBloodStains();
   if (event && event.ev.ground) event.ev.ground();
+  itemGround();
   // y-sorted sprites
   const sprites = [];
-  huntSprites(sprites);
+  huntSprites(sprites); itemSprites(sprites);
   for (const c of camps) sprites.push({ y: c.y - 34, f: () => drawTent(c) });
   for (const h of hunters) sprites.push({ y: h.y, f: () => drawHunter(h) });
   for (let cy = c0y; cy <= c1y; cy++) for (let cx = c0x; cx <= c1x; cx++) {
     const t = treeAt(cx, cy);
     if (t) sprites.push({ y: t.y, f: () => {
+      if (eating.has(t.key)) { drawEaten(t, eating.get(t.key)); return; }
       const R = TYPES[t.t].r;
       shadow(t.x + 4, t.y, R * 0.8, R * 0.35, 0.18);
       drawTree(t, 1, hitT.has(t.key) ? now - hitT.get(t.key) : 9);
@@ -7627,11 +7644,11 @@ function draw() {
   // so they read against any ground (the owner asked for them to be more visible).
   ctx.lineCap = 'round';
   for (const s of arrows) {
-    const cx = Math.cos(s.a), cy = Math.sin(s.a), tl = Math.min(SHOT_TRAIL, s.t * ARROW_SPEED);
+    const lit = hunt.item === 'fire', cx = Math.cos(s.a), cy = Math.sin(s.a), tl = Math.min(SHOT_TRAIL, s.t * ARROW_SPEED);
     if (tl > 4) { // the streak: fades from the shot back along its line
       const g = ctx.createLinearGradient(s.x, s.y, s.x - cx * tl, s.y - cy * tl);
-      g.addColorStop(0, 'rgba(255,252,235,0.95)'); g.addColorStop(1, 'rgba(255,250,225,0)');
-      ctx.strokeStyle = g; ctx.lineWidth = s.stone ? 6 : 5;
+      g.addColorStop(0, lit ? 'rgba(255,170,50,.95)' : 'rgba(255,252,235,0.95)'); g.addColorStop(1, lit ? 'rgba(255,90,20,0)' : 'rgba(255,250,225,0)');
+      ctx.strokeStyle = g; ctx.lineWidth = lit ? 9 : s.stone ? 6 : 5;
       ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - cx * tl, s.y - cy * tl); ctx.stroke();
     }
     if (s.stone) {
@@ -7653,6 +7670,7 @@ function draw() {
     ctx.beginPath(); ctx.moveTo(s.x + cx * 6, s.y + cy * 6); ctx.lineTo(s.x - cx * 2 + nx * 4, s.y - cy * 2 + ny * 4);
     ctx.lineTo(s.x - cx * 2 - nx * 4, s.y - cy * 2 - ny * 4); ctx.closePath(); ctx.fill(); ctx.stroke();
   }
+  if (hunt.item === 'fire') for (const s of arrows) flame(s.x + Math.cos(s.a) * 3, s.y + Math.sin(s.a) * 3 + 6, 0.72, s.t);
   drawRocks(); // the rodents' rocks
   drawSwipes(); // the big solos' blows
   drawBloodDrops();
@@ -7673,6 +7691,7 @@ function draw() {
 
   if (event && event.ev.over) event.ev.over();
   huntOver(); // a raven flying off
+  itemOver();
   drawBuildGhost();
   drawTwilight();
   drawNight(camX, camY);
@@ -8458,8 +8477,8 @@ const RAVEN_SEE = 40;                    // m: his arrow shows from here ("not t
 const RAVEN_NEAR = 105, RAVEN_REARM = 230, RAVEN_FOES = 380; // px: he speaks; he may speak again; not with enemies this near
 const HUNT_CLEAR = 460;                  // px kept between any raven's tree or marked treasure and a dam you build (a full one's water reaches about 400)
 const CHEST_NEAR = 62, GUARD_IN = 1700, GUARD_OUT = 2600; // px: opens the chest; its guards turn out; they are put away (and remembered)
-// The items, one to a treasure. cd: seconds to recharge, for the ones you tap. WHAT THEY DO COMES NEXT (step 2): for
-// now they can be found, kept and equipped. tx is written by hand: change it with the numbers.
+// The items, one to a treasure. cd: seconds to recharge, for the ones you tap. What they do is
+// in the section below (what the items do). tx is written by hand: change it with the numbers.
 const ITEMS = [
   { id: 'river', th: 2, bi: 'E', cd: 0, nm: 'River charm', tx: 'The family swims at 2.5× walking speed, up from 1.7×.' },
   { id: 'fire', th: 2, bi: 'W', cd: 0, nm: 'Fire-tipped arrows', tx: 'Each arrow burns for 15% more damage over 3 seconds.' },
@@ -8553,6 +8572,7 @@ function guardsOut(t) {
 }
 const guardsOf = t => wolves.filter(w => w.guard === t).map(w => [w.k, Math.ceil(w.hp)]);
 function updateHunt(dt) {
+  updateItems(dt);
   if (!state.ventured) return;
   let by = null;
   for (const r of RAVENS) {
@@ -8595,7 +8615,7 @@ function equipItem(id) {
 }
 function saveHunt() {
   try {
-    localStorage.setItem('db3_hunt', JSON.stringify({ f: [...hunt.fed], h: hunt.have, i: hunt.item,
+    localStorage.setItem('db3_hunt', JSON.stringify({ f: [...hunt.fed], h: hunt.have, i: hunt.item, c: hunt.cd,
       t: hunt.found.map(t => [ITEMS[t.i].id, t.cx, t.cy, t.open ? 2 : t.done ? 1 : 0, t.out ? guardsOf(t) : t.g || 0]) }));
   } catch (e) {}
 }
@@ -8607,6 +8627,7 @@ function loadHunt() {
     for (const i of d.f || []) if (RAVENS[i]) hunt.fed.add(i);
     hunt.have = (d.h || []).filter(id => itemOf(id));
     hunt.item = hunt.have.includes(d.i) ? d.i : '';
+    for (const id of hunt.have) if (d.c && d.c[id] > 0) hunt.cd[id] = Math.min(d.c[id], itemOf(id).cd);
     for (const [id, cx, cy, s, g] of d.t || []) {
       const i = ITEMS.findIndex(q => q.id === id); if (i < 0) continue;
       hunt.found.push({ i, cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL, g: Array.isArray(g) && g.length ? g : null, out: false, done: s >= 1, open: s === 2, openT: -9 });
@@ -8647,7 +8668,7 @@ function itemCanvas(cv, id) { // an item's icon, on a canvas of the page
   const c = cv.getContext('2d'); c.setTransform(cv.width / 68, 0, 0, cv.width / 68, cv.width / 2, cv.width / 2); itemArt(c)[id]();
 }
 function refreshBag() {
-  $('bagBtn').classList.toggle('hidden', !hunt.have.length);
+  $('bagBtn').classList.toggle('hidden', !hunt.have.length); refreshItemBtn();
   if (!bagOpen) return;
   const w = itemOf(hunt.item), p = itemOf(bagPick), atDam = inSafeZone(player.x, player.y), on = bagPick === hunt.item;
   $('bagBody').innerHTML = `<div class="worn${w ? '' : ' none'}">${w ? `<canvas data-ic="${w.id}" data-s="82"></canvas><div><small>Equipped</small><b>${w.nm}</b><p>${w.tx}</p></div>` : '<div><small>Equipped</small><b>Nothing</b><p>Pick a treasure below.</p></div>'}</div>
@@ -8667,6 +8688,224 @@ function showFound(q, worn) {
   itemCanvas($('foundIc'), q.id); setFound(q);
 }
 $('foundOk').onclick = () => setFound(null);
+
+// ---------- what the items do ----------
+// Step 2 of the ravens (the owner's, 2026-12-24; "these are not supposed to be crazy bonuses"). Only the equipped item
+// works. Four are always on, four are tapped (#itemBtn between Build and the strategy, or X); a recharge runs from the
+// tap, one clock an item (hunt.cd, saved), so swapping at a dam doesn't reset it. Effects already going finish by themselves.
+//   river    swimX(): the family swims at RIVER_X (every place that used SWIM reads it, the water routes too)
+//   fire     burn(): an arrow leaves BURN_X of its damage on its foe over BURN_T, each arrow by itself
+//   wasp     four guard wasps; a wild nest never lets its wasps out
+//   shadow   shadeX(): the predator tier's see and leash (eagle, hawk, jaguar, fox, hunter), not night wolves
+//   duck     lured(e): foes within DUCK_R of the duck go for it (meleeStep, updateEagles, updateHunters)
+//   whistle  feared(e): foes caught by it run from where it was blown and are after nobody
+//   frost    frostX(e): half pace and half attack speed near you, through frenzy() (hunters: their whole clock)
+//   termite  eating: trees that crumble, felled by fell(..., true) so the loggers get the wood
+// A NEW FOE that doesn't go through meleeStep must ask feared, lured and frostX itself. Dormant storm beasts don't.
+const RIVER_X = 2.5, BURN_X = 0.15, BURN_T = 3, BURN_TICK = 0.5, SHADE_X = 0.7;                  // the owner's (the tick mine)
+const DUCK_T = 3, DUCK_R = 225, FEAR_T = 3, FEAR_R = 187, FROST_T = 5, FROST_R = 149, FROST_X = 0.5; // the owner's times; 12 m (mine), 10 m, 8 m
+const EAT_T = 5, EAT_R = 93;                                                                    // 5 m
+const GW_N = 4, GW_BACK = 30, GW_STINGS = 5, GW_DMG = 20, GW_REACH = 260, GW_SPEED = 330;       // a wasp is spent after GW_STINGS stings, GW_DMG x the foe's level each (mine)
+let duck = null, frostEnd = -9, whistleT = -9, whistleAt = [0, 0], eatAt = null; // {x, y, t0, duck: true, hit}; the rest by the game clock
+const eating = new Map(), burning = new Map(); // tree key -> {t, t0, end}; foe -> {list: [{left, t}], acc, tick, by}
+const guardWasps = Array.from({ length: GW_N }, (_, i) => ({ i, x: 0, y: 0, vx: 0, vy: 0, ph: i, n: GW_STINGS, cd: 0, back: 0, f: null, far: true }));
+function swimX() { return hunt.item === 'river' ? RIVER_X : SWIM; }
+function shadeX() { return hunt.item === 'shadow' ? SHADE_X : 1; }
+function frostX(e) { return now < frostEnd && Math.hypot(e.x - player.x, e.y - player.y) < FROST_R + bigOf(e) ? FROST_X : 1; }
+function feared(e) { return e.fearT > now; }
+function lured(e) { return duck && now - duck.t0 < DUCK_T && Math.hypot(e.x - duck.x, e.y - duck.y) < DUCK_R; }
+const fleeFrom = e => { const a = Math.atan2(e.y - e.fy, e.x - e.fx); return [e.x + Math.cos(a) * 200, e.y + Math.sin(a) * 200]; };
+// every foe that is up and fighting, birds at any height too
+const foesUp = () => [...wolves, ...snakes, ...wilds, ...zombies, ...hunters, ...eagles].filter(FOE_UP);
+const ITEM_DO = { // what a tap does; false: nothing happened, so nothing is spent
+  duck() { duck = { x: player.x, y: player.y, t0: now, duck: true, hit: -9 }; return true; },
+  frost() { frostEnd = now + FROST_T; return true; },
+  whistle() {
+    const list = [...foesUp(), ...wasps].filter(e => Math.hypot(e.x - player.x, e.y - player.y) < FEAR_R + bigOf(e));
+    if (!list.length) { nag('No enemies near'); return false; }
+    for (const e of list) { e.fearT = now + FEAR_T; e.fx = player.x; e.fy = player.y; e.target = null; }
+    whistleT = now; whistleAt = [player.x, player.y]; shake = Math.max(shake, 5);
+    return true;
+  },
+  termite() {
+    const list = nearbyTrees(player.x, player.y, EAT_R).filter(t => !eating.has(t.key));
+    if (!list.length) { nag('No trees near'); return false; }
+    list.forEach((t, i) => eating.set(t.key, { t, t0: now + Math.min(1.3, i * 0.12), end: now + Math.min(EAT_T, 3.7 + i * 0.12) }));
+    eatAt = { x: player.x, y: player.y, t0: now };
+    return true;
+  },
+};
+const ITEM_LASTS = { duck: DUCK_T, whistle: FEAR_T, frost: FROST_T, termite: EAT_T };
+function useItem() {
+  const q = itemOf(hunt.item);
+  if (!q || !q.cd || !state.ventured || hunt.cd[q.id] > 0 || !ITEM_DO[q.id]()) return false;
+  hunt.cd[q.id] = q.cd; refreshItemBtn(); save();
+  return true;
+}
+function burn(f, dmg, by) {
+  let B = burning.get(f); if (!B) burning.set(f, B = { list: [], acc: 0, tick: BURN_TICK });
+  B.list.push({ rate: dmg * BURN_X / BURN_T, t: BURN_T }); B.by = by;
+}
+function updateItems(dt) {
+  for (const id in hunt.cd) if ((hunt.cd[id] -= dt) <= 0) delete hunt.cd[id];
+  refreshItemBtn();
+  if (duck && now - duck.t0 > DUCK_T + 1.5) duck = null; // (its splinters lie a moment)
+  for (const [f, B] of burning) {
+    if (!foeAlive(f)) { burning.delete(f); continue; }
+    for (const b of B.list) { B.acc += b.rate * Math.min(dt, b.t); b.t -= dt; }
+    B.list = B.list.filter(b => b.t > 0.0001);
+    const last = !B.list.length;
+    if ((B.tick -= dt) > 0 && !last) continue;
+    B.tick = BURN_TICK;
+    const n = last ? Math.round(B.acc) : Math.floor(B.acc); B.acc -= n;
+    if (last) burning.delete(f);
+    if (n > 0) hitFoe(f, n, buddies.includes(B.by) ? B.by : f.target && !f.target.duck ? f.target : player, true);
+  }
+  for (const [key, E] of eating) {
+    if (state.felled.has(key)) { eating.delete(key); continue; }
+    if (now < E.end) continue;
+    eating.delete(key);
+    const crew = buddies.filter(b => b.job === 'worker').sort((p, q) => Math.hypot(p.x - E.t.x, p.y - E.t.y) - Math.hypot(q.x - E.t.x, q.y - E.t.y));
+    fell(E.t, 1, false, crew.find(b => capOf(b) > (b.carry || 0)) || crew[0], true);
+    for (let i = 0; i < 10; i++) chip(E.t.x + (Math.random() - .5) * 30, E.t.y - Math.random() * 12, i % 2 ? '#f4e3bd' : '#d9b47a');
+  }
+  updateGuardWasps(dt);
+}
+// The queen's four circle you. One darts at a foe that is attacking the family near you, stings it once a second, and
+// after GW_STINGS stings is spent: GW_BACK seconds later it is back.
+function attacking(f) {
+  const t = f.target; if (!t || t.duck) return false;
+  if (hunters.includes(f)) return shooting(f);
+  if (eagles.includes(f)) return f.st !== 'circle';
+  return Math.hypot(t.x - f.x, t.y - f.y) < MELEE + bigOf(f) + 25;
+}
+function updateGuardWasps(dt) {
+  if (hunt.item !== 'wasp') { for (const w of guardWasps) { w.far = true; w.back = Math.max(0, w.back - dt); if (!w.back && !w.n) w.n = GW_STINGS; } return; }
+  const prey = guardWasps.some(w => w.n) && !inSafeZone(player.x, player.y) ? foesUp().filter(f => Math.hypot(f.x - player.x, f.y - player.y) < GW_REACH && attacking(f)) : [];
+  for (const w of guardWasps) {
+    if (!w.n) { if ((w.back -= dt) > 0) continue; w.back = 0; w.n = GW_STINGS; w.far = true; }
+    const a = now * 1.9 + w.i * Math.PI / 2, hx = player.x + Math.cos(a) * 64, hy = player.y - 14 + Math.sin(a) * 40;
+    if (w.far || Math.hypot(w.x - player.x, w.y - player.y) > 700) { w.x = hx; w.y = hy; w.vx = w.vy = 0; w.f = null; w.far = false; }
+    if (!prey.includes(w.f)) w.f = prey.length ? prey.reduce((m, f) => { const n = guardWasps.filter(o => o !== w && o.f === f).length * 60 + Math.hypot(f.x - w.x, f.y - w.y); return !m || n < m[1] ? [f, n] : m; }, null)[0] : null;
+    w.ph += dt * 9; w.cd -= dt;
+    const f = w.f, up = f ? (f.alt || 0) * 70 : 0, tx = f ? f.x + Math.cos(w.ph + w.i) * 12 : hx, ty = f ? f.y - 12 - up + Math.sin(w.ph) * 8 : hy;
+    const dx = tx - w.x, dy = ty - w.y, d = Math.hypot(dx, dy) || 1, sp = Math.min(GW_SPEED, d * 6), k = Math.min(1, dt * 8);
+    w.vx += (dx / d * sp - w.vx) * k; w.vy += (dy / d * sp - w.vy) * k;
+    w.x += w.vx * dt; w.y += w.vy * dt;
+    if (f && d < 28 && w.cd <= 0) {
+      w.cd = 1; hitFoe(f, GW_DMG * lvMul(f.k || 0), f.target || player, true); // (in its prey's name, so it pulls nobody)
+      if (--w.n <= 0) { w.back = GW_BACK; w.f = null; for (let i = 0; i < 4; i++) chip(w.x, w.y, i % 2 ? '#ffcd46' : '#2a2018'); }
+    }
+  }
+}
+// The button: the item's icon; gold while it works, its light draining; grey with the seconds left while it recharges
+const $item = $('itemBtn'), $itemN = $('itemN'); let itemWas = '';
+$item.onclick = () => useItem();
+function refreshItemBtn() {
+  const q = itemOf(hunt.item), on = !!(q && q.cd), cd = on ? hunt.cd[q.id] || 0 : 0, left = cd ? cd - (q.cd - ITEM_LASTS[q.id]) : 0;
+  const k = on ? q.id + (left > 0 ? 'u' + Math.ceil(left * 10) : cd ? 'c' + Math.ceil(cd) : 'r') : '';
+  if (k === itemWas) return;
+  if (on && !itemWas.startsWith(q.id)) { itemCanvas($('itemIc'), q.id); $item.title = q.nm + ' [X]'; }
+  itemWas = k;
+  $item.classList.toggle('hidden', !on); if (!on) return;
+  $item.classList.toggle('use', left > 0); $item.classList.toggle('wait', cd > 0 && left <= 0); $item.classList.toggle('ready', !cd);
+  $item.setAttribute('aria-disabled', String(cd > 0)); $item.setAttribute('aria-label', q.nm + (cd ? ', ready in ' + Math.ceil(cd) + ' seconds' : ', ready. Tap to use'));
+  $item.style.setProperty('--p', left > 0 ? left / ITEM_LASTS[q.id] : cd / q.cd);
+  $itemN.textContent = cd && left <= 0 ? Math.ceil(cd) : '';
+}
+
+// Their looks, settled on raven-preview.html. itemGround: under the sprites; itemSprites: among them; itemOver: over them.
+let flatArt = null; // an item out in the world: flat, no outline
+function smallItem(id, x, y, s) { flatArt = flatArt || itemArt(ctx, true); ctx.save(); ctx.translate(x, y); ctx.scale(s, s); flatArt[id](); ctx.restore(); }
+function flame(x, y, s, ph) {
+  const f = 1 + Math.sin(now * 13 + ph) * 0.16; ctx.save(); ctx.translate(x, y); ctx.scale(s, s * f);
+  for (const [k, c] of [[1, '#e8551f'], [0.66, '#ffb02e'], [0.34, '#fff0b0']]) { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(0, 0); ctx.bezierCurveTo(-9 * k, -1, -7 * k, -9 * k, Math.sin(now * 9 + ph) * 2, -20 * k); ctx.bezierCurveTo(7 * k, -9 * k, 9 * k, -1, 0, 0); ctx.fill(); }
+  ctx.restore();
+}
+function frostField(r) {
+  if (r < 4) return;
+  const TAU = Math.PI * 2, g = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r); g.addColorStop(0, 'rgba(214,242,255,.35)'); g.addColorStop(0.8, 'rgba(176,226,250,.62)'); g.addColorStop(1, 'rgba(226,247,255,.85)');
+  ctx.fillStyle = g; ctx.beginPath(); for (let i = 0; i <= 120; i++) { const a = i / 120 * TAU, q = r * (0.985 + Math.sin(a * 9) * 0.012 + Math.sin(a * 17 + 1) * 0.009); ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q); } ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.beginPath(); // frost ferns growing in from the rim
+  for (let i = 0; i < 14; i++) { const a = i / 14 * TAU + 0.2, c = Math.cos(a), s = Math.sin(a), L = r * (0.2 + 0.1 * (i % 3)); ctx.moveTo(c * r * 0.97, s * r * 0.97); ctx.lineTo(c * (r - L), s * (r - L)); for (const m of [0.35, 0.65]) for (const d of [-0.6, 0.6]) { const q = r - L * m; ctx.moveTo(c * q, s * q); ctx.lineTo(c * q - Math.cos(a + d) * 11, s * q - Math.sin(a + d) * 11); } } ctx.stroke();
+}
+// a hard-driven wake behind a swimmer: a churned white trail, two foaming bow waves and spray
+function wake(x, y, a, s, n) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.scale(s, s);
+  const L = 92, g = ctx.createLinearGradient(6, 0, -L, 0); g.addColorStop(0, 'rgba(225,252,255,.8)'); g.addColorStop(1, 'rgba(160,235,250,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(8, 0);
+  for (const d of [-1, 1]) for (let k = 0; k <= 12; k++) { const q = d < 0 ? k / 12 : 1 - k / 12; ctx.lineTo(8 - q * L, d * (5 + q * 13 + Math.sin(q * 16 + now * 15 + n + d) * 2.6)); } ctx.closePath(); ctx.fill();
+  for (const d of [-1, 1]) {
+    ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.beginPath(); ctx.moveTo(24, d * 5);
+    for (let k = 1; k <= 10; k++) { const q = k / 10; ctx.lineTo(24 - q * 86, d * (6 + q * 32 + Math.sin(q * 11 + now * 13 + n) * 2)); }
+    for (let k = 9; k >= 0; k--) { const q = k / 10; ctx.lineTo(24 - q * 86, d * (6 + q * 32 + Math.sin(q * 11 + now * 13 + n) * 2 - 7.5 * Math.sin(Math.PI * Math.min(1, q * 1.1 + 0.12)))); } ctx.closePath(); ctx.fill();
+    for (let k = 0; k < 7; k++) { const q = (now * 2.1 + k / 7 + n * 0.13) % 1; ctx.fillStyle = `rgba(240,253,255,${0.95 * (1 - q)})`; blob(20 - q * 54, d * (9 + q * (20 + k % 3 * 7)) - Math.sin(q * Math.PI) * 9, 3.4 - q * 1.8, 3.4 - q * 1.8); }
+  }
+  ctx.restore();
+}
+const frostK = () => Math.max(0, Math.min(1, (FROST_T - frostEnd + now) / 0.45, (frostEnd - now) / 0.4)); // 0 to 1, how far the frost has spread
+function itemGround() {
+  if (hunt.item === 'river') [player, ...buddies].forEach((b, i) => { if (b.moving && onScreen(b.x, b.y, 100) && inWaterAt(b.x, b.y)) wake(b.x, b.y, b.a, b === player ? 1.25 : AGE_SC[b.age || 0] / AGE_SC[0], i); });
+  const fk = frostK(); if (fk > 0) { ctx.save(); ctx.translate(player.x, player.y); frostField(FROST_R * fk * fk * (3 - 2 * fk)); ctx.restore(); }
+  if (eatAt) {
+    const u = (now - eatAt.t0) / EAT_T; if (u >= 1) eatAt = null;
+    else {
+      ctx.fillStyle = `rgba(120,78,40,${0.26 * (1 - Math.max(0, u - 0.85) / 0.15)})`; blob(eatAt.x, eatAt.y, EAT_R, EAT_R * 0.92);
+      for (let j = 0; j < 40; j++) { const a = j * 2.39 + now * 0.3, r = EAT_R * Math.sqrt((j + 1) / 40); ctx.fillStyle = j % 2 ? '#f4e3bd' : '#a34a24'; blob(eatAt.x + Math.cos(a) * r, eatAt.y + Math.sin(a) * r * 0.92, 2.2, 1.6, a); }
+    }
+  }
+  if (duck && now - duck.t0 < DUCK_T) { // its countdown
+    ctx.strokeStyle = 'rgba(59,36,18,.35)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(duck.x, duck.y, 40, 0, 7); ctx.stroke();
+    ctx.strokeStyle = '#ffd98a'; ctx.beginPath(); ctx.arc(duck.x, duck.y, 40, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - (now - duck.t0) / DUCK_T)); ctx.stroke();
+  }
+}
+// a tree the termites are in: it sinks and thins into sawdust
+function drawEaten(t, E) {
+  const v = Math.max(0, Math.min(1, (now - E.t0) / (E.end - E.t0)));
+  ctx.fillStyle = '#d9b47a'; blob(t.x, t.y + 2, 7 + v * 17, 3 + v * 6);
+  ctx.save(); ctx.translate(t.x, t.y); ctx.scale(1 - v * 0.25, 1 - v * 0.85); ctx.translate(-t.x, -t.y); drawTree(t, 1 - Math.max(0, v - 0.6) * 1.8, 9); ctx.restore();
+  for (let j = 0; j < 9; j++) { const a = j * 2.4 + now * 2.2 + t.x, r = 7 + (j % 4) * 5, up = (j * 13 + now * 26) % 40 * (1 - v); ctx.fillStyle = j % 2 ? '#f4e3bd' : '#a34a24'; blob(t.x + Math.cos(a) * r, t.y - up + Math.sin(a) * 4, 2.3, 1.7, a); }
+}
+function itemSprites(sprites) {
+  if (duck) sprites.push({ y: duck.y + 2, f: () => {
+    const { x, y } = duck, p = now - duck.t0;
+    if (p < DUCK_T) { shadow(x, y + 14, 26, 8, 0.25); ctx.save(); ctx.translate(x, y + 12); ctx.rotate(now - duck.hit < 0.3 ? Math.sin(now * 40) * 0.16 : Math.sin(now * 16) * 0.05); smallItem('duck', 0, -18, 1); ctx.restore(); return; }
+    ctx.globalAlpha = Math.max(0, Math.min(1, (DUCK_T + 1.5 - p) / 0.6)); ctx.fillStyle = '#b9803f';
+    for (let i = 0; i < 7; i++) { ctx.save(); ctx.translate(x + Math.cos(i * 2.3) * 22, y + 6 + Math.sin(i * 2.3) * 12); ctx.rotate(i); ctx.fillRect(-7, -2, 14, 4); ctx.restore(); }
+    ctx.globalAlpha = 1;
+  } });
+  if (hunt.item === 'river' || hunt.item === 'shadow' || now < frostEnd) sprites.push({ y: player.y + 0.1, f: () => { // what you carry
+    const c = Math.cos(player.a), s = Math.sin(player.a);
+    if (hunt.item === 'river') smallItem('river', player.x - c * 18, player.y - s * 18 + 2, 0.3);
+    if (hunt.item === 'shadow') { // a quiet gloom about you: it is always on
+      const gx = player.x - c * 14, gy = player.y - s * 14, g = ctx.createRadialGradient(gx, gy, 10, gx, gy, 112); g.addColorStop(0, 'rgba(34,18,66,.24)'); g.addColorStop(0.55, 'rgba(40,22,78,.17)'); g.addColorStop(1, 'rgba(40,22,78,0)');
+      ctx.fillStyle = g; blob(gx, gy, 112, 112); smallItem('shadow', player.x + c * 30, player.y + s * 30 + 4 + Math.sin(now * 3) * 2, 0.62);
+    }
+    if (now < frostEnd) {
+      const x = player.x + c * 43, y = player.y + s * 43 - 6, g = ctx.createRadialGradient(x, y, 2, x, y, 24); g.addColorStop(0, 'rgba(230,250,255,.95)'); g.addColorStop(1, 'rgba(180,230,255,0)'); ctx.fillStyle = g; blob(x, y, 24, 24); smallItem('frost', x, y + 1, 0.42);
+    }
+  } });
+  if (hunt.item === 'wasp') for (const w of guardWasps) if (w.n && !w.far) sprites.push({ y: w.y + 30, f: () => {
+    const v = Math.hypot(w.vx, w.vy) || 1; for (let k = 1; k < 6; k++) { ctx.fillStyle = `rgba(255,205,70,${0.45 - k * 0.07})`; blob(w.x - w.vx / v * k * 6, w.y - w.vy / v * k * 6, 3.2 - k * 0.35, 3.2 - k * 0.35); }
+    ctx.save(); ctx.translate(w.x, w.y); ctx.scale(1.25, 1.25); drawWasp({ ...w, x: 0, y: 0, born: now }); ctx.restore();
+  } });
+}
+function itemOver() {
+  if (now < frostEnd) {
+    const k = frostK();
+    for (const f of foesUp()) if (frostX(f) < 1) { const y = f.y - 6 - (f.alt || 0) * 70; ctx.fillStyle = 'rgba(190,232,255,.6)'; blob(f.x, y, 24 + bigOf(f), 11 + bigOf(f) * 0.5, f.a || 0); ctx.fillStyle = '#fff'; for (let j = 0; j < 3; j++) blob(f.x - 10 + j * 10, y - 6 + (j % 2) * 8, 2.6, 2.6); }
+    ctx.fillStyle = '#fff'; for (let i = 0; i < 16; i++) { const q = (now * 0.35 + i / 16) % 1, a = i * 2.4, r = FROST_R * 0.82 * ((i * 7 % 10) / 10 + 0.1); ctx.globalAlpha = k * (1 - q); blob(player.x + Math.cos(a) * r, player.y + Math.sin(a) * r - 30 + q * 40, 2, 2); } ctx.globalAlpha = 1;
+  }
+  for (const f of burning.keys()) { const y = f.y - 7 - (f.alt || 0) * 70, s = 1 + bigOf(f) / 30; flame(f.x - 13 * s, y - 2, 0.62 * s, 1); flame(f.x + 1, y + 1, 0.8 * s, 3); flame(f.x + 13 * s, y - 2, 0.55 * s, 5); }
+  const u = now - whistleT;
+  if (u < FEAR_T) {
+    const [x, y] = whistleAt; ctx.lineWidth = 6;
+    for (let i = 0; i < 4; i++) { const q = u / 1.1 - i * 0.2; if (q > 0 && q < 1) { ctx.strokeStyle = `rgba(47,154,138,${0.75 * (1 - q)})`; ctx.beginPath(); for (let k = 0; k <= 72; k++) { const a = k / 72 * Math.PI * 2, r = 20 + q * 165 + Math.sin(a * 14) * 4; ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } ctx.stroke(); } }
+    if (u < 1.3) { ctx.globalAlpha = Math.min(1, Math.max(0, 1.5 - u * 1.15)); smallItem('whistle', x, y - 58 - u * 22, 0.9 + u * 0.7); ctx.globalAlpha = 1; } // a ghostly skull rises from it
+    ctx.strokeStyle = '#2f9a8a'; ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.beginPath();
+    for (const f of foesUp()) if (feared(f)) { const fy = f.y - 28 - bigOf(f) - (f.alt || 0) * 70; for (let k = -1; k <= 1; k++) { ctx.moveTo(f.x + k * 9, fy); ctx.lineTo(f.x + k * 9 + Math.sin(now * 22 + k) * 2, fy - 9); } } ctx.stroke();
+  }
+}
 
 // ---------- raven and treasure art ----------
 // Settled with the owner on raven-preview.html (untracked): change it there first. In the world: flat shapes in two tones
@@ -9040,7 +9279,7 @@ window.__beaver = {
   GRACE_T, graced, dropSpot, atStore, exitSpot, STORE_PAD, get napDamNow() { return napDam; }, wolves, WOLF_KINDS, clearingAt, gladeAt, bareCell, CLEARINGS, packSize, packGrow, soloStats, SOLO, swipes, HUNTER_KINDS, kindRoll, wildMix, popNest, wolfMix, kindShares, KIND_X, lvMul, LV_PACK, LV_SOLO, LV_STEP, LV_GROW, mainLevel, LV_FROM, EAGLE_KINDS, EAGLE_HP, EAGLE_DMG, BIRD, HAWK_HP, HAWK_DMG, birdTerritory, hawkTerritory, spawnPack, zombies, spawnZombie, spawnHorde, eagles, eagleTerritory,
   hunters, camps, shots, huntCamp, campClearing, hitHunter, hitEagle, fireMusket, razeCamp,
   // ravens and treasures
-  RAVENS, ITEMS, hunt, feedRaven, treasureSite, ravenSite, huntSpots, huntBlocks, openChest, equipItem, setBag, setOffer, get offerR() { return offerR; }, updateHunt, saveHunt,
+  RAVENS, ITEMS, hunt, feedRaven, treasureSite, ravenSite, huntSpots, huntBlocks, openChest, equipItem, setBag, setOffer, get offerR() { return offerR; }, updateHunt, saveHunt, useItem, updateItems, guardWasps, burning, eating, feared, lured, frostX, get duck() { return duck; },
   // stranded beavers
   startRescue: () => startEvent('rescue'), endRescue: endEvent, get rescue() { return rescue; }, RESCUE_AGGRO,
   eventSpot, eventWood, get grove() { return grove; }, get vein() { return vein; }, get bloodMoon() { return bloodMoon; }, get lostF() { return lostF; }, get alphaEv() { return alphaEv; }, cliffLv,

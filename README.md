@@ -156,7 +156,20 @@ A kit with teeth bites for 10 about twice a second, so three kits fell a Sapling
 - **Walk up to one and he makes an offer**: feed him 🥩 (**5 / 10 / 15 / 20** by the threat he sits in) and he marks a hidden treasure with a **?** on your map and minimap, then flies off for good. Ignore him and he asks again when you come back. He won't talk with enemies close by.
 - **The treasure is always one threat farther out and in another biome.** There's no arrow to it: read the map.
 - **A wolf pack guards every treasure**, as big as a night pack there. It stays as beaten as you left it. Beat it, then walk up to the chest.
-- **Each chest holds one of eight items.** The first goes on at once; the rest go in your stash (🎒 under the map, or I). **One item is equipped at a time**, and you can only swap at a dam. *(The items don't do anything yet: that comes next.)*
+- **Each chest holds one of eight items.** The first goes on at once; the rest go in your stash (🎒 under the map, or I). **One item is equipped at a time**, and you can only swap at a dam.
+
+| Item | What it does |
+|---|---|
+| River charm | The family swims at 2.5× walking speed (1.7× without it) |
+| Fire-tipped arrows | Each arrow burns for 15% more damage over 3 seconds, every arrow by itself |
+| Wasp queen's jar | Four wasps circle you and sting foes attacking the family near you (20 a sting, more on higher levels). Each is spent after 5 stings and back 30 seconds later. Wild nests leave you alone |
+| Shadow lantern | Eagles, hawks, jaguars, foxes and hunters notice you from 30% closer and give up 30% sooner. Night wolves don't care |
+| Duck decoy (tap, 1 min) | Enemies within 12 m attack a wooden duck for 3 seconds |
+| Death whistle (tap, 1 min) | Enemies within 10 m flee for 3 seconds; eagles break off dives, hunters lose their aim |
+| Frost orb (tap, 1 min) | For 5 seconds, enemies within 8 m of you move and attack 50% slower |
+| Jar of termites (tap, 90 s) | Trees within 5 m crumble over 5 seconds and your loggers get the wood |
+
+A tap item has its own button between Build and the strategy (or X). Its recharge starts at the tap and keeps running while it is in the stash.
 
 ## What's out there
 

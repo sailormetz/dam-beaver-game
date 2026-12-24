@@ -98,6 +98,15 @@
   #build.digging #digTag { display: grid; }
   #build.digging:not(.open) #buildBtn { background: #2f7fb8; border-color: #bfefff; animation: digPulse 1.2s ease-in-out infinite; }
   @keyframes digPulse { 50% { box-shadow: 0 0 16px #7fd3ff; } }
+  /* a treasure you tap: ready (gold edge), at work (its gold light drains) or recharging (grey, the seconds left) */
+  #itemBtn { position: relative; flex: none; width: 62px; height: 63px; display: grid; place-items: center; overflow: hidden; border: 2.5px solid var(--gold); border-radius: 16px; background: var(--btn); background-clip: padding-box; box-shadow: var(--uSh); }
+  #itemBtn::before { content: ''; position: absolute; inset: 0; background: conic-gradient(rgba(255,217,138,.75) calc(var(--p, 0) * 360deg), transparent 0); opacity: 0; }
+  #itemBtn.use::before { opacity: 1; }
+  #itemBtn canvas { position: relative; display: block; }
+  #itemBtn.wait { border-color: var(--ink); background-color: var(--off); }
+  #itemBtn.wait::before { opacity: 1; background: conic-gradient(rgba(0,0,0,.35) calc(var(--p, 0) * 360deg), transparent 0); }
+  #itemBtn.wait canvas { filter: grayscale(1); opacity: .45; }
+  #itemN { position: absolute; inset: 0; display: grid; place-items: center; font: 800 24px var(--hud); color: var(--cream); text-shadow: 0 2px 3px rgba(0,0,0,.8); }
   /* the strategy: one button, a tap moves it on (Natural, Defensive, Retreat), its colour with it (the owner's: Defensive yellow, Retreat red) */
   #stanceBtn { flex: none; width: 124px; height: 63px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
   #stanceBtn.natural { background-color: rgba(63,143,53,.85); }
@@ -472,6 +481,7 @@
   </div>
   <div id="dockRow">
     <button id="buildBtn" aria-label="Build" title="Build [B]"><i class="em">🪚</i><span id="digTag" class="em"></span></button>
+    <button id="itemBtn" class="hidden"><canvas id="itemIc" data-s="46"></canvas><span id="itemN"></span></button>
     <button id="stanceBtn" class="natural" aria-label="Strategy: Natural. Tap to change" title="Strategy [F]"><b class="sNm">Natural</b><span class="dots" aria-hidden="true"><i class="on"></i><i></i><i></i></span></button>
   </div>
 </div>
@@ -527,7 +537,7 @@
       <li><i class="em">❓</i><span>Beat the pack that guards it, then walk up to the chest. You can equip <b>one item at a time</b>; swap at a dam.</span></li>
     </ul></section>
     <section class="desk"><h3><i class="em">⌨️</i>Keys</h3><ul>
-      <li><i class="em">🔤</i><span>Q / E / R / T worker / warrior / archer / demolition · 1 / 2 Chop / Haul · 0 workers' Health · 3 Blast · 4 / 5 warriors' Weapon / Armor · 6 dam · 7 / 8 archers' Weapon / Armor · 9 your Health · F strategy · G family · U upgrades · M map · B build · C canal · V dam · Z sleep · I treasures</span></li>
+      <li><i class="em">🔤</i><span>Q / E / R / T worker / warrior / archer / demolition · 1 / 2 Chop / Haul · 0 workers' Health · 3 Blast · 4 / 5 warriors' Weapon / Armor · 6 dam · 7 / 8 archers' Weapon / Armor · 9 your Health · F strategy · G family · U upgrades · M map · B build · C canal · V dam · Z sleep · I treasures · X use the equipped one</span></li>
     </ul></section>
   </div>
   <div class="hFoot"><button id="restart"><i class="em">🔄</i>Restart game</button></div>
@@ -539,7 +549,7 @@
 // then keeps that pair for ten minutes and through tab restores. If they differ: reload fresh (a new address, so the
 // phone's cache is skipped), every few seconds, up to MAX times; after that run whatever came (__pageV = 0).
 (function () {
-  var V = 1798093719, KEY = 'db3_vtry', MAX = 8, tries = 0;
+  var V = 1798094199, KEY = 'db3_vtry', MAX = 8, tries = 0;
   try { tries = +sessionStorage.getItem(KEY) || 0; } catch (e) {}
   window.__pageV = tries < MAX ? V : 0;
   function ok() {
