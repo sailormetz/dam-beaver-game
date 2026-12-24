@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798140469;
+const BUILD = 1798143430;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -22,6 +22,10 @@ function resize() {
   cv.style.width = W + 'px'; cv.style.height = H + 'px';
 }
 window.addEventListener('resize', resize); resize();
+// HOW BIG BEAVERS ARE DRAWN (the owner's, 2026-12-24: they were too large for the screen): the family at KIT_SZ of its
+// old size, your own beaver at YOU_SZ. Looks and standing places only: KIT_SZ also closes up every formation, the
+// places round a tree and the sleeping huddles. Reach, body size against cliffs and the spacing in a fight don't read it.
+const KIT_SZ = 0.8, YOU_SZ = 0.9;
 // Phones: stray taps must never zoom or scroll the page. CSS (touch-action, the viewport tag) covers
 // most browsers; iOS Safari ignores user-scalable=no, so block its pinch and double-tap gestures here too.
 const noZoom = e => e.preventDefault();
@@ -785,7 +789,7 @@ const noFight = () => state.stance === 'retreat';  // fighters hold formation in
 // centred behind you. (It was a square block of rows behind you, and before that a tight fan in FRONT of you.)
 // RETREAT uses the same arcs (the owner's, from the formation test; it was a square block of rows), with the
 // demolition beavers' fan behind them and then the ranks: archers, then warriors (escortSpot).
-const HERD_R0 = 38, HERD_GAP = 26, HERD_WRAP = 1.22, HERD_WIDE = 6;
+const HERD_R0 = 38 * KIT_SZ, HERD_GAP = 26 * KIT_SZ, HERD_WRAP = 1.22, HERD_WIDE = 6;
 const herdDemo = new Map(); // demolition beaver → [x, y, facing]: its place behind the herded workers (workFan fills it in Defensive and Retreat)
 let herdBack = 0; // how far behind you the herd's last arc is (0 when nobody is herded): demolition beavers tuck in behind it (escortSpot)
 function setStance(id) {
@@ -819,7 +823,7 @@ function refreshStance() {
 // ignored anything more than ~60px behind you: trees right beside you were left standing while the crew idled, so
 // the owner asked for more. FAN_BACK is how far behind you a standing crew will now reach. FAN_LEASH must stay
 // above FAN_REACH_IDLE, or a worker drops the tree it has just picked.
-const FAN_R0 = 84, FAN_RING = 46, FAN_GAP = 46, FAN_HALF = 1.9, FAN_REACH = 170, FAN_REACH_IDLE = 300, FAN_LEASH = 364, FAN_BACK = 150; // FAN_HALF: half the fan's angle (109°)
+const FAN_R0 = 84 * KIT_SZ, FAN_RING = 46 * KIT_SZ, FAN_GAP = 46 * KIT_SZ, FAN_HALF = 1.9, FAN_REACH = 170, FAN_REACH_IDLE = 300, FAN_LEASH = 364, FAN_BACK = 150; // FAN_HALF: half the fan's angle (109°)
 // FAN_LEASH: a worker stays on its tree until the tree is more than FAN_LEASH + the fan's radius from you, in any
 // direction: 448px = 24 m with one ring of workers (the owner's number). It was 340, and a walking player's crew also dropped any tree about 70px behind them (the "past" rule,
 // gone): the owner asked for it larger and more generous, since Natural is the stance for when nothing threatens.
@@ -935,7 +939,9 @@ function workFan(dt) {
   if (!state.ventured) for (const p of pts) holdKit(p); // spots past the safe zone's edge sit on it: the crew lines the wall
   for (const p of pts) { const q = placeAt(p.x, p.y); p.x = q[0]; p.y = q[1]; } // none in a cliff or on its far side
   for (const b of ws) if (b.target) claim.set(b.target.key, (claim.get(b.target.key) || 0) + 1);
-  return { a: fanA, r, idle: playerIdle > 0.6, at, pts, claim };
+  // r and pad: the spots stand closer in than they did before beavers shrank (KIT_SZ), but the crew works the same
+  // ground: its leash goes by the fan's old radius r, and each worker reaches pad px farther from its spot
+  return { a: fanA, r: r / KIT_SZ, pad: r / KIT_SZ - r, idle: playerIdle > 0.6, at, pts, claim };
 }
 
 // a cliff block that's gone: open ground (rubble) from now on, saved with the build
@@ -1120,7 +1126,7 @@ function yourSide(x, y) {
 }
 // yourSide for a whole formation: places pulled back from a cliff would pile up at its foot, so one that lands within
 // PLACE_GAP of a place already given out this frame takes the nearest free ground on your side instead.
-const PLACE_GAP = 24;
+const PLACE_GAP = 24 * KIT_SZ;
 let placed = [], placedT = -1;
 function placeAt(x, y) {
   if (placedT !== now) { placedT = now; placed = []; }
@@ -1964,7 +1970,7 @@ const AGE_SPD = [1, 1, 1];
 const ageSpd = b => AGE_SPD[b.age || 0];
 // How each age looks, so you can tell them apart at a glance: kits are small and light tan, teens a true brown and
 // 25% bigger, adults a deep brownish gray and 25% bigger again. (Fighters are a shade darker than workers.)
-const AGE_SC = [0.9, 1.125, 1.4];
+const AGE_SC = [0.9 * KIT_SZ, 1.125 * KIT_SZ, 1.4 * KIT_SZ];
 const AGE_FUR = { worker: ['#d6aa72', '#8b5a2b', '#5d524a'], warrior: ['#cb9c64', '#7f5027', '#544a43'], archer: ['#cb9c64', '#7f5027', '#544a43'] };
 const FUR_DOWN = '#a39a92'; // wounded: ashen, paler than any healthy coat
 const AGES = [['kit', 'kits', 'Kits'], ['teen', 'teens', 'Teens'], ['adult', 'adults', 'Adults']];
@@ -3397,7 +3403,7 @@ function updatePonds(dt) {
     // at their own place round the cove (so groups don't stand on each other), biting at it now and then
     const k = seen.get(g.key) || 0; seen.set(g.key, k + 1);
     const L0 = p.lilies[0], L = k < p.lilies.length ? p.lilies[k] : { a: L0.a + k * 2.1, f: 0.62 };
-    const q = lilyXY(d, L), R = 30 * AGE_SC[g.age] / AGE_SC[0];
+    const q = lilyXY(d, L), R = 30 * KIT_SZ * AGE_SC[g.age] / AGE_SC[0];
     if (!g.kits) g.kits = Array.from({ length: GROW_N }, () => ({ job: 'idle', age: g.age, eat: true, down: false, moving: false, walk: 0, chomp: 0, jab: 0, carry: 0, logs: 0, cd: Math.random() * 1.5, x: 0, y: 0, a: 0 }));
     g.at = q; g.lily = k < p.lilies.length ? L : null; // where the countdown and their steak go
     g.kits.forEach((m, j) => {
@@ -3502,7 +3508,7 @@ function lilySprites(d, sprites) {
     } });
     // the countdown, over their heads (drawn after the four)
     sprites.push({ y: g.at.y + 60 * AGE_SC[g.age], f: () => {
-      const t = '🌱 ' + fmtT(Math.max(0, GROW_T[g.age] - g.t)), y = g.at.y - 46 * AGE_SC[g.age] / AGE_SC[0];
+      const t = '🌱 ' + fmtT(Math.max(0, GROW_T[g.age] - g.t)), y = g.at.y - 46 * KIT_SZ * AGE_SC[g.age] / AGE_SC[0];
       ctx.font = '900 15px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
       ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(15,40,30,0.8)'; ctx.strokeText(t, g.at.x, y);
       ctx.fillStyle = '#eafff2'; ctx.fillText(t, g.at.x, y); ctx.textBaseline = 'alphabetic';
@@ -4010,7 +4016,7 @@ function lostRestore(d) {
 function lostSprites(sprites) {
   const f = lostF.f;
   sprites.push({ y: f.y, f: () => {
-    drawBeaver(f, 0.85, '#a4683c');
+    drawBeaver(f, 0.85 * KIT_SZ, '#a4683c');
     ctx.font = '900 15px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🆘', f.x, f.y - 30 - Math.abs(Math.sin(now * 4)) * 4);
   } });
 }
@@ -4978,7 +4984,7 @@ function updateHunters(dt0) {
   }
 }
 
-const ESCORT_BACK = 60, ESCORT_GAP = 32; // fighters with nothing to fight: first rank this far behind you, ranks and files this far apart
+const ESCORT_BACK = 60 * KIT_SZ, ESCORT_GAP = 32; // fighters with nothing to fight: first rank this far behind you, ranks and files this far apart
 // How far past the edge of the screen a warrior will follow a foe (the owner's number). Archers stand and shoot,
 // so they have no such limit.
 const CHASE_OFF = 150;
@@ -5075,7 +5081,7 @@ const pickFoe = b => [b.foe, b.foeKind];
 // A fighter's place when there's nothing to fight: ranks stacked straight behind you (opposite the workers' fan),
 // a few abreast. Warriors take the front ranks, archers the ranks behind them and demolition beavers the last; within
 // each, kits stand in front, then teens, then adults, and the ranks open up to fit the biggest beaver in them.
-const DEF_ARCH_IN = 6; // Defensive: how many px nearer you the archers' rings are than the fan's own (the owner asked for a few)
+const DEF_ARCH_IN = 6 * KIT_SZ; // Defensive: how many px nearer you the archers' rings are than the fan's own (the owner asked for a few)
 function escortSpot(b) {
   // one pass over the family, no lists: how many stand in each kind's ranks, the biggest of them, and b's place
   // among its own kind (k: the youngest first, and in family order within an age)
@@ -5318,7 +5324,7 @@ function demoPick(b) {
 // (±DEMO_FAN_HALF) is full. The fan's heading is set when the block is taken and only swings round once you are
 // more than DEMO_FAN_TURN from it, so the crew doesn't shuffle as you move about. A place in a cliff is pulled in
 // toward the block until it is clear (null: none, the beaver uses the open cell beside the block as before).
-const DEMO_FAN_GAP = 36, DEMO_FAN_HALF = 1.2, DEMO_FAN_TURN = 1.2;
+const DEMO_FAN_GAP = 36 * KIT_SZ, DEMO_FAN_HALF = 1.2, DEMO_FAN_TURN = 1.2;
 const demoFan = { key: '', a: 0 };
 function demoSlot(b, t) {
   const pa = Math.atan2(player.y - t.y, player.x - t.x);
@@ -6196,7 +6202,7 @@ function updateMate(dt) {
       // a little line behind you, each following the one ahead
       if (pd > 700) { m.x = player.x - Math.cos(player.a) * (50 + k * 36); m.y = player.y - Math.sin(player.a) * (50 + k * 36); }
       const la = lead === player ? player.a : Math.atan2(lead.y - m.y, lead.x - m.x);
-      const gap = lead === player ? 42 : 34;
+      const gap = lead === player ? 36 : 34 * KIT_SZ;
       const { x: tx, y: ty } = holdKit({ x: lead.x - Math.cos(la) * gap, y: lead.y - Math.sin(la) * gap }); // (inside the safe zone while it stands)
       const dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy);
       if (d > 10) {
@@ -6531,7 +6537,7 @@ function workerAI(b, dt, fan) {
     // to a tree and felled nothing for a long time.)
     let best = null, bestA = 0, bs = 1e9;
     const ca = Math.cos(fan.a), sa = Math.sin(fan.a), behind = player.moving ? 0 : -0.33 * fan.r - FAN_BACK; // walking: only what's ahead. Standing: beside and a little behind you too
-    for (const t of nearbyTrees(slot.x, slot.y, fan.idle ? FAN_REACH_IDLE : FAN_REACH)) {
+    for (const t of nearbyTrees(slot.x, slot.y, (fan.idle ? FAN_REACH_IDLE : FAN_REACH) + fan.pad)) {
       if ((b.skip && b.skip.has(t.key)) || !inZone(t.x, t.y)) continue; // (while the safe zone stands, only trees inside it)
       if ((t.x - player.x) * ca + (t.y - player.y) * sa < behind) continue;
       const n = fan.claim.get(t.key) || 0;
@@ -7539,7 +7545,7 @@ function drawKit(b, i) {
   }
 }
 function drawMate(m) {
-  drawBeaver(m, 0.85, '#a4683c');
+  drawBeaver(m, 0.85 * KIT_SZ, '#a4683c');
   ctx.textAlign = 'center';
   if (m.st === 'wild') { // a small, quiet ♀ so several of them don't clutter the screen
     const bob = Math.sin(now * 3 + m.x) * 2;
@@ -7767,7 +7773,7 @@ function draw() {
     drawBeaver(k, 0.8 * AGE_SC[0], AGE_FUR.worker[0]);
     ctx.font = '900 15px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🆘', k.x, k.y - 26 - Math.abs(Math.sin(now * 4 + k.x)) * 4);
   } });
-  for (const l of leavers) sprites.push({ y: l.y, f: () => { ctx.save(); ctx.globalAlpha = Math.max(0, 1 - l.t / 4); drawBeaver(l, 0.85, '#a4683c'); ctx.restore(); } });
+  for (const l of leavers) sprites.push({ y: l.y, f: () => { ctx.save(); ctx.globalAlpha = Math.max(0, 1 - l.t / 4); drawBeaver(l, 0.85 * KIT_SZ, '#a4683c'); ctx.restore(); } });
   for (const w of wolves) sprites.push({ y: w.y, f: () => { ctx.globalAlpha = wolfFade(w); drawWolf(w); ctx.globalAlpha = 1; } });
   for (const n of snakes) if (Math.abs(n.x - player.x) < VW() / 2 + 80 && Math.abs(n.y - player.y) < VH() / 2 + 80) sprites.push({ y: n.y, f: () => drawSnake(n) });
   for (const n of wilds) if (Math.abs(n.x - player.x) < VW() / 2 + 110 && Math.abs(n.y - player.y) < VH() / 2 + 110) sprites.push({ y: n.y, f: () => drawWild(n) });
@@ -7780,7 +7786,7 @@ function draw() {
   }
   const hurtFlash = now - hurtT < 0.15 ? '#d0453a' : null;
   const blink = now < invulnUntil && Math.floor(now * 12) % 2 === 0;
-  if (!blink && !GODVIEW) sprites.push({ y: player.y, f: () => drawBeaver(player, 1, hurtFlash) });
+  if (!blink && !GODVIEW) sprites.push({ y: player.y, f: () => drawBeaver(player, YOU_SZ, hurtFlash) });
   sprites.sort((a, b) => a.y - b.y);
   for (const s of sprites) s.f();
 
@@ -7993,7 +7999,7 @@ function drawEagleMarks() {
   for (const e of eagles) {
     const T = e.target;
     if (!T || (e.st !== 'hunt' && e.st !== 'dive')) continue;
-    const sc = T === player ? 1.1 : (AGE_SC[T.age || 0] || 1), r = 20 * sc + 3 * Math.sin(now * 9);
+    const sc = T === player ? 1.1 * YOU_SZ : (AGE_SC[T.age || 0] || KIT_SZ), r = 20 * sc + 3 * Math.sin(now * 9);
     const a = e.st === 'dive' ? 0.95 : 0.6 + 0.25 * Math.sin(now * 9);
     ctx.save();
     ctx.strokeStyle = `rgba(255,205,60,${a})`; ctx.lineWidth = 3;
@@ -8040,11 +8046,11 @@ const FORM_UNITS = { worker: ['Workers', '#4aa3ff'], warrior: ['Warriors', '#ff5
 const FORM_PRESETS = {
   // Natural: the workers' fan in front (its rings fill from the nearest out, where Defensive's fighters fill the
   // outermost first), and everyone else in ranks behind, the first ESCORT_BACK from you
-  Natural: { sp: 26, gap: 0, r0: ESCORT_BACK, units: [['worker', 'wfan', 'front'], ['demo', 'arcs', 'back'], ['archer', 'ranks', 'back'], ['warrior', 'ranks', 'back']] },
-  Defensive: { sp: 26, gap: 0, r0: 38, units: [['archer', 'fan', 'front'], ['warrior', 'fan', 'front'], ['worker', 'arcs', 'back'], ['demo', 'arcs', 'back']] },
-  Retreat: { sp: 26, gap: 0, r0: 38, units: [['worker', 'arcs', 'back'], ['demo', 'arcs', 'back'], ['archer', 'ranks', 'back'], ['warrior', 'ranks', 'back']] },
+  Natural: { sp: HERD_GAP, gap: 0, r0: ESCORT_BACK, units: [['worker', 'wfan', 'front'], ['demo', 'arcs', 'back'], ['archer', 'ranks', 'back'], ['warrior', 'ranks', 'back']] },
+  Defensive: { sp: HERD_GAP, gap: 0, r0: HERD_R0, units: [['archer', 'fan', 'front'], ['warrior', 'fan', 'front'], ['worker', 'arcs', 'back'], ['demo', 'arcs', 'back']] },
+  Retreat: { sp: HERD_GAP, gap: 0, r0: HERD_R0, units: [['worker', 'arcs', 'back'], ['demo', 'arcs', 'back'], ['archer', 'ranks', 'back'], ['warrior', 'ranks', 'back']] },
 };
-const formCfg = { sp: 26, gap: 0, r0: 38, units: [] };
+const formCfg = { sp: HERD_GAP, gap: 0, r0: HERD_R0, units: [] };
 const formAt = new Map(); // beaver → [x, y, facing]
 // on a narrow screen the open panel covers the lower half, so the view is drawn with you a fifth of the screen higher
 const formCamOff = () => { const el = FORMTEST && W < 600 && $('ft'); return el && !el.classList.contains('shut') ? VH() * 0.2 : 0; };
@@ -8147,14 +8153,14 @@ function formTestStart() {
   const el = document.createElement('div'); el.id = 'ft'; document.body.appendChild(el);
   const esc = t => String(t).replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]));
   const sliders = [['sp', 'Between beavers', 14, 70], ['gap', 'Extra between units', -20, 140], ['r0', 'First unit from you', 20, 200]];
-  const sum = () => formCfg.units.map(([j, p, sd]) => `${FORM_UNITS[j][0]}: ${FORM_PATS.find(x => x[0] === p)[1]}, ${FORM_SIDES.find(x => x[0] === sd)[1].toLowerCase()}`).join('\n') + `\nspace ${formCfg.sp} · gap ${formCfg.gap} · first ${formCfg.r0}`;
+  const sum = () => formCfg.units.map(([j, p, sd]) => `${FORM_UNITS[j][0]}: ${FORM_PATS.find(x => x[0] === p)[1]}, ${FORM_SIDES.find(x => x[0] === sd)[1].toLowerCase()}`).join('\n') + `\nspace ${+formCfg.sp.toFixed(1)} · gap ${formCfg.gap} · first ${+formCfg.r0.toFixed(1)}`;
   let tab = 'u';
   const draw = () => {
     el.innerHTML = `<div class="ftH"><button data-tab="u" class="${tab === 'u' ? 'on' : ''}">Units</button><button data-tab="s" class="${tab === 's' ? 'on' : ''}">Spacing</button><select data-pre="1"><option value="">Stance…</option>${Object.keys(FORM_PRESETS).map(k => `<option${formCfg.name === k ? ' selected' : ''}>${k}</option>`).join('')}</select><button data-tog="1">${el.classList.contains('shut') ? '▲' : '▼'}</button></div><div class="ftB">`
       + (tab !== 'u' ? '' : formCfg.units.map(([j, p, sd], i) => `<div class="ftU"><button data-up="${i}">▲</button><span style="color:${FORM_UNITS[j][1]}">${i + 1}. ${FORM_UNITS[j][0]}</span>`
         + `<select data-pat="${i}">${FORM_PATS.map(([v, t]) => `<option value="${v}"${v === p ? ' selected' : ''}>${t}</option>`).join('')}</select>`
         + `<select data-side="${i}">${FORM_SIDES.map(([v, t]) => `<option value="${v}"${v === sd ? ' selected' : ''}>${t}</option>`).join('')}</select></div>`).join(''))
-      + (tab !== 's' ? '' : sliders.map(([k, t, lo, hi]) => `<label><i>${t}</i><input type="range" data-sl="${k}" min="${lo}" max="${hi}" value="${formCfg[k]}"><em id="ftv_${k}">${formCfg[k]}</em></label>`).join('')
+      + (tab !== 's' ? '' : sliders.map(([k, t, lo, hi]) => `<label><i>${t}</i><input type="range" data-sl="${k}" min="${lo}" max="${hi}" value="${formCfg[k]}" step="0.1"><em id="ftv_${k}">${+formCfg[k].toFixed(1)}</em></label>`).join('')
       + `<div class="ftS" id="ftSum">${esc(sum())}</div>`) + '</div>';
   };
   const preset = k => { const p = FORM_PRESETS[k]; formCfg.sp = p.sp; formCfg.gap = p.gap; formCfg.r0 = p.r0; formCfg.units = p.units.map(u => u.slice()); formCfg.name = k; draw(); };
@@ -8206,7 +8212,7 @@ function exitSpot(d, b) {
 // across the upper half of the circle in NAP_ORDER. A huddle is a round pack (a sunflower spiral, NAP_C px a beaver,
 // wider for teens and adults), the biggest beavers in the middle; when the family is too big for the water the
 // huddles all tighten together. Free kits (which rest at the dam nearest them) are the last huddle.
-const NAP_ORDER = ['worker', 'warrior', 'archer', 'demo', 'idle'], NAP_C = 20, NAP_GAP = 40;
+const NAP_ORDER = ['worker', 'warrior', 'archer', 'demo', 'idle'], NAP_C = 20 * KIT_SZ, NAP_GAP = 40 * KIT_SZ;
 const napHome = b => b.down || b.job === 'idle' || !napDam ? nearestDam(b.x, b.y) : napDam;
 function napSpots() {
   const beds = new Map(), byDam = new Map();
@@ -8238,7 +8244,7 @@ function napSpots() {
   return beds;
 }
 // a nesting female's place: a row along the top of the logs, from the middle outward
-const nestSpot = (d, i) => [d.x + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 36, d.y + damLogTop(d) - 22];
+const nestSpot = (d, i) => [d.x + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 36 * KIT_SZ, d.y + damLogTop(d) - 22];
 function updateNap() {
   const d = damAt(player.x, player.y), was = !!napDam;
   napDam = d || null; // in the moment you step in, out the moment you step out
@@ -9111,7 +9117,7 @@ function wake(x, y, a, s, n) {
 }
 const frostK = () => Math.max(0, Math.min(1, (FROST_T - frostEnd + now) / 0.45, (frostEnd - now) / 0.4)); // 0 to 1, how far the frost has spread
 function itemGround() {
-  if (hunt.item === 'river') [player, ...buddies].forEach((b, i) => { if (b.moving && onScreen(b.x, b.y, 100) && inWaterAt(b.x, b.y)) wake(b.x, b.y, b.a, b === player ? 1.25 : AGE_SC[b.age || 0] / AGE_SC[0], i); });
+  if (hunt.item === 'river') [player, ...buddies].forEach((b, i) => { if (b.moving && onScreen(b.x, b.y, 100) && inWaterAt(b.x, b.y)) wake(b.x, b.y, b.a, b === player ? 1.25 * YOU_SZ : KIT_SZ * AGE_SC[b.age || 0] / AGE_SC[0], i); });
   const fk = frostK(); if (fk > 0) { ctx.save(); ctx.translate(player.x, player.y); frostField(FROST_R * fk * fk * (3 - 2 * fk)); ctx.restore(); }
   if (eatAt) {
     const u = (now - eatAt.t0) / EAT_T; if (u >= 1) eatAt = null;
@@ -9642,9 +9648,9 @@ window.__beaver = {
   newKit, addKits(n) { for (let i = 0; i < n; i++) { newKit('idle', player.x + (Math.random() - .5) * 60, player.y + (Math.random() - .5) * 60); state.fam.idle++; } refreshUI(); },
   assign, restAll, roleN, famSize, popCap, damGrowCost, damFull, damTop, sizeLv, DAM_GROWS, POP_BASE, POP_PER, hurtBeaver, killKit, graves,
   fightsOff, edgePulse, pulses, cries, hurtBeaver, PULSE_WOLF, PULSE_HORDE, growUp, ageN, setAge: a => { selAge = a; refreshUI(); }, ageSpd, AGE_X, AGE_HP, AGE_SPD, GROW_N, GROW_MEAT, GROW_T, meats, MEAT_DROP, MEAT_SPOIL, MEAT_CAP, meatCap, dropMeat, putMeat, updateMeat, growing, grownUp,
-  workFan, fan: () => ({ a: fanA }), get napDam() { return napDam; }, setStance, cycleStance, STANCES,
+  KIT_SZ, YOU_SZ, AGE_SC, kitScale, escortSpot, napSpots, treeRing, workFan, fan: () => ({ a: fanA }), get napDam() { return napDam; }, setStance, cycleStance, STANCES,
   // fighters
-  bloods, bloodSpray, jabExt, JAB_REACH, JAB_LUNGE, pickFoe, assignFighters, foeScan, CHASE_OFF, jabDmg, spearDmg, armorHp, bowDmg, garbHp, archerAI, arrows, foesNear, hitFoe,
+  newWolf, bloods, bloodSpray, jabExt, JAB_REACH, JAB_LUNGE, pickFoe, assignFighters, foeScan, CHASE_OFF, jabDmg, spearDmg, armorHp, bowDmg, garbHp, archerAI, arrows, foesNear, hitFoe,
   // demolition and cliffs
   demoAI, demoFocus, demoPick, tapBlock, blockAt, demoSlot, demoFan, get demoPin() { return demoPin; }, DEMO_LEAVE_M: 20, BOOM_R, demoDmg, blastSpill, BLAST_DMG, BLAST_SPILL, blastAt, dynas, blastPend, DEMO_RANGE, DEMO_CD, DEMO_SEEK, DEMO_LEAVE, DEMO_LEASH, CLIFF_HP, cliffHp, cliffLv, rawCliff, CLIFF_HIGH, chewCliff, cliffDmg, openCliff, blasted,
   // females and births
