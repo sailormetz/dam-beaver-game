@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798143615;
+const BUILD = 1798143771;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -840,7 +840,7 @@ const TREE_CREW = [2, 2, 3, 3, 4, 4, 5]; // most workers on one tree, Sapling â†
 // drawn size (kitScale), so teens and adults stand farther out. The places are spread evenly round the trunk with the
 // gap at the back (north, where the trunk rises on screen): treeAng.
 const NOSE = 28;
-function kitScale(b) { return (b.job === 'idle' ? 0.62 : b.job === 'warrior' ? 0.86 : b.job === 'archer' ? 0.82 : 0.8) * AGE_SC[b.age || 0]; } // a beaver's drawn size
+const kitScale = b => 0.8 * AGE_SC[b.age || 0]; // a beaver's drawn size: by its age alone, the same for every job and free beavers (the owner's, 2026-12-24)
 const treeRing = (t, b) => TYPES[t.t].tw / 2 + NOSE * kitScale(b);
 const treeAng = (i, n) => Math.PI / 2 + (i - (n - 1) / 2) * 2 * Math.PI / n;
 const TREE_ELBOW = 26, TREE_DETOUR = 560; // px between two workers' moved places round a trunk (for kits); the longest way round to a tree, over the straight line
@@ -7524,7 +7524,7 @@ function drawZombie(z) {
   ctx.restore();
   if (!z.dust) foeBar(z, z.y - 34, 32, 4, '#9be36a');
 }
-// One of the family (the i-th of `buddies`) in its job's size and its age's coat, with what floats over it: the nap's
+// One of the family (the i-th of `buddies`) in its age's size and coat, with what floats over it: the nap's
 // z z z, or a health bar once it is hurt.
 function drawKit(b, i) {
   const age = b.age || 0, sc = kitScale(b);
