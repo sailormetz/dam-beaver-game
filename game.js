@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798073185;
+const BUILD = 1798073307;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1360,7 +1360,8 @@ const CLEAR_EDGE = 0.8; // cells either side of the edge over which the trees th
 //   W  autumn woods, and the home woods: the look the owner settled first. Keep it as it is
 //   S  rainforest: thick and closed in, small clearings, many thin trails that dead-end
 //   N  snow: solid woods broken by big, nearly empty snowfields, and a few long wind-swept lanes
-//   E  savanna: grassland with groves standing in it (groves: the grass's own share of trees is open)
+//   E  savanna: broad groves with grassland winding between them (open: the grass's own share of trees). At least 75%
+//      trees at every threat (the owner's; the first cut, mostly grass at 50%, was "way too low")
 const FOREST = {
   W: { clump: 0.95, open: 0.2, layers: [
     { tile: 13, sd: 201, at: [[1, 0.025, 14, 20], [2, 0.08, 20, 36], [3, 0.1, 23, 46], [4, 0.12, 23, 50]] },
@@ -1372,14 +1373,13 @@ const FOREST = {
       { sd: 260, size: 13, w: [1.4, 2.1], cut: 0.44, warp: 10, wave: 11, fine: 6, fade: 0.08, len: 12 }] },
   N: { clump: 0.95, open: 0.06, layers: [{ tile: 26, sd: 271, at: [[1, 0.1, 24, 36], [2, 0.26, 40, 65], [3, 0.28, 40, 80]] }],
     glades: [{ sd: 280, size: 48, w: [3.5, 6], cut: 0.5, warp: 22, wave: 30, fine: 16, fade: 0.1, len: 34 }] },
-  E: { clump: 0.85, open: 0.15, layers: [], glades: [], groves: { sd: 290, size: 17, fine: 6, at1: 0.4, at2: 0.51 } },
+  E: { clump: 0.95, open: 0.15, layers: [], glades: [], groves: { sd: 290, size: 17, fine: 6, cut: 0.36 } },
 };
-// how big a savanna grove's noise must be: more forest in threat 1, so the first steps out of home aren't bare
+// the savanna: groves where a bent noise is over the cut, grass where it is under
 function groveAt(G, cx, cy) {
   const u = cx + 12 * (vnoise(cx / 13, cy / 13, G.sd + 2) - 0.5), v = cy + 12 * (vnoise(cx / 13, cy / 13, G.sd + 3) - 0.5);
   const n = 0.75 * vnoise(u / G.size, v / G.size, G.sd) + 0.25 * vnoise(u / G.fine, v / G.fine, G.sd + 1);
-  const cut = G.at1 + (G.at2 - G.at1) * Math.min(1, foeThreat(cx, cy) - 1);
-  return Math.min(1, Math.max(0, (n - cut) / 0.05 + 0.5)); // 1 in a grove, 0 on the grass
+  return Math.min(1, Math.max(0, (n - G.cut) / 0.05 + 0.5)); // 1 in a grove, 0 on the grass
 }
 const forestOf = (cx, cy) => FOREST[Math.hypot(cx, cy) < BIOME_FROM + BIOME_BLEND / 2 ? 'W' : biomeOf(cx, cy)];
 function clearRule(L, th) {
