@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798135609;
+const BUILD = 1798135872;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -843,7 +843,7 @@ const MEAT_IC = '🥩', MEAT_SPOIL = 60, MEAT_CAP = 4;
 const MEAT_DROP = {
   // (the owner's, 2026-12-21: too much meat before threat 2; packs were 50%, hawks and rodents always)
   snake: [0.33, 1], fox: [0.33, 1], wolf: [0.33, 1], hog: [0.75, 1],                      // packs: a chance of 1, per member
-  hawk: [0.75, 1], rodent: [0.75, 1], eagle: [1, 3], jaguar: [1, 3], moose: [1, 4], drake: [0.33, 1], alpha: [1, 5], // solos: always, by the fight
+  hawk: [0.75, 1], rodent: [0.75, 1], eagle: [1, 3], jaguar: [1, 3], moose: [1, 4], alpha: [1, 5], // solos: always, by the fight
 };
 const meats = []; // piles on the ground: {x, y, n pieces, t secs left, by: the logger coming for it, no: loggers that can't reach it}
 const meatCap = b => Math.round(MEAT_CAP * ageX(b));
@@ -4464,7 +4464,8 @@ function hitWild(w, amt) {
   for (let i = 0; i < 3; i++) chip(w.x, w.y - 8, K.coat);
   if (w.hp > 0) return;
   if (w.sp === 'dragon') { dragonBeaten(w); return; } // he never dies: he flies away
-  wilds.splice(wilds.indexOf(w), 1); tally(); dropMeat(S.meat || w.sp, w.x, w.y, w.k); // its own MEAT_DROP (the rodents share one)
+  wilds.splice(wilds.indexOf(w), 1); tally(); if (!w.home.t) dropMeat(S.meat || w.sp, w.x, w.y, w.k); // (no meat from the dragons, the owner's)
+  // its own MEAT_DROP (the rodents share one)
   if (!w.home.t && !wilds.some(o => o.home === w.home)) homeCleared(w.home.kind, w.home.key); // the home rests, then is at another place in its area
   for (let i = 0; i < 14; i++) chip(w.x + (Math.random() - .5) * 30, w.y - Math.random() * 14, i % 2 ? K.coat : K.tip);
   shake = Math.max(shake, 3);
