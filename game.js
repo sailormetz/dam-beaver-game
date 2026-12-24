@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798072605;
+const BUILD = 1798072681;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -8397,6 +8397,8 @@ function drawMini() {
 // distance from the start, the threat and the land under the middle of the screen.
 const GOD_SPEED = 900, GOD_FAST = 3, GOD_ZOOMS = [0.82, 0.6, 0.45, 0.33, 0.25]; // screen px/s; the zoom steps (0.82 is the game's)
 let godZi = 0, godDrag = null, $godTx = null;
+// the build's time, on the readout, so an old cached copy can be told from the new one; ?at=x,y (metres) opens at a place, zoomed out
+const GOD_VER = new Date(BUILD * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const godKeys = {};
 function godZoom(step) {
   godZi = Math.max(0, Math.min(GOD_ZOOMS.length - 1, godZi + step)); ZOOM = GOD_ZOOMS[godZi];
@@ -8420,6 +8422,8 @@ body.god #map:not(.hidden) ~ #godUi, body.god #help:not(.hidden) ~ #godUi { disp
   ui.innerHTML = `<div id="godTx"></div><div id="godBtns"><button id="godOut" aria-label="Zoom out">−</button><button id="godIn" aria-label="Zoom in">+</button>` +
     `<button id="godHome" aria-label="Back to the start">🏠</button><button id="godMap" aria-label="Map">🗺️</button><span id="godZ">100%</span></div>`;
   document.body.appendChild(ui); $godTx = $('godTx');
+  const at = (new URLSearchParams(location.search).get('at') || '').split(',').map(Number);
+  if (at.length === 2 && at.every(Number.isFinite)) { player.x = at[0] / M_PER_CELL * CELL; player.y = at[1] / M_PER_CELL * CELL; godZoom(GOD_ZOOMS.length - 1); }
   $('godOut').onclick = () => godZoom(1); $('godIn').onclick = () => godZoom(-1);
   $('godHome').onclick = () => { player.x = 0; player.y = 0; };
   $('godMap').onclick = () => setMap(true);
@@ -8460,7 +8464,7 @@ function godStep(dt) {
   const cx = Math.floor(player.x / CELL), cy = Math.floor(player.y / CELL), d = Math.hypot(cx, cy);
   const bd = biome(cx, cy).dir; let best = 'N'; for (const k of ['E', 'S', 'W']) if (bd[k] > bd[best]) best = k;
   const land = d < BIOME_FROM ? 'Home woods' : GOD_LAND[best];
-  $godTx.innerHTML = `🏠 ${Math.round(d * M_PER_CELL).toLocaleString()} m<br>⚠️ threat ${foeThreat(cx, cy).toFixed(2)}<br>${land}`;
+  $godTx.innerHTML = `🏠 ${Math.round(d * M_PER_CELL).toLocaleString()} m<br>⚠️ threat ${foeThreat(cx, cy).toFixed(2)}<br>${land}<br>version ${GOD_VER}`;
 }
 
 // ---------- loop ----------
