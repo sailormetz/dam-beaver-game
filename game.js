@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798072950;
+const BUILD = 1798073185;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1347,19 +1347,41 @@ function riverTree(cx, cy) {
 // ON TRIAL, ONLY IN THE GOD'S-EYE VIEW (the owner's, 2026-12-23: "only in godview first, so I can see it"): the played
 // game doesn't read any of this until CLEARINGS is true for it. ?godview&clear=0 shows the forest without them.
 // The forest was 85% trees everywhere, so a straight line held all the wood you needed. Now "trees are still plenty,
-// but found more in natural clumps" (the owner's): thick forest, CLUMP 95% (the owner's), cut up by open ground that
-// holds few trees (OPEN): clearings of all sizes, small ones everywhere, and winding glades.
+// but found more in natural clumps" (the owner's): thick forest, 95% (the owner's), cut up by open ground that
+// holds few trees: clearings of all sizes and winding glades.
 const CLEARINGS = GODVIEW && !/[?&]clear=0\b/.test(location.search);
-const CLUMP = 0.95, OPEN = 0.2; // OPEN: clearings (the owner's; glades hold none, theirs too, for the contrast)
 const CLEAR_FIT = 1.15; // the blobs' wobble and spread of sizes cover a little more than a circle of the middle size (measured)
 const CLEAR_EDGE = 0.8; // cells either side of the edge over which the trees thin out
-// Two layers of blobs. Each cuts the land into squares of `tile` cells, with a chance of one clearing centred in each; they
+// Clearings come in layers of blobs. Each cuts the land into squares of `tile` cells, with a chance of one clearing centred in each; they
 // may overlap and join, so the chance is set from the share wanted allowing for that. at: [threat, share of the land,
 // narrowest, widest (m across)], evenly in between, the last one from there on.
-const CLEAR_LAYERS = [
-  { tile: 13, sd: 201, at: [[1, 0.025, 14, 20], [2, 0.08, 20, 36], [3, 0.1, 23, 46], [4, 0.12, 23, 50]] },
-  { tile: 6, sd: 221, at: [[1, 0.05, 7, 12], [2, 0.07, 7, 14]] },
-];
+// EACH BIOME HAS ITS OWN FOREST (the owner's, 2026-12-23), a hard change at the border as for cliffs. clump: the share of
+// cells with a tree in thick forest; open: in clearings (glades hold none); layers: the clearings; glades: see below.
+//   W  autumn woods, and the home woods: the look the owner settled first. Keep it as it is
+//   S  rainforest: thick and closed in, small clearings, many thin trails that dead-end
+//   N  snow: solid woods broken by big, nearly empty snowfields, and a few long wind-swept lanes
+//   E  savanna: grassland with groves standing in it (groves: the grass's own share of trees is open)
+const FOREST = {
+  W: { clump: 0.95, open: 0.2, layers: [
+    { tile: 13, sd: 201, at: [[1, 0.025, 14, 20], [2, 0.08, 20, 36], [3, 0.1, 23, 46], [4, 0.12, 23, 50]] },
+    { tile: 6, sd: 221, at: [[1, 0.05, 7, 12], [2, 0.07, 7, 14]] }],
+    glades: [{ sd: 210, size: 30, w: [2, 3.2], cut: 0.47, warp: 14, wave: 17, fine: 9, fade: 0.08, len: 21 },
+      { sd: 230, size: 19, w: [1.5, 2.3], cut: 0.5, warp: 14, wave: 17, fine: 9, fade: 0.08, len: 21 }] },
+  S: { clump: 0.97, open: 0.2, layers: [{ tile: 7, sd: 241, at: [[1, 0.03, 7, 12], [2, 0.05, 7, 20]] }],
+    glades: [{ sd: 250, size: 17, w: [1.6, 2.6], cut: 0.44, warp: 12, wave: 13, fine: 7, fade: 0.08, len: 14 },
+      { sd: 260, size: 13, w: [1.4, 2.1], cut: 0.44, warp: 10, wave: 11, fine: 6, fade: 0.08, len: 12 }] },
+  N: { clump: 0.95, open: 0.06, layers: [{ tile: 26, sd: 271, at: [[1, 0.1, 24, 36], [2, 0.26, 40, 65], [3, 0.28, 40, 80]] }],
+    glades: [{ sd: 280, size: 48, w: [3.5, 6], cut: 0.5, warp: 22, wave: 30, fine: 16, fade: 0.1, len: 34 }] },
+  E: { clump: 0.85, open: 0.15, layers: [], glades: [], groves: { sd: 290, size: 17, fine: 6, at1: 0.4, at2: 0.51 } },
+};
+// how big a savanna grove's noise must be: more forest in threat 1, so the first steps out of home aren't bare
+function groveAt(G, cx, cy) {
+  const u = cx + 12 * (vnoise(cx / 13, cy / 13, G.sd + 2) - 0.5), v = cy + 12 * (vnoise(cx / 13, cy / 13, G.sd + 3) - 0.5);
+  const n = 0.75 * vnoise(u / G.size, v / G.size, G.sd) + 0.25 * vnoise(u / G.fine, v / G.fine, G.sd + 1);
+  const cut = G.at1 + (G.at2 - G.at1) * Math.min(1, foeThreat(cx, cy) - 1);
+  return Math.min(1, Math.max(0, (n - cut) / 0.05 + 0.5)); // 1 in a grove, 0 on the grass
+}
+const forestOf = (cx, cy) => FOREST[Math.hypot(cx, cy) < BIOME_FROM + BIOME_BLEND / 2 ? 'W' : biomeOf(cx, cy)];
 function clearRule(L, th) {
   const at = L.at, i = Math.min(at.length, Math.max(1, Math.floor(th))) - 1, a = at[i], b = at[i + 1];
   return b ? a.map((v, k) => v + (b[k] - v) * (th - a[0])) : a;
@@ -1371,7 +1393,7 @@ function clearBlob(L, tx, ty) {
   if (r(0) > -Math.log(1 - share) * L.tile * L.tile / (Math.PI * mid * mid * CLEAR_FIT)) return null;
   return { x, y, R: (lo + (hi - lo) * r(3)) / 2 / M_PER_CELL, turn: r(4) * Math.PI, st: 1 + 0.35 * r(5), a: r(6) * 7, b: r(7) * 7, c: r(8) * 7 };
 }
-for (const L of CLEAR_LAYERS) L.memo = new Map(); // square → the clearings that could reach into it
+for (const k in FOREST) for (const L of FOREST[k].layers) L.memo = new Map(); // square → the clearings that could reach into it
 function clearingsNear(L, tx, ty) {
   const key = tx + ',' + ty; let l = L.memo.get(key);
   if (l) return l;
@@ -1382,9 +1404,10 @@ function clearingsNear(L, tx, ty) {
   return l;
 }
 // 0 in the forest, 1 inside a clearing, in between along its edge
-function clearingAt(cx, cy) {
+function clearingAt(cx, cy, F = forestOf(cx, cy)) {
+  if (F.groves) return 1 - groveAt(F.groves, cx, cy);
   let v = 0;
-  for (const L of CLEAR_LAYERS) for (const b of clearingsNear(L, Math.floor(cx / L.tile), Math.floor(cy / L.tile))) {
+  for (const L of F.layers) for (const b of clearingsNear(L, Math.floor(cx / L.tile), Math.floor(cy / L.tile))) {
     const dx = cx - b.x, dy = cy - b.y;
     if (dx * dx + dy * dy > (b.R * 1.9 + 1) ** 2) continue;
     const c = Math.cos(b.turn), s = Math.sin(b.turn), u = (dx * c + dy * s) / b.st, w = (dy * c - dx * s) * b.st, d = Math.hypot(u, w);
@@ -1397,25 +1420,26 @@ function clearingAt(cx, cy) {
 // WINDING GLADES (the owner's: "natural lines that meander that don't have trees", natural and unpredictable): treeless
 // strips that wander through the forest. Each kind follows the middle line of a noise whose grid is itself bent by
 // another (so no two bends match), its width coming and going between w's two (cells), and a third, broad noise
-// decides where there is one at all (cut: how much of it has none), narrowing it to nothing at its ends. Two kinds:
-// long broad ones and smaller, tighter ones. Under about 3 cells wide the crowns either side start to
+// decides where there is one at all (cut: how much of it has none), narrowing it to nothing at its ends. W and S have
+// two kinds, longer ones and smaller, tighter ones; `len` is the size of the stretches they come in. Under about 3 cells wide the crowns either side start to
 // hide a strip, more so far out where they are wide.
 // (8 to 13 cells wide and hundreds of metres long was tried: too big, the owner's)
-const GLADES = [{ sd: 210, size: 30, w: [2, 3.2], cut: 0.47, warp: 14, wave: 17, fine: 9, fade: 0.08 }, { sd: 230, size: 19, w: [1.5, 2.3], cut: 0.5, warp: 14, wave: 17, fine: 9, fade: 0.08 }];
 const GLADE_FROM = [1, 1.5]; // they come in between these threats: none in the home woods
 function gladeLine(G, x, y) {
   const u = x + G.warp * (vnoise(x / G.wave, y / G.wave, G.sd + 2) - 0.5), v = y + G.warp * (vnoise(x / G.wave, y / G.wave, G.sd + 3) - 0.5);
   return 0.85 * vnoise(u / G.size, v / G.size, G.sd) + 0.15 * vnoise(u / G.fine, v / G.fine, G.sd + 1) - 0.5;
 }
-function gladeAt(cx, cy) {
+function gladeAt(cx, cy, F = forestOf(cx, cy)) {
+  if (!F.glades.length) return false;
   const near = Math.min(1, (foeThreat(cx, cy) - GLADE_FROM[0]) / (GLADE_FROM[1] - GLADE_FROM[0]));
   if (near <= 0) return false;
-  for (const G of GLADES) {
+  for (const G of F.glades) {
     // broken into lengths that dead-end (the owner's: "they don't all need to connect"), and the small kind keeps out of
     // the long kind's stretches, so the two seldom join
-    const here = Math.min(1, (vnoise(cx / 21, cy / 21, G.sd + 4) - G.cut) / G.fade);
+    const here = Math.min(1, (vnoise(cx / G.len, cy / G.len, G.sd + 4) - G.cut) / G.fade);
     if (here <= 0) continue;
-    if (G !== GLADES[0] && vnoise(cx / 21, cy / 21, GLADES[0].sd + 4) > GLADES[0].cut - 0.05) continue;
+    const G0 = F.glades[0];
+    if (G !== G0 && vnoise(cx / G0.len, cy / G0.len, G0.sd + 4) > G0.cut - 0.05) continue;
     const n = gladeLine(G, cx, cy);
     if (Math.abs(n) > 0.25) continue;
     const slope = Math.max(0.004, Math.hypot(gladeLine(G, cx + 1, cy) - n, gladeLine(G, cx, cy + 1) - n)); // a cell: turns the noise into a distance (a low floor, or the strip swells to a blob where two meet)
@@ -1428,9 +1452,9 @@ function gladeAt(cx, cy) {
 function bareCell(cx, cy) {
   const h = hash(cx, cy, 1);
   if (!CLEARINGS) return h > TREE_DENSITY;
-  if (h > CLUMP) return true;
-  if (gladeAt(cx, cy)) return true; // no trees at all
-  return h > OPEN && h > CLUMP + (OPEN - CLUMP) * clearingAt(cx, cy);
+  const F = forestOf(cx, cy);
+  if (h > F.clump || gladeAt(cx, cy, F)) return true; // a glade holds no trees at all
+  return h > F.open && h > F.clump + (F.open - F.clump) * clearingAt(cx, cy, F);
 }
 function treeAt(cx, cy) {
   if (bareCell(cx, cy)) return null; // first: the cheapest test, and it empties about 1 cell in 7
