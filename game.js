@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798094199;
+const BUILD = 1798134209;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -2016,15 +2016,16 @@ function ringsNear(d, reach, f) { // f(n, r) for every ring whose radius is with
 }
 const ringName = n => n ? 'threat ' + n : 'safe zone';
 function drawThreatRings() {
-  if (!THREAT_RINGS) return;
+  if (!THREAT_RINGS || godTiling) return;
+  const k = GODVIEW ? Math.max(1, 0.25 / ZOOM) : 1; // (far out in the god's-eye view: as wide on screen as at its 30%)
   const d = Math.hypot(player.x, player.y), reach = Math.hypot(VW(), VH()) / 2 + 40, a0 = Math.atan2(player.y, player.x);
-  ctx.save(); ctx.lineCap = 'round'; ctx.lineWidth = 3.5; ctx.setLineDash([7, 13]);
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '900 15px Trebuchet MS, sans-serif';
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineWidth = 3.5 * k; ctx.setLineDash([7 * k, 13 * k]);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `900 ${(k > 1 ? 44 : 15) * k}px Trebuchet MS, sans-serif`;
   ringsNear(d, reach, (n, r) => {
     const da = r > reach ? Math.asin(reach / r) + Math.abs(d - r) / r : Math.PI;   // only the stretch on screen
     ctx.strokeStyle = `rgba(${RING_COL},0.55)`;
     ctx.beginPath(); ctx.arc(0, 0, r, a0 - da, a0 + da); ctx.stroke();
-    const al = a0 + 110 / r, lx = Math.cos(al) * r, ly = Math.sin(al) * r - 16;   // a little along the ring, clear of the player
+    const al = a0 + 110 * k / r, lx = Math.cos(al) * r, ly = Math.sin(al) * r - 16 * k;   // a little along the ring, clear of the player
     ctx.fillStyle = `rgba(${RING_COL},0.7)`; ctx.fillText(ringName(n), lx, ly);
   });
   ctx.restore();
@@ -9127,7 +9128,7 @@ function treasureMark(c, x, y, s) {
 // or is saved, and it is always day. Drag (mouse or finger) or WASD / arrow keys to move, Shift to go faster, the
 // wheel or − / + to zoom out and in, 🏠 to go back to the start, M or 🗺️ for the map. A corner readout gives the
 // distance from the start, the threat and the land under the middle of the screen.
-const GOD_SPEED = 900, GOD_FAST = 3, GOD_ZOOMS = [0.82, 0.6, 0.45, 0.33, 0.25]; // screen px/s; the zoom steps (0.82 is the game's)
+const GOD_SPEED = 900, GOD_FAST = 3, GOD_ZOOMS = [0.82, 0.6, 0.45, 0.33, 0.25, 0.18, 0.13, 0.09, 0.06, 0.04, 0.027, 0.018, 0.012], GOD_LIVE = 4; // screen px/s; the zoom steps (0.82 is the game's), those past GOD_LIVE drawn from tiles
 let godZi = 0, godDrag = null, $godTx = null;
 // the build's time, on the readout, so an old cached copy can be told from the new one; ?at=x,y (metres) opens at a place, zoomed out
 const GOD_VER = new Date(BUILD * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -9135,6 +9136,41 @@ const godKeys = {};
 function godZoom(step) {
   godZi = Math.max(0, Math.min(GOD_ZOOMS.length - 1, godZi + step)); ZOOM = GOD_ZOOMS[godZi];
   $('godZ').textContent = Math.round(ZOOM / GOD_ZOOMS[0] * 100) + '%';
+}
+// Far out there are too many trees to draw every frame, so the land is drawn once in squares of GOD_TILE cells with
+// the game's own draw(), kept, and laid out each frame. The middle of the screen fills in first; until a square is
+// ready it shows as plain ground, or as it looked at the last zoom.
+const GOD_TILE = 32, GOD_TILE_PX = 24e6; // cells a side; the most canvas pixels kept
+const godTiles = new Map(); // 'x,y' → {cv, zi}
+let godTiling = false, godTilePx = 0;
+function godTile(tx, ty) {
+  const S = GOD_TILE * CELL, n = Math.max(1, Math.round(S * ZOOM * DPR)), was = [player.x, player.y, W, H, ZOOM];
+  godTiling = true; W = H = n / DPR; ZOOM = W / S; player.x = (tx + 0.5) * S; player.y = (ty + 0.5) * S;
+  try { draw(); } finally { godTiling = false; [player.x, player.y, W, H, ZOOM] = was; }
+  const c = document.createElement('canvas'); c.width = c.height = n;
+  c.getContext('2d').drawImage(cv, 0, 0, n, n, 0, 0, n, n); // (drawn in the screen's corner; the frame then covers it)
+  const key = tx + ',' + ty, old = godTiles.get(key);
+  if (old) { godTilePx -= old.cv.width ** 2; godTiles.delete(key); }
+  godTiles.set(key, { cv: c, zi: godZi }); godTilePx += n * n;
+}
+function godDraw() {
+  if (godZi <= GOD_LIVE) { draw(); return; }
+  const S = GOD_TILE * CELL, x0 = player.x - VW() / 2, y0 = player.y - VH() / 2, show = [], z = ZOOM * DPR;
+  for (let ty = Math.floor(y0 / S); ty * S < y0 + VH(); ty++) for (let tx = Math.floor(x0 / S); tx * S < x0 + VW(); tx++) show.push([tx, ty, Math.hypot((tx + 0.5) * S - player.x, (ty + 0.5) * S - player.y)]);
+  const todo = show.filter(([tx, ty]) => { const t = godTiles.get(tx + ',' + ty); return !t || t.zi !== godZi; }).sort((a, b) => a[2] - b[2]);
+  for (const t0 = performance.now(); todo.length && performance.now() - t0 < 14;) { const [tx, ty] = todo.shift(); godTile(tx, ty); }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  for (const [tx, ty] of show) {
+    const t = godTiles.get(tx + ',' + ty), l = Math.round((tx * S - x0) * z), u = Math.round((ty * S - y0) * z), w = Math.round(((tx + 1) * S - x0) * z) - l, h = Math.round(((ty + 1) * S - y0) * z) - u;
+    if (t) ctx.drawImage(t.cv, l, u, w, h);
+    else { ctx.fillStyle = groundCol((tx + 0.5) * GOD_TILE, (ty + 0.5) * GOD_TILE); ctx.fillRect(l, u, w, h); }
+  }
+  if (godTilePx > GOD_TILE_PX) { // too many kept: let go of those off screen, the oldest first
+    const on = new Set(show.map(q => q[0] + ',' + q[1]));
+    for (const [k, t] of godTiles) { if (godTilePx <= GOD_TILE_PX) break; if (!on.has(k)) { godTilePx -= t.cv.width ** 2; godTiles.delete(k); } }
+  }
+  ctx.setTransform(z, 0, 0, z, -x0 * z, -y0 * z);
+  drawThreatRings();
 }
 function godStart() {
   state.ventured = true; // no safe-zone ring, and the threat reads as it does once ventured
@@ -9155,7 +9191,7 @@ body.god #map:not(.hidden) ~ #godUi, body.god #help:not(.hidden) ~ #godUi { disp
     `<button id="godHome" aria-label="Back to the start">🏠</button><button id="godMap" aria-label="Map">🗺️</button><span id="godZ">100%</span></div>`;
   document.body.appendChild(ui); $godTx = $('godTx');
   const at = (new URLSearchParams(location.search).get('at') || '').split(',').map(Number);
-  if (at.length === 2 && at.every(Number.isFinite)) { player.x = at[0] / M_PER_CELL * CELL; player.y = at[1] / M_PER_CELL * CELL; godZoom(GOD_ZOOMS.length - 1); }
+  if (at.length === 2 && at.every(Number.isFinite)) { player.x = at[0] / M_PER_CELL * CELL; player.y = at[1] / M_PER_CELL * CELL; godZoom(GOD_LIVE); }
   $('godOut').onclick = () => godZoom(1); $('godIn').onclick = () => godZoom(-1);
   $('godHome').onclick = () => { player.x = 0; player.y = 0; };
   $('godMap').onclick = () => setMap(true);
@@ -9184,7 +9220,8 @@ body.god #map:not(.hidden) ~ #godUi, body.god #help:not(.hidden) ~ #godUi { disp
   }, true);
   const end = e => { e.stopImmediatePropagation(); if (godDrag && e.pointerId === godDrag.id) godDrag = null; };
   cv.addEventListener('pointerup', end, true); cv.addEventListener('pointercancel', end, true);
-  cv.addEventListener('wheel', e => { e.preventDefault(); godZoom(e.deltaY > 0 ? 1 : -1); }, { passive: false });
+  let wheelT = 0; // one step at a time: a trackpad sends dozens of wheel events a swipe
+  cv.addEventListener('wheel', e => { e.preventDefault(); if (e.deltaY && e.timeStamp - wheelT > 120) { wheelT = e.timeStamp; godZoom(e.deltaY > 0 ? 1 : -1); } }, { passive: false });
 }
 const GOD_LAND = { N: 'North (snow)', W: 'West (autumn)', S: 'South (rainforest)', E: 'East (savanna)' };
 function godStep(dt) {
@@ -9208,7 +9245,7 @@ function frame(t) {
   const dt = Math.max(0, Math.min(0.05, (t - last) / 1000)); last = t;
   if (mapOpen) { drawMap(); requestAnimationFrame(frame); return; } // the world waits while you read the map
   if (bagOpen) { requestAnimationFrame(frame); return; } // and while you look through your treasures
-  if (GODVIEW) { godStep(dt); draw(); requestAnimationFrame(frame); return; }
+  if (GODVIEW) { godStep(dt); godDraw(); requestAnimationFrame(frame); return; }
   update(dt);
   document.body.classList.toggle('safe', inSafeZone(player.x, player.y));
   document.body.classList.toggle('canSleep', canSleep());
