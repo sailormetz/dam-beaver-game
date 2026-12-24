@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798073443;
+const BUILD = 1798073559;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1344,12 +1344,11 @@ function riverTree(cx, cy) {
   return Math.abs(x - riverXf(v) - 0.5) < (1.5 + (7 + RIVER_PAD) / CELL) * Math.hypot(1, sl);
 }
 // ---------- clearings ----------
-// ON TRIAL, ONLY IN THE GOD'S-EYE VIEW (the owner's, 2026-12-23: "only in godview first, so I can see it"): the played
-// game doesn't read any of this until CLEARINGS is true for it. ?godview&clear=0 shows the forest without them.
+// The owner's, 2026-12-23, settled by eye in the god's-eye view. ?godview&clear=0 shows the old even forest to compare.
 // The forest was 85% trees everywhere, so a straight line held all the wood you needed. Now "trees are still plenty,
 // but found more in natural clumps" (the owner's): thick forest, 95% (the owner's), cut up by open ground that
 // holds few trees: clearings of all sizes and winding glades.
-const CLEARINGS = GODVIEW && !/[?&]clear=0\b/.test(location.search);
+const CLEARINGS = !(GODVIEW && /[?&]clear=0\b/.test(location.search));
 const CLEAR_FIT = 1.15; // the blobs' wobble and spread of sizes cover a little more than a circle of the middle size (measured)
 const CLEAR_EDGE = 0.8; // cells either side of the edge over which the trees thin out
 // Clearings come in layers of blobs. Each cuts the land into squares of `tile` cells, with a chance of one clearing centred in each; they

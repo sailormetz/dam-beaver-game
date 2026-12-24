@@ -69,7 +69,14 @@ Workers can't break rock: cliffs are the demolition beavers' job alone. There ar
 
 ## Trees
 
-About 8.5 land squares in ten hold a tree. There are seven kinds, and **any tool cuts any of them**: nothing is locked, but the bigger kinds take far longer. Wood goes 2, 6, 14, 26, 42, 62, 86 (each step 4 more than the last), and life by a step 50 bigger each kind, so big trees pay better even for each bite (an Ancient about twice a Sapling).
+The forest grows in **clumps**: thick woods where nearly every square holds a tree, broken up by clearings and open strips that wind between them. Overall about 8 land squares in ten hold a tree. Each land has its own forest:
+
+- 🍂 **West:** thick woods with clearings of all sizes and narrow treeless strips that meander and dead-end (the home woods look like this too).
+- 🌴 **South:** the thickest, closed in, with small clearings and thin trails.
+- ❄️ **North:** solid woods broken by a few big, nearly empty snowfields and long open lanes.
+- 🌾 **East:** broad groves with grassland winding between them.
+
+There are seven kinds of tree, and **any tool cuts any of them**: nothing is locked, but the bigger kinds take far longer. Wood goes 2, 6, 14, 26, 42, 62, 86 (each step 4 more than the last), and life by a step 50 bigger each kind, so big trees pay better even for each bite (an Ancient about twice a Sapling).
 
 | Tree | Life | Wood | First appears | At its most common around |
 |---|---|---|---|---|
@@ -94,7 +101,7 @@ About 8.5 land squares in ten hold a tree. There are seven kinds, and **any tool
 | Where threat 9 begins (2,125 m) | 3 / 3 / 4 / 10 / 25 / 41 / 15 |
 | Threat 11 (2,675 m) and beyond | 2.5 / 3 / 2 / 5 / 13 / 30 / 45 |
 
-A kit with teeth bites for 10 about twice a second, so three kits fell a Sapling in under 2 seconds and an Ancient in about 40. All the trees in threat 1 hold about 38,000 wood, threat 2 about 273,000, threat 3 about 800,000 and threat 4 about 1.8 million.
+A kit with teeth bites for 10 about twice a second, so three kits fell a Sapling in under 2 seconds and an Ancient in about 40. All the trees in threat 1 hold about 37,000 wood, threat 2 about 268,000, threat 3 about 765,000 and threat 4 about 1.7 million.
 
 ## Workers
 
