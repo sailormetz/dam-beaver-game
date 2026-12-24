@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798072083;
+const BUILD = 1798072188;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1348,9 +1348,9 @@ function riverTree(cx, cy) {
 // game doesn't read any of this until CLEARINGS is true for it. ?godview&clear=0 shows the forest without them.
 // The forest was 85% trees everywhere, so a straight line held all the wood you needed. Now "trees are still plenty,
 // but found more in natural clumps" (the owner's): thick forest, CLUMP 95% (the owner's), cut up by open ground that
-// holds almost no trees (OPEN): clearings of all sizes, small ones everywhere, and winding glades.
+// holds few trees (OPEN): clearings of all sizes, small ones everywhere, and winding glades.
 const CLEARINGS = GODVIEW && !/[?&]clear=0\b/.test(location.search);
-const CLUMP = 0.95, OPEN = 0.1;
+const CLUMP = 0.95, OPEN = 0.2; // OPEN: clearings and glades alike (the owner's; 0.1 and none at first)
 const CLEAR_FIT = 1.15; // the blobs' wobble and spread of sizes cover a little more than a circle of the middle size (measured)
 const CLEAR_EDGE = 0.8; // cells either side of the edge over which the trees thin out
 // Two layers of blobs. Each cuts the land into squares of `tile` cells, with a chance of one clearing centred in each; they
@@ -1394,7 +1394,7 @@ function clearingAt(cx, cy) {
   }
   return v;
 }
-// WINDING GLADES (the owner's: "natural lines that meander that don't have trees", natural and unpredictable): treeless
+// WINDING GLADES (the owner's: "natural lines that meander that don't have trees", natural and unpredictable): open
 // strips that wander through the forest. Each kind follows the middle line of a noise whose grid is itself bent by
 // another (so no two bends match), its width coming and going between w's two (cells), and a third, broad noise
 // decides where there is one at all (cut: how much of it has none), narrowing it to nothing at its ends. Two kinds:
@@ -1424,8 +1424,8 @@ function bareCell(cx, cy) {
   const h = hash(cx, cy, 1);
   if (!CLEARINGS) return h > TREE_DENSITY;
   if (h > CLUMP) return true;
-  if (gladeAt(cx, cy)) return true;
-  return h > OPEN && h > CLUMP + (OPEN - CLUMP) * clearingAt(cx, cy);
+  if (h <= OPEN) return false;
+  return gladeAt(cx, cy) || h > CLUMP + (OPEN - CLUMP) * clearingAt(cx, cy);
 }
 function treeAt(cx, cy) {
   if (bareCell(cx, cy)) return null; // first: the cheapest test, and it empties about 1 cell in 7
