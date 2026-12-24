@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798143771;
+const BUILD = 1798143886;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1970,8 +1970,8 @@ const AGE_SPD = [1, 1, 1];
 const ageSpd = b => AGE_SPD[b.age || 0];
 // How each age looks, so you can tell them apart at a glance: kits are small and light tan, teens a true brown and
 // a step bigger, adults a deep brownish gray and a step bigger again. (Fighters are a shade darker than workers.)
-// (An adult is 40% bigger than a kit, the owner's, 2026-12-24, and a teen an even step between; it was 25% a step, 56%.)
-const AGE_SC = [0.9 * KIT_SZ, 1.065 * KIT_SZ, 1.26 * KIT_SZ];
+// (An adult is 32% bigger than a kit, the owner's, 2026-12-24, and a teen an even step between; it was 25% a step, 56%.)
+const AGE_SC = [0.9 * KIT_SZ, 1.034 * KIT_SZ, 1.188 * KIT_SZ];
 const AGE_ROOM = [1, 1.25, 1.556]; // how much room each age takes in a FIGHT (ageGap): the old sizes, so as many fit round a foe as before
 const AGE_FUR = { worker: ['#d6aa72', '#8b5a2b', '#5d524a'], warrior: ['#cb9c64', '#7f5027', '#544a43'], archer: ['#cb9c64', '#7f5027', '#544a43'] };
 const FUR_DOWN = '#a39a92'; // wounded: ashen, paler than any healthy coat
