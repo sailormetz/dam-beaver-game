@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798136474;
+const BUILD = 1798139174;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -156,7 +156,127 @@ function treeKind(cx, cy) {
 }
 const TREE_DENSITY = 0.85; // the share of land cells that hold a tree (the owner's, 2026-12-19; 0.8 earlier that day, 0.75 for a moment, 0.7 before, and 0.62 until the owner asked for 7 in 10)
 
+// ---------- the river ----------
+// It snakes across the biomes (the owner's, 2026-12-24: "snake violently and naturally such that following it takes you
+// across biomes, while still running generally north to south"). By the home dam (RIVER_HOME cells each way) it is the
+// old gentle line, riverXf. Past that it is a real curve that can double back, so there is no "the river's x on this
+// row": ask riverD(cx, cy), the cells from a cell's middle to the middle of the river (RIVER_FAR when it is farther).
+// Each half (north, south) is made of three layers, from the start outward:
+//  1. big swings: its angle from due north / south goes from one side to the other, RIVER_SWING (radians) each way.
+//     The biome borders are at 45 degrees (0.785), so every swing crosses its own biome and ends well inside the west
+//     or the east. Each swing ends RIVER_GROW times as far out as the last (a power of e), so they widen with distance.
+//  2. bends a few hundred metres long, and 3. tight meanders about 130 m long, each pushed out sideways from the layer before.
+// Everything is a pure function of the place. The line is worked out to riverR cells from the start and further when asked.
 const riverXf = (cy) => Math.sin(cy * 0.08) * 4 + Math.sin(cy * 0.023) * 9;
+const RIVER_HOME = 28, RIVER_SWING = [0.98, 1.3], RIVER_GROW = [0.62, 0.9], RIVER_BEND = [0.1, 48], RIVER_MEANDER = [0.1, 13];
+const RIVER_SEED = 640; // picked out of 40: with it the river never meets itself (checked to 2,700 m); check again after changing any number above
+const RIVER_T = 16, RIVER_FAR = 16; // cells a side of the squares it is looked up by
+let riverR = 0, riverPts = [];      // riverPts: per half, [x, y, x, y ...] in cells, about one cell apart, from the start outward
+const riverIdx = new Map(), riverTiles = new Map(); // square -> [half, point, ...]; square -> each cell's distance, or null with no river near
+// a line's points again, one cell apart
+function riverEven(P) {
+  const out = [P[0], P[1]]; let need = 1;
+  for (let i = 2; i < P.length; i += 2) {
+    const ax = P[i - 2], ay = P[i - 1], dx = P[i] - ax, dy = P[i + 1] - ay, L = Math.hypot(dx, dy); let at = need;
+    for (; at <= L; at++) out.push(ax + dx * at / L, ay + dy * at / L);
+    need = at - L;
+  }
+  return out;
+}
+// push a line out sideways in waves: a(r) cells each way, one wave k x a(r) long, both uneven; the push along the line
+// (0.3 of it, twice as quick) rounds the bends into loops
+function riverWave(P, amp, k, seed) {
+  const out = []; let ph = hash(seed, 1, RIVER_SEED) * 6.283;
+  for (let i = 0, n = P.length; i < n; i += 2) {
+    const a0 = Math.max(0, i - 4), b0 = Math.min(n - 2, i + 4), dx = P[b0] - P[a0], dy = P[b0 + 1] - P[a0 + 1], L = Math.hypot(dx, dy) || 1, tx = dx / L, ty = dy / L;
+    const r = Math.hypot(P[i], P[i + 1]), full = Math.min(amp[1], amp[0] * r), a = full * (0.2 + 1.05 * vnoise(i / 2 / (full * 7 + 1), seed, RIVER_SEED + 1)) * Math.min(1, i / 2 / 40);
+    ph += 6.283 / (k * full * (0.6 + 0.9 * vnoise(i / 2 / (full * 4 + 1), seed, RIVER_SEED + 2)));
+    const u = a * Math.sin(ph), v = -0.3 * a * Math.sin(2 * ph);
+    out.push(P[i] - ty * u + tx * v, P[i + 1] + tx * u + ty * v);
+  }
+  return riverEven(out);
+}
+function riverHalf(h, R) { // h: 0 north, 1 south
+  const S = h ? 1 : -1, home = [], P = [];
+  for (let v = 0; v <= RIVER_HOME; v++) home.push(riverXf(S * v) + 0.5, S * v + 0.5);
+  const x0 = home[home.length - 2], y0 = home[home.length - 1], a0 = Math.atan2(x0, S * y0), lerp = (q, t) => q[0] + (q[1] - q[0]) * t;
+  // north goes west first and south goes east, so the whole river is one long S
+  let l = Math.log(Math.hypot(x0, y0)), from = a0;
+  for (let i = 0; Math.exp(l) < R * 1.3; i++) {
+    const to = (i % 2 ? 1 : -1) * (h ? -1 : 1) * lerp(RIVER_SWING, hash(i, h, RIVER_SEED + 3)), g = lerp(RIVER_GROW, hash(i, h, RIVER_SEED + 4));
+    const n = Math.ceil(Math.exp(l + g) * 2.6);
+    for (let j = 0; j < n; j++) { // out along the middle of a swing slowly and round its ends quickly: round ends, not hairpins
+      const t = j / n, r = Math.exp(l + g * (t + 0.45 * Math.sin(6.283 * t) / 6.283)), a = from + (to - from) * (1 - Math.cos(Math.PI * t)) / 2;
+      P.push(Math.sin(a) * r, S * Math.cos(a) * r);
+    }
+    l += g; from = to;
+  }
+  const line = riverWave(riverWave(riverEven(P), RIVER_BEND, 6, h * 2 + 1), RIVER_MEANDER, 4, h * 2 + 2);
+  return home.slice(0, -2).concat(line);
+}
+const riverKey = (tx, ty) => tx * 100003 + ty;
+function riverBuild(R) {
+  riverR = R; riverPts = [riverHalf(0, R), riverHalf(1, R)]; riverIdx.clear(); riverTiles.clear();
+  riverPts.forEach((P, h) => { for (let i = 0; i < P.length; i += 2) {
+    const k = riverKey(Math.floor(P[i] / RIVER_T), Math.floor(P[i + 1] / RIVER_T)); let q = riverIdx.get(k);
+    if (!q) riverIdx.set(k, q = []); q.push(h, i);
+  } });
+}
+const riverReach = (x, y) => { const r = Math.hypot(x, y) + 60; if (r > riverR) riverBuild(Math.max(900, r * 1.5)); };
+// the nearest point of the river to (x, y) in cells: [distance, its x, its y], or null with none within RIVER_FAR
+function riverNear(x, y) {
+  riverReach(x, y);
+  const tx = Math.floor(x / RIVER_T), ty = Math.floor(y / RIVER_T); let best = RIVER_FAR, bx = 0, by = 0;
+  for (let v = ty - 1; v <= ty + 1; v++) for (let u = tx - 1; u <= tx + 1; u++) {
+    const q = riverIdx.get(riverKey(u, v)); if (!q) continue;
+    for (let n = 0; n < q.length; n += 2) {
+      const P = riverPts[q[n]], i = q[n + 1], ax = P[i], ay = P[i + 1], ex = (i + 2 < P.length ? P[i + 2] : ax) - ax, ey = (i + 2 < P.length ? P[i + 3] : ay) - ay;
+      const t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey || 1))), px = ax + ex * t, py = ay + ey * t, d = Math.hypot(x - px, y - py);
+      if (d < best) { best = d; bx = px; by = py; }
+    }
+  }
+  return best < RIVER_FAR ? [best, bx, by] : null;
+}
+function riverD(cx, cy) { // (asked for every cell on screen: a square's cells are worked out once)
+  riverReach(cx, cy);
+  const tx = Math.floor(cx / RIVER_T), ty = Math.floor(cy / RIVER_T), k = riverKey(tx, ty); let t = riverTiles.get(k);
+  if (t === undefined) {
+    let any = false;
+    for (let v = ty - 1; v <= ty + 1 && !any; v++) for (let u = tx - 1; u <= tx + 1; u++) if (riverIdx.has(riverKey(u, v))) { any = true; break; }
+    t = null;
+    if (any) { t = new Float32Array(RIVER_T * RIVER_T); for (let j = 0; j < RIVER_T; j++) for (let i = 0; i < RIVER_T; i++) { const q = riverNear(tx * RIVER_T + i + 0.5, ty * RIVER_T + j + 0.5); t[j * RIVER_T + i] = q ? q[0] : RIVER_FAR; } }
+    riverTiles.set(k, t);
+  }
+  return t ? t[(cy - ty * RIVER_T) * RIVER_T + cx - tx * RIVER_T] : RIVER_FAR;
+}
+const RIVER_W = 1.5; // half its width, cells
+// which side of the river a cell is on: 1 east of the nearest water, -1 west (by the old line at home and far from any river)
+function riverSide(cx, cy) {
+  const q = Math.hypot(cx, cy) > RIVER_HOME ? riverNear(cx + 0.5, cy + 0.5) : null;
+  return (q ? cx + 0.5 >= q[1] : cx >= Math.round(riverXf(cy))) ? 1 : -1;
+}
+// A save from before the river snaked: canals that joined the old river out past RIVER_HOME would hang in the air, so
+// the old river stays as canal from the home stretch out to the farthest of them, each way (once: `rv` in db3_build)
+function riverKeep() {
+  const far = [0, 0], old = (cx, cy) => Math.abs(cx - Math.round(riverXf(cy))) <= 1;
+  for (const k of canals) {
+    const [cx, cy] = k.split(',').map(Number), h = cy < 0 ? 0 : 1;
+    if (Math.abs(cy) > far[h] && (old(cx, cy) || old(cx - 1, cy) || old(cx + 1, cy) || old(cx, cy - 1) || old(cx, cy + 1))) far[h] = Math.abs(cy);
+  }
+  far.forEach((n, h) => { if (n >= RIVER_HOME - 2) for (let v = RIVER_HOME - 2; v <= n + 1; v++) for (let u = -1; u <= 1; u++) {
+    const cy = h ? v : -v, cx = Math.round(riverXf(cy)) + u; if (riverD(cx, cy) > RIVER_W) canals.add(cx + ',' + cy);
+  } });
+}
+// the stretches of river in view: [half, first point, last point] each
+function riverRuns(c0x, c0y, c1x, c1y) {
+  riverReach(Math.max(Math.abs(c0x), Math.abs(c1x)), Math.max(Math.abs(c0y), Math.abs(c1y)));
+  const at = [[], []], runs = [];
+  for (let ty = Math.floor((c0y - 3) / RIVER_T); ty * RIVER_T <= c1y + 3; ty++) for (let tx = Math.floor((c0x - 3) / RIVER_T); tx * RIVER_T <= c1x + 3; tx++) {
+    const q = riverIdx.get(riverKey(tx, ty)); if (q) for (let n = 0; n < q.length; n += 2) at[q[n]].push(q[n + 1]);
+  }
+  at.forEach((L, h) => { L.sort((a, b) => a - b); for (let i = 0, j; i < L.length; i = j) { for (j = i + 1; j < L.length && L[j] === L[j - 1] + 2;) j++; runs.push([h, L[i], L[j - 1]]); } });
+  return runs;
+}
 
 const DAM_X = 0.5 * CELL, DAM_Y = 0.5 * CELL;
 // Every dam (home or built) works the same way; these take a dam level (default: the home dam's).
@@ -234,7 +354,7 @@ const coveMemo = new Map();
 function coveOf(d) { // d: anything with cx, cy, lv (a dam from allDams(), an outpost, or the home dam's cell)
   const k = (d.cx * 100003 + d.cy) * 512 + d.lv; let c = coveMemo.get(k); // a number key (a dam's level is far below 512), not a string: this runs for every dam on every isWater and treeAt
   if (!c) {
-    const side = d.cx >= Math.round(riverXf(d.cy)) ? 1 : -1, a = side > 0 ? 0.3 : Math.PI - 0.3, r = lilyR(sizeLv(d)), k2 = damZone(sizeLv(d)) + r * 0.35;
+    const side = riverSide(d.cx, d.cy), a = side > 0 ? 0.3 : Math.PI - 0.3, r = lilyR(sizeLv(d)), k2 = damZone(sizeLv(d)) + r * 0.35;
     c = { x: (d.cx + 0.5) * CELL + Math.cos(a) * k2, y: (d.cy + 0.5) * CELL + Math.sin(a) * k2, r, a };
     coveMemo.set(k, c);
   }
@@ -304,7 +424,7 @@ function inPond(cx, cy, dcx, dcy, lv) {
 }
 function isWater(cx, cy) {
   if (canals.has(cx + ',' + cy)) return true;
-  if (Math.abs(cx - Math.round(riverXf(cy))) <= 1) return true;
+  if (riverD(cx, cy) <= RIVER_W) return true;
   if (state.storm && floodAt(cx, cy)) return true; // the marsh flood swells the river
   if (inPond(cx, cy, 0, 0, state.lv.dam) || inCoveCell(cx, cy, HOME_CELL)) return true;
   for (const o of outposts) if (inPond(cx, cy, o.cx, o.cy, sizeLv(o)) || inCoveCell(cx, cy, o)) return true;
@@ -315,7 +435,7 @@ function isWater(cx, cy) {
 function pondDir(cx, cy) {
   const horiz = canals.has((cx - 1) + ',' + cy) || canals.has((cx + 1) + ',' + cy);
   const vert = canals.has(cx + ',' + (cy - 1)) || canals.has(cx + ',' + (cy + 1));
-  if (horiz && !vert) return [cx >= riverXf(cy) ? 1 : -1, 0];
+  if (horiz && !vert) return [riverSide(cx, cy), 0];
   return [0, -1];
 }
 
@@ -390,7 +510,7 @@ function northRidge(cx, cy, th) {
 function rawCliff(cx, cy) {
   const d = Math.hypot(cx, cy);
   if (d < 10) return -1;
-  if (Math.abs(cx - riverXf(cy)) < 3.5) return -1; // keep river banks clear
+  if (riverD(cx, cy) < 3.5) return -1; // keep river banks clear
   const far = d > CLIFF_FROM, w = far ? biome(cx, cy).dir : null;
   let m; // how far up the heights this block comes: 0 the last to rise, 1 the first
   if (far && w.E > 0.5) { // mesas
@@ -1336,16 +1456,14 @@ function treeLook(t) {
 }
 
 // THE DRAWN RIVER IS WIDER THAN ITS CELLS (the owner saw trees standing in it): it is a band 3 cells wide plus its
-// bank (14px) round a smooth line through riverXf, while isWater marks whole cells round that line rounded, so where
-// the line sits between cells, or slants, the band reaches into land cells and their trees stood in the water.
+// bank (14px) round a smooth line, while isWater marks whole cells whose middle is in the band, so the band reaches into land cells and their trees stood in the water.
 // riverTree: is the trunk of cell (cx, cy)'s tree (where treeAt puts it) inside that band, RIVER_PAD px out?
 // treeAt, the stumps, the map and wasp nests all leave such a cell bare.
 const RIVER_PAD = 12;
 function riverTree(cx, cy) {
-  if (Math.abs(cx - riverXf(cy)) > 4) return false; // (the cheap test first: treeAt runs for every cell on screen)
-  const x = cx + 0.2 + hash(cx, cy, 2) * 0.6, v = cy + 0.2 + hash(cx, cy, 3) * 0.6 - 0.5; // the trunk, in cells; v: on the drawn line's own scale
-  const sl = (riverXf(v + 0.1) - riverXf(v - 0.1)) / 0.2; // how the line slants there: a slanting band is wider across
-  return Math.abs(x - riverXf(v) - 0.5) < (1.5 + (7 + RIVER_PAD) / CELL) * Math.hypot(1, sl);
+  if (riverD(cx, cy) > 3) return false; // (the cheap test first: treeAt runs for every cell on screen)
+  const q = riverNear(cx + 0.2 + hash(cx, cy, 2) * 0.6, cy + 0.2 + hash(cx, cy, 3) * 0.6); // from the trunk
+  return !!q && q[0] < RIVER_W + (7 + RIVER_PAD) / CELL;
 }
 // ---------- clearings ----------
 // The owner's, 2026-12-23, settled by eye in the god's-eye view. ?godview&clear=0 shows the old even forest to compare.
@@ -2323,6 +2441,7 @@ function load() {
       const bd = JSON.parse(localStorage.getItem('db3_build') || 'null');
       if (bd) {
         for (const k of bd.c || []) canals.add(k);
+        if (!bd.rv) riverKeep();
         for (const k of bd.x || []) blasted.add(k);
         for (const [k, d] of bd.h || []) cliffDmg.set(k, d); // damage on blocks still standing (saved since blocks got 10x the health)
         for (const [cx, cy, lv, px, py] of bd.d || []) outposts.push({ cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL, lv: lv || 1, pd: px === undefined ? pondDir(cx, cy) : [px, py] });
@@ -2345,7 +2464,7 @@ function load() {
       const hm = JSON.parse(localStorage.getItem('db3_homes') || 'null');
       if (hm) for (const k in homes) for (const [key, g, t, at, old] of hm[k] || []) if (typeof key === 'string' && g > 0) {
         const cell = c => Array.isArray(c) && Number.isFinite(c[0]) && Number.isFinite(c[1]) ? { cx: c[0], cy: c[1] } : null, r = { g: g | 0, t: Math.max(0, +t || 0) };
-        if (cell(at)) r.at = cell(at); // (none in an older save: it is at its first place)
+        if (cell(at) && (k === 'eagle' || k === 'hawk' || riverD(at[0], at[1]) > 3)) r.at = cell(at); // (one the river runs through now goes back to its first place) (none in an older save: it is at its first place)
         if (Array.isArray(old)) r.old = old.map(cell).filter(Boolean);
         homes[k].set(key, r);
       }
@@ -2466,7 +2585,7 @@ function save() {
     fem: state.females.map(f => [SAVE_FEM.indexOf(f.st), Math.round(f.x), Math.round(f.y), Math.round(f.t || 0)]), fd: mateDebt.map(t => Math.ceil(t)), px: Math.round(state.px), py: Math.round(state.py),
   })));
   // beavers growing up always tick, so this is written every save
-  try { localStorage.setItem('db3_build', JSON.stringify({ dv: 2, c: [...canals], x: [...blasted], h: [...cliffDmg].map(([k, d]) => [k, Math.round(d * 10) / 10]), d: outposts.map(o => [o.cx, o.cy, o.lv, o.pd[0], o.pd[1]]), nm: [...damNames], g: growing.map(g => [g.key, g.age, JOBS.indexOf(g.job), Math.round(g.t), r(g.carry)]) })); } catch (e) {}
+  try { localStorage.setItem('db3_build', JSON.stringify({ dv: 2, rv: 1, c: [...canals], x: [...blasted], h: [...cliffDmg].map(([k, d]) => [k, Math.round(d * 10) / 10]), d: outposts.map(o => [o.cx, o.cy, o.lv, o.pd[0], o.pd[1]]), nm: [...damNames], g: growing.map(g => [g.key, g.age, JOBS.indexOf(g.job), Math.round(g.t), r(g.carry)]) })); } catch (e) {}
   saveEvent(); saveHunt();
   if (homesDirty) { // (a home's timer runs while it is dirty, so this is written until every one has run out)
     const out = {}; let ticking = false;
@@ -4708,7 +4827,7 @@ const shots = [];   // musket tracers
 // area rests (homeRest), then there is a camp at another place in it. (It used to be razed for good,
 // with a new camp founded near wherever the player then stood: camps followed the player and piled up round them.)
 const campMemo = new Map(); // 'kx,ky' -> { g, c, old }: the camp for the home's present place, and its earlier places
-const campOk = (cx, cy) => Math.hypot(cx, cy) >= HUNTER_MIN_D && Math.abs(cx - riverXf(cy)) >= 5 && campFits(cx, cy);
+const campOk = (cx, cy) => Math.hypot(cx, cy) >= HUNTER_MIN_D && riverD(cx, cy) >= 5 && campFits(cx, cy);
 const CAMP_KEEP = 3; // how many earlier places stay cleared of trees (old campsites)
 function campHome(kx, ky) {
   const key = kx + ',' + ky, g = homeGen('hunter', key);
@@ -5605,7 +5724,7 @@ function stormCell(cx, cy) {
 function stormAt(x, y) { return state.storm ? stormCell(Math.floor(x / CELL), Math.floor(y / CELL)) : 0; }
 function stormIs(k) { return !!state.storm && state.storm.k === k; }
 function frozenAt(cx, cy) { return stormIs('N') && stormCell(cx, cy) > 0.5; }
-function floodAt(cx, cy) { return stormIs('S') && Math.abs(cx - Math.round(riverXf(cy))) <= 3 && stormCell(cx, cy) > 0.4; }
+function floodAt(cx, cy) { return stormIs('S') && riverD(cx, cy) <= 3.5 && stormCell(cx, cy) > 0.4; }
 // speed on land: snow drifts slow everyone
 function stormSlow(x, y) { return stormIs('N') ? 1 - 0.25 * stormAt(x, y) : 1; }
 // healing at a dam: the flood halves it
@@ -5922,7 +6041,7 @@ function drawStormGround(c0x, c1x, c0y, c1y) {
       ctx.fillStyle = `rgba(226,240,250,${0.85 * Math.min(1, stormCell(cx, cy) * 1.5)})`;
       ctx.fillRect(cx * CELL - 0.5, cy * CELL - 0.5, CELL + 1, CELL + 1);
       if (hash(cx, cy, 71) < 0.3) { ctx.strokeStyle = 'rgba(150,180,200,0.6)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(cx * CELL + 10, cy * CELL + 14); ctx.lineTo(cx * CELL + 30, cy * CELL + 30); ctx.lineTo(cx * CELL + 44, cy * CELL + 26); ctx.stroke(); }
-    } else if (floodAt(cx, cy) && Math.abs(cx - Math.round(riverXf(cy))) > 1) {
+    } else if (floodAt(cx, cy) && riverD(cx, cy) > RIVER_W) {
       ctx.fillStyle = 'rgba(80,130,150,0.85)';
       ctx.beginPath(); ctx.roundRect(cx * CELL - 4, cy * CELL - 4, CELL + 8, CELL + 8, 16); ctx.fill();
     }
@@ -7522,14 +7641,28 @@ function draw() {
 
   // river (smooth band): the bank first, then the water over it
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const rivers = riverRuns(c0x, c0y, c1x, c1y);
   for (const pass of [0, 1]) {
-    for (let cy = c0y - 1; cy <= c1y + 1; cy += 1) {
-      ctx.strokeStyle = waterCol(pass, biome(Math.round(riverXf(cy)), cy)); ctx.lineWidth = pass ? CELL * 3 : CELL * 3 + 14;
-      ctx.beginPath();
-      ctx.moveTo((riverXf(cy) + 0.5) * CELL, (cy + 0.5) * CELL);
-      ctx.lineTo((riverXf(cy + 0.5) + 0.5) * CELL, (cy + 1) * CELL);
-      ctx.lineTo((riverXf(cy + 1) + 0.5) * CELL, (cy + 1.5) * CELL);
-      ctx.stroke();
+    ctx.lineWidth = pass ? CELL * RIVER_W * 2 : CELL * RIVER_W * 2 + 14;
+    for (const [h, i0, i1] of rivers) { // each length of one colour in one stroke, then the pieces between two colours blended, over the lengths' round ends
+      const P = riverPts[h], end = Math.min(P.length - 2, i1 + 2), at = i => waterCol(pass, biome(Math.floor(P[i]), Math.floor(P[i + 1]))), mix = [];
+      let was = at(i0), n = 0;
+      ctx.strokeStyle = was; ctx.beginPath(); ctx.moveTo(P[i0] * CELL, P[i0 + 1] * CELL);
+      for (let i = i0; i < end; i += 2) {
+        const c = at(i + 2);
+        if (c === was) { ctx.lineTo(P[i + 2] * CELL, P[i + 3] * CELL); n++; continue; }
+        if (n) ctx.stroke();
+        mix.push(i, was, c); was = c; n = 0;
+        ctx.strokeStyle = c; ctx.beginPath(); ctx.moveTo(P[i + 2] * CELL, P[i + 3] * CELL);
+      }
+      if (n) ctx.stroke();
+      ctx.lineCap = 'butt';
+      for (let m = 0; m < mix.length; m += 3) {
+        const i = mix[m], x = P[i] * CELL, y = P[i + 1] * CELL, X = P[i + 2] * CELL, Y = P[i + 3] * CELL, ex = (X - x) * 0.3, ey = (Y - y) * 0.3; // (a little long at both ends, so a bend leaves no gap)
+        const g = ctx.createLinearGradient(x, y, X, Y); g.addColorStop(0, mix[m + 1]); g.addColorStop(1, mix[m + 2]);
+        ctx.strokeStyle = g; ctx.beginPath(); ctx.moveTo(x - ex, y - ey); ctx.lineTo(X + ex, Y + ey); ctx.stroke();
+      }
+      ctx.lineCap = 'round';
     }
     // dug canals: one smooth outline (canalArt), coloured by the biome along the line out from the start
     if (canals.size) {
@@ -7554,9 +7687,9 @@ function draw() {
   for (const d of nearDams) drawHealWater(d);
   // shimmer
   ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 2;
-  for (let cy = c0y; cy <= c1y; cy++) {
-    const ph = (now * 0.8 + hash(0, cy, 5) * 6) % 3;
-    const x = (riverXf(cy) + 0.5 + (hash(1, cy, 6) - 0.5) * 2) * CELL, y = (cy + ph / 3) * CELL;
+  for (const [h, i0, i1] of rivers) for (let i = i0; i <= i1; i += 2) { // it flows south: in toward the start in the north, out from it in the south
+    const P = riverPts[h], ph = ((now * 0.8 + hash(h, i, 5) * 6) % 3) / 3, j = i + 2 < P.length ? i + 2 : i, t = h ? ph : 1 - ph;
+    const x = (P[i] + (P[j] - P[i]) * t + (hash(1 + h, i, 6) - 0.5) * 1.8) * CELL, y = (P[i + 1] + (P[j + 1] - P[i + 1]) * t + (hash(3 + h, i, 6) - 0.5) * 1.8) * CELL;
     ctx.beginPath(); ctx.moveTo(x - 8, y); ctx.lineTo(x + 8, y); ctx.stroke();
   }
   for (const d of nearDams) drawCove(d);
@@ -8538,7 +8671,7 @@ const itemOf = id => ITEMS.find(q => q.id === id);
 const BIOME_AT = { E: 0, S: Math.PI / 2, W: Math.PI, N: -Math.PI / 2 };
 // dry, cliff-free ground R cells round, by the world's own rules (nothing the player did changes the answer)
 function huntGround(cx, cy, th, bi, R = 2) {
-  if (Math.floor(foeThreat(cx, cy)) !== th || biomeOf(cx, cy) !== bi || Math.abs(cx - riverXf(cy)) < 6) return false;
+  if (Math.floor(foeThreat(cx, cy)) !== th || biomeOf(cx, cy) !== bi || riverD(cx, cy) < 6) return false;
   for (let y = cy - R; y <= cy + R; y++) for (let x = cx - R; x <= cx + R; x++) if (rawCliff(x, y) >= 0) return false;
   return true;
 }
@@ -8718,6 +8851,12 @@ function loadHunt() {
       const i = ITEMS.findIndex(q => q.id === id); if (i < 0) continue;
       hunt.found.push({ i, cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL, g: Array.isArray(g) && Array.isArray(g[2]) && !Array.isArray(g[0]) ? g : null, // (an older save's wolf pack is gone)
         out: false, done: s >= 1, open: s === 2, openT: -9 });
+    }
+    // one marked before the river snaked, and now in it, moves to the nearest good ground
+    for (const t of [...hunt.found]) if (riverD(t.cx, t.cy) < 4) {
+      hunt.found.splice(hunt.found.indexOf(t), 1);
+      const [cx, cy] = huntNear(t.cx, t.cy, ITEMS[t.i].th, ITEMS[t.i].bi);
+      Object.assign(t, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); hunt.found.push(t);
     }
   } catch (e) {}
 }
@@ -9494,6 +9633,7 @@ window.__beaver = {
   eventSpot, eventWood, get grove() { return grove; }, get vein() { return vein; }, get bloodMoon() { return bloodMoon; }, get lostF() { return lostF; }, get alphaEv() { return alphaEv; }, cliffLv,
   EVENTS, RARITY, get eventBanner() { return eventBanner; }, EVENT_NIGHT, EVENT_DAY, eventPool, rollEvent, startEvent, endEvent, get event() { return event; }, eventRolled,
   // weather
+  riverD, riverNear, riverBuild, get riverPts() { return riverPts; },
   BIOME_NM, get biomeNow() { return biomeNow; }, get biomeBanner() { return biomeBanner; }, DAY_WX, dayAt, rollDayWx, frenzy, coldSlow, hotAt, HEAT_EVERY,
   beasts, fires, strikes, topples, startStorm, endStorm, stormAt, stormCell, spawnBeast, windV,
   // the map and the screen
