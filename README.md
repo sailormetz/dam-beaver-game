@@ -12,7 +12,7 @@ This page describes the game as it plays today. Where it's headed (more units, b
 - Phone: hold & drag anywhere to steer.
 - 🦫 **Family at a glance**: beside the 🦫 count (family / room) a small black bar shows how many beavers are on a job, then how many are workers, demolition beavers, warriors and archers, each number in the colour that job wears in the field (workers blue, demolition yellow, warriors red, archers green). It's there wherever you are.
 - 📊 **Tallies**: under the tree and family counts, the HUD keeps a running count of ☠️ enemies killed (wolves, hunters, eagles, storm beasts and wasps, by anyone: fighters or lightning) and 🪦 beavers lost (every kit that dies). They're saved with your game.
-- 🗺️ **Map**: the round dam button above the ? (or M) opens a big overhead map: the river, your canals and ponds, every dam with its level, cliffs, and where the forest still stands versus where you've cleared it. Drag to pan, pinch (or scroll) or use −/+ to zoom, 🎯 to jump back to yourself. The game pauses while it's open.
+- 🗺️ **Map**: the round dam button above the ? (or M) opens a big overhead map: the river, your canals and ponds, every dam with its level, cliffs, and where the forest still stands versus where you've cleared it. Open ground is coloured by biome (white north, tan east, rust west, dark green south) and each biome has its name on it. Drag to pan, pinch (or scroll) or use −/+ to zoom, 🎯 to jump back to yourself. The game pauses while it's open.
 
 ## You only lead
 

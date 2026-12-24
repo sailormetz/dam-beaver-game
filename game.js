@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798139245;
+const BUILD = 1798140469;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -8438,15 +8438,23 @@ let mapOpen = false, mapScale = 2, mapCx = 0, mapCy = 0; // CSS px per cell, vie
 let mapBufs = [];   // [{ cv, c, img, x0, y0, step, w, h, row }] newest last; older ones show under it while it fills
 const M_COL = {
   water: [74, 159, 216], cliff: [[141, 141, 146], [116, 116, 122], [92, 92, 100]], // by height level
-  open: [126, 178, 90], cleared: [220, 194, 140],
+  // open ground by biome (the owner's, 2026-12-24: the east tan, the north white, so the biomes show while trees keep
+  // their colours); the game's own ground, pushed apart a little. Cleared land is a brown none of them comes near.
+  open: { base: [126, 178, 90], N: [240, 246, 250], E: [226, 196, 124], S: [24, 72, 62], W: [204, 142, 72] }, cleared: [150, 98, 62],
   tree: TYPES.map(T => { const h = T.leaf.slice(1); return [0, 2, 4].map(i => Math.round(parseInt(h.slice(i, i + 2), 16) * 0.85)); }),
 };
+const mapOpenCol = [0, 0, 0]; // (one array used over and over: the caller reads it at once)
+function mapGround(cx, cy) {
+  const b = biome(cx, cy), G = M_COL.open;
+  for (let i = 0; i < 3; i++) mapOpenCol[i] = G.base[i] * b.base + G.N[i] * b.N + G.E[i] * b.E + G.S[i] * b.S + G.W[i] * b.W;
+  return mapOpenCol;
+}
 function mapCell(cx, cy) {
   if (isWater(cx, cy)) return M_COL.water;
   const k = cx + ',' + cy, bl = blasted.size && blasted.has(k);
   const lv = bl ? -1 : rawCliff(cx, cy); // the raw rule: skip the memo so a big map doesn't flush it
   if (lv >= 0) return M_COL.cliff[lv];
-  if ((Math.abs(cx - START_CX) <= 1 && Math.abs(cy) <= 1) || bareCell(cx, cy) || riverTree(cx, cy) || campClearing(cx, cy)) return bl ? M_COL.cleared : M_COL.open;
+  if ((Math.abs(cx - START_CX) <= 1 && Math.abs(cy) <= 1) || bareCell(cx, cy) || riverTree(cx, cy) || campClearing(cx, cy)) return bl ? M_COL.cleared : mapGround(cx, cy);
   if (bl || state.felled.has(k)) return M_COL.cleared;
   return M_COL.tree[treeKind(cx, cy)];
 }
@@ -8481,6 +8489,33 @@ function mapFill() {
   if (b.row >= b.h && mapBufs.length > 1) mapBufs = [b]; // finished: drop the old one
 }
 const mapToScreen = (wx, wy, w, h) => [(wx / CELL - mapCx) * mapScale + w / 2, (wy / CELL - mapCy) * mapScale + h / 2];
+// Each biome's name, small, in the middle of what you can see of it (none when that is only a sliver), moved up or
+// down off whatever else is written or marked there.
+function drawMapBiomes(w, h, rings) {
+  const NX = 24, NY = 24, at = {}, busy = [mapToScreen(player.x, player.y, w, h).concat(20, 18), ...rings];
+  for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+    const x = (i + 0.5) / NX * w, y = (j + 0.5) / NY * h, cx = Math.floor(mapCx + (x - w / 2) / mapScale), cy = Math.floor(mapCy + (y - h / 2) / mapScale);
+    if (Math.hypot(cx, cy) < BIOME_FROM) continue; // the home woods have no name
+    const q = at[biomeOf(cx, cy)] ||= [0, 0, 0]; q[0]++; q[1] += x; q[2] += y;
+  }
+  for (const d of allDams()) { const [x, y] = mapToScreen(d.x, d.y, w, h), rr = Math.max(9, d.r / CELL * mapScale); busy.push([x, y - 8, Math.max(60, rr), rr + 16]); } // half width, half height
+  for (const t of hunt.found) if (!t.open) busy.push(mapToScreen(t.x, t.y, w, h).concat(16, 16));
+  { const mk = eventMark(); if (mk) busy.push(mapToScreen(mk.x, mk.y, w, h).concat(16, 16)); }
+  mctx.save(); mctx.font = '800 11px Rubik, Trebuchet MS, sans-serif'; mctx.textAlign = 'center'; mctx.textBaseline = 'middle'; mctx.lineJoin = 'round';
+  for (const k in at) {
+    const [n, sx, sy] = at[k]; if (n < NX * NY * 0.04) continue;
+    const nm = BIOME_NM[k].toUpperCase(), hw = mctx.measureText(nm).width / 2 + 6, x = Math.max(hw, Math.min(w - hw, sx / n)), y0 = sy / n;
+    let y = y0;
+    for (let m = 0; m < 16; m++) { // 0, then 12 px up, 12 down, 24 up ...
+      y = Math.max(14, Math.min(h - 14, y0 + (m % 2 ? -1 : 1) * Math.ceil(m / 2) * 12));
+      if (!busy.some(b => Math.abs(b[0] - x) < b[2] + hw && Math.abs(b[1] - y) < b[3] + 9)) break;
+    }
+    busy.push([x, y, hw, 9]);
+    mctx.globalAlpha = 0.85; mctx.lineWidth = 3; mctx.strokeStyle = '#3b2412'; mctx.fillStyle = '#fff3dc';
+    mctx.strokeText(nm, x, y); mctx.fillText(nm, x, y);
+  }
+  mctx.restore();
+}
 function drawMap() {
   mapFill();
   const { w, h, dpr } = mapSize();
@@ -8500,6 +8535,7 @@ function drawMap() {
     }
   }
   // the threat rings, as on the ground
+  const rings = []; // where their names are
   if (THREAT_RINGS) {
     const [ox, oy] = mapToScreen(0, 0, w, h), far = Math.hypot(ox - w / 2, oy - h / 2), k = mapScale / CELL;
     mctx.save(); mctx.lineCap = 'round'; mctx.lineWidth = 1.5; mctx.setLineDash([3, 5]);
@@ -8507,7 +8543,8 @@ function drawMap() {
     const ang = far > 1 ? Math.atan2(h / 2 - oy, w / 2 - ox) : -Math.PI / 2;
     ringsNear(far / k, Math.hypot(w, h) / 2 / k, (n, r) => {
       mctx.strokeStyle = `rgba(${RING_COL},0.8)`; mctx.beginPath(); mctx.arc(ox, oy, r * k, 0, 7); mctx.stroke();
-      mctx.fillStyle = `rgba(${RING_COL},0.95)`; mctx.fillText(ringName(n), ox + Math.cos(ang) * r * k, oy + Math.sin(ang) * r * k - 9);
+      const tx = ox + Math.cos(ang) * r * k, ty = oy + Math.sin(ang) * r * k - 9;
+      mctx.fillStyle = `rgba(${RING_COL},0.95)`; mctx.fillText(ringName(n), tx, ty); rings.push([tx, ty, 26, 8]);
     });
     mctx.restore();
   }
@@ -8527,6 +8564,7 @@ function drawMap() {
     mctx.font = '900 16px Trebuchet MS, sans-serif'; mctx.textAlign = 'center'; mctx.fillText(mk.ic, x, y + 5);
   } }
   for (const t of hunt.found) if (!t.open) { const [x, y] = mapToScreen(t.x, t.y, w, h); treasureMark(mctx, x, y, 0.85); } // marked treasures
+  drawMapBiomes(w, h, rings);
   // you: a pulsing dot with a heading arrow (pinned to the edge if you're off the map view)
   let [px, py] = mapToScreen(player.x, player.y, w, h);
   px = Math.max(10, Math.min(w - 10, px)); py = Math.max(10, Math.min(h - 10, py));

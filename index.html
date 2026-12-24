@@ -492,7 +492,7 @@
     <span class="mChip" id="mapZoom">Zoom 100%</span>
     <span id="mapCtl"><button id="mapIn" aria-label="Zoom in">+</button><button id="mapOut" aria-label="Zoom out">−</button><button id="mapMe" aria-label="Center on me"><i class="em">🎯</i></button></span>
   </div>
-  <div id="mapKey"><span><i style="background:#2f7d44"></i>Trees</span><span><i style="background:#7eb25a"></i>Open ground</span><span><i style="background:#dcc28c"></i>Cleared by you</span><span><i style="background:#4a9fd8"></i>Water</span><span><i style="background:#8d8d92"></i>Cliffs</span></div>
+  <div id="mapKey"><span><i style="background:#2f7d44"></i>Trees</span><span><i style="background:conic-gradient(#e2c47c 0 25%,#18483e 0 50%,#cc8e48 0 75%,#f0f6fa 0)"></i>Open ground</span><span><i style="background:#96623e"></i>Cleared by you</span><span><i style="background:#4a9fd8"></i>Water</span><span><i style="background:#8d8d92"></i>Cliffs</span></div>
 </div>
 <button id="helpBtn" style="display:none" aria-hidden="true"></button>
 <div id="help" class="modal hidden" role="dialog" aria-labelledby="helpT">
@@ -548,7 +548,7 @@
 // then keeps that pair for ten minutes and through tab restores. If they differ: reload fresh (a new address, so the
 // phone's cache is skipped), every few seconds, up to MAX times; after that run whatever came (__pageV = 0).
 (function () {
-  var V = 1798139245, KEY = 'db3_vtry', MAX = 8, tries = 0;
+  var V = 1798140469, KEY = 'db3_vtry', MAX = 8, tries = 0;
   try { tries = +sessionStorage.getItem(KEY) || 0; } catch (e) {}
   window.__pageV = tries < MAX ? V : 0;
   function ok() {
