@@ -76,17 +76,17 @@ The forest grows in **clumps**: thick woods where nearly every square holds a tr
 - ❄️ **North:** solid woods broken by a few big, nearly empty snowfields and long open lanes.
 - 🌾 **East:** broad groves with grassland winding between them.
 
-There are seven kinds of tree, and **any tool cuts any of them**: nothing is locked, but the bigger kinds take far longer. Wood goes 2, 6, 14, 26, 42, 62, 86 (each step 4 more than the last), and life by a step 50 bigger each kind, so big trees pay better even for each bite (an Ancient about twice a Sapling).
+There are seven kinds of tree, and **any tool cuts any of them**: nothing is locked, but the bigger kinds take far longer. Wood goes 2, 5, 14, 26, 42, 62, 86 (each step bigger than the last), and life by a step 50 bigger each kind, so from the Birch up big trees pay better even for each bite (an Ancient about twice a Sapling).
 
 | Tree | Life | Wood | First appears | At its most common around |
 |---|---|---|---|---|
-| Sapling | 100 | 3 | home | the safe zone (8 trees in 10; 7 in 10 just outside it); then thinning alongside the Pines, a little fewer than them |
-| Pine | 300 | 7 | home (2 trees in 10 in the safe zone, 3 just outside it) | threat 2.6 (365 m), 45% |
-| Birch | 550 | 12 | threat 1.4 (115 m) | threat 4.2 (805 m), 45% |
-| Oak | 850 | 18 | threat 2.8 (420 m) | threat 5.7 (1,220 m), 45% |
-| Cedar | 1,200 | 25 | threat 4.3 (825 m) | threat 7.2 (1,630 m), 45% |
-| Redwood | 1,600 | 33 | threat 5.7 (1,225 m) | threat 9.3 (2,215 m), 45% |
-| Ancient | 2,050 | 42 | threat 7.2 (1,630 m) | threat 11 (2,675 m) and beyond, 45% |
+| Sapling | 100 | 2 | home | the safe zone (8 trees in 10; 7 in 10 just outside it); then thinning alongside the Pines, a little fewer than them |
+| Pine | 300 | 5 | home (2 trees in 10 in the safe zone, 3 just outside it) | threat 2.6 (365 m), 45% |
+| Birch | 550 | 14 | threat 1.4 (115 m) | threat 4.2 (805 m), 45% |
+| Oak | 850 | 26 | threat 2.8 (420 m) | threat 5.7 (1,220 m), 45% |
+| Cedar | 1,200 | 42 | threat 4.3 (825 m) | threat 7.2 (1,630 m), 45% |
+| Redwood | 1,600 | 62 | threat 5.7 (1,225 m) | threat 9.3 (2,215 m), 45% |
+| Ancient | 2,050 | 86 | threat 7.2 (1,630 m) | threat 11 (2,675 m) and beyond, 45% |
 
 **The forest changes slowly.** A new kind starts as the odd tree, slowly at first and then faster, and spreads over three to four points of threat (the bigger the kind, the longer) until it is 45% of the forest. Once the Pines have peaked, Saplings and Pines thin out together, Saplings a tenth fewer than Pines. The next kind starts creeping in before it has finished, and the smaller kinds thin out but never disappear. Measured mixes (Sapling / Pine / Birch / Oak / Cedar / Redwood / Ancient, in %):
 
@@ -101,7 +101,7 @@ There are seven kinds of tree, and **any tool cuts any of them**: nothing is loc
 | Where threat 9 begins (2,125 m) | 3 / 3 / 4 / 10 / 25 / 41 / 15 |
 | Threat 11 (2,675 m) and beyond | 2.5 / 3 / 2 / 5 / 13 / 30 / 45 |
 
-A kit with teeth bites for 10 about twice a second, so three kits fell a Sapling in under 2 seconds and an Ancient in about 40. All the trees in threat 1 hold about 37,000 wood, threat 2 about 268,000, threat 3 about 765,000 and threat 4 about 1.7 million.
+A kit with teeth bites for 10 about twice a second, so three kits fell a Sapling in under 2 seconds and an Ancient in about 40. All the trees in threat 1 hold about 33,000 wood, threat 2 about 236,000, threat 3 about 722,000 and threat 4 about 1.7 million.
 
 ## Workers
 
