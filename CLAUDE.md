@@ -30,10 +30,10 @@ The entries further down were written for `dam-beaver` and describe ladders, tre
 
 ## TREE LIFE +20%, WOOD 2 / 5 / 10 / 17 / 26 / 37 / 50 (2026-12-25, the owner's: teens "mow through trees"). Where any entry gives other tree life or wood, or says wood per point of life rises steeply with size, this wins.
 
-- Life 120 / 360 / 660 / 1,020 / 1,440 / 1,920 / 2,460 (was 100 / 300 / 550 / 850 / 1,200 / 1,600 / 2,050). The owner said "20% more life"; I put it on the Sapling too. Wood steps are +3, then 2 more each (was 2 / 5 / 14 / 26 / 42 / 62 / 86).
-- Wood per 1,000 life 17 / 14 / 15 / 17 / 18 / 19 / 20: nearly flat (was 20 / 17 / 25 / 31 / 35 / 39 / 42), so wood per bite is down 17% on Saplings and Pines, 40% on Birch, 45% Oak, 48% Cedar, 50% Redwood, 52% Ancient. Upgrade and dam prices were not changed with it.
+- Life 100 / 300 / 660 / 1,020 / 1,440 / 1,920 / 2,460 (was 100 / 300 / 550 / 850 / 1,200 / 1,600 / 2,050). **Saplings and Pines are unique, the beginner trees (the owner's): leave them out of any change to "all trees" unless the owner names them.** (I first gave them the 20% too, and the owner had it taken back.) Wood steps are +3, then 2 more each (was 2 / 5 / 14 / 26 / 42 / 62 / 86).
+- Wood per 1,000 life 20 / 17 / 15 / 17 / 18 / 19 / 20: nearly flat, the Birch lowest (was 20 / 17 / 25 / 31 / 35 / 39 / 42), so wood per bite is unchanged on Saplings and Pines, down 40% on Birch, 45% Oak, 48% Cedar, 50% Redwood, 52% Ancient. Upgrade and dam prices were not changed with it.
 - Wood standing, before > after, threats 1 to 9: 33k > 32k, 237k > 209k, 715k > 553k, 1.69M > 1.20M, 3.2M > 2.1M, 5.6M > 3.6M, 8.8M > 5.5M, 12.9M > 7.8M, 17.3M > 10.4M (threat 1 counted cell by cell, the rest 20,000 cells each); the average tree 3.1 / 4.4 / 6.6 / 9.7 / 13.5 / 18.0 / 23.4 / 28.6 / 33.5.
-- Checked: each kind pays its new wood; 3 tier 1 workers in 40s in the home woods felled 10 trees as kits, 12 as teens. Not played.
+- Checked: each kind pays its new wood; 3 tier 1 workers in 40s in the home woods felled 10 trees as kits, 12 as teens (with Saplings at 120 and Pines at 360). Not played.
 
 ## THE FIRST DAM COSTS 1,000 (2026-12-25, the owner's: leaving the safe zone with 2,000 wood gave 13 beavers in no time). Where any entry gives other built dam prices, this wins.
 

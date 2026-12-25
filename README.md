@@ -76,12 +76,12 @@ The forest grows in **clumps**: thick woods where nearly every square holds a tr
 - ❄️ **North:** solid woods broken by a few big, nearly empty snowfields and long open lanes.
 - 🌾 **East:** broad groves with grassland winding between them.
 
-There are seven kinds of tree, and **any tool cuts any of them**: nothing is locked, but the bigger kinds take far longer. Wood goes 2, 5, 10, 17, 26, 37, 50 (each step 2 more than the last), and life goes up a little more each kind too, so from the Pine up bigger trees pay slightly better for each bite.
+There are seven kinds of tree, and **any tool cuts any of them**: nothing is locked, but the bigger kinds take far longer. Wood goes 2, 5, 10, 17, 26, 37, 50 (each step 2 more than the last), and life goes up a little more each kind too. Saplings and Pines are the beginner trees, quick to fell for what they pay; from the Birch up, bigger trees pay slightly better for each bite.
 
 | Tree | Life | Wood | First appears | At its most common around |
 |---|---|---|---|---|
-| Sapling | 120 | 2 | home | the safe zone (8 trees in 10; 7 in 10 just outside it); then thinning alongside the Pines, a little fewer than them |
-| Pine | 360 | 5 | home (2 trees in 10 in the safe zone, 3 just outside it) | threat 2.6 (365 m), 45% |
+| Sapling | 100 | 2 | home | the safe zone (8 trees in 10; 7 in 10 just outside it); then thinning alongside the Pines, a little fewer than them |
+| Pine | 300 | 5 | home (2 trees in 10 in the safe zone, 3 just outside it) | threat 2.6 (365 m), 45% |
 | Birch | 660 | 10 | threat 1.4 (115 m) | threat 4.2 (805 m), 45% |
 | Oak | 1,020 | 17 | threat 2.8 (420 m) | threat 5.7 (1,220 m), 45% |
 | Cedar | 1,440 | 26 | threat 4.3 (825 m) | threat 7.2 (1,630 m), 45% |
@@ -101,7 +101,7 @@ There are seven kinds of tree, and **any tool cuts any of them**: nothing is loc
 | Where threat 9 begins (2,125 m) | 3 / 3 / 4 / 10 / 25 / 41 / 15 |
 | Threat 11 (2,675 m) and beyond | 2.5 / 3 / 2 / 5 / 13 / 30 / 45 |
 
-A kit with teeth bites for 10 about twice a second, so two kits fell a Sapling in about 3 seconds and three fell an Ancient in about 37. All the trees in threat 1 hold about 32,000 wood, threat 2 about 209,000, threat 3 about 553,000 and threat 4 about 1.2 million.
+A kit with teeth bites for 10 about twice a second, so two kits fell a Sapling in a little over 2 seconds and three fell an Ancient in about 37. All the trees in threat 1 hold about 32,000 wood, threat 2 about 209,000, threat 3 about 553,000 and threat 4 about 1.2 million.
 
 ## Workers
 
