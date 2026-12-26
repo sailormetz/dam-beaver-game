@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798258176;
+const BUILD = 1798260307;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1665,14 +1665,14 @@ const ladAdd = (l, lv, tier) => lv * lvBought(l) + tier * Math.floor(l / TIER_N)
 // (p0 stays on every ladder only because old-save refunds read it.)
 const LAD_PRICE2 = 0.2;
 // THE STAIRCASE (the owner's, 2026-12-19, for every ladder, which all give st; Blast joined later the same day): the 50 levels are one
-// staircase from the base st, each level costing the last plus LAD_STAIR (30) times its tier (1-based), so a new
-// tier's first level is always one step above the last tier's fifth. Chop and Haul (st 100): 130, 160 ... 250, tool
-// 1,000, then 310, 370 ... 550, tool 2,200, then 640 ... 1,000 ... up to 7,150 ... 8,350 at tier 10; 256,100 a ladder.
+// staircase from the base st, each level costing the last plus LAD_STAIR (35) times its tier (1-based), so a new
+// tier's first level is always one step above the last tier's fifth. Chop and Haul (st 100): 135, 170 ... 275, tool
+// 1,100, then 345, 415 ... 625, tool 2,500, then 730 ... 1,150 ... up to 8,325 ... 9,725 at tier 10; 297,350 a ladder.
 // Blast (st 100) is the same.
-// The fighters' (st 200) take the same steps, 100 higher: 230 ... 350, tool 1,400 ... 264,700 a ladder. Tier k, level
+// The fighters' (st 200) take the same steps, 100 higher: 235 ... 375, tool 1,500 ... 305,950 a ladder. Tier k, level
 // s, in closed form: st + LAD_STAIR x (5 x k(k-1)/2 + k x s). (Before it, Chop and the fighters' had tier T start at
 // 100 x T, +20% of it a level: 79,000 a ladder.)
-const LAD_STAIR = 30;
+const LAD_STAIR = 35; // the owner's, 2026-12-26 (30 before)
 const levelCost = (id, T, s) => { const R = TR[id], k = T + 1; if (R.st) return R.st + LAD_STAIR * (5 * k * (k - 1) / 2 + k * s); return (R.pb || R.p0) * (T + 1) * (1 + (T > 0 ? LAD_PRICE2 : (R.t1 || LAD_PRICE)) * s); }; // the s-th level (1 to 5) of tier T (0-based)
 const tierUpCost = (id, T) => TIER_X * levelCost(id, T, TIER_L);           // from tier T (0-based) into the next: TIER_X x the level before it
 const trackCost = (id, l = state.lv[id]) => Math.round(isTierUp(id, l) ? tierUpCost(id, tierOf(id, l)) : levelCost(id, tierOf(id, l), stepOf(id, l) + 1));

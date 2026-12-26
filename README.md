@@ -49,7 +49,7 @@ Every job has its own ladders, and every ladder is the same shape: **10 tiers of
 
 So each new tool starts 9 levels' worth above the last one's start: Chop's tools start at 10, 19, 28 … 91 at tier 10, Haul's at 20, 47, 74 … 263 (278 at 5/5).
 
-**Prices.** A new tool costs **4 times the tier's last level**. **Chop, Haul and Blast** are one staircase: each level costs the one before plus 30 × its tier, so tier 1 is 🪵130, 160, 190, 220, 250 and the second tool 1,000, tier 2 310 … 550 and the third tool 2,200, tier 3 640 … 1,000; 256,100 a ladder. **The fighters' four ladders** take the same steps from 100 higher (230, 260 … 350, tool 1,400; 264,700 a ladder).
+**Prices.** A new tool costs **4 times the tier's last level**. **Chop, Haul and Blast** are one staircase: each level costs the one before plus 35 × its tier, so tier 1 is 🪵135, 170, 205, 240, 275 and the second tool 1,100, tier 2 345 … 625 and the third tool 2,500, tier 3 730 … 1,150; 297,350 a ladder. **The fighters' four ladders** take the same steps from 100 higher (235, 270 … 375, tool 1,500; 305,950 a ladder).
 
 | Ladder | Tier 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 |---|---|---|---|---|---|---|---|---|---|---|

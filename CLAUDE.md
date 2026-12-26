@@ -35,6 +35,10 @@ The entries further down were written for `dam-beaver` and describe ladders, tre
 - Wood standing, before > after, threats 1 to 9: 33k > 32k, 237k > 209k, 715k > 553k, 1.69M > 1.20M, 3.2M > 2.1M, 5.6M > 3.6M, 8.8M > 5.5M, 12.9M > 7.8M, 17.3M > 10.4M (threat 1 counted cell by cell, the rest 20,000 cells each); the average tree 3.1 / 4.4 / 6.6 / 9.7 / 13.5 / 18.0 / 23.4 / 28.6 / 33.5.
 - Checked: each kind pays its new wood; 3 tier 1 workers in 40s in the home woods felled 10 trees as kits, 12 as teens (with Saplings at 120 and Pines at 360). Not played.
 
+## LEVELS STEP BY 35 × THE TIER (2026-12-26, the owner's). Where any entry gives a staircase of 30 x the tier, or other ladder prices, this wins.
+
+`LAD_STAIR` 35 (was 30), on all seven ladders (one shared number; the owner was looking at Chop and the warrior's Weapon, and 40 was tried on paper). A tool still costs `TIER_X` 4 x the last level. Chop, Haul and Blast: 135 … 275, tool 1,100, 345 … 625, 2,500, 730 … 1,150, 4,600; 297,350 a ladder (was 256,100). The fighters' four: 235 … 375, 1,500, 445 … 725, 2,900, 830 … 1,250, 5,000; 305,950 (was 264,700). Nothing charged to saves. Checked: the prices read back in the game. Not played.
+
 ## THE SECOND DAM COSTS 1,800, JUMPS GROW BY 200 (2026-12-26, the owner's: "to stall late game growth"). Where any entry gives other built dam prices, this wins.
 
 `DAM_ADD` 800 (500, then 600 earlier the same day, 300 before; 700 was tried on paper and passed over) and `DAM_MORE` 200 (was 100); `DAM_FIRST` 1,000 kept: 1,000, 1,800, 2,800, 4,000, 5,400, 7,000, 8,800, 10,800, 13,000, 15,400. A Grow is still 50% of the build price, the home dam unchanged. Total wood (home Grows included) for room for 13 / 18 / 23 / 28 / 58: 3,450 / 7,950 / 14,950 / 24,950 / 175,950 (was 3,450 / 6,700 / 10,950 / 16,450 / 89,700). Nothing charged to saves. Checked: the prices read back in the game. Not played.
