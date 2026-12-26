@@ -194,8 +194,8 @@ A tap item has its own button between Build and the strategy (or X). Its recharg
 
 ## Animal friends: the chickadees
 
-- **Three bare trees in Snowhere** (north), in threats 2, 4 and 6, each shelter four chickadees hunted by hawks: 3 hawks at the first, 8 at the second, 14 at the third.
-- **Shoot down every hawk** and the four join you for good.
+- **Three bare trees in Snowhere** (north), in threats 2, 4 and 6, each shelter four chickadees hunted by hawks and eagles: 2 hawks and 1 eagle at the first, 6 and 2 at the second, 10 and 3 at the third.
+- **Shoot down every one** and the four join you for good.
 - **They fly round your own beaver** and mob enemy birds. Each four take on one hawk or eagle: it waits 1 second longer between dives and loses 4 health a second. When there are more fours than birds, they double up.
 - **They eat wasps.** Nothing hurts them, and they take no room in the family.
 

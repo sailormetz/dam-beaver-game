@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798306734;
+const BUILD = 1798306940;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -9914,14 +9914,14 @@ function settHint() { // over a besieged burrow, once you are near
 
 // ---------- animal friends: the chickadees ----------
 // Snowhere's friends (the owner's, branch `chickadees`): small birds that spoil other birds' attacks. Three bare trees in
-// the north, in threats 2, 4 and 6, each with FLOCK chickadees huddled in it and hawks hunting them (ROOST_HAWKS): shoot
-// every hawk down and the four are yours. They fly round your own beaver and land there when all is quiet. Each FLOCK of
+// the north, in threats 2, 4 and 6, each with FLOCK chickadees huddled in it and hawks and eagles hunting them (ROOST_BIRDS): shoot
+// every one down and the four are yours. They fly round your own beaver and land there when all is quiet. Each FLOCK of
 // them mobs one hawk or eagle that is after somebody: it waits PESTER secs more between its dives and loses CHICK_DMG a
 // second (both the owner's). With more flocks than birds they double up. With no bird about they eat wasps. Nothing
 // hurts them. `chicks` holds them all; flockOf[g] is what the g-th four are at: { e: the bird, on: they have reached it, t }.
 const FLOCK = 4, PESTER = 1, CHICK_DMG = 4;
-const ROOST_HAWKS = [3, 8, 14];     // hawks at each tree
-const ROOST_OUT = 1.2;             // secs from the last hawk's fall until they fly to you
+const ROOST_BIRDS = [[2, 1], [6, 2], [10, 3]]; // hawks and eagles at each tree (eagles the owner's: one, then more)
+const ROOST_OUT = 1.2;             // secs from the last bird's fall until they fly to you
 const CHICK_SEE = 520, CHICK_LEAVE = 760; // px from you: birds they go for, and where they let one go
 const WASP_SEE = 320, CHICK_SPEED = 330;
 const PERCHES = [[-38, -118, 1], [56, -104, -1], [30, -144, -1], [-50, -82, 1]]; // on the tree's limbs, from its foot
@@ -9956,10 +9956,10 @@ function updateChicks(dt) {
     }
     const d = Math.hypot(q.x - player.x, q.y - player.y);
     if (d < HOME_IN && state.ventured && !eagles.some(e => e.roost === q)) { // (updateEagles puts them away; left behind, all are back next time)
-      q.left = ROOST_HAWKS[q.i];
+      const [nh, ne] = ROOST_BIRDS[q.i]; q.left = nh + ne; // (an eagle here has its level but not what a lone one gains to be a match for a family, soloStats past threat 2: with it nobody won at threat 6)
       for (let j = 0; j < q.left; j++) {
-        const a = j / q.left * Math.PI * 2, k = kindRoll(foeThreat(q.cx, q.cy), hash(q.cx + j, q.cy, 473)), { hpX, ...solo } = soloStats('hawk', q.th), h = Math.round(BIRD.hawk.hp * lvMul(k) * hpX);
-        eagles.push({ ...solo, bird: 'hawk', k, key: 'roost' + q.i + '-' + j, roost: q, hx: q.x, hy: q.y - 40, x: q.x + Math.cos(a) * BIRD.hawk.ring, y: q.y - 40 + Math.sin(a) * BIRD.hawk.ring, ang: a, a: 0, alt: 1,
+        const kind = j < ne ? 'eagle' : 'hawk', R = BIRD[kind].ring, a = (j < ne ? j / ne : (j - ne) / nh) * Math.PI * 2, k = kindRoll(foeThreat(q.cx, q.cy), hash(q.cx + j, q.cy, 473)), { hpX, ...solo } = soloStats(kind, 2), h = Math.round(BIRD[kind].hp * lvMul(k) * hpX);
+        eagles.push({ ...solo, bird: kind, k, key: 'roost' + q.i + '-' + j, roost: q, hx: q.x, hy: q.y - 40, x: q.x + Math.cos(a) * R, y: q.y - 40 + Math.sin(a) * R, ang: a, a: 0, alt: 1,
           st: 'circle', target: null, cd: j * 0.35, hp: h, mhp: h, hurt: 0, t: 0, vx: 0, vy: 0, flap: j * 1.3 });
       }
     }
@@ -10076,7 +10076,7 @@ function chicksOver() { // on the wing, over everything
 function roostHint() {
   for (const q of ROOSTS) if (q.x && !friends.roost.has(q.i) && Math.hypot(q.x - player.x, q.y - player.y) < 480) {
     ctx.font = '800 17px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#3b2412'; ctx.lineJoin = 'round';
-    outText('Hunted by hawks', q.x, q.y + 40, '#fff3dc'); outText('🏹 Shoot them down', q.x, q.y + 64, '#ffd98a');
+    outText(ROOST_BIRDS[q.i][1] > 1 ? 'Hunted by hawks and eagles' : 'Hunted by hawks and an eagle', q.x, q.y + 40, '#fff3dc'); outText('🏹 Shoot them down', q.x, q.y + 64, '#ffd98a');
   }
 }
 
@@ -10576,7 +10576,7 @@ window.__beaver = {
   // ravens and treasures
   flights, dragonComes, dragonsLeave, drakesAt, soloStats, RAVENS, ITEMS, hunt, feedRaven, treasureSite, ravenSite, huntSpots, huntBlocks, openChest, equipItem, setBag, setOffer, get offerR() { return offerR; }, updateHunt, saveHunt, useItem, updateItems, guardWasps, burning, eating, feared, lured, frostX, get duck() { return duck; },
   // animal friends
-  ROOSTS, roostSite, chicks, chickN, freeRoost, flockOf, SETTS, settSite, updateBadgers, badgerN, freeSett, HOLES, holeSite, holeCells, giraffes, setPal, palsHelped, PALS, updateGiraffes,
+  ROOSTS, ROOST_BIRDS, roostSite, chicks, chickN, freeRoost, flockOf, SETTS, settSite, updateBadgers, badgerN, freeSett, HOLES, holeSite, holeCells, giraffes, setPal, palsHelped, PALS, updateGiraffes,
   CAGES, cageSite, cageAt, friends, monkeys, openCage, updateFriends,
   // stranded beavers
   startRescue: () => startEvent('rescue'), endRescue: endEvent, get rescue() { return rescue; }, RESCUE_AGGRO,
