@@ -408,7 +408,7 @@
     <div class="hRow">
       <svg id="ring" viewBox="0 0 50 50" role="img"><circle class="bg" cx="25" cy="25" r="20"/><circle class="arc" id="ringArc" cx="25" cy="25" r="20"/><text id="ringIc" x="25" y="25">☀️</text></svg>
       <span class="res" title="Wood"><i class="em">🪵</i><b id="wood">0</b></span>
-      <span class="res" title="Ore: a rare drop from blasted cliff blocks"><i class="em">🪨</i><b id="ore">0</b></span>
+      <span class="res" title="Gems: they glitter in some cliff blocks; blast those open"><i class="em">💎</i><b id="ore">0</b></span>
       <span class="res" title="Meat: animals drop it, loggers carry it home, beavers grow up on it"><i class="em">🥩</i><b id="meat">0</b></span>
     </div>
     <div class="hRow hp" title="Your health"><i class="em">❤️</i><div class="track"><div class="fill" id="hpFill"></div></div><b id="hpN"></b></div>
@@ -523,7 +523,7 @@
     </ul></section>
     <section><h3><i class="em">🪵</i>Resources</h3><ul>
       <li><i class="em">🥩</i><span><b>Meat</b> drops from animals you kill. Loggers carry it home before it spoils.</span></li>
-      <li><i class="em">🪨</i><span><b>Ore</b> is rare: blasted cliff blocks sometimes drop it.</span></li>
+      <li><i class="em">💎</i><span><b>Gems</b> glitter in some cliffs: blast those open.</span></li>
       <li><i class="em">💕</i><span><b>More kits:</b> follow the faint pink arrows to females and lead them home. Each needs spare room.</span></li>
     </ul></section>
     <section><h3><i class="em">⚠️</i>Dangers</h3><ul>
@@ -554,7 +554,7 @@
 // then keeps that pair for ten minutes and through tab restores. If they differ: reload fresh (a new address, so the
 // phone's cache is skipped), every few seconds, up to MAX times; after that run whatever came (__pageV = 0).
 (function () {
-  var V = 1798310703, KEY = 'db3_vtry', MAX = 8, tries = 0;
+  var V = 1798311716, KEY = 'db3_vtry', MAX = 8, tries = 0;
   try { tries = +sessionStorage.getItem(KEY) || 0; } catch (e) {}
   window.__pageV = tries < MAX ? V : 0;
   function ok() {

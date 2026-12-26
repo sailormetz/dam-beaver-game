@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798310703;
+const BUILD = 1798311716;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -378,7 +378,7 @@ function coveClear(cx, cy) {
   for (const o of outposts) if (inCove(o, x, y, 30)) return true;
   return false;
 }
-// DROPPING OFF (the owner's, 2026-12-21): a beaver stashes what it carries (wood, meat, ore) anywhere along a dam's
+// DROPPING OFF (the owner's, 2026-12-21): a beaver stashes what it carries (wood, meat, gems) anywhere along a dam's
 // edge, wherever is closest: the ring is shut to the family unless you are in it (see the nap), so it stops just
 // outside. (Each dam had one storage area on its south side for a few hours; its picture and then the place itself
 // were taken out.) dropSpot is where a hauler at b makes for: the point just outside the nearest dam's ring on its
@@ -1101,23 +1101,41 @@ function drawStack(st, ms) {
   const w = 24; hpBar(st.x - w / 2, st.y + 18, w, 3, w * lo / MEAT_SPOIL, lo < 15 ? '#ff6a4a' : '#ffb3a0'); // the piece that spoils first
 }
 
-// ---------- ore ----------
-// The second resource (the owner's), and scarce on purpose: any cliff block may drop 1 ore when it is opened, by the
-// land it stands in: ORE_CHANCE north 8%, west 6%, south 4%, east 2% (the strongest biome direction at the block,
-// the home woods included). A demolition beaver carries ORE_CAP (3, whatever its age) and then runs it to a dam.
-// The ore goes to the beaver whose blast opened the block; if it is full, to the nearest demolition beaver with
-// room; with none, it is lost (as wood is when nobody can hold it).
-const ORE_CHANCE = { N: 0.08, W: 0.06, S: 0.04, E: 0.02 }, ORE_CAP = 3, ORE_IC = '🪨';
-function oreChance(cx, cy) { if (inVein(cx, cy)) return 1; const d = biome(cx, cy).dir; let best = 'N'; for (const k of ['E', 'S', 'W']) if (d[k] > d[best]) best = k; return ORE_CHANCE[best]; }
-function dropOre(cx, cy, by) {
-  if (Math.random() >= oreChance(cx, cy)) return;
-  const x = (cx + 0.5) * CELL, y = (cy + 0.5) * CELL, room = b => b.job === 'demo' && (b.ore || 0) < ORE_CAP;
-  let to = by && buddies.includes(by) && room(by) ? by : null;
-  if (!to) for (const b of buddies) if (room(b) && (!to || Math.hypot(b.x - x, b.y - y) < Math.hypot(to.x - x, to.y - y))) to = b;
-  if (to) to.ore = (to.ore || 0) + 1;
-  if (to) floatText(x, y - 54, `+1 ${ORE_IC}`, '#bfe6ff', 18);
+// ---------- gems ----------
+// The second resource (the owner's, 2026-12-26: "I want ore to now be gems"), and scarce on purpose. A cliff block
+// either holds gems or it doesn't, for good, and it shows: crystals in the rock and a glint now and then (drawGems),
+// one crystal for each gem in it, so you see what a block is worth before blasting it. gemsIn is a pure function of
+// the place, so nothing is saved and nothing is rolled when a block breaks.
+//   how many blocks: GEM_SHARE by the land (the old ore chances, which is what threat 1 has), and GEM_MORE of that
+//     again for each threat past the first: north 8% at threat 1, 16% at 5, 24% at 9
+//   how many gems in one: 1 at threat 1 and GEM_ADD more a threat on average (the part over a whole number is the
+//     share of blocks holding one more): 1.5 at threat 3, 2 at 5, 3 at 9
+// Both stop growing at threat GEM_TOP. A demolition beaver carries GEM_CAP (whatever its age) and then runs them to a
+// dam. They go to the beaver whose blast opened the block, what it has no room for to the nearest others with room;
+// what nobody has room for the first one takes anyway, over its cap: gems you could see are never lost.
+const GEM_SHARE = { N: 0.08, W: 0.06, S: 0.04, E: 0.02 }, GEM_MORE = 0.25, GEM_ADD = 0.25, GEM_TOP = 9, GEM_CAP = 3, GEM_IC = '💎';
+const gemThreat = (cx, cy) => Math.min(GEM_TOP, Math.floor(foeThreat(cx, cy)));
+function gemShare(cx, cy) { const d = biome(cx, cy).dir; let best = 'N'; for (const k of ['E', 'S', 'W']) if (d[k] > d[best]) best = k; return GEM_SHARE[best] * (1 + GEM_MORE * (gemThreat(cx, cy) - 1)); }
+const GEM_MOST = GEM_SHARE.N * (1 + GEM_MORE * (GEM_TOP - 1)); // no land has a bigger share than this
+// how many gems the block at a cell holds (asked of cliff cells only); every block of a running Gem vein holds some
+function gemsIn(cx, cy) {
+  const h = hash(cx, cy, 140);
+  if (!inVein(cx, cy) && (h >= GEM_MOST || h >= gemShare(cx, cy))) return 0;
+  const n = 1 + GEM_ADD * (gemThreat(cx, cy) - 1), w = Math.floor(n);
+  return w + (hash(cx, cy, 141) < n - w ? 1 : 0);
 }
-// wear one cliff block down by amt (cliffHp() each); at 0 it turns to rubble for good (`who`: the beaver that gets its ore, if any drops)
+function dropGems(cx, cy, by) {
+  const n = gemsIn(cx, cy); if (!n) return;
+  const x = (cx + 0.5) * CELL, y = (cy + 0.5) * CELL, room = b => GEM_CAP - (b.gems || 0);
+  const crew = buddies.filter(b => b.job === 'demo').sort((a, b) => (b === by) - (a === by) || Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
+  if (!crew.length) return;
+  let left = n;
+  for (const b of crew) { const k = Math.min(left, Math.max(0, room(b))); if (k) { b.gems = (b.gems || 0) + k; left -= k; } }
+  if (left) crew[0].gems = (crew[0].gems || 0) + left;
+  floatText(x, y - 54, `+${n} ${GEM_IC}`, GEM_TX, 18);
+  for (let i = 0; i < 5 * n; i++) { const a = Math.random() * 7, v = 60 + Math.random() * 150; parts.push({ x, y: y - 12, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 90, life: 0.6 + Math.random() * 0.4, t: 0, c: GEM_COL[i % 3], s: 3 + Math.random() * 3 }); }
+}
+// wear one cliff block down by amt (cliffHp() each); at 0 it turns to rubble for good (`who`: the beaver that gets its gems, if it holds any)
 function chewCliff(cx, cy, amt, quake = 9, who) {
   const k = cx + ',' + cy, d = (cliffDmg.get(k) || 0) + amt;
   const bx = (cx + 0.5) * CELL, by = (cy + 0.5) * CELL;
@@ -1125,7 +1143,7 @@ function chewCliff(cx, cy, amt, quake = 9, who) {
   if (d < cliffHp(cx, cy)) { cliffDmg.set(k, d); return; }
   openCliff(cx, cy);
   for (let i = 0; i < 26; i++) { const a = Math.random() * 7, v = 80 + Math.random() * 200; parts.push({ x: bx, y: by - 8, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 90, life: 0.6 + Math.random() * 0.5, t: 0, c: i % 3 ? '#8d8d92' : '#6e6e74', s: 3 + Math.random() * 6 }); }
-  dropOre(cx, cy, who);
+  dropGems(cx, cy, who);
   shake = Math.max(shake, quake);
 }
 
@@ -1974,7 +1992,7 @@ const damFull = d => d.lv >= (d.main ? 0 : 1) + damTop(d); // a dam that has had
 const cost = u => u.id === 'dam' ? damGrowCost(curDam()) : u.id === 'coat' ? coatCost(state.lv.coat) : heartCost(state.lv.heart); // the dam you're standing in, or your next tier of health
 
 const state = {
-  wood: 0, ore: 0, meat: 0, total: 0, felledCount: 0, hp: 200, cycle: 0, grace: 0,
+  wood: 0, gems: 0, meat: 0, total: 0, felledCount: 0, hp: 200, cycle: 0, grace: 0,
   lv: { chop: 0, haul: 0, coat: 0, arms: 0, armor: 0, bow: 0, garb: 0, blast: 0, dam: 0, heart: 0 }, // track levels (TRACKS) plus the home dam and your health's tier
   kills: 0, lost: 0,                  // running tallies: enemies killed, beavers lost
   stance: 'natural',                  // the family's strategy: 'natural' | 'defensive' | 'retreat' (see STANCES)
@@ -2650,7 +2668,7 @@ function load() {
     for (let l = 0, n = Math.min(49, lv.rock | 0), RC = [60, 300, 1500, 5000, 14000]; l < n; l++) state.wood += oldCost(RC, l, 1.25);
     // Zoomies was removed (everyone moves at one fixed pace now): a save that bought it gets that wood back, once
     for (let l = 0, n = Math.min(15, lv.speed | 0); l < n; l++) state.wood += Math.ceil(15 * Math.pow(1.6, l));
-    state.ore = Math.max(0, s.or | 0); // (a save from before ore has none)
+    state.gems = Math.max(0, s.or | 0); // (`or`: gems were ore until 2026-12-26, and a save's ore became gems one for one)
     state.meat = Math.max(0, s.mt | 0); // (nor meat)
     state.total = s.total || 0; state.felledCount = s.felledCount || 0;
     state.felled = new Set(felled);
@@ -2662,7 +2680,7 @@ function save() {
   if (NOSAVE) return;
   const r = n => Math.round(n * 100) / 100;
   setCookie('db3_save', encodeURIComponent(JSON.stringify({
-    v: 11, vf: state.ventured ? 1 : 0, gr: Math.ceil(state.grace), wood: r(state.wood), or: state.ore, mt: state.meat, total: r(state.total), felledCount: state.felledCount,
+    v: 11, vf: state.ventured ? 1 : 0, gr: Math.ceil(state.grace), wood: r(state.wood), or: state.gems, mt: state.meat, total: r(state.total), felledCount: state.felledCount,
     lv: state.lv, hp: Math.ceil(player.hp), cycle: Math.round(state.cycle),
     fam: perJob(j => state.fam[j]), fa: JOBS.map(j => [0, 1, 2].map(a => ageN(j, a))), mates: state.mates,
     sm: SAVE_STANCE.indexOf(state.stance), dy: state.day, wx: state.wx, kk: state.kills, kl: state.lost, qk: state.quick, st: state.storm ? [state.storm.k, Math.round(state.storm.t)] : 0,
@@ -2986,7 +3004,7 @@ function statRows(job) {
     ['A throw every', A3(b => sec(DEMO_CD / ageSpd(b)))],
     ['Throws to open a low block', A3(b => Math.ceil(CLIFF_HP / (demoDmg() * ageX(b))))],
     ['Spill to blocks beside it', A3(() => Math.round(blastSpill() * 100) + '%')],
-    ['Ore carried', A3(() => ORE_CAP)]];
+    ['Gems carried', A3(() => GEM_CAP)]];
 }
 function refreshStats() { // only the open tab's table is written
   const t = UP_TABS.find(x => x.id === upTab), el = t && t.job && statEls[t.job];
@@ -3161,7 +3179,7 @@ function fmtS(n) {
   while (v >= 1000 && i < u.length - 1) { v /= 1000; i++; }
   return (v < 100 ? Math.floor(v * 10) / 10 : Math.floor(v)) + u[i];
 }
-const resHtml = () => `<span><i class="em">🪵</i>${fmtS(state.wood)}</span><span><i class="em">${ORE_IC}</i>${fmtS(state.ore)}</span><span><i class="em">${MEAT_IC}</i>${fmtS(state.meat)}</span>`;
+const resHtml = () => `<span><i class="em">🪵</i>${fmtS(state.wood)}</span><span><i class="em">${GEM_IC}</i>${fmtS(state.gems)}</span><span><i class="em">${MEAT_IC}</i>${fmtS(state.meat)}</span>`;
 function refreshUI() {
   const safeNow = inSafeZone(player.x, player.y), open = panelOpen(), fam = panelEl.classList.contains('famMode');
   if (!safeNow && open) setPanel(true);
@@ -3179,7 +3197,7 @@ function refreshUI() {
   refreshTracks(safeNow);
   refreshBuild();
   $wood.textContent = fmtS(state.wood); // short, as the design writes them: 1.2K
-  if ($ore) $ore.textContent = fmtS(state.ore);
+  if ($ore) $ore.textContent = fmtS(state.gems);
   if ($meat) $meat.textContent = fmtS(state.meat);
   const capN = popCap(), fs = famSize();
   // the kits on the way, in pink: only from nests with room, so one waiting for room isn't counted (the owner's)
@@ -3999,8 +4017,8 @@ function groveOver() {
   }
 }
 
-// Ore vein (rare): a cliff face glows; every block opened within VEIN_R cells of its middle drops ore (chance 1 in
-// place of the biome's few percent) until dawn. Won when the whole face is mined out.
+// Gem vein (rare): a cliff face glows; every block opened within VEIN_R cells of its middle holds gems (as many as
+// a gem rock of that threat) until dawn. Won when the whole face is mined out.
 const VEIN_R = 3, VEIN_MIN = 10;
 let vein = null; // { cx, cy, x, y, t }
 const inVein = (cx, cy) => vein && Math.hypot(cx - vein.cx, cy - vein.cy) <= VEIN_R;
@@ -4034,8 +4052,8 @@ function veinOver() { // twinkles on the blocks still standing
 // Blood moon (uncommon): until dawn the night is red and every wolf of the night's packs pays out when it dies. The
 // packs themselves are the ordinary ones (the owner's: "No special wolves for blood moon"; they came twice as fast
 // and one kind tougher at first). The pay: wood by threat
-// (BLOOD_WOOD at threat 1, × its kind's strength) and, BLOOD_ORE of the time, 1 ore. Nothing to win or lose.
-const BLOOD_WOOD = 40, BLOOD_ORE = 0.1;
+// (BLOOD_WOOD at threat 1, × its kind's strength) and, BLOOD_GEM of the time, 1 gem. Nothing to win or lose.
+const BLOOD_WOOD = 40, BLOOD_GEM = 0.1;
 let bloodMoon = false;
 function bloodStart() {
   bloodMoon = true;
@@ -4045,7 +4063,7 @@ function bloodEnd() { bloodMoon = false; }
 function bloodKill(w) {
   const n = Math.round(eventWood(BLOOD_WOOD, threatAt(w.x, w.y)) * lvMul(w.k || 0));
   giveWood(n); let txt = `+${fmt(n)} 🪵`;
-  if (Math.random() < BLOOD_ORE) { state.ore++; txt += ` +1 ${ORE_IC}`; }
+  if (Math.random() < BLOOD_GEM) { state.gems++; txt += ` +1 ${GEM_IC}`; }
   floatText(w.x, w.y - 64, txt, '#ffd0c0', 16); refreshUI();
 }
 function bloodSky() { // a red cast over the night
@@ -4108,7 +4126,7 @@ function lostSprites(sprites) {
 // night pack for that place; the alpha is a wolf of the pack's toughest kind with ALPHA_HP times its health and
 // ALPHA_DMG times its bite, half as big again and black, so it never looks like a wolf the player has beaten. Kill
 // the alpha before morning (the rest then slink off) for wood (ALPHA_WOOD at threat 1, doubling a threat level) and
-// ore (1 + the threat level). They are guards (w.guard), like the stranded beavers' wolves.
+// gems (1 + the threat level). They are guards (w.guard), like the stranded beavers' wolves.
 const ALPHA_M = 110, ALPHA_HP = 5, ALPHA_DMG = 2, ALPHA_SC = 1.5, ALPHA_WOOD = 1000;
 const ALPHA_LOOK = { nm: 'Alpha', dark: '#101016', mid: '#1c1c26', coat: '#2c2c38', tip: '#8d8da0', hurt: '#ff8a7a' };
 let alphaEv = null; // { x, y } (the guards' camp)
@@ -4136,9 +4154,9 @@ function alphaEnd(won) {
   const A = alphaEv; alphaEv = null;
   for (const w of wolves) if (w.guard === A) { w.guard = null; w.leaving = true; }
   if (won) {
-    const th = threatAt(A.x, A.y), wood = eventWood(ALPHA_WOOD, th), ore = 1 + Math.floor(th);
-    giveWood(wood); state.ore += ore;
-    floatText(player.x, player.y - 112, `👑 THE ALPHA IS DEAD! +${fmt(wood)} 🪵 +${ore} ${ORE_IC}`, '#7fffa0', 22);
+    const th = threatAt(A.x, A.y), wood = eventWood(ALPHA_WOOD, th), gems = 1 + Math.floor(th);
+    giveWood(wood); state.gems += gems;
+    floatText(player.x, player.y - 112, `👑 THE ALPHA IS DEAD! +${fmt(wood)} 🪵 +${gems} ${GEM_IC}`, '#7fffa0', 22);
     shake = Math.max(shake, 10); refreshUI();
   }
 }
@@ -4158,8 +4176,8 @@ const EVENTS = [
   { id: 'blood', col: '#ff8a7a', hint: 'Every wolf killed tonight pays out wood', nm: 'Blood moon', ic: '🩸', when: 'night', rarity: 'uncommon', start: bloodStart, update() {}, end: bloodEnd, save: () => 1, restore: () => (bloodMoon = true), sky: bloodSky },
   { id: 'lostf', col: '#ffb0d8', hint: 'Kill the snakes around her before dawn', nm: 'The lost female', ic: '💕', when: 'night', rarity: 'uncommon', start: lostStart, update: lostUpdate, end: lostEnd, save: lostSave, restore: lostRestore,
     mark: () => lostF && { x: lostF.x, y: lostF.y, ic: '💕', label: '💕 HELP', col: '#ffb0d8', r: 150 }, sprites: lostSprites },
-  { id: 'vein', col: '#bfe6ff', hint: 'Blast its blocks: every one drops ore', nm: 'Ore vein', ic: '💎', when: 'night', rarity: 'rare', start: veinStart, update: veinUpdate, end: veinEnd, save: () => ({ cx: vein.cx, cy: vein.cy }), restore: d => !!(d && veinBlocks(d.cx, d.cy) && (vein = { cx: d.cx, cy: d.cy, x: (d.cx + 0.5) * CELL, y: (d.cy + 0.5) * CELL, t: 0 })),
-    mark: () => vein && { x: vein.x, y: vein.y, ic: '💎', label: '💎 ORE', col: '#bfe6ff', r: (VEIN_R + 1.5) * CELL }, over: veinOver },
+  { id: 'vein', col: '#bfe6ff', hint: 'Blast its blocks: every one holds gems', nm: 'Gem vein', ic: '💎', when: 'night', rarity: 'rare', start: veinStart, update: veinUpdate, end: veinEnd, save: () => ({ cx: vein.cx, cy: vein.cy }), restore: d => !!(d && veinBlocks(d.cx, d.cy) && (vein = { cx: d.cx, cy: d.cy, x: (d.cx + 0.5) * CELL, y: (d.cy + 0.5) * CELL, t: 0 })),
+    mark: () => vein && { x: vein.x, y: vein.y, ic: '💎', label: '💎 GEMS', col: '#bfe6ff', r: (VEIN_R + 1.5) * CELL }, over: veinOver },
   { id: 'alpha', col: '#ffd0a0', hint: 'Kill the alpha before dawn for a rich reward', nm: 'The alpha', ic: '🐺', when: 'night', rarity: 'rare', start: alphaStart, update: alphaUpdate, end: alphaEnd, save: alphaSave, restore: alphaRestore,
     mark: () => alphaEv && { x: alphaEv.x, y: alphaEv.y, ic: '🐺', label: '🐺 ALPHA', col: '#ffd0a0', r: 150 } },
 ];
@@ -5605,8 +5623,8 @@ function demoSlot(b, t) {
 function demoAI(b, dt) {
   const fromP = Math.hypot(b.x - player.x, b.y - player.y), far = fromP > 350 ? 1.6 : 1;
   const held = herding();
-  // full of ore: run it to a dam (as a worker hauls wood), then come back. In Defensive and Retreat it keeps its rank and its ore.
-  if ((b.ore || 0) >= ORE_CAP && !held) { b.rockT = null; b.following = false; haulHome(b, HAUL_SPEED[b.age || 0], dt); return; }
+  // full of gems: run them to a dam (as a worker hauls wood), then come back. In Defensive and Retreat it keeps its rank and its gems.
+  if ((b.gems || 0) >= GEM_CAP && !held) { b.rockT = null; b.following = false; haulHome(b, HAUL_SPEED[b.age || 0], dt); return; }
   let t = b.rockT;
   if (held) t = b.rockT = null;
   // the crew's block (demoFocus): this beaver's target whenever it changes, or is gone
@@ -6902,10 +6920,10 @@ function update(dt) {
       floatText(b.x, b.y - 50, `+${b.meat} ${MEAT_IC} meat`, '#ffb3a0', 15);
       b.meat = 0;
     }
-    if (b.ore > 0 && stash) { // ore is stashed the same way, whoever carries it
-      state.ore += b.ore; b.way = null; b.routeT = 0; b.dry = false;
-      floatText(b.x, b.y - 36, `+${b.ore} ${ORE_IC} ore`, '#bfe6ff', 15);
-      b.ore = 0;
+    if (b.gems > 0 && stash) { // gems are stashed the same way, whoever carries it
+      state.gems += b.gems; b.way = null; b.routeT = 0; b.dry = false;
+      floatText(b.x, b.y - 36, `+${b.gems} ${GEM_IC}`, GEM_TX, 15);
+      b.gems = 0;
     }
     b.logs = !(b.carry > 0) ? 0 : Math.max(1, Math.ceil(Math.min(1, b.carry / capOf(b)) * 4));
     const MX = maxHpOf(b);
@@ -7269,6 +7287,40 @@ function drawCliff(cx, cy) {
     }
   }
   ctx.globalAlpha = 1;
+}
+// the gems in a block: one crystal for each, set in the upper half of its top (a higher block to the south can hide the
+// rest), chips of the same colour in the rock round them and on its face, and a glint that wanders from one crystal to
+// the next, a few seconds apart and each block at its own time (at night drawn over the dark). One colour in every land, so it always reads as gems.
+const GEM_COL = ['#7df0ff', '#22b8e6', '#d9fbff'], GEM_DK = '#0d4f74', GEM_TX = '#8fe9ff';
+function gemSpots(cx, cy, n) { // the crystals' feet, world px, spread along the top
+  const E = cliffLift(cx, cy), top = cy * CELL - CLIFF_H - E, low = CELL - Math.max(0, cliffLift(cx, cy + 1) - E) - 4, out = []; // low: what a higher block to the south leaves in view
+  for (let i = 0; i < n; i++) out.push([(cx + 0.5) * CELL + (i - (n - 1) / 2) * 15 + (hash(cx, cy, 142 + i) - 0.5) * (n > 1 ? 5 : 22), top + Math.min(low, 18 + hash(cx, cy, 146 + i) * 9)]);
+  return out;
+}
+function drawGems(cx, cy) {
+  const n = gemsIn(cx, cy); if (!n) return;
+  const at = gemSpots(cx, cy, n), E = cliffLift(cx, cy), fy = (cy + 1) * CELL - CLIFF_H - E, face = cliffLift(cx, cy + 1) < E;
+  for (let i = 0; i < 3 + n; i++) { // chips
+    const low = face && i % 2, x = (cx + 0.14 + hash(cx, cy, 150 + i) * 0.72) * CELL, y = low ? fy + 5 + hash(cx, cy, 160 + i) * 6 : fy - CELL + 9 + hash(cx, cy, 160 + i) * 12;
+    ctx.fillStyle = GEM_DK; ctx.fillRect(x - 2, y - 2, 4, 4); ctx.fillStyle = GEM_COL[i % 2]; ctx.fillRect(x - 1.2, y - 1.4, 2.6, 2.6);
+  }
+  for (let i = 0; i < n; i++) { // crystals: a short six-sided spike, lit from the left
+    const [x, y] = at[i], h = 11 + hash(cx, cy, 170 + i) * 4, w = 4;
+    ctx.save(); ctx.translate(x, y); ctx.rotate((hash(cx, cy, 174 + i) - 0.5) * 0.7);
+    ctx.fillStyle = 'rgba(0,0,0,0.22)'; blob(1, 1, 7, 3);
+    ctx.beginPath(); ctx.moveTo(-w, 0); ctx.lineTo(-w, -h * 0.6); ctx.lineTo(0, -h); ctx.lineTo(w, -h * 0.6); ctx.lineTo(w, 0); ctx.lineTo(0, 2); ctx.closePath();
+    ctx.fillStyle = GEM_COL[1]; ctx.fill(); ctx.strokeStyle = GEM_DK; ctx.lineWidth = 1.5; ctx.lineJoin = 'round'; ctx.stroke();
+    ctx.fillStyle = GEM_COL[0]; ctx.beginPath(); ctx.moveTo(-w + 0.8, -0.4); ctx.lineTo(-w + 0.8, -h * 0.57); ctx.lineTo(0, -h + 1); ctx.lineTo(0, 1); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+}
+const GEM_GLINT = 2.6; // secs from one glint to the next on a block
+function drawGemGlint(cx, cy, k = 1) {
+  const n = gemsIn(cx, cy); if (!n) return;
+  const T = now / GEM_GLINT + hash(cx, cy, 178), i = Math.floor(T), u = (T - i) / 0.3; // it shines for the first 0.3 of each turn
+  if (u >= 1) return;
+  const [x, y] = gemSpots(cx, cy, n)[i % n], s = Math.sin(u * Math.PI);
+  ctx.globalAlpha = s * k; twinkle(x - 1, y - 9, 3 + 7 * s, '#f2feff'); ctx.globalAlpha = 1;
 }
 // cracks and a little HP bar on a cliff block the demolition beavers are blasting
 function drawCliffDamage(cx, cy) {
@@ -7803,9 +7855,9 @@ function drawKit(b, i) {
     ctx.font = '900 12px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#3b1410';
     outText(`${MEAT_IC}${b.meat}/${mc}`, b.x, b.y - 14 - 30 * sc, b.meat >= mc ? '#7fffa0' : '#ffd9cf');
   }
-  if (b.ore > 0 && !(napDam && !b.moving)) { // the ore it carries, over its head
+  if (b.gems > 0 && !(napDam && !b.moving)) { // the gems it carries, over its head
     ctx.font = '900 12px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#1b2a3b';
-    outText(`${ORE_IC}${b.ore}/${ORE_CAP}`, b.x, b.y - 14 - 30 * sc, b.ore >= ORE_CAP ? '#7fffa0' : '#bfe6ff');
+    outText(`${GEM_IC}${b.gems}/${GEM_CAP}`, b.x, b.y - 14 - 30 * sc, b.gems >= GEM_CAP ? '#7fffa0' : GEM_TX);
   }
 }
 function drawMate(m) {
@@ -8015,7 +8067,7 @@ function draw() {
   }
   for (let cy = c0y; cy <= c1y; cy++) for (let cx = c0x; cx <= c1x; cx++) {
     const tr = terrain(cx, cy);
-    if (tr === T_CLIFF) sprites.push({ y: (cy + 1) * CELL - 1, f: () => { drawCliff(cx, cy); drawCliffDamage(cx, cy); } });
+    if (tr === T_CLIFF) sprites.push({ y: (cy + 1) * CELL - 1, f: () => { drawCliff(cx, cy); drawGems(cx, cy); if (!isNight()) drawGemGlint(cx, cy); drawCliffDamage(cx, cy); } });
   }
   for (const f of falling) sprites.push({ y: f.y, f: () => {
     const p = Math.min(1, (now - f.t0) / 0.7), e = p * p;
@@ -8154,6 +8206,7 @@ function draw() {
   drawTwilight();
   drawNight(camX, camY);
   if (event && event.ev.sky) event.ev.sky(); // (over the dark, or it wouldn't show)
+  if (isNight()) for (let cy = c0y; cy <= c1y; cy++) for (let cx = c0x; cx <= c1x; cx++) if (isCliff(cx, cy)) drawGemGlint(cx, cy, 0.8); // at night the glints shine through the dark
   drawHunterSight();
   drawStormSky();
   drawDayWx();
@@ -10789,7 +10842,7 @@ window.__beaver = {
   canStand, openSpot, nearYou, yourSide, treePlaces, treeSlot,
   TYPES, TREE_CREW, NIGHT_WOOD, treeAt, treeKind, fell, biome, terrain, isCliff, isWater, findPath, clearLine, hasNest, popNest, nestCell, wasps, DENSITY, DENSITY_KM2, homes, homeSize, homeSite, firstPlace, STACK_M, homeGen, homeResting, homeCleared, HOME_REST, homeRest,
   // upgrades
-  HEART_TIERS, HEART_N, maxHp, heartCost, workerHp, W_HP, COAT_N, coatCost, ORE_CHANCE, ORE_CAP, oreChance, dropOre, TRACKS, TR, UPS, TIER_L, TIER_N, LAD_LV, LAD_TIER, LAD_PRICE, TIER_X, ladAdd, LOOK_T, ladX, lvBought, levelCost, WOOD_TIERS, tierOf, stepOf, trackCost, trackMax, tierUpCost, trackDesc, buyTrack, buy,
+  HEART_TIERS, HEART_N, maxHp, heartCost, workerHp, W_HP, COAT_N, coatCost, GEM_SHARE, GEM_CAP, gemShare, gemsIn, dropGems, TRACKS, TR, UPS, TIER_L, TIER_N, LAD_LV, LAD_TIER, LAD_PRICE, TIER_X, ladAdd, LOOK_T, ladX, lvBought, levelCost, WOOD_TIERS, tierOf, stepOf, trackCost, trackMax, tierUpCost, trackDesc, buyTrack, buy,
   chopHand, kitCap, kitDmg, capOf, maxHpOf,
   // the family: jobs, growing up, the fan, the nap, strategy
   newKit, addKits(n) { for (let i = 0; i < n; i++) { newKit('idle', player.x + (Math.random() - .5) * 60, player.y + (Math.random() - .5) * 60); state.fam.idle++; } refreshUI(); },
