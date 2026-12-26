@@ -35,9 +35,9 @@ The entries further down were written for `dam-beaver` and describe ladders, tre
 - Wood standing, before > after, threats 1 to 9: 33k > 32k, 237k > 209k, 715k > 553k, 1.69M > 1.20M, 3.2M > 2.1M, 5.6M > 3.6M, 8.8M > 5.5M, 12.9M > 7.8M, 17.3M > 10.4M (threat 1 counted cell by cell, the rest 20,000 cells each); the average tree 3.1 / 4.4 / 6.6 / 9.7 / 13.5 / 18.0 / 23.4 / 28.6 / 33.5.
 - Checked: each kind pays its new wood; 3 tier 1 workers in 40s in the home woods felled 10 trees as kits, 12 as teens (with Saplings at 120 and Pines at 360). Not played.
 
-## THE SECOND DAM COSTS 1,500 (2026-12-26, the owner's). Where any entry gives other built dam prices, this wins.
+## THE SECOND DAM COSTS 1,600 (2026-12-26, the owner's). Where any entry gives other built dam prices, this wins.
 
-`DAM_ADD` 500 (was 300); `DAM_FIRST` 1,000 and `DAM_MORE` 100 kept: 1,000, 1,500, 2,100, 2,800, 3,600, 4,500, 5,500, 6,600, 7,800, 9,100. A Grow is still 50% of the build price, the home dam unchanged. Total wood (home Grows included) for room for 13 / 18 / 23 / 28 / 58: 3,450 / 7,200 / 12,450 / 19,450 / 112,200 (was 3,450 / 6,700 / 10,950 / 16,450 / 89,700). Nothing charged to saves. Checked: the prices read back in the game. Not played.
+`DAM_ADD` 600 (500 earlier the same day, 300 before); `DAM_FIRST` 1,000 and `DAM_MORE` 100 kept: 1,000, 1,600, 2,300, 3,100, 4,000, 5,000, 6,100, 7,300, 8,600, 10,000. A Grow is still 50% of the build price, the home dam unchanged. Total wood (home Grows included) for room for 13 / 18 / 23 / 28 / 58: 3,450 / 7,450 / 13,200 / 20,950 / 123,450 (was 3,450 / 6,700 / 10,950 / 16,450 / 89,700). Nothing charged to saves. Checked: the prices read back in the game. Not played.
 
 ## THE FIRST DAM COSTS 1,000 (2026-12-25, the owner's: leaving the safe zone with 2,000 wood gave 13 beavers in no time). Where any entry gives other built dam prices, this wins.
 

@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798256007;
+const BUILD = 1798256417;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -333,11 +333,11 @@ const friends = { free: new Set(), seen: new Set() };
 const blasted = new Set();         // 'cx,cy' cliff cells the demolition crew blew up
 const CANAL_COST = 5, DAM_MIN_GAP = 12 * CELL;
 // Dam prices (the owner's, 2026-12-22: "more frequent, but house fewer beavers"): the first new dam costs DAM_FIRST 1,000 (the owner's, 2026-12-25; 500 before),
-// and each after it costs DAM_ADD 500 more than the last (the owner's, 2026-12-26; 300 before), a jump that grows by DAM_MORE 100 a dam: 1,000, 1,500, 2,100,
-// 2,800, 3,600, 4,500, 5,500... A built dam can be grown DAM_GROWS (3) times, each for GROW_PART (50%) of what it
+// and each after it costs DAM_ADD 600 more than the last (the owner's, 2026-12-26; 500 earlier that day, 300 before), a jump that grows by DAM_MORE 100 a dam: 1,000, 1,600, 2,300,
+// 3,100, 4,000, 5,000, 6,100... A built dam can be grown DAM_GROWS (3) times, each for GROW_PART (50%) of what it
 // cost to build; it holds 5 (POP_DAM 2 when built, 1 a Grow; the owner's, 2026-12-22; 2 Grows and 4 beavers earlier that day). (Before: 1,000, 1,500, 2,500, 4,000... with 5 Grows, 8 beavers a dam; oldDamCost is only for refunds.)
 // The home dam keeps its own 5 Grows, HOME_GROWS.
-const DAM_FIRST = 1000, DAM_ADD = 500, DAM_MORE = 100, DAM_GROWS = 3, GROW_PART = 0.5, HOME_GROWS = [50, 100, 150, 250, 400];
+const DAM_FIRST = 1000, DAM_ADD = 600, DAM_MORE = 100, DAM_GROWS = 3, GROW_PART = 0.5, HOME_GROWS = [50, 100, 150, 250, 400];
 const damBuildCost = i => DAM_FIRST + DAM_ADD * i + DAM_MORE * i * (i - 1) / 2; // the i-th dam you build (0-based)
 const oldDamCost = i => 1000 + 500 * i * (i + 1) / 2;
 const outpostCost = () => damBuildCost(outposts.length);
