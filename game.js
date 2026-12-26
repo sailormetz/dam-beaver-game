@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798307673;
+const BUILD = 1798308630;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1824,7 +1824,13 @@ const JOB_NM = { idle: 'kit', worker: 'worker', warrior: 'warrior', archer: 'arc
 // of them (a warrior's jab, a wolf's or zombie's bite, a hunter's club), and everyone stops MELEE_STOP short of its
 // target, so nobody chases anybody. There is NO knockback anywhere, no lunge, and no ring of slots round a foe
 // (ringSlot is gone: it made fights wander). FOE_GUARD still caps jabs on one foe to about six a second.
-const MELEE = 44, MELEE_STOP = MELEE - 8, FOE_GUARD = 0.16;
+// FIGHT_SZ: how much room everyone takes in a fight (the owner's, 2026-12-26: "more visible space, so I can discern how
+// many units there are"). It multiplies reach, stopping distance and every gap between fighting bodies TOGETHER, so as
+// many fit round a foe and who can hit whom stays the same, while nobody is drawn bigger. A new distance in a melee
+// should be x FIGHT_SZ. ?fight=1.2 in the address tries another size.
+const FIGHT_SZ = +(/[?&]fight=([\d.]+)/.exec(location.search) || [])[1] || 1.35;
+const MELEE = 44 * FIGHT_SZ, MELEE_STOP = 36 * FIGHT_SZ, FOE_GUARD = 0.16;
+const BITE_OUT = 36 * (FIGHT_SZ - 1); // px a snake or biome animal is drawn forward as it bites, to cover the extra room
 // A fight stands still until it is over (the owner saw fights slide about): a melee foe that has reached its prey
 // (MELEE_STOP) is planted and doesn't step again until the prey is out of reach (MELEE), so being nudged a few px
 // doesn't set it walking. d: how far its prey is.
@@ -1839,7 +1845,7 @@ function planted(e, d) {
 // assignFighters sends no more than that at one foe; one left over waits a row back (RING_WAIT) instead of pushing
 // in: pushing in shoved its neighbours into the foe and slid the whole fight about (10 kit warriors on a moose, 19px
 // a second).
-const RING_FIT = (g, big = 0) => Math.max(2, Math.floor(2 * Math.PI * (MELEE_STOP + big - 3) / g)), RING_WAIT = 30;
+const RING_FIT = (g, big = 0) => Math.max(2, Math.floor(2 * Math.PI * (MELEE_STOP + big - 3 * FIGHT_SZ) / g)), RING_WAIT = 30 * FIGHT_SZ;
 // Where a warrior walking in goes: the free place on the ring (MELEE_STOP round the foe) nearest the side it comes
 // from, between the warriors already standing there. They used to walk at the foe's middle, so those coming from
 // one side stood behind the first few and pushed, and never went round to the open side (in a forest, with
@@ -1875,7 +1881,7 @@ function ringSpot(b, foe) {
 // bodies it would stand on (a wolf used to stand inside the warriors beside the one it was biting). Reach, stop
 // distance and targeting are untouched, so this is no ring of slots: those on one target slide sideways round it
 // into an arc, and one that finds no room waits just behind.
-const APART_PUSH = 320, APART_MIN = 0.7, WAR_GAP = 28, WOLF_GAP = 30, SNAKE_GAP = 26, ZOMBIE_GAP = 26, CROSS_GAP = 30;
+const APART_PUSH = 320, APART_MIN = 0.7, WAR_GAP = 28 * FIGHT_SZ, WOLF_GAP = 30 * FIGHT_SZ, SNAKE_GAP = 26 * FIGHT_SZ, ZOMBIE_GAP = 26 * FIGHT_SZ, CROSS_GAP = 30 * FIGHT_SZ;
 function apartStep(e, list, gapOf, dt, ok) {
   let px = 0, py = 0, hx = 0, hy = 0;
   for (const o of list) {
@@ -4219,7 +4225,7 @@ function killKit(b) {
 //   body    SOLO_SC 30% bigger from the start (the owner's) and SOLO_GROW 4% more a threat to threat 8 (mine). len is
 //           half its length, so its reach and the ring of warriors round it move out with it (e.big, see bigOf).
 // Hawks and hunters are not in it.
-const SOLO_SC = 1.3, SOLO_GROW = 0.04, SOLO_HITS = 2, SOLO_HITS_MAX = 8, SOLO_AREA = 90;
+const SOLO_SC = 1.3, SOLO_GROW = 0.04, SOLO_HITS = 2, SOLO_HITS_MAX = 8, SOLO_AREA = 90 * FIGHT_SZ;
 const SOLO = { jaguar: { len: 33, hpShare: 0.5 }, moose: { len: 40, hpShare: 0.5 }, eagle: { len: 24, hpShare: 0.3 },
   dragon: { len: 46, hpShare: 0.3, base: 30 } }; // the treasures' guardian (the owner's: he scales as a big solo does); base: his reach before any growth, he is long
 function soloStats(id, th) {
@@ -4570,7 +4576,7 @@ function updateWilds(dt) {
       const d = Math.hypot(tx - w.x, ty - w.y);
       sp = d > 90 ? sp * 0.7 : d > 6 ? Math.min(sp, 45) : 0;
     }
-    const C = S.step || (S.step = { list: wilds, run: S.speed, gap: S.gap, rad: S.rad, pad: S.rad + 2, push: 30, acc: 6, wade: WOLF_WADE, turn: 8, stride: 0.07,
+    const C = S.step || (S.step = { list: wilds, run: S.speed, gap: S.gap * FIGHT_SZ, rad: S.rad, pad: S.rad + 2, push: 30, acc: 6, wade: WOLF_WADE, turn: 8, stride: 0.07,
       bite: (e, t) => { e.biteCd = ATK_CD; e.bite = 1; e.a = Math.atan2(t.y - e.y, t.x - e.x); if (e.hits > 1) soloHit(e, e.sp, t, S.dmg * lvMul(e.k), e); else hurtBeaver(t, S.dmg * lvMul(e.k), e); } });
     w.throwing = false;
     if (!S.rock || feared(w)) { meleeStep(w, dt, C, tx, ty, sp); if (H.set && !w.target && !sp) settSnap(w, dt); continue; }
@@ -4677,7 +4683,8 @@ function hitWild(w, amt) {
 function drawWild(w) {
   const S = WILD[w.sp], K = S.kinds[0], sc = K.sc * (w.sc || 1);
   ctx.save();
-  ctx.translate(w.x, w.y);
+  const out = S.rock ? 0 : w.bite * BITE_OUT; // (drawn only: it snaps forward to reach its prey)
+  ctx.translate(w.x + Math.cos(w.a) * out, w.y + Math.sin(w.a) * out);
   ctx.scale(sc, sc);
   S.draw(w, K, Math.sin(w.walk) * 5, w.bite * 5, w.hurt > 0 ? K.hurt : K.coat);
   ctx.restore();
@@ -5254,7 +5261,7 @@ function warriorAI(b, dt) {
       else if (spot) kitWalk(b, spot[0], spot[1], FIGHTER_SPEED, dt, 2);
       else if (!b.inReach) kitWalk(b, foe.x, foe.y, FIGHTER_SPEED, dt, MELEE_STOP + big); else b.moving = false;
     }
-    if (!b.moving || Math.hypot(foe.x - b.x, foe.y - b.y) < 60 + bigOf(foe)) b.a = Math.atan2(foe.y - b.y, foe.x - b.x);
+    if (!b.moving || Math.hypot(foe.x - b.x, foe.y - b.y) < 60 * FIGHT_SZ + bigOf(foe)) b.a = Math.atan2(foe.y - b.y, foe.x - b.x);
     if (!wasp) kitApart(b, dt, WAR_GAP, o => isWar(o) && o.foe, true); // fighting warriors never stand inside each other
     if (b.jabCd <= 0 && Math.hypot(foe.x - b.x, foe.y - b.y) < (wasp ? 32 : MELEE + bigOf(foe)) && (kind !== 'eagle' || foe.alt < 0.5) // eagles: only when they swoop low
         && (wasp || !(foe.guardT > now))) { // no gang-jabbing: one jab per FOE_GUARD per foe
@@ -5269,14 +5276,14 @@ function warriorAI(b, dt) {
 // An archer walks in until the foe is in range and in a clear line, then stands and shoots. It gives ground only
 // when something lands a hit on it: hurtBeaver sets b.backT, and for ARCHER_BACK seconds it runs toward the player
 // (never away from the family), then turns and shoots again.
-const ARCHER_BACK = 0.9, ARCHER_IN = 0.95, ARCHER_HELP = 90;
+const ARCHER_BACK = 0.9, ARCHER_IN = 0.95, ARCHER_HELP = 90 * FIGHT_SZ;
 const arrows = []; // { x, y, tx, ty, foe, dmg, by, a, t, stone }
 const foeAlive = f => zombies.includes(f) || wolves.includes(f) || snakes.includes(f) || wilds.includes(f) || hunters.includes(f) || eagles.includes(f) || beasts.includes(f) || wasps.includes(f);
 // Archers in a fight never stand on top of each other (the owner's rule: they used to end up in one heap, since
 // each walks to the same foe and stops at the same range, and all fall back to the same place when hit). Each one
 // is pushed away from any other fighting archer nearer than ARCHER_GAP px (for kits; wider for teens and adults),
 // harder the nearer they are (apartStep, the rule every melee body shares).
-const ARCHER_GAP = 30;
+const ARCHER_GAP = 30 * FIGHT_SZ;
 const MELEE_FOES = [wolves, snakes, wilds, zombies], FOE_UP = o => !o.leaving && !o.dust && !(o.rise < 1);
 const roomOf = b => b.job === 'badger' ? BADGER_ROOM : AGE_ROOM[b.age || 0];
 const ageGap = (gap, b, o) => gap * (roomOf(b) + roomOf(o)) / 2; // wider for teens and adults
@@ -6348,7 +6355,7 @@ function updateLeavers(dt) {
 // A melee foe FACES ITS PREY once it is close (within FACE_R px), whichever way it is being nudged. They used to face
 // the way they moved: one standing in reach still drifts, pushed apart from its packmates, so a wolf could bite a
 // warrior with its back to it (the owner saw this). Farther off it faces the way it runs. True when it turned.
-const FACE_R = 70;
+const FACE_R = 70 * FIGHT_SZ;
 function facePrey(e, dt) {
   const t = e.target;
   if (!t || e.leaving || Math.hypot(t.x - e.x, t.y - e.y) > FACE_R) return false;
@@ -7125,7 +7132,7 @@ function drawSnake(s) {
     ctx.fillStyle = i % 3 === 0 ? K.dark : col;
     ctx.beginPath(); ctx.arc(pts[i][0], pts[i][1], r, 0, 7); ctx.fill();
   }
-  const lunge = s.bite * 8;
+  const lunge = s.bite * (8 + BITE_OUT);
   ctx.translate(lunge, 0);
   ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(3, 0, 9, 6.5, 0, 0, 7); ctx.fill();           // head
   ctx.fillStyle = K.belly; ctx.beginPath(); ctx.ellipse(1, 0, 5, 3, 0, 0, 7); ctx.fill();          // chin
@@ -10620,7 +10627,7 @@ window.__beaver = {
   fightsOff, edgePulse, pulses, cries, hurtBeaver, PULSE_WOLF, PULSE_HORDE, growUp, ageN, setAge: a => { selAge = a; refreshUI(); }, ageSpd, AGE_X, AGE_HP, AGE_SPD, GROW_N, GROW_MEAT, GROW_T, meats, MEAT_DROP, MEAT_SPOIL, MEAT_CAP, meatCap, dropMeat, putMeat, updateMeat, growing, grownUp,
   KIT_SZ, YOU_SZ, AGE_SC, kitScale, escortSpot, napSpots, treeRing, workFan, fan: () => ({ a: fanA }), get napDam() { return napDam; }, setStance, cycleStance, STANCES,
   // fighters
-  newWolf, bloods, bloodSpray, jabExt, JAB_REACH, JAB_LUNGE, pickFoe, assignFighters, foeScan, CHASE_OFF, jabDmg, spearDmg, armorHp, bowDmg, garbHp, archerAI, arrows, foesNear, hitFoe,
+  FIGHT_SZ, MELEE, newWolf, bloods, bloodSpray, jabExt, JAB_REACH, JAB_LUNGE, pickFoe, assignFighters, foeScan, CHASE_OFF, jabDmg, spearDmg, armorHp, bowDmg, garbHp, archerAI, arrows, foesNear, hitFoe,
   // demolition and cliffs
   demoAI, demoFocus, demoPick, tapBlock, blockAt, demoSlot, demoFan, get demoPin() { return demoPin; }, DEMO_LEAVE_M: 20, BOOM_R, demoDmg, blastSpill, BLAST_DMG, BLAST_SPILL, blastAt, dynas, blastPend, DEMO_RANGE, DEMO_CD, DEMO_SEEK, DEMO_LEAVE, DEMO_LEASH, CLIFF_HP, cliffHp, cliffLv, rawCliff, CLIFF_HIGH, chewCliff, cliffDmg, openCliff, blasted,
   // females and births
