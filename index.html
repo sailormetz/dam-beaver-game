@@ -354,6 +354,12 @@
   .worn b { font: 800 19px var(--font); }
   .worn p { margin: 2px 0 0; font: 500 14px/1.35 var(--font); }
   .lab { font: 800 14px var(--font); color: var(--gold); margin: 0; }
+  #pals { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .pal { display: flex; align-items: center; gap: 10px; min-height: 68px; box-sizing: border-box; padding: 6px 10px; border: 2px solid var(--ink); border-radius: 12px; background: var(--card); color: var(--cream); text-align: left; }
+  .pal b { font: 800 15px/1.2 var(--font); }
+  .pal canvas { flex: none; }
+  .pal.on { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+  #palTx { margin: 0; font: 500 14px/1.35 var(--font); }
   #stash { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
   .slot { height: 104px; min-width: 0; box-sizing: border-box; padding: 6px 2px 4px; border: 2px solid var(--ink); border-radius: 12px; background: var(--card); color: var(--cream); display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center; }
   .slot b { font: 700 11.5px/1.15 var(--font); min-height: 27px; display: grid; place-items: center; }
@@ -548,7 +554,7 @@
 // then keeps that pair for ten minutes and through tab restores. If they differ: reload fresh (a new address, so the
 // phone's cache is skipped), every few seconds, up to MAX times; after that run whatever came (__pageV = 0).
 (function () {
-  var V = 1798306574, KEY = 'db3_vtry', MAX = 8, tries = 0;
+  var V = 1798307088, KEY = 'db3_vtry', MAX = 8, tries = 0;
   try { tries = +sessionStorage.getItem(KEY) || 0; } catch (e) {}
   window.__pageV = tries < MAX ? V : 0;
   function ok() {

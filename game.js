@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798306574;
+const BUILD = 1798307088;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -329,7 +329,8 @@ function graced(cx, cy) { return state.grace > 0 && foeThreat(cx, cy) < 2; }
 const hunt = { fed: new Set(), found: [], have: [], item: '', cd: {} };
 let huntCells = null;
 // Animals you have helped (see animal friends): the monkeys' cages opened, and those seen (they go on the map)
-const friends = { free: new Set(), seen: new Set() };
+// dug, seenH: the same for the giraffes' waterholes; at: where each hole is ([cx, cy]); pal: the kind that travels with you
+const friends = { free: new Set(), seen: new Set(), dug: new Set(), seenH: new Set(), at: [], pal: '', sett: new Set(), seenS: new Set(), rest: [], roost: new Set(), seenR: new Set() }; // sett, seenS: the badgers' setts; rest: secs until each beaten badger is back; roost, seenR: the chickadees' trees
 const blasted = new Set();         // 'cx,cy' cliff cells the demolition crew blew up
 const CANAL_COST = 5, DAM_MIN_GAP = 12 * CELL;
 // Dam prices (the owner's, 2026-12-22: "more frequent, but house fewer beavers"): the first new dam costs DAM_FIRST 1,000 (the owner's, 2026-12-25; 500 before),
@@ -878,6 +879,7 @@ function treeSlot(b, t) {
   return best;
 }
 let fanA = null;    // the fan's heading: it swings toward the player's
+let theFan = null;   // this frame's workFan, for the animals
 let playerIdle = 0; // seconds you've been standing still
 const angTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)); // shortest turn from a to b
 function workFan(dt) {
@@ -886,20 +888,21 @@ function workFan(dt) {
   const turn = angTo(fanA, player.a), step = 5 * dt;
   fanA += Math.abs(turn) <= step ? turn : Math.sign(turn) * step;
   const ws = buddies.filter(b => b.job === 'worker' && !b.down);
+  const mk = monkeys.filter(m => !m.bye && m.st !== 'free'), crew = ws.length ? [...ws, ...mk] : mk; // monkeys stand with the workers, after them (the owner's)
   const at = new Map(), pts = [], claim = new Map();
   let big = 0; for (const b of ws) big = Math.max(big, b.age || 0);
   const sz = AGE_SC[big] / AGE_SC[0];
   let i = 0, k = 0, r = FAN_R0;
   herdBack = 0;
-  if (herding() && ws.length) {
+  if (herding() && crew.length) {
     // Defensive and Retreat (the owner's, from the formation test): tight arcs behind you, sized to the biggest
     // worker, all facing your way. (Retreat was a square block of rows until the owner chose the fan for both.)
     const g = HERD_GAP * sz;
-    for (let j = 0, left = ws.length; left > 0; j++) {
+    for (let j = 0, left = crew.length; left > 0; j++) {
       const rr = HERD_R0 * sz + j * g, m = Math.min(Math.max(1, Math.floor(2 * HERD_WRAP * rr / g) + 1), left);
       for (let q = 0; q < m; q++, i++) {
         const a = fanA + Math.PI + (q - (m - 1) / 2) * g / rr;
-        at.set(ws[i], i);
+        at.set(crew[i], i);
         pts.push({ x: player.x + Math.cos(a) * rr, y: player.y + Math.sin(a) * rr, da: 0 });
       }
       left -= m; herdBack = rr;
@@ -916,7 +919,7 @@ function workFan(dt) {
   const ds = buddies.filter(b => b.job === 'demo' && !b.down);
   if (ds.length) {
     let db = 0; for (const b of ds) db = Math.max(db, b.age || 0);
-    const herd = herding(), dz = AGE_SC[db] / AGE_SC[0], g = HERD_GAP * (herd ? Math.max(dz, ws.length ? sz : 0) : dz), r0 = (herd ? HERD_R0 : ESCORT_BACK) * dz;
+    const herd = herding(), dz = AGE_SC[db] / AGE_SC[0], g = HERD_GAP * (herd ? Math.max(dz, crew.length ? sz : 0) : dz), r0 = (herd ? HERD_R0 : ESCORT_BACK) * dz;
     const pl = []; let last = r0;
     for (let j = 0, q = 0; q < ds.length; j++) {
       const rr = r0 + j * g, m = Math.min(Math.max(1, Math.floor(2 * HERD_WRAP * rr / g) + 1), ds.length - q);
@@ -928,14 +931,15 @@ function workFan(dt) {
     ds.forEach((b, q) => herdDemo.set(b, [pl[q][0] + bx * d, pl[q][1] + by * d, fanA]));
     herdBack = last + d;
   }
-  while (i < ws.length) {
-    r = FAN_R0 + k * FAN_RING;
-    const capN = Math.max(2, Math.floor(2 * FAN_HALF * r / FAN_GAP)), m = Math.min(capN, ws.length - i);
+  while (i < crew.length) {
+    const rr = FAN_R0 + k * FAN_RING;
+    if (i < ws.length) r = rr; // (the workers' leash goes by their own rings)
+    const capN = Math.max(2, Math.floor(2 * FAN_HALF * rr / FAN_GAP)), m = Math.min(capN, crew.length - i);
     const gap = Math.min(2 * FAN_HALF / m, 0.8); // spread along the arc; a few workers bunch toward the front
     for (let j = 0; j < m; j++, i++) {
       const da = (j - (m - 1) / 2) * gap, a = fanA + da;
-      at.set(ws[i], i);
-      pts.push({ x: player.x + Math.cos(a) * r, y: player.y + Math.sin(a) * r, da });
+      at.set(crew[i], i);
+      pts.push({ x: player.x + Math.cos(a) * rr, y: player.y + Math.sin(a) * rr, da });
     }
     k++;
   }
@@ -944,7 +948,7 @@ function workFan(dt) {
   for (const b of ws) if (b.target) claim.set(b.target.key, (claim.get(b.target.key) || 0) + 1);
   // r and pad: the spots stand closer in than they did before beavers shrank (KIT_SZ), but the crew works the same
   // ground: its leash goes by the fan's old radius r, and each worker reaches pad px farther from its spot
-  return { a: fanA, r: r / KIT_SZ, pad: r / KIT_SZ - r, idle: playerIdle > 0.6, at, pts, claim };
+  return theFan = { a: fanA, r: r / KIT_SZ, pad: r / KIT_SZ - r, idle: playerIdle > 0.6, at, pts, claim };
 }
 
 // a cliff block that's gone: open ground (rubble) from now on, saved with the build
@@ -1309,7 +1313,7 @@ function outOfDams(e, pad) {
   }
   return moved;
 }
-const shutTo = b => !napDam && !FORMTEST && b.job && b.job !== 'idle' && !b.down && !b.exiting && buddies.includes(b); // is every dam shut to this beaver?
+const shutTo = b => b.isGiraffe ? !napDam : !napDam && !FORMTEST && b.job && b.job !== 'idle' && !b.down && !b.exiting && buddies.includes(b); // is every dam shut to this beaver?
 function kitWalk(b, tx, ty, sp, dt, stop = 6) {
   if (shutTo(b)) { const g = { x: tx, y: ty }; if (outOfDams(g, 8)) { tx = g.x; ty = g.y; } } // a place inside a shut dam: it waits at the edge nearest it
   if (!state.ventured) { const R = zoneR(), d = Math.hypot(tx, ty); if (d > R) { tx *= R / d; ty *= R / d; } } // no goal beyond the safe zone while it stands
@@ -1748,11 +1752,12 @@ const garbHp = (l = state.lv.garb) => BOW_HP + ladAdd(handLv('garb', l), 15, 60)
 // (Before: shots 1.5 s, wolf bites 1.3, zombie bites 1.2, clubs 1.1, wolverines 0.5, bears 1.6.)
 const ATK_CD = 1;
 const BOW_RANGE = 230, BOW_CD = ATK_CD, ARROW_SPEED = 640, SHOT_TRAIL = 46; // SHOT_TRAIL: px of pale streak drawn behind a shot
-const isFighter = b => b.job === 'warrior' || b.job === 'archer';
+const isWar = b => b.job === 'warrior' || b.job === 'badger'; // fights up close (a badger friend fights as a warrior does)
+const isFighter = b => isWar(b) || b.job === 'archer';
 const JOBS = ['idle', 'worker', 'warrior', 'archer', 'demo']; // the order jobs are saved in (new ones go on the end). A sixth row in an old save is its foragers: load() frees them
 const JOBS_FIRST = JOBS.slice(1).concat('idle'); // free kits last: the order the family is rebuilt in on load, and how growUp breaks a tie
 const perJob = f => Object.fromEntries(JOBS.map(j => [j, f(j)])); // { idle: f('idle'), worker: f('worker'), ... }
-const JOB_NM = { idle: 'kit', worker: 'worker', warrior: 'warrior', archer: 'archer', demo: 'blaster' };
+const JOB_NM = { idle: 'kit', worker: 'worker', warrior: 'warrior', archer: 'archer', demo: 'blaster', badger: 'badger' };
 // Combat is kept plain on purpose (the owner's call: simplify, then build up only what works smoothly). Warriors
 // and melee foes walk straight at each other, stop when in reach and trade blows. MELEE is the one reach for all
 // of them (a warrior's jab, a wolf's or zombie's bite, a hunter's club), and everyone stops MELEE_STOP short of its
@@ -1785,7 +1790,7 @@ const RING_TRY = 24;
 function ringSpot(b, foe) {
   const R = MELEE_STOP + bigOf(foe), gap = ageGap(WAR_GAP, b, b) * 0.9, N = RING_TRY;
   const mates = [], others = [];
-  for (const o of buddies) if (o !== b && o.job === 'warrior' && o.foe === foe && o.inReach) mates.push(o);
+  for (const o of buddies) if (o !== b && isWar(o) && o.foe === foe && o.inReach) mates.push(o);
   if (!mates.length) return null;
   for (const l of MELEE_FOES) for (const o of l) if (o !== foe && FOE_UP(o) && Math.hypot(o.x - foe.x, o.y - foe.y) < R + CROSS_GAP + bigOf(o) + 4) others.push(o);
   const a0 = Math.atan2(b.y - foe.y, b.x - foe.x);
@@ -2630,7 +2635,7 @@ keepAwake();
 
 if (isCliff(Math.floor(state.px / CELL), Math.floor(state.py / CELL))) { state.px = (START_CX + 0.5) * CELL; state.py = 0.5 * CELL; }
 const player = { x: state.px, y: state.py, a: 0, moving: false, chomp: 0, walk: 0, hp: state.hp }; // chomp stays 0: drawBeaver reads it on every beaver
-const maxHpOf = b => Math.round((b.job === 'warrior' ? armorHp() : b.job === 'archer' ? garbHp() : b.job === 'worker' ? workerHp() : BUDDY_HP) * ageHp(b));
+const maxHpOf = b => Math.round((b.job === 'badger' ? armorHp() * BADGER_HP : b.job === 'warrior' ? armorHp() : b.job === 'archer' ? garbHp() : b.job === 'worker' ? workerHp() : BUDDY_HP) * ageHp(b));
 function newKit(job, x, y, age = 0) {
   const b = { job, age, hp: 0, down: false, carry: 0, logs: 0, x, y, a: Math.random() * 7, target: null, chompT: Math.random(), chomp: 0, jab: 0, jabCd: 0, walk: 0, moving: false };
   b.hp = maxHpOf(b);
@@ -2699,7 +2704,7 @@ function growUp(age = selAge) {
 }
 // everyone rests: every kit is free
 function restAll() {
-  for (const b of buddies) if (b.job !== 'idle') { state.fam[b.job]--; state.fam.idle++; b.job = 'idle'; b.target = null; b.hauling = false; b.rockT = null; b.hp = Math.min(b.hp, maxHpOf(b)); }
+  for (const b of buddies) if (b.job !== 'idle' && b.job !== 'badger') { state.fam[b.job]--; state.fam.idle++; b.job = 'idle'; b.target = null; b.hauling = false; b.rockT = null; b.hp = Math.min(b.hp, maxHpOf(b)); }
   refreshUI(); save();
 }
 
@@ -3252,7 +3257,7 @@ function outpostSpot() {
   spot.ok = false;
   if (!best) spot.why = 'Must be in water';
   else if (allDams().some(d => Math.hypot(d.x - spot.x, d.y - spot.y) < DAM_MIN_GAP)) spot.why = 'Too close to a dam';
-  else if (huntBlocks(spot.x, spot.y)) spot.why = RAVENS.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a raven' : CAGES.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a camp' : 'Too close to a treasure';
+  else if (huntBlocks(spot.x, spot.y)) spot.why = RAVENS.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a raven' : CAGES.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a camp' : HOLES.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a waterhole' : SETTS.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a burrow' : ROOSTS.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a nest' : 'Too close to a treasure';
   else if ((spot.block = damBlockers(spot)).length) {
     spot.why = spot.block.some(q => q.k === 'foe') ? '⚠️ Enemies nearby' : 'Land must be clear';
   }
@@ -4115,6 +4120,7 @@ const HIT_T = 5, FIGHT_BLINK = 3; // FIGHT_BLINK: how long a fighter's tail goes
 function hurtBeaver(t, amt, src) {
   if (t.duck) { t.hit = now; for (let i = 0; i < 3; i++) chip(t.x, t.y - 10, '#b9803f'); return; } // the decoy
   if (t === player) { hurtPlayer(amt); return; }
+  if (t.seated) amt *= RIDE_HURT; // up on a giraffe
   t.hp -= amt;
   t.hitT = HIT_T;
   cryOut(t); // (out of view: an orange pulse on the screen's edge)
@@ -4130,6 +4136,7 @@ function tally() { state.kills++; refreshTally(); }
 function refreshTally() { const el = document.getElementById('tally'); if (el) el.textContent = `☠️ ${state.kills.toLocaleString()} killed · 🪦 ${state.lost.toLocaleString()} lost`; }
 function killKit(b) {
   const i = buddies.indexOf(b); if (i < 0) return;
+  if (b.job === 'badger') { badgerDown(b); return; } // never dies: it limps home
   buddies.splice(i, 1); state.lost++; refreshTally();
   state.fam[b.job] = Math.max(0, state.fam[b.job] - 1);
   graves.push({ x: b.x, y: b.y, t0: now });
@@ -4236,7 +4243,7 @@ function updateEagles(dt) {
       if (!state.ventured) break; // nothing hostile before you venture forth
       homesNear(kind, HOME_IN, (kx, ky) => {
         const t = birdTerritory(kind, kx, ky);
-        if (!t || eagles.some(e => e.bird === kind && e.key === t.key) || !homeReady(kind, t, HOME_IN) || graced(t.cx, t.cy)) return;
+        if (!t || nearRoost(t) || eagles.some(e => e.bird === kind && e.key === t.key) || !homeReady(kind, t, HOME_IN) || graced(t.cx, t.cy)) return;
         if (damWithin(t.x, t.y, 260)) return; // dams scare them off
         const B = BIRD[kind], a = Math.random() * 7, { hpX, ...solo } = soloStats(kind, foeThreat(t.cx, t.cy)), ehp = Math.round(B.hp * lvMul(t.k) * hpX);
         eagles.push({ ...solo, bird: kind, k: t.k, key: t.key, hx: t.x, hy: t.y, x: t.x + Math.cos(a) * B.ring, y: t.y + Math.sin(a) * B.ring, ang: a, a: 0, alt: 1,
@@ -4269,7 +4276,7 @@ function updateEagles(dt) {
       const T = e.target, ha = Math.atan2(e.y - T.y, e.x - T.x) + dt * 1.2;
       gx = T.x + Math.cos(ha) * 130; gy = T.y + Math.sin(ha) * 130; sp = 230;
       e.alt = Math.min(1, e.alt + dt * 1.5);
-      if (e.cd <= 0) { e.st = 'dive'; e.t = 0; e.cd = B.every; }
+      if (e.cd <= 0) { e.st = 'dive'; e.t = 0; e.cd = B.every + pester(e); }
     } else if (e.st === 'dive') {
       const T = e.target, d = Math.hypot(T.x - e.x, T.y - e.y);
       gx = T.x; gy = T.y; sp = 430;
@@ -4309,7 +4316,8 @@ function hitEagle(e, amt) {
   if (e.hp > 0) return;
   const B = BIRD[e.bird || 'eagle'];
   eagles.splice(eagles.indexOf(e), 1); tally(); dropMeat(B.meat, e.x, e.y, e.k);
-  homeCleared(e.bird || 'eagle', e.key); // its home rests, then it is back at another place in it
+  if (e.roost) { if (--e.roost.left <= 0) freeRoost(e.roost); }
+  else homeCleared(e.bird || 'eagle', e.key); // its home rests, then it is back at another place in it
   for (let i = 0; i < 18; i++) chip(e.x + (Math.random() - .5) * 40, e.y - Math.random() * 20, i % 3 ? '#5a3b1f' : '#f2eee0');
   shake = Math.max(shake, 6);
 }
@@ -4472,7 +4480,7 @@ function updateWilds(dt) {
   if (wildScanT <= 0 && state.ventured) {
     wildScanT = 1;
     const come = h => {
-      if (!h || wilds.some(w => w.home.kind === h.kind && w.home.key === h.key) || !homeReady(h.kind, h, HOME_IN) || damWithin(h.x, h.y, 260) || graced(h.cx, h.cy)) return;
+      if (!h || SETTS.some(q => q.x && !q.joined && Math.hypot(q.x - h.x, q.y - h.y) < 600) || wilds.some(w => w.home.kind === h.kind && w.home.key === h.key) || !homeReady(h.kind, h, HOME_IN) || damWithin(h.x, h.y, 260) || graced(h.cx, h.cy)) return;
       const S = WILD[h.sp];
       if (S.n === 1) { wilds.push(newWild(h.sp, h.k, h)); return; }
       const mix = wildMix(S.n, foeThreat(h.cx, h.cy));
@@ -4485,14 +4493,16 @@ function updateWilds(dt) {
   }
   if (!wilds.length) return;
   const targets = beaverTargets();
+  for (const q of SETTS) q.mad = wilds.some(w => w.home.set === q && w.target); // both packs come at once
   for (const w of wilds) {
     const S = WILD[w.sp], H = w.home;
     w.biteCd -= dt * frenzy(w); w.bite = Math.max(0, w.bite - dt * 4); w.hurt = Math.max(0, w.hurt - dt);
     const sh = S.leash === SENSE.predator.leash ? shadeX() : 1, leash = S.leash * sh;
     if (w.target && (!targets.includes(w.target) || Math.hypot(w.target.x - H.x, w.target.y - H.y) > leash)) w.target = null;
-    if (!w.target) w.target = nearestTarget(targets, w.x, w.y, S.aggro * sh, t => Math.hypot(t.x - H.x, t.y - H.y) < leash);
+    if (!w.target) w.target = nearestTarget(targets, w.x, w.y, H.set && H.set.mad ? Infinity : S.aggro * sh, t => Math.hypot(t.x - H.x, t.y - H.y) < leash);
     let tx = w.x, ty = w.y, sp = S.speed;
-    if (!w.target) { // at home: amble from spot to spot around it
+    if (!w.target && H.set) [tx, ty, sp] = settRing(w); // round the badgers' burrow
+    else if (!w.target) { // at home: amble from spot to spot around it
       w.roamT -= dt;
       if (w.roamT <= 0) { w.roamT = 5 + Math.random() * 7; w.ph += 1.5 + Math.random() * 3; w.pr = S.roam * (w.room || 1) * (0.4 + Math.random() * 0.8); }
       tx = H.x + Math.cos(w.ph) * w.pr; ty = H.y + Math.sin(w.ph) * w.pr * 0.8;
@@ -4502,7 +4512,7 @@ function updateWilds(dt) {
     const C = S.step || (S.step = { list: wilds, run: S.speed, gap: S.gap, rad: S.rad, pad: S.rad + 2, push: 30, acc: 6, wade: WOLF_WADE, turn: 8, stride: 0.07,
       bite: (e, t) => { e.biteCd = ATK_CD; e.bite = 1; e.a = Math.atan2(t.y - e.y, t.x - e.x); if (e.hits > 1) soloHit(e, e.sp, t, S.dmg * lvMul(e.k), e); else hurtBeaver(t, S.dmg * lvMul(e.k), e); } });
     w.throwing = false;
-    if (!S.rock || feared(w)) { meleeStep(w, dt, C, tx, ty, sp); continue; }
+    if (!S.rock || feared(w)) { meleeStep(w, dt, C, tx, ty, sp); if (H.set && !w.target && !sp) settSnap(w, dt); continue; }
     // a rodent stands off: it walks in until its prey is well inside ROCK_RANGE, then stands and throws once a
     // second, walking again only once the prey is out of range (so it doesn't dither at the edge)
     const t = w.target;
@@ -4596,7 +4606,8 @@ function hitWild(w, amt) {
   if (w.sp === 'dragon') { dragonBeaten(w); return; } // he never dies: he flies away
   wilds.splice(wilds.indexOf(w), 1); tally(); if (!w.home.t) dropMeat(S.meat || w.sp, w.x, w.y, w.k); // (no meat from the dragons, the owner's)
   // its own MEAT_DROP (the rodents share one)
-  if (!w.home.t && !wilds.some(o => o.home === w.home)) homeCleared(w.home.kind, w.home.key); // the home rests, then is at another place in its area
+  if (w.home.set) { if (--w.home.set.left <= 0) freeSett(w.home.set, w); }
+  else if (!w.home.t && !wilds.some(o => o.home === w.home)) homeCleared(w.home.kind, w.home.key); // the home rests, then is at another place in its area
   for (let i = 0; i < 14; i++) chip(w.x + (Math.random() - .5) * 30, w.y - Math.random() * 14, i % 2 ? K.coat : K.tip);
   shake = Math.max(shake, 3);
 }
@@ -4934,7 +4945,7 @@ function updateHunters(dt0) {
     homesNear('hunter', 2800, (kx, ky) => {
       const t = huntCamp(kx, ky);
       if (!t || camps.some(c => c.key === t.key) || !homeReady('hunter', t, 2800)) return;
-      if (damWithin(t.x, t.y, 350) || CAGES.some(q => Math.hypot(q.x - t.x, q.y - t.y) < 700)) return; // dams keep hunters away, and a cage has its own
+      if (damWithin(t.x, t.y, 350) || RESCUES.some(q => Math.hypot(q.x - t.x, q.y - t.y) < 700)) return; // dams keep hunters away, a cage has its own, and none sits at a waterhole
       const c = { ...t, hunters: [], k: kindRoll(foeThreat(t.cx, t.cy), hash(t.cx, t.cy, 127)) };
       camps.push(c);
       for (let i = 0; i < HUNTERS_PER_CAMP; i++) { const h = newHunter(c, i); c.hunters.push(h); hunters.push(h); }
@@ -4997,7 +5008,7 @@ const CHASE_OFF = 150;
 // ---------- who fights what ----------
 // Every enemy a fighter b could go for, shown to see(foe, kind, how far).
 function foeScan(b, see) {
-  const war = b.job === 'warrior', dist = f => Math.hypot(f.x - b.x, f.y - b.y);
+  const war = isWar(b), dist = f => Math.hypot(f.x - b.x, f.y - b.y);
   // a warrior doesn't chase past CHASE_OFF px beyond the edge of the screen: it lets that foe go and comes back
   const cw = VW() / 2 + CHASE_OFF, ch = VH() / 2 + CHASE_OFF, far = f => war && (Math.abs(f.x - player.x) > cw || Math.abs(f.y - player.y) > ch);
   //  - wolves, snakes, zombies and storm foes (a gator only once it surfaces) within 520px, if within 300px of b or 600px of you
@@ -5040,14 +5051,14 @@ function assignFighters() {
   }
   if (!F.length) return;
   const claims = new Map(); // foe → { r: the highest aggro rank sent at it, war: warriors sent }
-  const claim = (b, f) => { const c = claims.get(f) || { r: -1, war: 0 }; c.r = Math.max(c.r, aggroRank(b)); if (b.job === 'warrior') c.war++; claims.set(f, c); };
-  const room = (b, f) => b.job !== 'warrior' || ((claims.get(f) || {}).war || 0) < RING_FIT(ageGap(WAR_GAP, b, b), bigOf(f));
+  const claim = (b, f) => { const c = claims.get(f) || { r: -1, war: 0 }; c.r = Math.max(c.r, aggroRank(b)); if (isWar(b)) c.war++; claims.set(f, c); };
+  const room = (b, f) => !isWar(b) || ((claims.get(f) || {}).war || 0) < RING_FIT(ageGap(WAR_GAP, b, b), bigOf(f));
   let left = [];
   for (const b of F) {
     const opts = [];
     foeScan(b, (f, kind, d) => opts.push({ f, kind, d }));
     b.opts = opts;
-    const keep = b.job === 'warrior' && b.inReach && opts.find(o => o.f === b.lastFoe);
+    const keep = isWar(b) && b.inReach && opts.find(o => o.f === b.lastFoe);
     if (keep) { b.foe = keep.f; b.foeKind = keep.kind; claim(b, keep.f); }
     else if (opts.length) left.push(b);
   }
@@ -5057,7 +5068,7 @@ function assignFighters() {
       const r = aggroRank(b);
       for (const o of b.opts) {
         if (!room(b, o.f)) continue;
-        const c = claims.get(o.f), covered = r < 2 || aggroRank(o.f.target) >= 2 || (c && c.war > 0); // (archers: all alike, the nearest)
+        const c = claims.get(o.f), covered = r < 2 || aggroRank(o.f.target) >= r || (c && c.r >= r); // (a badger goes for what is on a warrior too) // (archers: all alike, the nearest)
         const sc = (covered ? 1e4 : 0) + o.d - (o.f === b.lastFoe ? FOE_STICK : 0);
         if (sc < bs) { bs = sc; bb = b; bo = o; }
       }
@@ -5073,7 +5084,7 @@ function assignFighters() {
   }
   for (const b of F) { // wasps, for a fighter with nothing bigger. An archer skips one that already has a shot on its way
     if (b.foe) continue;
-    const war = b.job === 'warrior', cw = VW() / 2 + CHASE_OFF, ch = VH() / 2 + CHASE_OFF;
+    const war = isWar(b), cw = VW() / 2 + CHASE_OFF, ch = VH() / 2 + CHASE_OFF;
     let best = 240;
     for (const w of wasps) {
       if ((!war && arrows.some(a => a.foe === w)) || (war && (Math.abs(w.x - player.x) > cw || Math.abs(w.y - player.y) > ch))) continue;
@@ -5088,19 +5099,20 @@ const pickFoe = b => [b.foe, b.foeKind];
 // a few abreast. Warriors take the front ranks, archers the ranks behind them and demolition beavers the last; within
 // each, kits stand in front, then teens, then adults, and the ranks open up to fit the biggest beaver in them.
 const DEF_ARCH_IN = 6 * KIT_SZ; // Defensive: how many px nearer you the archers' rings are than the fan's own (the owner asked for a few)
+const rankAge = b => b.job === 'badger' ? -1 : b.age || 0; // badgers stand with the warriors, first among them (the owner's: with them)
 function escortSpot(b) {
   // one pass over the family, no lists: how many stand in each kind's ranks, the biggest of them, and b's place
   // among its own kind (k: the youngest first, and in family order within an age)
-  const gi = b.job === 'demo' ? 2 : b.job === 'archer' ? 1 : 0, age = b.age || 0, len = [0, 0, 0];
+  const gi = b.job === 'demo' ? 2 : b.job === 'archer' ? 1 : 0, age = rankAge(b), len = [0, 0, 0];
   const hd = gi === 2 && herdDemo.get(b);
   if (hd) return hd; // herded: in line behind the workers
   const noDemo = herdDemo.size > 0; // (herded demolition beavers aren't in the ranks)
   let big = 0, k = 0, found = false;
   for (const o of buddies) {
-    const g = o.job === 'warrior' ? 0 : o.job === 'archer' ? 1 : o.job === 'demo' ? (noDemo ? -1 : 2) : -1;
+    const g = isWar(o) ? 0 : o.job === 'archer' ? 1 : o.job === 'demo' ? (noDemo ? -1 : 2) : -1;
     if (g < 0 || o.down || !o.following) continue;
-    const a = o.age || 0;
-    len[g]++; if (a > big) big = a;
+    const a = rankAge(o);
+    len[g]++; if (a < 0) big = 2; else if (a > big) big = a; // (a badger is as broad as an adult)
     if (o === b) found = true; else if (g === gi && (a < age || (a === age && !found))) k++;
   }
   if (!found) k = 0;
@@ -5182,7 +5194,7 @@ function warriorAI(b, dt) {
       else if (!b.inReach) kitWalk(b, foe.x, foe.y, FIGHTER_SPEED, dt, MELEE_STOP + big); else b.moving = false;
     }
     if (!b.moving || Math.hypot(foe.x - b.x, foe.y - b.y) < 60 + bigOf(foe)) b.a = Math.atan2(foe.y - b.y, foe.x - b.x);
-    if (!wasp) kitApart(b, dt, WAR_GAP, o => o.job === 'warrior' && o.foe, true); // fighting warriors never stand inside each other
+    if (!wasp) kitApart(b, dt, WAR_GAP, o => isWar(o) && o.foe, true); // fighting warriors never stand inside each other
     if (b.jabCd <= 0 && Math.hypot(foe.x - b.x, foe.y - b.y) < (wasp ? 32 : MELEE + bigOf(foe)) && (kind !== 'eagle' || foe.alt < 0.5) // eagles: only when they swoop low
         && (wasp || !(foe.guardT > now))) { // no gang-jabbing: one jab per FOE_GUARD per foe
       b.jabCd = JAB_CD / ageSpd(b); b.jab = 1;
@@ -5205,7 +5217,8 @@ const foeAlive = f => zombies.includes(f) || wolves.includes(f) || snakes.includ
 // harder the nearer they are (apartStep, the rule every melee body shares).
 const ARCHER_GAP = 30;
 const MELEE_FOES = [wolves, snakes, wilds, zombies], FOE_UP = o => !o.leaving && !o.dust && !(o.rise < 1);
-const ageGap = (gap, b, o) => gap * (AGE_ROOM[b.age || 0] + AGE_ROOM[o.age || 0]) / 2; // wider for teens and adults
+const roomOf = b => b.job === 'badger' ? BADGER_ROOM : AGE_ROOM[b.age || 0];
+const ageGap = (gap, b, o) => gap * (roomOf(b) + roomOf(o)) / 2; // wider for teens and adults
 function kitApart(b, dt, gap, ok, foes) {
   let st = apartStep(b, buddies, o => ageGap(gap, b, o), dt, ok);
   if (foes) for (const l of MELEE_FOES) { // (warriors) and off every melee foe too
@@ -5218,7 +5231,14 @@ function kitApart(b, dt, gap, ok, foes) {
   if (!state.ventured) holdKit(b);
 }
 const archerApart = (b, dt) => kitApart(b, dt, ARCHER_GAP, o => o.job === 'archer' && o.fighting);
+// one shot. up: how high above the ground it is loosed from (an archer riding a giraffe, who also hits harder)
+function shootBow(b, foe, up = 10) {
+  b.jabCd = BOW_CD / ageSpd(b); b.jab = 1;
+  const a = Math.atan2(foe.y - b.y, foe.x - b.x);
+  arrows.push({ x: b.x + Math.cos(a) * 14, y: b.y - up + Math.sin(a) * 14, tx: foe.x, ty: foe.y - 10, foe, dmg: bowDmg() * ageX(b) * (b.seated ? RIDE_DMG : 1), by: b, a, t: 0, stone: tierOf('bow') === 0 });
+}
 function archerAI(b, dt) {
+  if (b.mount) return riderAI(b, dt); // (see the giraffes)
   if (b.foe && !foeAlive(b.foe)) b.foe = null; // (killed earlier this frame)
   const foe = b.foe, kind = b.foeKind; // (handed out by assignFighters)
   b.following = !foe;
@@ -5238,11 +5258,7 @@ function archerAI(b, dt) {
     if (b.closing) kitWalk(b, foe.x, foe.y, FIGHTER_SPEED, dt, 30); else b.moving = false;
     archerApart(b, dt);
     if (!b.moving || fd < BOW_RANGE) b.a += angTo(b.a, Math.atan2(foe.y - b.y, foe.x - b.x)) * Math.min(1, 12 * dt);
-    if (b.jabCd <= 0 && fd < BOW_RANGE + 12 && los) {
-      b.jabCd = BOW_CD / ageSpd(b); b.jab = 1;
-      const a = Math.atan2(foe.y - b.y, foe.x - b.x);
-      arrows.push({ x: b.x + Math.cos(a) * 14, y: b.y - 10 + Math.sin(a) * 14, tx: foe.x, ty: foe.y - 10, foe, dmg: bowDmg() * ageX(b), by: b, a, t: 0, stone: tierOf('bow') === 0 });
-    }
+    if (b.jabCd <= 0 && fd < BOW_RANGE + 12 && los) shootBow(b, foe);
   }
   if (fromP > 800) rejoin(b);
 }
@@ -5461,7 +5477,7 @@ function foesNear(x, y, r) {
 // for workers: pulling the family back is what the Defensive and Retreat stances and the dam ring are for. It is off
 // for every job now; the `down` code is still there behind this flag.
 const RETREAT_HURT = false;
-const AGGRO_RANK = { warrior: 2, archer: 1 };
+const AGGRO_RANK = { badger: 3, warrior: 2, archer: 1 }; // (badgers above warriors: the owner's)
 const aggroRank = t => !t || !(t === player || buddies.includes(t)) ? -1 : t === player ? 0 : AGGRO_RANK[t.job] || 0; // -1: on nobody (or someone gone)
 // air: an arrow can hit an eagle at any height
 function hitFoe(f, amt, from, air) {
@@ -6613,9 +6629,11 @@ function update(dt) {
 
   // family: kits rest at home, workers chop and haul, warriors and archers fight, demolition beavers blast cliffs. You only lead.
   updateNap();
+  updateBadgers(dt); // (before the beds are given out: one that comes while you nap needs one)
   const beds = napSpots();
   const fan = workFan(dt);
   assignFighters();
+  updateGiraffes(dt);
   updateMeat(dt);
   for (const b of buddies) {
     if (b.hitT > 0) b.hitT -= dt;
@@ -6668,13 +6686,13 @@ function update(dt) {
       kitWalk(b, bed.x, bed.y, b.down ? 140 : SPEED, dt);
       continue;
     }
-    if (dd) { // you have left this dam: it walks straight out, doing nothing else until it is out
+    if (dd && !b.seated) { // you have left this dam: it walks straight out, doing nothing else until it is out
       const ex = exitSpot(dd, b);
       b.exiting = true; b.foe = null; b.fighting = false; b.target = null;
       kitWalk(b, ex.x, ex.y, SPEED, dt, 0);
       continue;
     }
-    if (b.job === 'warrior') { warriorAI(b, dt); continue; }
+    if (isWar(b)) { warriorAI(b, dt); continue; }
     if (b.job === 'archer') { archerAI(b, dt); continue; }
     if (b.job === 'demo') { demoAI(b, dt); continue; }
     workerAI(b, dt, fan);
@@ -6694,6 +6712,7 @@ function update(dt) {
   updateDynas(dt);
   tickHomes(dt);
   updateEagles(dt);
+  updateChicks(dt);
   updateSnakes(dt);
   updateWilds(dt);
   updateHunters(dt);
@@ -7532,8 +7551,8 @@ function drawZombie(z) {
 // One of the family (the i-th of `buddies`) in its age's size and coat, with what floats over it: the nap's
 // z z z, or a health bar once it is hurt.
 function drawKit(b, i) {
-  const age = b.age || 0, sc = kitScale(b);
-  drawBeaver(b, sc, b.down ? FUR_DOWN : (AGE_FUR[b.job] || AGE_FUR.worker)[age]);
+  const age = b.age || 0, sc = b.job === 'badger' ? 0.85 : kitScale(b);
+  if (b.job === 'badger') drawBadger(b); else drawBeaver(b, sc, b.down ? FUR_DOWN : (AGE_FUR[b.job] || AGE_FUR.worker)[age]);
   if (b.down || (b.job !== 'idle' && napDam && !b.moving)) {
     ctx.font = '900 13px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#c9d6ff';
     ctx.fillText(b.down && !inSafeZone(b.x, b.y) ? '🩹' : 'z z z', b.x, b.y - 24 * sc / 0.8 - Math.sin(now * 3 + i) * 3);
@@ -7652,6 +7671,7 @@ function draw() {
     }
   }
 
+  drawHoles(); drawSetts();
   // river (smooth band): the bank first, then the water over it
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   const rivers = riverRuns(c0x, c0y, c1x, c1y);
@@ -7687,6 +7707,7 @@ function draw() {
       if (pass) ctx.fill(art.path); else { ctx.lineWidth = 14; ctx.stroke(art.path); } // the sandy bank is 7px round the water
     }
   }
+  for (const q of HOLES) if (q.x && (q.joined || q.full) && onScreen(q.x, q.y, 220)) { ctx.fillStyle = waterCol(1, biome(q.cx, q.cy)); blob(q.x, q.y, HOLE_RX, HOLE_RY); } // a filled waterhole is rounder than its cells
   // every dam sits in its round pond, which is also its safe zone
   const nearDams = allDams().filter(d => Math.abs(d.x - player.x) < VW() + 900 && Math.abs(d.y - player.y) < VH() + 900);
   for (const d of nearDams) {
@@ -7742,7 +7763,7 @@ function draw() {
   itemGround();
   // y-sorted sprites
   const sprites = [];
-  huntSprites(sprites); itemSprites(sprites); friendSprites(sprites);
+  huntSprites(sprites); itemSprites(sprites); friendSprites(sprites); giraffeSprites(sprites); badgerSprites(sprites); chickSprites(sprites);
   for (const c of camps) sprites.push({ y: c.y - 34, f: () => drawTent(c) });
   for (const h of hunters) sprites.push({ y: h.y, f: () => drawHunter(h) });
   for (let cy = c0y; cy <= c1y; cy++) for (let cx = c0x; cx <= c1x; cx++) {
@@ -7773,7 +7794,7 @@ function draw() {
     ctx.globalAlpha = 1;
   } });
   for (const d of nearDams) if (Math.abs(d.x - player.x) < VW() + 600 && Math.abs(d.y - player.y) < VH() + 600) lilySprites(d, sprites);
-  buddies.forEach((b, i) => sprites.push({ y: b.y, f: () => drawKit(b, i) }));
+  buddies.forEach((b, i) => { if (!b.seated) sprites.push({ y: b.y, f: () => drawKit(b, i) }); }); // (one on a giraffe is drawn with it)
   for (const m of state.females) sprites.push({ y: m.y, f: () => drawMate(m) });
   if (event && event.ev.sprites) event.ev.sprites(sprites);
   if (rescue) for (const k of rescue.kits) sprites.push({ y: k.y, f: () => { // the stranded kits: huddled, calling
@@ -7798,6 +7819,7 @@ function draw() {
   for (const s of sprites) s.f();
 
   for (const e of eagles) drawEagle(e);
+  chicksOver();
   drawStormFx();
   for (let i = booms.length - 1; i >= 0; i--) {
     const B = booms[i], BR = B.r, k = (now - B.t0) / 0.5;
@@ -7882,7 +7904,7 @@ function draw() {
 
   if (event && event.ev.over) event.ev.over();
   huntOver(); // a raven flying off
-  friendsOver(); // monkeys in the treetops
+  friendsOver(); holeHint(); settHint(); roostHint(); // monkeys in the treetops
   itemOver();
   drawBuildGhost();
   drawTwilight();
@@ -7997,7 +8019,7 @@ function cryOut(b) {
   const a = Math.atan2(b.y - player.y, b.x - player.x), c = cries.find(c => Math.abs(angTo(c.a, a)) < CRY_ARC);
   if (c) { c.a = a; c.t = now; return; }
   cries.push({ a, t: now });
-  edgePulse(b.x, b.y, PULSE_HURT, '🦫', 0.7);
+  edgePulse(b.x, b.y, PULSE_HURT, b.job === 'badger' ? '🦡' : '🦫', 0.7);
 }
 
 // ---------- the eagle's mark
@@ -8221,7 +8243,7 @@ function exitSpot(d, b) {
 // across the upper half of the circle in NAP_ORDER. A huddle is a round pack (a sunflower spiral, NAP_C px a beaver,
 // wider for teens and adults), the biggest beavers in the middle; when the family is too big for the water the
 // huddles all tighten together. Free kits (which rest at the dam nearest them) are the last huddle.
-const NAP_ORDER = ['worker', 'warrior', 'archer', 'demo', 'idle'], NAP_C = 20 * KIT_SZ, NAP_GAP = 40 * KIT_SZ;
+const NAP_ORDER = ['worker', 'warrior', 'badger', 'archer', 'demo', 'idle'], NAP_C = 20 * KIT_SZ, NAP_GAP = 40 * KIT_SZ;
 const napHome = b => b.down || b.job === 'idle' || !napDam ? nearestDam(b.x, b.y) : napDam;
 function napSpots() {
   const beds = new Map(), byDam = new Map();
@@ -8234,7 +8256,7 @@ function napSpots() {
   for (const [d, g] of byDam) {
     const huddles = NAP_ORDER.filter(j => g[j]).map(j => {
       const list = g[j].slice().sort((a, b) => b.age - a.age); // stable: the same beaver keeps its place
-      const c = NAP_C * list.reduce((s, b) => s + AGE_SC[b.age], 0) / list.length / AGE_SC[0];
+      const c = NAP_C * list.reduce((s, b) => s + (b.job === 'badger' ? AGE_SC[2] * 1.2 : AGE_SC[b.age]), 0) / list.length / AGE_SC[0];
       return { list, c, R: c * Math.sqrt(list.length) };
     });
     const total = huddles.reduce((s, h) => s + 2 * h.R, 0) + NAP_GAP * (huddles.length - 1);
@@ -8310,6 +8332,10 @@ function drawNight(camX, camY) {
   for (const t of hunt.found) if (!t.open) light(t.x, t.y - 12, 110);
   for (const m of monkeys) light(m.x, m.y - 40, 70);
   for (const q of CAGES) if (q.x && !friends.free.has(q.i)) { const c = cageAt(q); light(c.x, c.y - 30, 110); }
+  for (const q of HOLES) if (q.x && !q.joined) light(q.x + 60, q.y - 40, 190);
+  for (const q of SETTS) if (q.x && !q.joined) light(q.x, q.y, 230);
+  for (const q of ROOSTS) if (q.x && !q.joined) light(q.x, q.y - 50, 230);
+  for (const g of giraffes) light(g.x, g.y - 80, 110 * byeA(g) + 1);
   for (const c of camps) if (c.hunters.length) light(c.x, c.y, 170 + Math.sin(now * 9) * 6); // campfire
   for (const h of hunters) light(h.x, h.y, 70); // lantern
   ctx.save();
@@ -8582,7 +8608,7 @@ function drawMap() {
     mctx.font = '900 16px Trebuchet MS, sans-serif'; mctx.textAlign = 'center'; mctx.fillText(mk.ic, x, y + 5);
   } }
   for (const t of hunt.found) if (!t.open) { const [x, y] = mapToScreen(t.x, t.y, w, h); treasureMark(mctx, x, y, 0.85); } // marked treasures
-  for (const q of cagesSeen()) { const [x, y] = mapToScreen(q.x, q.y, w, h); cageMark(mctx, x, y, 0.85); }
+  for (const q of cagesSeen()) { const [x, y] = mapToScreen(q.x, q.y, w, h); cageMark(mctx, x, y, 0.85, q); }
   drawMapBiomes(w, h, rings);
   // you: a pulsing dot with a heading arrow (pinned to the edge if you're off the map view)
   let [px, py] = mapToScreen(player.x, player.y, w, h);
@@ -8689,7 +8715,7 @@ function drawMini() {
   }
   for (const q of cagesSeen()) {
     const x = S / 2 + (q.x - player.x) / CELL * k, y = S / 2 + (q.y - player.y) / CELL * k;
-    if (x > -6 && y > -6 && x < S + 6 && y < S + 6) cageMark(mini, x, y, 0.55);
+    if (x > -6 && y > -6 && x < S + 6 && y < S + 6) cageMark(mini, x, y, 0.55, q);
   }
   mini.save(); mini.translate(S / 2, S / 2); mini.rotate(player.a);
   mini.fillStyle = '#ffd98a'; mini.strokeStyle = '#3b2412'; mini.lineWidth = 1.5;
@@ -8769,24 +8795,31 @@ function huntNear(cx, cy, th, bi, R0 = 2) { // (R0: how many cells round it must
   return [cx, cy];
 }
 // every raven's tree and every treasure on the map (opened ones too: the empty chest stays)
-function huntSpots() { return [...RAVENS.filter(r => r.x), ...CAGES.filter(q => q.x), ...hunt.found]; }
+function huntSpots() { return [...RAVENS.filter(r => r.x), ...RESCUES.filter(q => q.x), ...hunt.found]; }
 let huntList = []; // the same, kept by huntGrounds() for what asks every frame
 // The ground kept free of trees: round a raven's tree, more of it to the south so no crown hides him, and round a chest.
 function huntClear() {
   huntCells = new Set();
   for (const r of RAVENS) if (r.x) for (let y = -1; y <= 3; y++) for (let x = -2; x <= 2; x++) if (Math.abs(x) < 2 || (y >= 0 && y < 3)) huntCells.add((r.cx + x) * 100003 + r.cy + y);
   for (const q of CAGES) if (q.x) for (let y = -2; y <= 3; y++) for (let x = -3; x <= 4; x++) huntCells.add((q.cx + x) * 100003 + q.cy + y);
+  for (const q of HOLES) if (q.x) for (let y = -2; y <= 3; y++) for (let x = -3; x <= 4; x++) huntCells.add((q.cx + x) * 100003 + q.cy + y);
+  for (const q of SETTS) if (q.x) for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) if (x * x + y * y < 18) huntCells.add((q.cx + x) * 100003 + q.cy + y);
+  for (const q of ROOSTS) if (q.x) for (let y = -2; y <= 4; y++) for (let x = -3; x <= 3; x++) huntCells.add((q.cx + x) * 100003 + q.cy + y);
   for (const t of hunt.found) for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) if (x * x + y * y < 11) huntCells.add((t.cx + x) * 100003 + t.cy + y);
 }
 const huntSoil = new Set(); // the cells nothing may be dug in: the trunk's and the chest's, and those round them
 function huntSetup() {
   for (const r of RAVENS) { const [cx, cy] = huntNear(...ravenSite(r), r.th, r.bi); Object.assign(r, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); }
   for (const q of CAGES) { const [cx, cy] = huntNear(...cageSite(q), q.th, 'S', 3); Object.assign(q, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); }
+  for (const q of HOLES) placeHole(q);
+  for (const q of SETTS) { const [cx, cy] = huntNear(...settSite(q), q.th, 'W', 4); Object.assign(q, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); }
+  for (const q of ROOSTS) { const [cx, cy] = huntNear(...roostSite(q), q.th, 'N', 3); Object.assign(q, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); }
   huntGrounds();
 }
 function huntGrounds() {
-  huntClear(); huntSoil.clear(); huntList = [...huntSpots().filter(q => !q.cage), ...CAGES.filter(q => q.x).map(cageAt)];
-  for (const s of huntSpots()) for (let R = s.cage ? 3 : 1, y = -R; y <= R; y++) for (let x = -R; x <= R; x++) huntSoil.add((s.cx + x) + ',' + (s.cy + y));
+  huntClear(); huntSoil.clear(); huntList = [...huntSpots().filter(q => !q.cage && !q.hole && !q.sett), ...CAGES.filter(q => q.x).map(cageAt)];
+  for (const q of HOLES) for (const [x, y] of holeCells(q)) huntSoil.add(x + ',' + y); // (a hole's bed only: you dig right up to it)
+  for (const s of huntSpots()) if (!s.hole) for (let R = s.cage || s.sett ? 3 : 1, y = -R; y <= R; y++) for (let x = -R; x <= R; x++) huntSoil.add((s.cx + x) + ',' + (s.cy + y));
 }
 const ravenGone = r => hunt.fed.has(r.i); // fed: he has flown and his tree stands empty
 // would a dam at (x, y) be too close to one?
@@ -8947,7 +8980,7 @@ $('ravenNo').onclick = () => setOffer(null);
 // pauses the game, as the map does.
 const bagEl = $('bag'); let bagOpen = false, bagPick = '';
 function setBag(open) {
-  if (open && !hunt.have.length) return;
+  if (open && !hunt.have.length && palsHelped().length < 2) return;
   if (open && !inSafeZone(player.x, player.y)) return nag('🔒 Must be at a dam');
   if (open) { if (panelOpen()) setPanel(true); if (mapOpen) setMap(false); setOffer(null); setFound(null); bagPick = hunt.have.find(id => id !== hunt.item) || hunt.item; for (const k in keys) keys[k] = false; pointer = null; }
   bagOpen = open; bagEl.classList.toggle('hidden', !open); document.body.classList.toggle('bagOpen', open);
@@ -8960,13 +8993,15 @@ function itemCanvas(cv, id) { // an item's icon, on a canvas of the page
   const c = cv.getContext('2d'); c.setTransform(cv.width / 68, 0, 0, cv.width / 68, cv.width / 2, cv.width / 2); itemArt(c)[id]();
 }
 function refreshBag() {
-  $('bagBtn').classList.toggle('hidden', !hunt.have.length); refreshItemBtn();
+  $('bagBtn').classList.toggle('hidden', !hunt.have.length && palsHelped().length < 2); refreshItemBtn();
   if (!bagOpen) return;
+  const pals = palsHelped(), pal = pals.find(q => q.id === friends.pal); $('bagT').textContent = pals.length ? 'Treasures & friends' : 'Treasures';
   const w = itemOf(hunt.item), p = itemOf(bagPick), on = bagPick === hunt.item;
-  $('bagBody').innerHTML = `<div class="worn${w ? '' : ' none'}">${w ? `<canvas data-ic="${w.id}" data-s="82"></canvas><div><small>Equipped</small><b>${w.nm}</b><p>${w.tx}</p></div>` : '<div><small>Equipped</small><b>Nothing</b><p>Pick a treasure below.</p></div>'}</div>
+  $('bagBody').innerHTML = `${pals.length ? `<p class="lab">Travelling with you</p><div id="pals">${pals.map(q => `<button class="pal${q === pal ? ' on' : ''}" data-pal="${q.id}"><canvas data-s="52"></canvas><b>${q.nm(q.n())}</b></button>`).join('')}</div>${pal ? `<p id="palTx">${pal.tx}</p>` : ''}` : ''}<div class="worn${w ? '' : ' none'}">${w ? `<canvas data-ic="${w.id}" data-s="82"></canvas><div><small>Equipped</small><b>${w.nm}</b><p>${w.tx}</p></div>` : '<div><small>Equipped</small><b>Nothing</b><p>Pick a treasure below.</p></div>'}</div>
     <p class="lab">Stash</p><div id="stash">${ITEMS.map(q => hunt.have.includes(q.id) ? `<button class="slot${q.id === bagPick ? ' on' : ''}" data-id="${q.id}"><canvas data-ic="${q.id}" data-s="56"></canvas><b>${q.nm}</b></button>` : '<div class="slot empty"><i>?</i><b>Not found</b></div>').join('')}</div>
     ${p ? `<div class="pick"><b>${p.nm}</b><small>${cdTx(p)}</small><p>${p.tx}</p><button id="equipBtn" class="${on ? 'take' : ''}">${on ? 'Take off' : 'Equip'}</button></div>` : ''}`;
-  for (const cv of $('bagBody').querySelectorAll('canvas')) itemCanvas(cv, cv.dataset.ic);
+  for (const b of $('bagBody').querySelectorAll('.pal')) { palIcon(b.firstElementChild, PALS.find(q => q.id === b.dataset.pal).head); b.onclick = () => { setPal(b.dataset.pal); refreshBag(); }; }
+  for (const cv of $('bagBody').querySelectorAll('canvas[data-ic]')) itemCanvas(cv, cv.dataset.ic);
   for (const b of $('bagBody').querySelectorAll('.slot[data-id]')) b.onclick = () => { bagPick = b.dataset.id; refreshBag(); };
   if (p) $('equipBtn').onclick = () => equipItem(on ? '' : bagPick);
 }
@@ -9203,7 +9238,7 @@ function itemOver() {
 // The owner's, 2026-12-25 (branch `monkeys`): help an animal in each biome and it helps the family from then on. The
 // monkeys (the Painforest) are the first; the looks were settled on companions-preview.html (untracked): change them
 // there first. Three cages in the south, in threats 2, 4 and 6, each in a hunter's camp: beat the hunter and its two
-// monkeys join you, for good. What they do (the owner's: they grab the wood from loggers): wait in the trees near you,
+// monkeys join you, for good. What they do (the owner's: they grab the wood from loggers): wait with the workers (monkeyWait),
 // take the wood of a logger at least half full, top up from others close by, carry it to the nearest dam's edge straight
 // through the treetops, over cliffs and water, and come back. The logger never stops chopping; one that fills up first
 // hauls its own as always. Nothing attacks them and they use no beaver room.
@@ -9215,11 +9250,11 @@ const CAGE_SEE = 40;               // m: its arrow shows from here, as a raven's
 const MONKEY_SPEED = HAUL_SPEED[0]; // px/s: a hauling kit's
 const monkeyLoad = () => kitCap(); // a kit's full load, so it rises with your Haul
 const TOP_UP = 260;                // px: how far it goes for a second logger's wood
-const PERCH = 300, PERCH_FAR = 400; // px from you: where it looks for a tree to wait in, and when it moves on
+const PERCH = 120, PERCH_FAR = 170; // px from its place among the workers: where it looks for a tree to wait in, and when it moves on
 const MONKEY_UP = 78, SWING = 170, HOPS = 90; // px: how high its hand is in the treetops; one swing; one bound on open ground
 const monkeys = [];                // { x, y, st: 'free' | 'wait' | 'fetch' | 'take' | 'home', carry, from, tree, run, a, dir, up, ... }
 const cageAt = q => ({ x: q.x + 114, y: q.y + 10, rad: 36 }); // the cage itself, beside the fire
-const cagesSeen = () => CAGES.filter(q => q.x && friends.seen.has(q.i) && !friends.free.has(q.i));
+const cagesSeen = () => RESCUES.filter(q => q.x && (q.hole ? friends.seenH : q.sett ? friends.seenS : q.roost ? friends.seenR : friends.seen).has(q.i) && !helped(q)); // (the waterholes and setts too)
 const cageSites = [];
 function cageSite(q) {
   const { i, th } = q; if (cageSites[i]) return cageSites[i];
@@ -9239,6 +9274,7 @@ function newMonkey(x, y, st) {
 function openCage(q) {
   if (friends.free.has(q.i)) return;
   const c = cageAt(q); q.openT = now; friends.free.add(q.i); friends.seen.add(q.i);
+  setPal('monkey');
   for (let i = 0; i < CAGE_N; i++) { const m = newMonkey(c.x - 18 + i * 36, c.y - 11, 'free'); m.i = i; m.q = q; }
 }
 function monkeyGo(m, tx, ty, sp, dt) { // straight there, over anything
@@ -9266,10 +9302,18 @@ function updateFriends(dt) {
     }
     if (!friends.seen.has(q.i) && onScreen(q.x, q.y, 0)) { friends.seen.add(q.i); save(); }
   }
-  const want = friends.free.size * CAGE_N;
-  while (monkeys.length < want) { const a = monkeys.length * 2.4; newMonkey(player.x + Math.cos(a) * 110, player.y + Math.sin(a) * 110, 'wait'); } // (a loaded game)
+  updateHoles();
+  for (let i = monkeys.length - 1; i >= 0; i--) { // the ones another kind took over from run off
+    const m = monkeys[i]; if (!m.bye) continue;
+    m.moving = false; m.bye += dt; const a = Math.atan2(m.y - player.y, m.x - player.x); monkeyGo(m, m.x + Math.cos(a) * 200, m.y + Math.sin(a) * 200, MONKEY_SPEED, dt);
+    if (m.bye > BYE) monkeys.splice(i, 1);
+  }
+  const want = friends.pal === 'monkey' ? friends.free.size * CAGE_N : 0;
+  for (let n = monkeys.filter(m => !m.bye).length; n < want; n++) { const a = n * 2.4, R = palIn ? Math.hypot(VW(), VH()) / 2 + 60 : 110; newMonkey(player.x + Math.cos(a) * R, player.y + Math.sin(a) * R, 'wait'); } // (a loaded game, or swapped in at a dam)
+  if (friends.pal === 'monkey') palIn = false;
   const load = monkeyLoad();
   for (const m of monkeys) {
+    if (m.bye) continue;
     m.moving = false; m.t += dt;
     let wood = false; // are there treetops here to swing through?
     if (m.st !== 'free') { const cx = Math.floor(m.x / CELL), cy = Math.floor(m.y / CELL); for (let y = -1; y <= 1 && !wood; y++) for (let x = -1; x <= 1 && !wood; x++) wood = !!treeAt(cx + x, cy + y); }
@@ -9305,42 +9349,48 @@ function updateFriends(dt) {
     if (m.st === 'wait') monkeyWait(m, dt);
   }
 }
-// nothing to carry: up a tree near you, or sitting by you where there are none
+// Nothing to carry: with the workers (the owner's). It has a place in their formation in every stance (workFan), after
+// the last of them; while you stand still in Natural, or nap, it sits up a tree beside that place if there is one.
 function monkeyWait(m, dt) {
   const d = Math.hypot(player.x - m.x, player.y - m.y);
   if (d > 2400) { const a = Math.atan2(m.y - player.y, m.x - player.x); m.x = player.x + Math.cos(a) * 900; m.y = player.y + Math.sin(a) * 900; m.tree = null; } // you fainted, or ran far
-  if (m.tree && (state.felled.has(m.tree.key) || Math.hypot(m.tree.x - player.x, m.tree.y - player.y) > PERCH_FAR || !treeAt(m.tree.cx, m.tree.cy))) { m.tree = null; m.look = 0; }
-  if (!m.tree && (m.look = (m.look || 0) - dt) <= 0) {
+  const p = { x: player.x, y: player.y }, i = theFan && theFan.at.get(m);
+  if (i !== undefined && theFan && theFan.pts[i]) { p.x = theFan.pts[i].x; p.y = theFan.pts[i].y; }
+  outOfDams(p, 22);
+  const perch = napDam || (theFan && theFan.idle && !herding());
+  if (m.tree && (!perch || state.felled.has(m.tree.key) || Math.hypot(m.tree.x - p.x, m.tree.y - p.y) > PERCH_FAR || !treeAt(m.tree.cx, m.tree.cy))) { m.tree = null; m.look = 0; }
+  if (perch && !m.tree && (m.look = (m.look || 0) - dt) <= 0) {
     m.look = 0.5; let bs = 1e9;
-    for (const t of nearbyTrees(player.x, player.y, PERCH)) {
+    for (const t of nearbyTrees(p.x, p.y, PERCH)) {
       if (hp.has(t.key) || monkeys.some(o => o !== m && o.tree && o.tree.key === t.key)) continue; // (not one being chopped)
-      const s = Math.abs(t.d - 150) + Math.hypot(t.x - m.x, t.y - m.y) * 0.4;
-      if (s < bs) { bs = s; m.tree = { key: t.key, x: t.x, y: t.y, cx: Math.floor(t.x / CELL), cy: Math.floor(t.y / CELL), t }; }
+      if (t.d < bs) { bs = t.d; m.tree = { key: t.key, x: t.x, y: t.y, cx: Math.floor(t.x / CELL), cy: Math.floor(t.y / CELL), t }; }
     }
   }
-  const sp = MONKEY_SPEED * (1 + Math.min(1, Math.max(0, d - 400) / 400)); // (it hurries when you have left it behind)
+  const far = Math.hypot(p.x - m.x, p.y - m.y), sp = Math.max(MONKEY_SPEED, SPEED * 1.2) * (1 + Math.min(1, far / 400)); // (it hurries when you have left it behind)
   if (m.tree) { m.seat = monkeyGo(m, m.tree.x, m.tree.y + 1, sp, dt) || !m.moving; return; }
   m.seat = false;
-  const a = fanA + Math.PI + (monkeys.indexOf(m) - (monkeys.length - 1) / 2) * 0.5, p = { x: player.x + Math.cos(a) * 110, y: player.y + Math.sin(a) * 110 };
-  outOfDams(p, 22);
-  const far = Math.hypot(p.x - m.x, p.y - m.y);
-  if (far > (m.trot ? 2 : 40)) { m.trot = true; monkeyGo(m, p.x, p.y, Math.max(sp, SPEED * 1.2), dt); } else m.trot = false;
+  if (far > (m.trot ? FOLLOW_STOP : 14)) { m.trot = true; monkeyGo(m, p.x, p.y, sp, dt); } else m.trot = false;
 }
 // the first pair say what they do; later ones only that they have come
 function meetMonkeys(m) {
   if (friends.free.size > 1) { floatText(m.x, m.y - 90, '🐒 +' + CAGE_N + ' monkeys', '#ffd98a', 18); save(); return; }
-  $('foundT').textContent = 'New friends!'; $('foundNm').textContent = 'Two monkeys'; $('foundTx').textContent = 'They carry your loggers\u2019 wood to the dam through the treetops.'; $('foundSub').textContent = 'More are caged deeper in the Painforest.';
-  const cv = $('foundIc'), S = +cv.dataset.s || 64, dpr = Math.min(3, window.devicePixelRatio || 1); cv.width = cv.height = Math.round(S * dpr); cv.style.width = cv.style.height = S + 'px';
-  const c = cv.getContext('2d'); c.setTransform(cv.width / 26, 0, 0, cv.height / 26, cv.width / 2, cv.height / 2); monkeyHead(c, 0, 0.5);
-  foundEl.classList.remove('hidden'); save();
+  showFriend('Two monkeys', 'They carry your loggers\u2019 wood to the dam through the treetops.', palsHelped().length > 1 ? 'One kind travels at a time. Swap at a dam: 🎒' : 'More are caged deeper in the Painforest.', PALS[0].head);
 }
-function saveFriends() { try { localStorage.setItem('db3_friends', JSON.stringify({ m: [...friends.free], s: [...friends.seen] })); } catch (e) {} }
+function saveFriends() { try { localStorage.setItem('db3_friends', JSON.stringify({ m: [...friends.free], s: [...friends.seen], h: [...friends.dug], hs: [...friends.seenH], at: HOLES.map(q => q.x ? [q.cx, q.cy] : friends.at[q.i] || 0), b: [...friends.sett], bs: [...friends.seenS], r: friends.rest.map(s => Math.ceil(s)), c: [...friends.roost], cs: [...friends.seenR], p: friends.pal })); } catch (e) {} }
 function loadFriends() { // (on the script's last lines, before huntSetup)
   if (NOSAVE || !getCookie('db3_save')) return;
   try {
     const d = JSON.parse(localStorage.getItem('db3_friends') || 'null'); if (!d) return;
     for (const i of d.m || []) if (CAGES[i]) friends.free.add(i);
     for (const i of d.s || []) if (CAGES[i]) friends.seen.add(i);
+    for (const i of d.h || []) if (HOLES[i]) friends.dug.add(i);
+    for (const i of d.hs || []) if (HOLES[i]) friends.seenH.add(i);
+    for (const i of d.b || []) if (SETTS[i]) { friends.sett.add(i); SETTS[i].joined = true; }
+    for (const i of d.bs || []) if (SETTS[i]) friends.seenS.add(i);
+    for (const i of d.c || []) if (ROOSTS[i]) { friends.roost.add(i); ROOSTS[i].joined = true; }
+    for (const i of d.cs || []) if (ROOSTS[i]) friends.seenR.add(i);
+    friends.rest = (d.r || []).filter(s => s > 0).slice(0, friends.sett.size * SETT_N);
+    friends.at = d.at || []; friends.pal = d.p || (friends.free.size ? 'monkey' : friends.dug.size ? 'giraffe' : ''); // (a save from when there were only monkeys)
   } catch (e) {}
 }
 // The art. A capuchin, side on: 'swing' hangs by a hand at (x, y), 'sit' has its seat there. o.log: carrying wood
@@ -9397,6 +9447,7 @@ function drawCage(q) { // lashed poles; the front swings away as it opens
 const seatOf = t => { const L = treeLook(t); return L.r * 0.9 * (L.th || 1) + L.r * (L.shape === 'pine' ? 0.7 : 0.8); };
 const inTops = m => m.st !== 'free' && !(m.st === 'wait' && (m.seat || !m.moving)) && m.up > 0.5;
 function drawMonkeyOf(m) {
+  if (m.bye && !m.fading) { m.fading = true; ctx.save(); ctx.globalAlpha = byeA(m); drawMonkeyOf(m); ctx.restore(); m.fading = false; return; }
   const log = m.carry > 0;
   if (m.st === 'free') { // from the cage: one up onto its roof, one down to the ground
     const c = cageAt(m.q), u = smooth((m.t - 0.8) / 1.1), hop = Math.sin(u * Math.PI) * 34, x = m.i ? c.x + 21 + 19 * u : c.x - 21 + 11 * u, y = m.i ? c.y - 11 + 55 * u : c.y - 11 - 64 * u;
@@ -9416,19 +9467,617 @@ function friendSprites(sprites) {
   for (const m of monkeys) if (!inTops(m) && m.st !== 'free' && onScreen(m.x, m.y)) sprites.push({ y: m.y + 0.5, f: () => drawMonkeyOf(m) });
 }
 const friendsOver = () => { for (const m of monkeys) if ((inTops(m) || m.st === 'free') && onScreen(m.x, m.y)) drawMonkeyOf(m); };
-function cageMark(c, x, y, s) { // on the map and minimap, from when you first see it until it is open
-  c.save(); c.translate(x, y); c.scale(s, s); c.beginPath(); c.arc(0, 0, 14, 0, 7); c.fillStyle = '#7fbf6a'; c.fill(); c.strokeStyle = '#3b2412'; c.lineWidth = 2.6; c.stroke(); c.scale(0.95, 0.95); monkeyHead(c, 0, 0.5); c.restore();
+function cageMark(c, x, y, s, q) { // on the map and minimap, from when you first see it until it is open
+  c.save(); c.translate(x, y); c.scale(s, s); c.beginPath(); c.arc(0, 0, 14, 0, 7); c.fillStyle = q.hole ? '#7cc4e0' : q.sett ? '#c98a4a' : q.roost ? '#a9c6e8' : '#7fbf6a'; c.fill(); c.strokeStyle = '#3b2412'; c.lineWidth = 2.6; c.stroke(); if (q.hole) { c.scale(0.72, 0.72); giraffeHead(c, -4, 5); } else if (q.sett) { c.scale(0.95, 0.95); badgerHead(c, 0, 0.5); } else if (q.roost) { c.scale(0.95, 0.95); chickHead(c, 0, 0.5); } else { c.scale(0.95, 0.95); monkeyHead(c, 0, 0.5); } c.restore();
 }
 function drawCageArrow() {
   if (!state.ventured) return;
   let r = null, best = CAGE_SEE / M_PER_CELL * CELL;
-  for (const q of CAGES) if (q.x && !friends.free.has(q.i)) { const d = Math.hypot(q.x - player.x, q.y - player.y); if (d < best) { best = d; r = q; } }
+  for (const q of RESCUES) if (q.x && !helped(q)) { const d = Math.hypot(q.x - player.x, q.y - player.y); if (d < best) { best = d; r = q; } }
   if (!r || (Math.abs(r.x - player.x) < VW() / 2 && Math.abs(r.y - player.y) < VH() / 2)) return;
   const a = Math.atan2(r.y - player.y, r.x - player.x), R = Math.min(W / 2 - 40, H / 2 - 40), p = 1 + Math.sin(now * 3) * 0.06;
   ctx.save(); ctx.translate(W / 2 + Math.cos(a) * R, H / 2 + Math.sin(a) * R);
   ctx.save(); ctx.rotate(a); ctx.scale(p, p); ctx.fillStyle = '#5a3320'; ctx.strokeStyle = '#fff3dc'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-10, -12); ctx.lineTo(-5, 0); ctx.lineTo(-10, 12); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
-  monkeyHead(ctx, -14, 32); ctx.font = '800 13px Rubik, sans-serif'; ctx.textAlign = 'left'; ctx.lineWidth = 3.5; ctx.strokeStyle = '#3b2412'; outText(Math.round(best / CELL * M_PER_CELL) + 'm', 2, 37, '#fff3dc');
+  if (r.hole) giraffeHead(ctx, -20, 36); else if (r.sett) badgerHead(ctx, -14, 32); else if (r.roost) chickHead(ctx, -14, 32); else monkeyHead(ctx, -14, 32); ctx.font = '800 13px Rubik, sans-serif'; ctx.textAlign = 'left'; ctx.lineWidth = 3.5; ctx.strokeStyle = '#3b2412'; outText(Math.round(best / CELL * M_PER_CELL) + 'm', 2, 37, '#fff3dc');
   ctx.restore();
+}
+
+// ---------- animal friends: the giraffes ----------
+// Tuskland's friends (the owner's, 2026-12-25, branch `giraffes`). Three waterholes in the east have dried up, in threats
+// 2, 4 and 6: dig a canal to one, from the river or any water, and its giraffe joins you for good. No enemy guards it.
+// Each carries three of your archers in a basket: they shoot RIDE_DMG harder from up there, no farther (the owner's: no
+// range), ground animals hit them as they hit anyone (the owner's) but every hit does half (RIDE_HURT). The giraffe
+// itself is nobody's target and has no health. When a rider dies the nearest archer climbs up.
+// A rider's x, y is on the ground under its seat, so whatever picks, hits or spaces beavers works on it unchanged; only
+// its drawing is up in the basket (drawKit is skipped for it). b.mount: its giraffe; b.seat: 0 to 2; b.seated: it is up.
+// A hole's place works as a raven's does, but it is SAVED (friends.at): you have to dig right up to it, and the search
+// for clear ground would move a hole that has a canal beside it.
+const HOLES = [2, 4, 6].map((th, i) => ({ i, th, hole: true, x: 0, y: 0, cx: 0, cy: 0, openT: -99, from: null, joined: false }));
+const RIDE_DMG = 1.2, RIDE_HURT = 0.5; // the owner's
+const RIDER = [-25, 0, 25];        // px along its back
+const SADDLE = 97;                 // px: how high the riders sit
+const HOLE_RX = 128, HOLE_RY = 80, FILL_T = 1.6, SIP_T = 5.2; // the bed; secs for the water to run in; until it has drunk and joins you
+const HOLE_RIVER = [13, 27];       // cells from a hole to the river: 40 to 80 m of digging
+const holeCells = q => { const out = []; for (let y = -1; y <= 1; y++) for (let x = -2; x <= 2; x++) if (Math.abs(x) < 2 || !y) out.push([q.cx + x, q.cy + y]); return out; };
+const SETTS = [2, 4, 6].map((th, i) => ({ i, th, sett: true, x: 0, y: 0, cx: 0, cy: 0, openT: -99, left: 0, joined: false, mad: false })); // the badgers' (see below)
+const ROOSTS = [2, 4, 6].map((th, i) => ({ i, th, roost: true, rad: 16, x: 0, y: 0, cx: 0, cy: 0, openT: -99, left: 0, joined: false })); // the chickadees'
+const RESCUES = [...CAGES, ...HOLES, ...SETTS, ...ROOSTS];
+const helped = q => (q.hole ? friends.dug : q.sett ? friends.sett : q.roost ? friends.roost : friends.free).has(q.i);
+const giraffes = [];               // { x, y, a, dir, moving, walk, nav, closing, bye }
+const giraffeN = () => HOLES.filter(q => friends.dug.has(q.i) && q.joined).length;
+const holeSites = [];
+function holeSite(q) { // near the river, with a straight, cliff-free way to it three cells wide
+  const { i, th } = q; if (holeSites[i]) return holeSites[i];
+  const lo = threatR(th) / CELL + 8, hi = threatR(th + 1) / CELL - 8, far = (list, cx, cy, m) => list.every(([x, y]) => Math.hypot(x - cx, y - cy) * M_PER_CELL >= m);
+  const T = ITEMS.map((_, k) => treasureSite(k)), R = RAVENS.map(ravenSite);
+  for (let k = 0; k < 6000; k++) {
+    const a = BIOME_AT.E + (hash(i, k, 451) - 0.5) * 1.5, r = lo + (hi - lo) * hash(i, k, 452), cx = Math.round(Math.cos(a) * r), cy = Math.round(Math.sin(a) * r), d = riverD(cx, cy);
+    if (d < HOLE_RIVER[0] || d > HOLE_RIVER[1] || !huntGround(cx, cy, th, 'E', 4) || !far(T, cx, cy, 160) || !far(R, cx, cy, 160)) continue;
+    const n = riverNear(cx + 0.5, cy + 0.5); if (!n) continue;
+    let ok = true;
+    for (let s = 0; s <= n[0] && ok; s++) { const x = Math.floor(cx + 0.5 + (n[1] - cx - 0.5) * s / n[0]), y = Math.floor(cy + 0.5 + (n[2] - cy - 0.5) * s / n[0]); for (let v = -1; v <= 1 && ok; v++) for (let u = -1; u <= 1 && ok; u++) ok = rawCliff(x + u, y + v) < 0; }
+    if (ok) return holeSites[i] = [cx, cy];
+  }
+  return holeSites[i] = [Math.round((lo + hi) / 2), 0]; // (never seen)
+}
+function placeHole(q) { // the saved place, while it is still good ground
+  const s = friends.at[q.i], dug = friends.dug.has(q.i);
+  const [cx, cy] = s && (dug || huntGround(s[0], s[1], q.th, 'E', 3)) ? s : huntNear(...holeSite(q), q.th, 'E', 3);
+  Object.assign(q, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL });
+  if (dug) { q.joined = true; for (const [x, y] of holeCells(q)) canals.add(x + ',' + y); }
+}
+// which kinds you have helped, and the one that travels with you (one at a time, swapped at a dam)
+const PALS = [
+  { id: 'monkey', n: () => friends.free.size * CAGE_N, nm: n => n + ' monkeys', tx: 'They carry your loggers\u2019 wood to the dam.', head: c => monkeyHead(c, 0, 0.5) },
+  { id: 'giraffe', n: giraffeN, nm: n => n === 1 ? '1 giraffe' : n + ' giraffes', tx: 'Three archers ride each: 20% more damage dealt, half the damage taken.', head: c => { c.scale(0.86, 0.86); giraffeHead(c, -6, 5); } },
+  { id: 'badger', n: () => badgerN(), nm: n => n + ' badgers' + (friends.rest.length ? ` (${friends.rest.length} resting)` : ''), tx: 'They fight with your warriors and draw the enemies. A beaten one rests for 3 minutes.', head: c => badgerHead(c, 0, 0.5) },
+  { id: 'chick', n: () => chickN(), nm: n => n + ' chickadees', tx: 'Each four pester a hawk or eagle: it dives 1 second less often and takes damage. They eat wasps too.', head: c => chickHead(c, 0, 0.5) },
+];
+const palsHelped = () => PALS.filter(p => p.n() > 0);
+let palIn = false; // the ones arriving come from off screen
+function setPal(id) {
+  if (friends.pal === id) return;
+  friends.pal = id; palIn = true;
+  for (const m of monkeys) if (id !== 'monkey' && !m.bye) { if (m.carry > 0) { state.wood += m.carry; state.total += m.carry; m.carry = 0; } m.from = null; m.tree = null; m.bye = 0.01; m.st = 'wait'; m.seat = false; } // (what it carries is brought home)
+  for (const g of giraffes) if (id !== 'giraffe' && !g.bye) g.bye = 0.01;
+  if (id !== 'badger') for (const b of buddies.filter(b => b.job === 'badger')) badgerOff(b, false);
+  for (const c of chicks) if (id !== 'chick' && !c.bye) c.bye = 0.01;
+  save();
+}
+const BYE = 1.8; // secs it takes to walk off
+const byeA = m => m.bye ? Math.max(0, 1 - m.bye / BYE) : 1;
+function newcomer(i) { // where one turns up: beside you in a loaded game, else just off screen
+  const a = heading() + Math.PI + (i % 2 ? 1 : -1) * (0.4 + i * 0.3), r = palIn ? Math.hypot(VW(), VH()) / 2 + 90 : 150;
+  return openSpot(player.x + Math.cos(a) * r, player.y + Math.sin(a) * r);
+}
+function newGiraffe(x, y) { const g = { x, y, a: 0, dir: 1, moving: false, walk: 0, nav: null, closing: false, bye: 0, ph: giraffes.length * 1.7, isGiraffe: true }; giraffes.push(g); return g; }
+
+// the waterholes: has the water reached one?
+function updateHoles() {
+  for (const q of HOLES) {
+    if (!q.x || q.joined) continue;
+    if (friends.dug.has(q.i)) {
+      const t = now - q.openT;
+      if (t > FILL_T && !q.full) { q.full = true; for (const [x, y] of holeCells(q)) canals.add(x + ',' + y); save(); }
+      if (t > SIP_T) { q.joined = true; setPal('giraffe'); palIn = false; const g = newGiraffe(q.x + 136, q.y + 8); g.dir = -1; meetGiraffe(g); }
+      continue;
+    }
+    if (Math.hypot(q.x - player.x, q.y - player.y) > 2000) continue;
+    if (!friends.seenH.has(q.i) && onScreen(q.x, q.y, 0)) { friends.seenH.add(q.i); save(); }
+    const C = holeCells(q), own = new Set(C.map(c => c + ''));
+    for (const [x, y] of C) for (const [u, v] of NEAR4) if (!own.has((x + u) + ',' + (y + v)) && isWater(x + u, y + v) && !q.from) q.from = [(x + u + 0.5) * CELL, (y + v + 0.5) * CELL];
+    if (q.from) { q.openT = now; q.full = false; friends.dug.add(q.i); friends.seenH.add(q.i); if (digging) setDigging(false); setBuild(false); save(); }
+  }
+}
+function meetGiraffe(g) {
+  if (friends.dug.size > 1) { floatText(g.x, g.y - 190, '🦒 +1 giraffe', '#ffd98a', 18); save(); return; }
+  showFriend('A giraffe', PALS[1].tx, palsHelped().length > 1 ? 'One kind travels at a time. Swap at a dam: 🎒' : 'More are thirsty deeper in Tuskland.', PALS[1].head);
+}
+function showFriend(nm, tx, sub, head) {
+  $('foundT').textContent = 'New friends!'; $('foundNm').textContent = nm; $('foundTx').textContent = tx; $('foundSub').textContent = sub;
+  palIcon($('foundIc'), head); foundEl.classList.remove('hidden'); refreshBag(); save();
+}
+function palIcon(cv, head) {
+  const S = +cv.dataset.s || 64, dpr = Math.min(3, window.devicePixelRatio || 1); cv.width = cv.height = Math.round(S * dpr); cv.style.width = cv.style.height = S + 'px';
+  const c = cv.getContext('2d'); c.setTransform(cv.width / 30, 0, 0, cv.height / 30, cv.width / 2, cv.height / 2); head(c);
+}
+
+// WHERE THEY WALK (the owner's: on the sides of the archers' formation, wide enough to fit): level with the archers on
+// foot, or with where the archers' first rank would be when all of them ride; one to each side, the third in file
+// behind one of them. Each takes the nearest place there where it is drawn over nobody's place in the formation
+// (it is tall, so it needs more room on the south side). Kept as [back, side] from you, along the heading, so it
+// turns with the family; not worked out afresh while fighters are away fighting.
+let herdPlanT = 0;
+function planHerd(herd) {
+  const ha = heading(), c = Math.cos(ha), s = Math.sin(ha), spots = [[player.x, player.y]], out = [];
+  let back = 0, n = 0;
+  for (const b of buddies) if (b.following && !b.down && !b.mount && (b.job === 'archer' || b.job === 'warrior' || b.job === 'demo')) {
+    const [x, y] = escortSpot(b); spots.push([x, y]);
+    if (b.job === 'archer') { back -= (x - player.x) * c + (y - player.y) * s; n++; }
+  }
+  if (theFan) for (const p of theFan.pts) spots.push([p.x, p.y]);
+  back = n ? back / n : state.stance === 'defensive' ? 0 : herdBack ? herdBack + ESCORT_GAP : ESCORT_BACK;
+  herd.forEach((g, i) => {
+    let best = null, bs = 1e9;
+    for (const sg of i < 2 ? [i ? -1 : 1] : [1, -1]) for (let d = 0; d <= (i < 2 ? 45 : 165); d += 15) for (let w = i < 2 ? 30 : Math.max(30, Math.abs(herd[sg > 0 ? 0 : 1].goal[1]) - 30); w <= 400; w += 10) {
+      const cost = w + d * (i < 2 ? 1.5 : 0.6) - (g.off && Math.sign(g.off[1]) === sg ? 25 : 0);
+      if (cost >= bs) break;
+      const x = player.x - c * (back + d) - s * w * sg, y = player.y - s * (back + d) + c * w * sg;
+      if (spots.some(([px, py]) => Math.abs(px - x) < 58 && py > y - 108 && py < y + 22) || out.some(([px, py]) => Math.abs(px - x) < 108 && Math.abs(py - y) < 56)) continue;
+      bs = cost; best = [back + d, w * sg, x, y];
+    }
+    if (!best) best = [back + 120, i ? -160 : 160, 1e9, 1e9];
+    out.push([best[2], best[3]]); g.goal = [best[0], best[1]]; if (!g.off) g.off = g.goal.slice();
+  });
+}
+// THE HERD, once a frame, after assignFighters and before the family moves: who rides, and where each giraffe goes.
+function offGiraffe(b) { b.mount = null; b.seated = false; b.nav = null; }
+function updateGiraffes(dt) {
+  if (NOSAVE) return;
+  for (let i = giraffes.length - 1; i >= 0; i--) if (giraffes[i].bye > BYE) giraffes.splice(i, 1);
+  const want = friends.pal === 'giraffe' ? giraffeN() : 0;
+  for (let n = giraffes.filter(g => !g.bye).length; n < want; n++) newGiraffe(...newcomer(n));
+  if (giraffes.length) palIn = palIn && friends.pal !== 'giraffe';
+  for (const b of buddies) if (b.mount && (b.job !== 'archer' || b.down || napDam || b.mount.bye || !giraffes.includes(b.mount))) offGiraffe(b);
+  if (!giraffes.length) return;
+  const herd = giraffes.filter(g => !g.bye);
+  if (!napDam) for (const g of herd) for (let s = 0; s < 3; s++) {
+    if (buddies.some(b => b.mount === g && b.seat === s)) continue;
+    const b = nearestTarget(buddies, g.x, g.y, 900, o => o.job === 'archer' && !o.mount && !o.down);
+    if (!b) break;
+    b.mount = g; b.seat = s; b.seated = false;
+  }
+  if (!napDam && ((herdPlanT -= dt) <= 0 || herd.some(g => !g.goal))) { herdPlanT = 0.2; if (herd.some(g => !g.goal) || !buddies.some(b => isFighter(b) && !b.mount && b.fighting)) planHerd(herd); }
+  herd.forEach((g, i) => {
+    if (Math.hypot(g.x - player.x, g.y - player.y) > 800) { [g.x, g.y] = newcomer(i); g.nav = null; } // left far behind
+    let foe = null, bd = 1e9;
+    for (const b of buddies) if (b.mount === g && b.seated && b.foe && b.foeKind !== 'wasp' && foeAlive(b.foe)) { const d = Math.hypot(b.foe.x - g.x, b.foe.y - g.y); if (d < bd) { bd = d; foe = b.foe; } }
+    if (foe) { // it steps up as an archer does, until its riders have the nearest of their enemies in range, and stands
+      const los = clearLine(g.x, g.y, foe.x, foe.y, 4);
+      if (bd > BOW_RANGE - 16 || !los) g.closing = true; else if (bd < BOW_RANGE * 0.84) g.closing = false;
+      if (g.closing) kitWalk(g, foe.x, foe.y, FIGHTER_SPEED, dt, 40); else g.moving = false;
+      if (!g.moving && Math.abs(foe.x - g.x) > 30) g.dir = foe.x < g.x ? -1 : 1;
+    } else {
+      g.closing = false;
+      let x, y;
+      if (napDam) { // the family naps: it waits at the water's edge
+        const a = Math.atan2(g.y - napDam.y, g.x - napDam.x), p = { x: napDam.x + Math.cos(a) * (napDam.r + 74), y: napDam.y + Math.sin(a) * (napDam.r + 74) };
+        outOfDams(p, 70); [x, y] = openSpot(p.x, p.y);
+        if (!g.moving) g.dir = napDam.x < g.x ? -1 : 1;
+      } else { // at the archers' side
+        const ha = heading(), e = Math.min(1, 4 * dt); g.off[0] += (g.goal[0] - g.off[0]) * e; g.off[1] += (g.goal[1] - g.off[1]) * e;
+        [x, y] = placeAt(player.x - Math.cos(ha) * g.off[0] - Math.sin(ha) * g.off[1], player.y - Math.sin(ha) * g.off[0] + Math.cos(ha) * g.off[1]);
+      }
+      const lag = Math.hypot(x - g.x, y - g.y);
+      if (g.moving || lag > 12) followTo(g, x, y, SPEED * (1 + Math.min(1, lag / 160)), dt); // (it lets you potter about before it moves)
+      else if (!napDam && Math.abs(Math.cos(heading())) > 0.25) g.dir = Math.cos(heading()) < 0 ? -1 : 1; // at rest it looks your way
+    }
+    outOfDams(g, 60);
+    if (g.moving && Math.abs(Math.cos(g.a)) > 0.25) g.dir = Math.cos(g.a) < 0 ? -1 : 1;
+    // two never stand inside each other
+    for (const o of herd) if (o !== g) { const dx = g.x - o.x, dy = g.y - o.y, d = Math.hypot(dx, dy) || 1; if (d < 50) { g.x += (dx || 1) / d * 60 * dt; g.y += dy / d * 60 * dt; cliffPush(g, BODY); } }
+  });
+  for (const g of giraffes) if (g.bye) { g.bye += dt; const a = Math.atan2(g.y - player.y, g.x - player.x); kitWalk(g, g.x + Math.cos(a) * 200, g.y + Math.sin(a) * 200, MED_SP, dt); g.dir = Math.cos(a) < 0 ? -1 : 1; }
+}
+// An archer with a giraffe: it walks to it and climbs up, then shoots from there. It never gives ground: it can't get off.
+function riderAI(b, dt) {
+  const g = b.mount;
+  b.following = false; b.closing = false; b.backT = 0;
+  if (!b.seated) {
+    b.fighting = false;
+    if (Math.hypot(b.x - g.x, b.y - g.y) > 30) { kitWalk(b, g.x, g.y, SPEED * 1.6, dt, 4); if (Math.hypot(b.x - player.x, b.y - player.y) > 800) rejoin(b); return; }
+    b.seated = true;
+  }
+  b.x = g.x - g.dir * 5 + RIDER[b.seat]; b.y = g.y; b.moving = false;
+  if (b.foe && !foeAlive(b.foe)) b.foe = null;
+  const foe = b.foe;
+  b.fighting = !!foe && b.foeKind !== 'wasp';
+  const aim = foe ? Math.atan2(foe.y - b.y, foe.x - b.x) : g.dir > 0 ? 0.95 : Math.PI - 0.95;
+  b.a += angTo(b.a, aim) * Math.min(1, 12 * dt);
+  if (foe && b.jabCd <= 0 && Math.hypot(foe.x - b.x, foe.y - b.y) < BOW_RANGE + 12 && clearLine(b.x, b.y, foe.x, foe.y, 4)) shootBow(b, foe, SADDLE);
+}
+
+// The art (settled on companions-preview.html: change it there first). Standing up like the trees, seen from the side,
+// (x, y) between its feet. o.drink 0..1 lowers the neck; o.riders: the archers in the basket; o.walk: its stride
+const GF = { coat: '#f4dca6', far: '#d9b678', patch: '#a9582a', mane: '#7c3f1e', hoof: '#4a3020', muzzle: '#fbeccb' };
+const lerp = (a, b, t) => a + (b - a) * t;
+function gPatch(x, y, r) { ctx.fillStyle = GF.patch; ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + x, q = r * (0.82 + 0.25 * hash(i, Math.round(x + y * 3), 7)); ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } ctx.closePath(); ctx.fill(); }
+function giraffeHead(c, x, y, r = 0.1) {
+  const bl = (a, b, d, e, f = 0) => { c.beginPath(); c.ellipse(a, b, d, e, f, 0, 7); c.fill(); }, ln = (col, w, a, b, d, e) => { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke(); };
+  c.save(); c.translate(x, y); c.rotate(r);
+  ln(GF.coat, 3, -1, -5, -4, -15); ln(GF.coat, 3, 4, -5, 2, -16); c.fillStyle = GF.mane; bl(-4, -16, 2.6, 2.6); bl(2, -17, 2.6, 2.6);
+  c.fillStyle = GF.far; bl(-8, -5, 7, 3, 0.35);
+  c.fillStyle = GF.coat; bl(3, 0, 11, 7.5); c.fillStyle = GF.muzzle; bl(14, 3, 8, 5, 0.15);
+  c.fillStyle = '#3b2412'; bl(18.5, 1.6, 1.1, 1.1); ln('#8a5a3a', 1.2, 13, 6, 19, 5.4);
+  c.fillStyle = '#1a1008'; bl(4, -2, 2, 2.4); c.fillStyle = '#fff'; bl(4.6, -2.8, 0.7, 0.7);
+  c.restore();
+}
+function drawGiraffe(x, y, dir = 1, o = {}) {
+  const w = o.walk || 0, dr = o.drink || 0, t = now + (o.ph || 0), breathe = Math.sin(t * 1.6) * 0.8;
+  shadow(x, y + 2, 50, 12, 0.24);
+  ctx.save(); ctx.translate(x, y); ctx.scale(dir, 1);
+  const leg = (lx, ph, far) => {
+    const s = o.moving ? Math.sin(w + ph) * 9 : 0, up = o.moving ? Math.max(0, Math.cos(w + ph)) * 5 : 0, fx = lx + s + (lx > 0 ? dr * (far ? 12 : -8) : 0), c = far ? GF.far : GF.coat;
+    mkLimb(c, 9, [lx, -58], [lx + s * 0.3, -32]); mkLimb(c, 6.5, [lx + s * 0.3, -32], [fx, -4 - up]);
+    ctx.fillStyle = GF.hoof; ctx.beginPath(); ctx.roundRect(fx - 4.5, -6 - up, 10, 6, 2); ctx.fill();
+  };
+  leg(-23, 0, true); leg(27, Math.PI, true);
+  mkLimb(GF.coat, 3.5, [-36, -72], [-48, -62], [-45, -42 + Math.sin(t * 2) * 2]); ctx.fillStyle = GF.mane; blob(-45, -38 + Math.sin(t * 2) * 2, 3.5, 6);
+  // neck and head: one arm swung from the shoulder
+  const ang = lerp(-1.2, 0.98, dr) + Math.sin(t * 1.1) * 0.02, L = 74, sx = 30, sy = -74, ex = sx + Math.cos(ang) * L, ey = sy + Math.sin(ang) * L;
+  ctx.save(); ctx.translate(sx, sy); ctx.rotate(ang);
+  ctx.fillStyle = GF.mane; ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(L, -9); ctx.lineTo(L, 0); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill();
+  const neck = () => { ctx.beginPath(); ctx.moveTo(-8, -13); ctx.lineTo(L, -6); ctx.lineTo(L, 6); ctx.lineTo(-10, 18); ctx.closePath(); };
+  ctx.fillStyle = GF.coat; neck(); ctx.fill(); ctx.save(); neck(); ctx.clip();
+  for (const [px, py, r] of [[4, -6, 7], [17, 4, 7], [28, -5, 6], [40, 4, 6], [51, -4, 5], [61, 3, 4.5], [5, 10, 6]]) gPatch(px, py, r);
+  ctx.restore(); ctx.restore();
+  const body = () => { ctx.beginPath(); ctx.ellipse(0, -66 + breathe * 0.4, 41, 18, -0.13, 0, 7); };
+  ctx.fillStyle = GF.coat; body(); ctx.fill(); ctx.save(); body(); ctx.clip();
+  for (const [px, py, r] of [[-30, -68, 8], [-15, -75, 8], [-16, -58, 7], [0, -66, 8.5], [14, -78, 7.5], [15, -57, 8], [30, -70, 8.5], [-29, -53, 6]]) gPatch(px, py, r);
+  ctx.restore();
+  leg(-29, Math.PI, false); leg(21, 0, false);
+  giraffeHead(ctx, ex, ey, lerp(0.18, 1.05, dr));
+  ctx.restore();
+  if (o.riders) drawBasket(x - dir * 5, y - 84, o.riders);
+  ctx.lineCap = 'butt';
+}
+function drawBasket(x, y, riders) { // woven, strapped on its back, the archers looking over the side
+  ctx.fillStyle = '#5e3a1a'; ctx.beginPath(); ctx.roundRect(x - 43, y - 15, 86, 22, 8); ctx.fill();
+  for (const b of riders) drawBeaver({ ...b, x: x + RIDER[b.seat], y: y - 13 + (b.seat % 2) * 2, moving: false }, kitScale(b), AGE_FUR.archer[b.age || 0]);
+  ctx.fillStyle = '#a8763e'; ctx.beginPath(); ctx.roundRect(x - 45, y - 3, 90, 17, 6); ctx.fill();
+  for (let i = 0; i < 9; i++) mkLimb(i % 2 ? '#c4935a' : '#8a5a2e', 2.4, [x - 38 + i * 9.5, y], [x - 38 + i * 9.5, y + 11]);
+  mkLimb('#d9b36a', 3, [x - 43, y - 2], [x + 43, y - 2]);
+  mkLimb('#7a3f22', 4, [x - 24, y + 14], [x - 22, y + 33]); mkLimb('#7a3f22', 4, [x + 24, y + 14], [x + 22, y + 31]);
+  for (const b of riders) if (b.hp < maxHpOf(b)) hpBar(x + RIDER[b.seat] - 11, y - 40, 22, 4, 22 * b.hp / maxHpOf(b), '#ff6b8a');
+}
+function drawGiraffeOf(g) {
+  const riders = buddies.filter(b => b.mount === g && b.seated).sort((p, q) => p.seat - q.seat);
+  const drink = napDam && !g.moving && !g.bye ? Math.max(0, Math.sin(now * 0.5 + g.ph)) ** 2 * 0.9 : 0; // sips while the family naps
+  ctx.save(); ctx.globalAlpha = byeA(g);
+  drawGiraffe(g.x, g.y, g.dir, { riders, moving: g.moving, walk: g.walk * 0.55, drink, ph: g.ph });
+  ctx.restore();
+}
+// a waterhole's bed: cracked mud, and the water running in from where the canal met it (then it is canal: canalArt draws it)
+function drawHoles() {
+  for (const q of HOLES) {
+    if (!q.x || !onScreen(q.x, q.y, 220)) continue;
+    const { x, y } = q, dug = friends.dug.has(q.i), rx = HOLE_RX, ry = HOLE_RY;
+    ctx.fillStyle = '#b8935a'; blob(x, y, rx + 12, ry + 10); ctx.fillStyle = '#8d6a42'; blob(x, y, rx, ry); ctx.fillStyle = '#a17c50'; blob(x, y + 5, rx * 0.88, ry * 0.84);
+    ctx.save(); ctx.beginPath(); ctx.ellipse(x, y + 5, rx * 0.88, ry * 0.84, 0, 0, 7); ctx.clip(); ctx.strokeStyle = '#6b4c2c'; ctx.lineWidth = 2.4;
+    const v = (i, j) => [x - 130 + i * 30 + hash(i, j, 3) * 18 + (j % 2) * 14, y - 84 + j * 22 + hash(i, j, 4) * 12];
+    ctx.beginPath();
+    for (let i = 0; i < 9; i++) for (let j = 0; j < 8; j++) { ctx.moveTo(...v(i, j)); ctx.lineTo(...v(i + 1, j)); if ((i + j) % 2) { ctx.moveTo(...v(i, j)); ctx.lineTo(...v(i, j + 1)); } }
+    ctx.stroke(); ctx.restore();
+    if (dug) {
+      const f = q.joined ? 1 : smooth((now - q.openT) / FILL_T), [sx, sy] = q.from || [x, y];
+      ctx.save(); ctx.beginPath(); ctx.ellipse(x, y, rx * 0.97, ry * 0.95, 0, 0, 7); ctx.clip();
+      ctx.fillStyle = waterCol(1, biome(q.cx, q.cy)); blob(lerp(sx, x, f), lerp(sy, y, f), 30 + rx * f, 26 + ry * f); ctx.restore();
+    }
+  }
+}
+function giraffeSprites(sprites) {
+  for (const q of HOLES) {
+    if (!q.x || !onScreen(q.x, q.y, 320)) continue;
+    const t = friends.dug.has(q.i) ? q.joined ? 99 : now - q.openT : -1;
+    if (!q.joined) sprites.push({ y: q.y + 8, f: () => drawGiraffe(q.x + 136, q.y + 8, -1, { drink: t < 0 ? 0.62 : t < FILL_T ? lerp(0.62, 0.3, t / FILL_T) : t > SIP_T - 0.8 ? 0.95 * (SIP_T - t) / 0.8 : 0.3 + 0.65 * smooth((t - FILL_T) / 0.7) }) });
+    const b = smooth((t - 2.2) / 0.8); // and it blooms
+    if (b > 0) for (const [dx, dy, s] of [[-52, 26, 0.95], [20, 40, 0.8], [-8, -30, 0.85]]) sprites.push({ y: q.y + dy - 30, f: () => drawLily(q.x + dx, q.y + dy, s * b, dx, 1, 6) });
+  }
+  for (const g of giraffes) if (onScreen(g.x, g.y, 200)) sprites.push({ y: g.y + 0.6, f: () => drawGiraffeOf(g) });
+}
+function holeHint() { // over a thirsty one, once you are near
+  for (const q of HOLES) if (q.x && !friends.dug.has(q.i) && Math.hypot(q.x - player.x, q.y - player.y) < 420) {
+    ctx.font = '800 17px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#3b2412'; ctx.lineJoin = 'round';
+    outText('Its waterhole dried up', q.x, q.y - 128, '#fff3dc'); outText('🌊 Dig a canal to it', q.x, q.y - 104, '#ffd98a');
+  }
+}
+
+// ---------- animal friends: the badgers ----------
+// Rustwood's friends (the owner's, branch `badgers`): fighters who draw the enemies more than warriors do. Three setts in
+// the west, in threats 2, 4 and 6. Two fox packs at once have a pair cornered at each (the owner's: "2 packs at once, big
+// challenge"), each pack as big as any fox pack there; when one fox comes for you they all do. Beat them all and the
+// pair joins for good. The badgers hold the burrow themselves and can't be hurt there, nor do they fight for you.
+// A badger in the family is a beaver with the job 'badger' in `buddies` (never in state.fam: it takes no room, isn't
+// saved with the family and can't be assigned), so whatever picks, hits, spaces, heals or naps beavers works on it, and
+// it fights with warriorAI: a kit warrior's damage, BADGER_HP times its health, both by your Weapon and Armor. Beaten
+// (badgerDown), it limps off home and is back REST_T later, however you spend it (friends.rest, saved).
+const SETT_N = 2, BADGER_HP = 2, BADGER_ROOM = 1.45, REST_T = 180;
+const SETT_OUT = 1.6;              // secs: from the last fox falling until they join you
+const badgersOff = [];             // the ones walking off, only drawn: { ..., t, hurt }
+const badgerN = () => SETTS.filter(q => q.joined).length * SETT_N;
+const settSites = [];
+function settSite(q) {
+  const { i, th } = q; if (settSites[i]) return settSites[i];
+  const lo = threatR(th) / CELL + 16, hi = threatR(th + 1) / CELL - 16, far = (list, cx, cy, m) => list.every(([x, y]) => Math.hypot(x - cx, y - cy) * M_PER_CELL >= m);
+  const T = ITEMS.map((_, k) => treasureSite(k)), R = RAVENS.map(ravenSite);
+  for (let k = 0; k < 2000; k++) {
+    const a = BIOME_AT.W + (hash(i, k, 461) - 0.5) * 1.1, r = lo + (hi - lo) * hash(i, k, 462), cx = Math.round(Math.cos(a) * r), cy = Math.round(Math.sin(a) * r);
+    if (huntGround(cx, cy, th, 'W', 4) && far(T, cx, cy, 200) && far(R, cx, cy, 200)) return settSites[i] = [cx, cy];
+  }
+  return settSites[i] = [-Math.round((lo + hi) / 2), 0]; // (never seen)
+}
+function updateBadgers(dt) {
+  if (NOSAVE) return;
+  for (const q of SETTS) {
+    if (!q.x || q.joined) continue;
+    if (friends.sett.has(q.i)) { // free: they climb out, then they are yours
+      if (now - q.openT > SETT_OUT) {
+        q.joined = true; setPal('badger'); palIn = false;
+        for (const s of [-1, 1]) { const b = newKit('badger', q.x + s * 26, q.y + 48); b.a = Math.PI / 2; }
+        meetBadgers(q);
+      }
+      continue;
+    }
+    const d = Math.hypot(q.x - player.x, q.y - player.y), here = wilds.some(w => w.home.set === q);
+    if (here && d > HOME_OUT) { for (let i = wilds.length - 1; i >= 0; i--) if (wilds[i].home.set === q) wilds.splice(i, 1); } // (left behind: they are all back next time)
+    else if (!here && d < HOME_IN && state.ventured) {
+      q.left = 0;
+      for (const side of [0, 1]) {
+        const h = { kind: 'sett', key: 'sett' + q.i + side, kx: q.cx, ky: q.cy + side, cx: q.cx, cy: q.cy, x: q.x, y: q.y, sp: 'fox', set: q, side }, mix = wildMix(WILD.fox.n, foeThreat(q.cx, q.cy)), n = mix.reduce((a, b) => a + b, 0);
+        let j = 0;
+        mix.forEach((m, k) => { for (let e = 0; e < m; e++, j++) {
+          const w = newWild('fox', k, h, j), row = Math.floor(j / 5), c = Math.min(5, n - row * 5); // five to a row, a pack to each side
+          w.ringA = (side ? Math.PI : 0) + (j % 5 - (c - 1) / 2) * 0.52 + (row % 2) * 0.2; w.ringR = 88 + row * 34; w.ph = j * 1.7 + side;
+          [w.x, w.y] = settRing(w); w.a = Math.atan2(q.y - w.y, q.x - w.x);
+          wilds.push(w); q.left++;
+        } });
+      }
+    }
+    if (!friends.seenS.has(q.i) && onScreen(q.x, q.y, 0)) { friends.seenS.add(q.i); save(); }
+  }
+  for (let i = friends.rest.length - 1; i >= 0; i--) if ((friends.rest[i] -= dt) <= 0) { friends.rest.splice(i, 1); palIn = palIn || friends.pal === 'badger'; }
+  if (friends.pal === 'badger') {
+    const want = badgerN() - friends.rest.length;
+    for (let n = buddies.filter(b => b.job === 'badger').length; n < want; n++) newKit('badger', ...newcomer(n));
+    palIn = false;
+  }
+  for (let i = badgersOff.length - 1; i >= 0; i--) {
+    const b = badgersOff[i]; b.t += dt;
+    const d = b.hurt ? nearestDam(b.x, b.y) : null, a = d ? Math.atan2(d.y - b.y, d.x - b.x) : Math.atan2(b.y - player.y, b.x - player.x);
+    kitWalk(b, b.x + Math.cos(a) * 200, b.y + Math.sin(a) * 200, b.hurt ? 80 : MED_SP, dt);
+    if (b.t > (b.hurt ? LIMP_T : BYE)) badgersOff.splice(i, 1);
+  }
+}
+const LIMP_T = 5; // secs a beaten one is seen limping off
+function badgerOff(b, hurt) { const i = buddies.indexOf(b); if (i >= 0) buddies.splice(i, 1); badgersOff.push({ x: b.x, y: b.y, a: b.a, walk: b.walk, moving: true, nav: null, jab: 0, t: 0, hurt }); }
+function badgerDown(b) {
+  badgerOff(b, true); friends.rest.push(REST_T);
+  floatText(b.x, b.y - 44, '🦡 Back in ' + fmtT(REST_T), '#ffd98a', 16); save();
+}
+// a fox with nobody to chase holds its place in the ring, swaying, and snaps at the burrow
+function settRing(w) {
+  const q = w.home.set, a = w.ringA + Math.sin(now * 0.7 + w.ph) * 0.09, x = q.x + Math.cos(a) * w.ringR, y = q.y + Math.sin(a) * w.ringR * 0.9;
+  return [x, y, Math.hypot(x - w.x, y - w.y) > 14 ? 90 : 0];
+}
+function settSnap(w, dt) {
+  const q = w.home.set; w.a += angTo(w.a, Math.atan2(q.y - w.y, q.x - w.x)) * Math.min(1, 8 * dt);
+  if (w.ringR < 100 && Math.sin(now * 3 + w.ph * 3) > 0.985) w.bite = 1;
+}
+function freeSett(q) {
+  if (friends.sett.has(q.i)) return;
+  friends.sett.add(q.i); friends.seenS.add(q.i); q.openT = now; save();
+}
+function meetBadgers(q) {
+  if (friends.sett.size > 1) { floatText(q.x, q.y - 40, '🦡 +' + SETT_N + ' badgers', '#ffd98a', 18); save(); return; }
+  showFriend('Two badgers', PALS[2].tx, palsHelped().length > 1 ? 'One kind travels at a time. Swap at a dam: 🎒' : 'More are cornered deeper in Rustwood.', PALS[2].head);
+}
+// from above like every fighter, facing +x: low, broad and gray, the head white with two black stripes
+function drawBadger(b) {
+  const st = b.moving ? Math.sin(b.walk) * 4 : 0, sw = b.jab || 0, sc = 0.95, limp = b.hurt ? Math.abs(Math.sin(b.walk * 0.5)) * 2 : 0;
+  shadow(b.x, b.y + 5, 25 * sc, 12 * sc, 0.26);
+  ctx.save(); ctx.translate(b.x, b.y - 5 + limp); ctx.rotate(b.a); ctx.scale(sc, sc); ctx.translate(sw * 5, 0);
+  ctx.fillStyle = (b.hitT > 0 || b.fightT > 0) && Math.floor(now * 6) % 2 ? '#ff4a3a' : '#cfd0cc'; blob(-25, Math.sin(now * 3 + b.walk) * 1.5, 8, 4.5); // (its tail blinks as a beaver's does)
+  const paw = (x, y, f) => { ctx.fillStyle = '#1f1c1e'; blob(x, y, 6.5, 4.8); if (f) for (const d of [-2.6, 0, 2.6]) mkLimb('#f3ead2', 1.7, [x + 5, y + d], [x + 11, y + d * 1.2]); };
+  paw(-15 + st, -13); paw(-15 - st, 13); paw(11 - st + sw * 11, -12 + sw * 4, 1); paw(11 + st, 12, 1);
+  ctx.fillStyle = '#6f7278'; blob(-4, 0, 22, 15.5);
+  ctx.fillStyle = '#8e9196'; blob(-5, 0, 18, 10); ctx.fillStyle = '#b3b5b6'; blob(-7, 0, 13, 4.6);
+  for (let i = 0; i < 9; i++) { const y = -9 + (i * 7) % 19, x = -19 + i * 3.4; mkLimb('#d9dad8', 1.2, [x, y], [x - 4, y * 1.05]); }
+  const hx = 19;
+  ctx.fillStyle = '#1f1c1e'; blob(hx - 5, -9, 4, 3.4); blob(hx - 5, 9, 4, 3.4); ctx.fillStyle = '#f4f1e8'; blob(hx - 5.4, -10, 2, 1.7); blob(hx - 5.4, 10, 2, 1.7);
+  ctx.fillStyle = '#f4f1e8'; blob(hx, 0, 11, 9.4); blob(hx + 9, 0, 7.5, 5);
+  ctx.fillStyle = '#1f1c1e'; for (const q of [-1, 1]) { ctx.beginPath(); ctx.moveTo(hx - 9, q * 3); ctx.quadraticCurveTo(hx + 2, q * 2.4, hx + 12, q * 1.8); ctx.quadraticCurveTo(hx + 4, q * 8.4, hx - 8, q * 7.4); ctx.closePath(); ctx.fill(); }
+  ctx.fillStyle = '#fff'; blob(hx + 4, -4.4, 1.2, 1.2); blob(hx + 4, 4.4, 1.2, 1.2);
+  ctx.fillStyle = '#1f1c1e'; blob(hx + 16, 0, 2.6, 2.8);
+  if (sw > 0.2) { ctx.globalAlpha *= sw; for (const d of [-5, 0, 5]) mkLimb('#fff8e6', 2, [36, -15 + d], [46 + d * 0.4, -4 + d], [39, 9 + d]); }
+  ctx.restore(); ctx.lineCap = 'butt';
+}
+function badgerHead(c, x, y) { // face on, for the icons
+  const bl = (a, b, d, e) => { c.beginPath(); c.ellipse(a, b, d, e, 0, 0, 7); c.fill(); };
+  c.save(); c.translate(x, y);
+  c.fillStyle = '#1f1c1e'; bl(-7.6, -5.6, 3.2, 3.2); bl(7.6, -5.6, 3.2, 3.2); c.fillStyle = '#f4f1e8'; bl(-7.8, -6, 1.6, 1.6); bl(7.8, -6, 1.6, 1.6);
+  c.fillStyle = '#8e9196'; bl(0, 0, 10, 8.6); c.fillStyle = '#f4f1e8'; bl(0, 0.6, 8.8, 8.2); bl(0, 5.4, 4.8, 4.4);
+  c.fillStyle = '#1f1c1e'; for (const q of [-1, 1]) { c.beginPath(); c.moveTo(q * 2, -7); c.quadraticCurveTo(q * 8, -5, q * 6.4, 2.4); c.quadraticCurveTo(q * 4.6, 5, q * 2.6, 5); c.quadraticCurveTo(q * 3, 0, q * 2, -7); c.fill(); }
+  c.fillStyle = '#fff'; bl(-4.4, -0.4, 1.1, 1.1); bl(4.4, -0.4, 1.1, 1.1); c.fillStyle = '#1f1c1e'; bl(0, 6.6, 2.2, 1.7); c.restore();
+}
+function drawSetts() { // the burrow; it stays, empty, once they have left
+  for (const q of SETTS) {
+    if (!q.x || !onScreen(q.x, q.y, 160)) continue;
+    const { x, y } = q;
+    ctx.fillStyle = '#8d7048'; blob(x, y + 6, 66, 38); ctx.fillStyle = '#a5845a'; blob(x, y, 57, 30); ctx.fillStyle = '#23160c'; blob(x, y + 3, 34, 19); ctx.fillStyle = '#120a05'; blob(x, y + 1, 28, 14);
+  }
+}
+function badgerSprites(sprites) {
+  for (const q of SETTS) if (q.x && !q.joined && onScreen(q.x, q.y, 160)) for (const s of [-1, 1]) { // back to back, then out to meet you
+    const out = friends.sett.has(q.i) ? smooth((now - q.openT - 0.3) / (SETT_OUT - 0.3)) : 0, y = lerp(q.y + 2, q.y + 48, out), u = (now + (s > 0 ? 0.5 : 0)) % 1;
+    sprites.push({ y, f: () => drawBadger({ x: q.x + s * lerp(21, 26, out), y, a: lerp(s > 0 ? 0 : Math.PI, Math.PI / 2, Math.min(1, out * 3)), jab: !friends.sett.has(q.i) && u < 0.3 ? 1 - u / 0.3 : 0, moving: out > 0 && out < 1, walk: out > 0 ? now * 12 : s }) });
+  }
+  for (const b of badgersOff) if (onScreen(b.x, b.y, 60)) sprites.push({ y: b.y, f: () => {
+    ctx.save(); ctx.globalAlpha = Math.max(0, Math.min(1, ((b.hurt ? LIMP_T : BYE) - b.t) / 1.2)); drawBadger(b);
+    if (b.hurt) { ctx.font = '900 13px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText('🩹', b.x, b.y - 28); } ctx.restore(); } });
+}
+function settHint() { // over a besieged burrow, once you are near
+  for (const q of SETTS) if (q.x && !friends.sett.has(q.i) && Math.hypot(q.x - player.x, q.y - player.y) < 480) {
+    ctx.font = '800 17px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#3b2412'; ctx.lineJoin = 'round';
+    outText('Cornered by two fox packs', q.x, q.y + 156, '#fff3dc'); outText('🗡️ Beat them all', q.x, q.y + 180, '#ffd98a'); // (below: above, a phone's HUD covers it as you come from the south)
+  }
+}
+
+// ---------- animal friends: the chickadees ----------
+// Snowhere's friends (the owner's, branch `chickadees`): small birds that spoil other birds' attacks. Three bare trees in
+// the north, in threats 2, 4 and 6, each with FLOCK chickadees huddled in it and hawks and eagles hunting them (ROOST_BIRDS): shoot
+// every one down and the four are yours. They fly round your own beaver and land there when all is quiet. Each FLOCK of
+// them mobs one hawk or eagle that is after somebody: it waits PESTER secs more between its dives and loses CHICK_DMG a
+// second (both the owner's). With more flocks than birds they double up. With no bird about they eat wasps. Nothing
+// hurts them. `chicks` holds them all; flockOf[g] is what the g-th four are at: { e: the bird, on: they have reached it, t }.
+const FLOCK = 4, PESTER = 1, CHICK_DMG = 4;
+const ROOST_BIRDS = [[2, 1], [6, 2], [10, 3]]; // hawks and eagles at each tree (eagles the owner's: one, then more)
+const ROOST_OUT = 1.2;             // secs from the last bird's fall until they fly to you
+const CHICK_SEE = 520, CHICK_LEAVE = 760; // px from you: birds they go for, and where they let one go
+const WASP_SEE = 320, CHICK_SPEED = 330;
+const PERCHES = [[-38, -118, 1], [56, -104, -1], [30, -144, -1], [-50, -82, 1]]; // on the tree's limbs, from its foot
+const chicks = [];                 // { x, y, vx, vy, a, alt, g, ph, land, wasp, eat, bye }
+const flockOf = [];
+const chickN = () => ROOSTS.filter(q => q.joined).length * FLOCK;
+const nearRoost = h => ROOSTS.some(q => q.x && !q.joined && Math.hypot(q.x - h.x, q.y - h.y) < 600); // (no other bird lives by one until it is won)
+const pester = e => { let n = 0; for (const f of flockOf) if (f.e === e && f.on) n++; return n * PESTER; };
+const roostSites = [];
+function roostSite(q) {
+  const { i, th } = q; if (roostSites[i]) return roostSites[i];
+  const lo = threatR(th) / CELL + 16, hi = threatR(th + 1) / CELL - 16, far = (list, cx, cy, m) => list.every(([x, y]) => Math.hypot(x - cx, y - cy) * M_PER_CELL >= m);
+  const T = ITEMS.map((_, k) => treasureSite(k)), R = RAVENS.map(ravenSite);
+  for (let k = 0; k < 2000; k++) {
+    const a = BIOME_AT.N + (hash(i, k, 471) - 0.5) * 1.1, r = lo + (hi - lo) * hash(i, k, 472), cx = Math.round(Math.cos(a) * r), cy = Math.round(Math.sin(a) * r);
+    if (huntGround(cx, cy, th, 'N', 3) && far(T, cx, cy, 200) && far(R, cx, cy, 200)) return roostSites[i] = [cx, cy];
+  }
+  return roostSites[i] = [0, -Math.round((lo + hi) / 2)]; // (never seen)
+}
+function newChick(x, y, alt = 40) { const n = chicks.filter(c => !c.bye).length; const c = { x, y, vx: 0, vy: 0, a: 0, alt, g: Math.floor(n / FLOCK), i: n % FLOCK, ph: n * 2.4, land: 0, wasp: null, eat: 0, bye: 0 }; chicks.push(c); return c; }
+function updateChicks(dt) {
+  if (NOSAVE) return;
+  for (const q of ROOSTS) {
+    if (!q.x || q.joined) continue;
+    if (friends.roost.has(q.i)) {
+      if (now - q.openT > ROOST_OUT) {
+        q.joined = true; setPal('chick'); palIn = false;
+        for (const [x, y] of PERCHES) newChick(q.x + x, q.y, -y);
+        meetChicks(q);
+      }
+      continue;
+    }
+    const d = Math.hypot(q.x - player.x, q.y - player.y);
+    if (d < HOME_IN && state.ventured && !eagles.some(e => e.roost === q)) { // (updateEagles puts them away; left behind, all are back next time)
+      const [nh, ne] = ROOST_BIRDS[q.i]; q.left = nh + ne; // (an eagle here has its level but not what a lone one gains to be a match for a family, soloStats past threat 2: with it nobody won at threat 6)
+      for (let j = 0; j < q.left; j++) {
+        const kind = j < ne ? 'eagle' : 'hawk', R = BIRD[kind].ring, a = (j < ne ? j / ne : (j - ne) / nh) * Math.PI * 2, k = kindRoll(foeThreat(q.cx, q.cy), hash(q.cx + j, q.cy, 473)), { hpX, ...solo } = soloStats(kind, 2), h = Math.round(BIRD[kind].hp * lvMul(k) * hpX);
+        eagles.push({ ...solo, bird: kind, k, key: 'roost' + q.i + '-' + j, roost: q, hx: q.x, hy: q.y - 40, x: q.x + Math.cos(a) * R, y: q.y - 40 + Math.sin(a) * R, ang: a, a: 0, alt: 1,
+          st: 'circle', target: null, cd: j * 0.35, hp: h, mhp: h, hurt: 0, t: 0, vx: 0, vy: 0, flap: j * 1.3 });
+      }
+    }
+    if (!friends.seenR.has(q.i) && onScreen(q.x, q.y, 0)) { friends.seenR.add(q.i); save(); }
+  }
+  if (friends.pal === 'chick') {
+    const want = chickN();
+    for (let n = chicks.filter(c => !c.bye).length; n < want; n++) { const a = n * 2.4, R = palIn ? Math.hypot(VW(), VH()) / 2 + 60 : 60; newChick(player.x + Math.cos(a) * R, player.y + Math.sin(a) * R); }
+    palIn = false;
+  }
+  flockHunt(dt);
+  for (let i = chicks.length - 1; i >= 0; i--) if (chickFly(chicks[i], dt)) chicks.splice(i, 1);
+}
+// what each four are after: the nearest bird to you that has left its circle, one that no other four has first
+function flockHunt(dt) {
+  const n = friends.pal === 'chick' ? Math.floor(chickN() / FLOCK) : 0; flockOf.length = Math.min(flockOf.length, n);
+  while (flockOf.length < n) flockOf.push({ e: null, on: false, t: 0 });
+  const D = e => Math.hypot(e.x - player.x, e.y - player.y);
+  for (const f of flockOf) if (f.e && (!eagles.includes(f.e) || f.e.st === 'circle' || D(f.e) > CHICK_LEAVE)) { f.e = null; f.on = false; }
+  const up = eagles.filter(e => e.st !== 'circle' && D(e) < CHICK_SEE).sort((a, b) => D(a) - D(b)), on = e => flockOf.filter(f => f.e === e).length;
+  for (const f of flockOf) {
+    const free = up.find(e => !on(e)); // (four that had doubled up go to a bird that has nobody)
+    if (free && (!f.e || on(f.e) > 1)) { f.e = free; f.on = false; f.t = 0; }
+    else if (!f.e && up.length) { f.e = up.reduce((a, b) => on(b) < on(a) ? b : a); f.on = false; f.t = 0; }
+    if (f.e && f.on && (f.t += dt) >= 1) { f.t -= 1; const e = f.e; hitEagle(e, CHICK_DMG); if (!eagles.includes(e)) { f.e = null; f.on = false; } }
+  }
+}
+function chickFly(c, dt) { // true once it has gone
+  const f = flockOf[c.g], e = !c.bye && f && f.e; c.eat = Math.max(0, c.eat - dt);
+  let gx, gy, ga, sp = CHICK_SPEED, near = 30;
+  if (c.bye) { c.bye += dt; const a = Math.atan2(c.y - player.y, c.x - player.x); gx = c.x + Math.cos(a) * 200; gy = c.y + Math.sin(a) * 200; ga = 70; c.land = 0; if (c.bye > BYE) return true; }
+  else if (e) { // round and round the bird, at its own height
+    const q = now * 3.4 + c.i * Math.PI / 2, r = (40 + Math.sin(now * 7 + c.i * 2) * 14) * (e.sc || 1);
+    gx = e.x + Math.cos(q) * r; gy = e.y + Math.sin(q) * r * 0.7; ga = 26 + e.alt * 66; sp = 560; c.wasp = null; c.land = 0;
+    if (!f.on && Math.hypot(e.x - c.x, e.y - c.y) < 80) { f.on = true; const s = e.mobbed || (e.mobbed = new Set()); if (!s.has(c.g)) { s.add(c.g); e.cd += PESTER; } } // (the wait it is in already is longer too, or a short fight was over before they mattered)
+  } else {
+    if (c.wasp && !wasps.includes(c.wasp)) c.wasp = null;
+    if (!c.wasp && c.eat <= 0 && wasps.length) c.wasp = wasps.filter(w => Math.hypot(w.x - player.x, w.y - player.y) < WASP_SEE && !chicks.some(o => o.wasp === w)).sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0] || null;
+    if (c.wasp) {
+      const w = c.wasp; gx = w.x; gy = w.y; ga = 20; sp = 400; c.land = 0;
+      if (Math.hypot(w.x - c.x, w.y - c.y) < 16) { splat(w); c.wasp = null; c.eat = 0.6; for (let i = 0; i < 4; i++) chip(w.x, w.y - 10, i % 2 ? '#f2c230' : '#2b2420'); }
+    } else { // round you: on the wing while you move, down on the ground beside you when you rest
+      const rest = playerIdle > 2 && !foesNear(player.x, player.y, 300).length, q = c.ph + now * (1.1 + c.i * 0.12), r = rest ? 44 + (c.g + c.i) % 3 * 13 : 44 + c.g * 12 + Math.sin(now * 1.7 + c.ph) * 10;
+      gx = player.x + Math.cos(rest ? c.ph : q) * r; gy = player.y + Math.sin(rest ? c.ph : q) * r * 0.75; ga = 36 + c.g * 8 + Math.sin(now * 2.3 + c.ph) * 6;
+      const d = Math.hypot(gx - c.x, gy - c.y); sp = Math.max(CHICK_SPEED, d * 2.2); if (d > 1600) { c.x = gx + 500; c.y = gy - 300; }
+      if (rest && d < 26) { c.land = Math.min(1, c.land + dt * 2.5); if (c.land > 0.6) { c.x += (gx - c.x) * Math.min(1, dt * 5); c.y += (gy - c.y) * Math.min(1, dt * 5); c.vx = c.vy = 0; } ga = 0; } else if (!rest || d > 60) c.land = 0; // (you may have fainted: up and after you)
+    }
+  }
+  if (c.land <= 0.6) {
+    const dx = gx - c.x, dy = gy - c.y, d = Math.hypot(dx, dy) || 1, v = sp * Math.min(1, d / near), k = Math.min(1, dt * 9);
+    c.vx += (dx / d * v - c.vx) * k; c.vy += (dy / d * v - c.vy) * k; c.x += c.vx * dt; c.y += c.vy * dt;
+    if (Math.hypot(c.vx, c.vy) > 20) c.a += angTo(c.a, Math.atan2(c.vy, c.vx)) * Math.min(1, dt * 12);
+  }
+  c.alt += (ga - c.alt) * Math.min(1, dt * 5);
+  return false;
+}
+function freeRoost(q) {
+  if (friends.roost.has(q.i)) return;
+  friends.roost.add(q.i); friends.seenR.add(q.i); q.openT = now; save();
+}
+function meetChicks(q) {
+  if (friends.roost.size > 1) { floatText(q.x, q.y - 150, '🐦 +' + FLOCK + ' chickadees', '#ffd98a', 18); save(); return; }
+  showFriend('Four chickadees', PALS[3].tx, palsHelped().length > 1 ? 'One kind travels at a time. Swap at a dam: 🎒' : 'More are hunted deeper in Snowhere.', PALS[3].head);
+}
+// Looks settled with the owner on companions-preview.html. On the wing it is seen from above like the hawk; at rest side on
+const CD = { cap: '#1c1f27', cheek: '#ffffff', back: '#66758a', wing: '#3d4858', side: '#e2b98a' };
+const cdPoly = (col, ...p) => { ctx.fillStyle = col; ctx.beginPath(); p.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.fill(); };
+function drawChick(x, y, a, ph, alt) {
+  shadow(x, y, 6, 2.6, 0.2);
+  ctx.save(); ctx.translate(x, y - alt); ctx.rotate(a);
+  const f = Math.sin(now * 26 + ph) * 0.45;
+  cdPoly(CD.wing, [-6, -2.4], [-17, -3.6], [-17, 3.6], [-6, 2.4]);
+  for (const q of [-1, 1]) { ctx.fillStyle = CD.wing; ctx.beginPath(); ctx.moveTo(4, q * 3); ctx.quadraticCurveTo(3, q * 15 * (1 - f), -5, q * 16 * (1 - f)); ctx.quadraticCurveTo(-9, q * 9 * (1 - f), -5, q * 2); ctx.closePath(); ctx.fill(); mkLimb('#dfe6ee', 1.1, [2, q * 5], [-4, q * 12 * (1 - f)]); }
+  ctx.fillStyle = CD.side; blob(-1, 0, 8.4, 6); ctx.fillStyle = CD.back; blob(-2, 0, 8, 4.3);
+  ctx.fillStyle = CD.cheek; blob(7.5, 0, 4.8, 6); ctx.fillStyle = CD.cap; blob(7.5, 0, 5.2, 3.6);
+  cdPoly('#14161c', [12, -1.4], [16, 0], [12, 1.4]); ctx.restore(); ctx.lineCap = 'butt';
+}
+function drawPerched(x, y, s, dir, ph) {
+  const hop = Math.max(0, Math.sin(now * 2.2 + ph)) ** 8 * 3;
+  ctx.save(); ctx.translate(x, y - hop); ctx.scale(dir * s, s);
+  mkLimb('#2b2420', 1.3, [-1, -3], [-1, 1]); mkLimb('#2b2420', 1.3, [3, -3], [3, 1]);
+  cdPoly(CD.wing, [-6, -9], [-19, -3], [-17, 0], [-4, -4]);
+  ctx.fillStyle = '#f6efe2'; blob(0, -10, 9.4, 8.4); ctx.fillStyle = CD.side; blob(-1, -6.4, 7.6, 4.4);
+  ctx.fillStyle = CD.back; blob(-4, -12, 7.4, 5.4, 0.5); ctx.fillStyle = CD.wing; blob(-4.6, -9, 7.4, 3.4, 0.45); mkLimb('#dfe6ee', 1, [-9, -7.6], [-2, -9]);
+  ctx.fillStyle = CD.cheek; blob(4, -18, 7, 6.6);
+  ctx.save(); ctx.beginPath(); ctx.ellipse(4, -18, 7.2, 6.8, 0, 0, 7); ctx.clip(); ctx.fillStyle = CD.cap; ctx.fillRect(-6, -26, 20, 7.4); blob(6.5, -11.4, 5, 3); ctx.restore();
+  cdPoly('#14161c', [10, -18.6], [15, -17], [10, -15.6]); ctx.fillStyle = '#fff'; blob(7, -19.6, 0.9, 0.9); ctx.restore(); ctx.lineCap = 'butt';
+}
+function chickHead(c, x, y) { // face on, for the icons
+  const bl = (a, b, d, e) => { c.beginPath(); c.ellipse(a, b, d, e, 0, 0, 7); c.fill(); };
+  c.save(); c.translate(x, y); c.fillStyle = CD.cheek; bl(0, 0, 9.6, 8.8);
+  c.save(); c.beginPath(); c.ellipse(0, 0, 9.7, 8.9, 0, 0, 7); c.clip(); c.fillStyle = CD.cap; bl(0, -8.4, 11, 7.6); bl(0, 8.8, 5.4, 4.4); c.restore();
+  c.fillStyle = '#14161c'; bl(-4.2, -1.4, 1.7, 1.7); bl(4.2, -1.4, 1.7, 1.7); c.fillStyle = '#fff'; bl(-3.8, -2, 0.6, 0.6); bl(4.6, -2, 0.6, 0.6);
+  c.fillStyle = '#5a5046'; c.beginPath(); c.moveTo(-2, 0.6); c.lineTo(2, 0.6); c.lineTo(0, 4.6); c.closePath(); c.fill(); c.restore();
+}
+function drawRoost(q) { // an old bare tree with a hollow, under snow; it stays, empty, once they have left
+  const { x, y } = q, b = '#6a4a35', d = '#54392a', P = (u, v) => [x + u, y + v];
+  shadow(x, y + 2, 34, 9, 0.2);
+  mkLimb(d, 9, P(4, -74), P(26, -98), P(32, -176)); mkLimb(b, 9, P(-4, -66), P(-30, -88), P(-52, -156)); mkLimb(b, 8, P(6, -80), P(40, -92), P(74, -142)); mkLimb(b, 6, P(-20, -90), P(-50, -104), P(-68, -118));
+  cdPoly(b, P(-22, 2), P(-15, -40), P(-13, -90), P(13, -90), P(15, -40), P(22, 2)); mkLimb(d, 2, P(-8, -8), P(-7, -26)); mkLimb(d, 2, P(9, -70), P(8, -84));
+  ctx.fillStyle = d; blob(x, y - 50, 11, 13); ctx.fillStyle = '#1b110b'; blob(x, y - 49, 8, 10);
+  mkLimb('#f7fbff', 4.5, P(-27, -95), P(-40, -114), P(-51, -150)); mkLimb('#f7fbff', 4, P(22, -94), P(46, -103), P(70, -142)); ctx.fillStyle = '#f7fbff'; blob(x - 1, y - 91, 14, 5); blob(x, y + 3, 30, 6);
+  if (!q.joined) PERCHES.forEach(([u, v, dir], i) => drawPerched(x + u + (friends.roost.has(q.i) ? 0 : Math.sin(now * 34 + i) * 0.5), y + v, 0.95, dir, i * 2)); // (they shiver)
+  ctx.lineCap = 'butt';
+}
+const chickDown = c => c.land > 0.6 && c.alt < 8;
+function chickSprites(sprites) {
+  for (const q of ROOSTS) if (q.x && onScreen(q.x, q.y, 200)) sprites.push({ y: q.y, f: () => drawRoost(q) });
+  for (const c of chicks) if (chickDown(c) && onScreen(c.x, c.y, 30)) sprites.push({ y: c.y, f: () => { shadow(c.x, c.y + 1, 8, 3, 0.2); drawPerched(c.x, c.y, 0.8, c.x < player.x ? 1 : -1, c.ph); } });
+}
+function chicksOver() { // on the wing, over everything
+  for (const c of chicks) if (!chickDown(c) && onScreen(c.x, c.y, 120)) { ctx.save(); ctx.globalAlpha = byeA(c); drawChick(c.x, c.y, c.a, c.ph, c.alt); ctx.restore(); }
+}
+function roostHint() {
+  for (const q of ROOSTS) if (q.x && !friends.roost.has(q.i) && Math.hypot(q.x - player.x, q.y - player.y) < 480) {
+    ctx.font = '800 17px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#3b2412'; ctx.lineJoin = 'round';
+    outText(ROOST_BIRDS[q.i][1] > 1 ? 'Hunted by hawks and eagles' : 'Hunted by hawks and an eagle', q.x, q.y + 40, '#fff3dc'); outText('🏹 Shoot them down', q.x, q.y + 64, '#ffd98a');
+  }
 }
 
 // ---------- raven and treasure art ----------
@@ -9766,7 +10415,7 @@ function godMarkers() {
     if (his.includes(i)) outText(Math.round(Math.hypot(rv.x - godSpots[i].x, rv.y - godSpots[i].y) / CELL * M_PER_CELL).toLocaleString() + ' m', x, y + 41 * up, '#ffd98a');
     ctx.globalAlpha = 1;
   });
-  for (const q of CAGES) { const [x, y] = godXY(q); cageMark(ctx, x, y, 1.1); }
+  for (const q of RESCUES) { const [x, y] = godXY(q); cageMark(ctx, x, y, 1.1, q); }
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const r of RAVENS) {
     const [x, y] = godXY(r);
@@ -9927,6 +10576,7 @@ window.__beaver = {
   // ravens and treasures
   flights, dragonComes, dragonsLeave, drakesAt, soloStats, RAVENS, ITEMS, hunt, feedRaven, treasureSite, ravenSite, huntSpots, huntBlocks, openChest, equipItem, setBag, setOffer, get offerR() { return offerR; }, updateHunt, saveHunt, useItem, updateItems, guardWasps, burning, eating, feared, lured, frostX, get duck() { return duck; },
   // animal friends
+  ROOSTS, ROOST_BIRDS, roostSite, chicks, chickN, freeRoost, flockOf, SETTS, settSite, updateBadgers, badgerN, freeSett, HOLES, holeSite, holeCells, giraffes, setPal, palsHelped, PALS, updateGiraffes,
   CAGES, cageSite, cageAt, friends, monkeys, openCage, updateFriends,
   // stranded beavers
   startRescue: () => startEvent('rescue'), endRescue: endEvent, get rescue() { return rescue; }, RESCUE_AGGRO,
