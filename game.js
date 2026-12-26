@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798309365;
+const BUILD = 1798309528;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -4547,7 +4547,7 @@ function newWild(sp, k, home, i = 0, room = 1) { // room: how much wider than us
 // the lock and the aggro ranks (see hitFoe) are the same for all: once a warrior pulls one, it is that warrior's.
 //  WARTHOGS charge: one wakes, the herd wakes, and all go for the same beaver at a run. Only those with no room round
 //    it (packRoomOn) take the next.
-//  FOXES are opportunists: the weakest in reach first (workers, demolition and free ones, then archers and you, then
+//  FOXES (and the jaguar, alone) are opportunists: the weakest in reach first (workers, demolition and free ones, then archers and you, then
 //    warriors; the more hurt the sooner), slipping round warriors in the way (slipBy) until one pulls them off.
 //  WOLVES circle: near the family the pack fans out round it (wolfCircle), then comes in from all its sides at once,
 //    each at a beaver of its own where it can, and their duels drift apart (spreadFights).
@@ -4572,6 +4572,7 @@ function herdTurn(w, targets, ok) {
   for (const o of wilds) if (o !== w && o.home === w.home && o.target && aggroRank(o.target) > br && targets.includes(o.target) && ok(o.target) && onIt(wilds, o.target, w) < room) { best = o.target; br = aggroRank(best); }
   return best;
 }
+const PICKY = w => w.sp === 'fox' || w.sp === 'jaguar'; // who hunts the weakest (the jaguar too, the owner's)
 function foxPick(w, targets, see, ok) {
   const room = packRoomOn(WILD.fox.gap);
   let best = null, bs = Infinity;
@@ -4715,7 +4716,7 @@ function updateWilds(dt) {
     if (w.sp === 'hog' && w.target) { const t = herdTurn(w, targets, ok); if (t) { w.target = t; w.charge = true; } }
     if (!w.target) {
       const see = H.set && H.set.mad ? Infinity : S.aggro * sh;
-      w.target = (w.sp === 'hog' ? hogPick : w.sp === 'fox' ? foxPick : (e, l, m, f) => nearestTarget(l, e.x, e.y, m, f))(w, targets, see, ok);
+      w.target = (w.sp === 'hog' ? hogPick : PICKY(w) ? foxPick : (e, l, m, f) => nearestTarget(l, e.x, e.y, m, f))(w, targets, see, ok);
       w.charge = w.sp === 'hog' && !!w.target;
     }
     let tx = w.x, ty = w.y, sp = S.speed;
@@ -4730,7 +4731,7 @@ function updateWilds(dt) {
     const C = S.step || (S.step = { list: wilds, run: S.speed, gap: S.gap * FIGHT_SZ, rad: S.rad, pad: S.rad + 2, push: 30, acc: 6, wade: WOLF_WADE, turn: 8, stride: 0.07,
       bite: (e, t) => { e.biteCd = ATK_CD; e.bite = 1; e.a = Math.atan2(t.y - e.y, t.x - e.x); if (e.hits > 1) soloHit(e, e.sp, t, S.dmg * lvMul(e.k), e); else hurtBeaver(t, S.dmg * lvMul(e.k), e); } });
     w.throwing = false;
-    w.via = w.sp === 'fox' ? slipBy(w) : null;
+    w.via = PICKY(w) ? slipBy(w) : null;
     if (w.charge) { // a warthog's run at its prey: the fast speed until it is in reach, kicking up dust
       if (!w.target || w.planted && Math.hypot(w.target.x - w.x, w.target.y - w.y) < MELEE) w.charge = false;
       else { sp = FAST_SP; if (Math.random() < dt * 9) chip(w.x - Math.cos(w.a) * 14, w.y, '#cdb98f'); }
