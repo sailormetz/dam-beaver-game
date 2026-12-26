@@ -178,6 +178,13 @@ A tap item has its own button between Build and the strategy (or X). Its recharg
 - **They carry your loggers' wood.** They wait in the trees near you, take the wood of any logger at least half full, top up from others close by and swing it to the nearest dam, straight over trees, cliffs and water. The logger never stops chopping; one that fills up first hauls its own as always.
 - Each carries a kit's full load, so they get stronger with your Haul. Nothing attacks them and they take no beaver room. In Defensive and Retreat they stay by you and take nothing new.
 
+## Animal friends: the giraffes
+
+- **Three giraffes are stranded in Tuskland** (east), one each in threats 2, 4 and 6, each at a dried-up waterhole about 40 m from the river. They show up the same way as the monkeys: an arrow from 40 m, and a mark on the map once seen.
+- **Dig a canal to the waterhole** and it fills, the giraffe drinks and joins you for good. You'll need loggers to clear the way, since canals need open ground.
+- **Three archers ride on each giraffe.** They climb up by themselves, deal **20% more damage** and take **half damage**. They don't shoot any farther. Nothing attacks the giraffe itself; if a rider dies, the nearest archer takes the seat. At a dam they climb down and nap with everyone else.
+- **One kind of animal travels with you at a time.** New friends come along at once; swap at a dam in the 🎒 menu.
+
 ## What's out there
 
 - 🎲 **Events.** Once you've ventured forth, every sunset there is a 40% chance that the night brings an event, and every dawn a 20% chance that the day does (no day events exist yet). Which event is a second roll among those that can happen where you stand, common ones coming up more than uncommon and rare ones (weights 6 / 3 / 1), never the same twice running when there's another. One event at a time; you have until that night (or day) ends, and sleeping till dawn gives a night event up. The running event is saved with your game.

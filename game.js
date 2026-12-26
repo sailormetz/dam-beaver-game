@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798253413;
+const BUILD = 1798261495;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -329,7 +329,8 @@ function graced(cx, cy) { return state.grace > 0 && foeThreat(cx, cy) < 2; }
 const hunt = { fed: new Set(), found: [], have: [], item: '', cd: {} };
 let huntCells = null;
 // Animals you have helped (see animal friends): the monkeys' cages opened, and those seen (they go on the map)
-const friends = { free: new Set(), seen: new Set() };
+// dug, seenH: the same for the giraffes' waterholes; at: where each hole is ([cx, cy]); pal: the kind that travels with you
+const friends = { free: new Set(), seen: new Set(), dug: new Set(), seenH: new Set(), at: [], pal: '' };
 const blasted = new Set();         // 'cx,cy' cliff cells the demolition crew blew up
 const CANAL_COST = 5, DAM_MIN_GAP = 12 * CELL;
 // Dam prices (the owner's, 2026-12-22: "more frequent, but house fewer beavers"): the first new dam costs DAM_FIRST 1,000 (the owner's, 2026-12-25; 500 before),
@@ -1309,7 +1310,7 @@ function outOfDams(e, pad) {
   }
   return moved;
 }
-const shutTo = b => !napDam && !FORMTEST && b.job && b.job !== 'idle' && !b.down && !b.exiting && buddies.includes(b); // is every dam shut to this beaver?
+const shutTo = b => b.isGiraffe ? !napDam : !napDam && !FORMTEST && b.job && b.job !== 'idle' && !b.down && !b.exiting && buddies.includes(b); // is every dam shut to this beaver?
 function kitWalk(b, tx, ty, sp, dt, stop = 6) {
   if (shutTo(b)) { const g = { x: tx, y: ty }; if (outOfDams(g, 8)) { tx = g.x; ty = g.y; } } // a place inside a shut dam: it waits at the edge nearest it
   if (!state.ventured) { const R = zoneR(), d = Math.hypot(tx, ty); if (d > R) { tx *= R / d; ty *= R / d; } } // no goal beyond the safe zone while it stands
@@ -3252,7 +3253,7 @@ function outpostSpot() {
   spot.ok = false;
   if (!best) spot.why = 'Must be in water';
   else if (allDams().some(d => Math.hypot(d.x - spot.x, d.y - spot.y) < DAM_MIN_GAP)) spot.why = 'Too close to a dam';
-  else if (huntBlocks(spot.x, spot.y)) spot.why = RAVENS.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a raven' : CAGES.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a camp' : 'Too close to a treasure';
+  else if (huntBlocks(spot.x, spot.y)) spot.why = RAVENS.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a raven' : CAGES.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a camp' : HOLES.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a waterhole' : 'Too close to a treasure';
   else if ((spot.block = damBlockers(spot)).length) {
     spot.why = spot.block.some(q => q.k === 'foe') ? '⚠️ Enemies nearby' : 'Land must be clear';
   }
@@ -4115,6 +4116,7 @@ const HIT_T = 5, FIGHT_BLINK = 3; // FIGHT_BLINK: how long a fighter's tail goes
 function hurtBeaver(t, amt, src) {
   if (t.duck) { t.hit = now; for (let i = 0; i < 3; i++) chip(t.x, t.y - 10, '#b9803f'); return; } // the decoy
   if (t === player) { hurtPlayer(amt); return; }
+  if (t.seated) amt *= RIDE_HURT; // up on a giraffe
   t.hp -= amt;
   t.hitT = HIT_T;
   cryOut(t); // (out of view: an orange pulse on the screen's edge)
@@ -4934,7 +4936,7 @@ function updateHunters(dt0) {
     homesNear('hunter', 2800, (kx, ky) => {
       const t = huntCamp(kx, ky);
       if (!t || camps.some(c => c.key === t.key) || !homeReady('hunter', t, 2800)) return;
-      if (damWithin(t.x, t.y, 350) || CAGES.some(q => Math.hypot(q.x - t.x, q.y - t.y) < 700)) return; // dams keep hunters away, and a cage has its own
+      if (damWithin(t.x, t.y, 350) || RESCUES.some(q => Math.hypot(q.x - t.x, q.y - t.y) < 700)) return; // dams keep hunters away, a cage has its own, and none sits at a waterhole
       const c = { ...t, hunters: [], k: kindRoll(foeThreat(t.cx, t.cy), hash(t.cx, t.cy, 127)) };
       camps.push(c);
       for (let i = 0; i < HUNTERS_PER_CAMP; i++) { const h = newHunter(c, i); c.hunters.push(h); hunters.push(h); }
@@ -5218,7 +5220,14 @@ function kitApart(b, dt, gap, ok, foes) {
   if (!state.ventured) holdKit(b);
 }
 const archerApart = (b, dt) => kitApart(b, dt, ARCHER_GAP, o => o.job === 'archer' && o.fighting);
+// one shot. up: how high above the ground it is loosed from (an archer riding a giraffe, who also hits harder)
+function shootBow(b, foe, up = 10) {
+  b.jabCd = BOW_CD / ageSpd(b); b.jab = 1;
+  const a = Math.atan2(foe.y - b.y, foe.x - b.x);
+  arrows.push({ x: b.x + Math.cos(a) * 14, y: b.y - up + Math.sin(a) * 14, tx: foe.x, ty: foe.y - 10, foe, dmg: bowDmg() * ageX(b) * (b.seated ? RIDE_DMG : 1), by: b, a, t: 0, stone: tierOf('bow') === 0 });
+}
 function archerAI(b, dt) {
+  if (b.mount) return riderAI(b, dt); // (see the giraffes)
   if (b.foe && !foeAlive(b.foe)) b.foe = null; // (killed earlier this frame)
   const foe = b.foe, kind = b.foeKind; // (handed out by assignFighters)
   b.following = !foe;
@@ -5238,11 +5247,7 @@ function archerAI(b, dt) {
     if (b.closing) kitWalk(b, foe.x, foe.y, FIGHTER_SPEED, dt, 30); else b.moving = false;
     archerApart(b, dt);
     if (!b.moving || fd < BOW_RANGE) b.a += angTo(b.a, Math.atan2(foe.y - b.y, foe.x - b.x)) * Math.min(1, 12 * dt);
-    if (b.jabCd <= 0 && fd < BOW_RANGE + 12 && los) {
-      b.jabCd = BOW_CD / ageSpd(b); b.jab = 1;
-      const a = Math.atan2(foe.y - b.y, foe.x - b.x);
-      arrows.push({ x: b.x + Math.cos(a) * 14, y: b.y - 10 + Math.sin(a) * 14, tx: foe.x, ty: foe.y - 10, foe, dmg: bowDmg() * ageX(b), by: b, a, t: 0, stone: tierOf('bow') === 0 });
-    }
+    if (b.jabCd <= 0 && fd < BOW_RANGE + 12 && los) shootBow(b, foe);
   }
   if (fromP > 800) rejoin(b);
 }
@@ -6616,6 +6621,7 @@ function update(dt) {
   const beds = napSpots();
   const fan = workFan(dt);
   assignFighters();
+  updateGiraffes(dt);
   updateMeat(dt);
   for (const b of buddies) {
     if (b.hitT > 0) b.hitT -= dt;
@@ -6668,7 +6674,7 @@ function update(dt) {
       kitWalk(b, bed.x, bed.y, b.down ? 140 : SPEED, dt);
       continue;
     }
-    if (dd) { // you have left this dam: it walks straight out, doing nothing else until it is out
+    if (dd && !b.seated) { // you have left this dam: it walks straight out, doing nothing else until it is out
       const ex = exitSpot(dd, b);
       b.exiting = true; b.foe = null; b.fighting = false; b.target = null;
       kitWalk(b, ex.x, ex.y, SPEED, dt, 0);
@@ -7652,6 +7658,7 @@ function draw() {
     }
   }
 
+  drawHoles();
   // river (smooth band): the bank first, then the water over it
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   const rivers = riverRuns(c0x, c0y, c1x, c1y);
@@ -7687,6 +7694,7 @@ function draw() {
       if (pass) ctx.fill(art.path); else { ctx.lineWidth = 14; ctx.stroke(art.path); } // the sandy bank is 7px round the water
     }
   }
+  for (const q of HOLES) if (q.x && (q.joined || q.full) && onScreen(q.x, q.y, 220)) { ctx.fillStyle = waterCol(1, biome(q.cx, q.cy)); blob(q.x, q.y, HOLE_RX, HOLE_RY); } // a filled waterhole is rounder than its cells
   // every dam sits in its round pond, which is also its safe zone
   const nearDams = allDams().filter(d => Math.abs(d.x - player.x) < VW() + 900 && Math.abs(d.y - player.y) < VH() + 900);
   for (const d of nearDams) {
@@ -7742,7 +7750,7 @@ function draw() {
   itemGround();
   // y-sorted sprites
   const sprites = [];
-  huntSprites(sprites); itemSprites(sprites); friendSprites(sprites);
+  huntSprites(sprites); itemSprites(sprites); friendSprites(sprites); giraffeSprites(sprites);
   for (const c of camps) sprites.push({ y: c.y - 34, f: () => drawTent(c) });
   for (const h of hunters) sprites.push({ y: h.y, f: () => drawHunter(h) });
   for (let cy = c0y; cy <= c1y; cy++) for (let cx = c0x; cx <= c1x; cx++) {
@@ -7773,7 +7781,7 @@ function draw() {
     ctx.globalAlpha = 1;
   } });
   for (const d of nearDams) if (Math.abs(d.x - player.x) < VW() + 600 && Math.abs(d.y - player.y) < VH() + 600) lilySprites(d, sprites);
-  buddies.forEach((b, i) => sprites.push({ y: b.y, f: () => drawKit(b, i) }));
+  buddies.forEach((b, i) => { if (!b.seated) sprites.push({ y: b.y, f: () => drawKit(b, i) }); }); // (one on a giraffe is drawn with it)
   for (const m of state.females) sprites.push({ y: m.y, f: () => drawMate(m) });
   if (event && event.ev.sprites) event.ev.sprites(sprites);
   if (rescue) for (const k of rescue.kits) sprites.push({ y: k.y, f: () => { // the stranded kits: huddled, calling
@@ -7882,7 +7890,7 @@ function draw() {
 
   if (event && event.ev.over) event.ev.over();
   huntOver(); // a raven flying off
-  friendsOver(); // monkeys in the treetops
+  friendsOver(); holeHint(); // monkeys in the treetops
   itemOver();
   drawBuildGhost();
   drawTwilight();
@@ -8310,6 +8318,8 @@ function drawNight(camX, camY) {
   for (const t of hunt.found) if (!t.open) light(t.x, t.y - 12, 110);
   for (const m of monkeys) light(m.x, m.y - 40, 70);
   for (const q of CAGES) if (q.x && !friends.free.has(q.i)) { const c = cageAt(q); light(c.x, c.y - 30, 110); }
+  for (const q of HOLES) if (q.x && !q.joined) light(q.x + 60, q.y - 40, 190);
+  for (const g of giraffes) light(g.x, g.y - 80, 110 * byeA(g) + 1);
   for (const c of camps) if (c.hunters.length) light(c.x, c.y, 170 + Math.sin(now * 9) * 6); // campfire
   for (const h of hunters) light(h.x, h.y, 70); // lantern
   ctx.save();
@@ -8582,7 +8592,7 @@ function drawMap() {
     mctx.font = '900 16px Trebuchet MS, sans-serif'; mctx.textAlign = 'center'; mctx.fillText(mk.ic, x, y + 5);
   } }
   for (const t of hunt.found) if (!t.open) { const [x, y] = mapToScreen(t.x, t.y, w, h); treasureMark(mctx, x, y, 0.85); } // marked treasures
-  for (const q of cagesSeen()) { const [x, y] = mapToScreen(q.x, q.y, w, h); cageMark(mctx, x, y, 0.85); }
+  for (const q of cagesSeen()) { const [x, y] = mapToScreen(q.x, q.y, w, h); cageMark(mctx, x, y, 0.85, q); }
   drawMapBiomes(w, h, rings);
   // you: a pulsing dot with a heading arrow (pinned to the edge if you're off the map view)
   let [px, py] = mapToScreen(player.x, player.y, w, h);
@@ -8689,7 +8699,7 @@ function drawMini() {
   }
   for (const q of cagesSeen()) {
     const x = S / 2 + (q.x - player.x) / CELL * k, y = S / 2 + (q.y - player.y) / CELL * k;
-    if (x > -6 && y > -6 && x < S + 6 && y < S + 6) cageMark(mini, x, y, 0.55);
+    if (x > -6 && y > -6 && x < S + 6 && y < S + 6) cageMark(mini, x, y, 0.55, q);
   }
   mini.save(); mini.translate(S / 2, S / 2); mini.rotate(player.a);
   mini.fillStyle = '#ffd98a'; mini.strokeStyle = '#3b2412'; mini.lineWidth = 1.5;
@@ -8769,24 +8779,27 @@ function huntNear(cx, cy, th, bi, R0 = 2) { // (R0: how many cells round it must
   return [cx, cy];
 }
 // every raven's tree and every treasure on the map (opened ones too: the empty chest stays)
-function huntSpots() { return [...RAVENS.filter(r => r.x), ...CAGES.filter(q => q.x), ...hunt.found]; }
+function huntSpots() { return [...RAVENS.filter(r => r.x), ...RESCUES.filter(q => q.x), ...hunt.found]; }
 let huntList = []; // the same, kept by huntGrounds() for what asks every frame
 // The ground kept free of trees: round a raven's tree, more of it to the south so no crown hides him, and round a chest.
 function huntClear() {
   huntCells = new Set();
   for (const r of RAVENS) if (r.x) for (let y = -1; y <= 3; y++) for (let x = -2; x <= 2; x++) if (Math.abs(x) < 2 || (y >= 0 && y < 3)) huntCells.add((r.cx + x) * 100003 + r.cy + y);
   for (const q of CAGES) if (q.x) for (let y = -2; y <= 3; y++) for (let x = -3; x <= 4; x++) huntCells.add((q.cx + x) * 100003 + q.cy + y);
+  for (const q of HOLES) if (q.x) for (let y = -2; y <= 3; y++) for (let x = -3; x <= 4; x++) huntCells.add((q.cx + x) * 100003 + q.cy + y);
   for (const t of hunt.found) for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) if (x * x + y * y < 11) huntCells.add((t.cx + x) * 100003 + t.cy + y);
 }
 const huntSoil = new Set(); // the cells nothing may be dug in: the trunk's and the chest's, and those round them
 function huntSetup() {
   for (const r of RAVENS) { const [cx, cy] = huntNear(...ravenSite(r), r.th, r.bi); Object.assign(r, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); }
   for (const q of CAGES) { const [cx, cy] = huntNear(...cageSite(q), q.th, 'S', 3); Object.assign(q, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); }
+  for (const q of HOLES) placeHole(q);
   huntGrounds();
 }
 function huntGrounds() {
-  huntClear(); huntSoil.clear(); huntList = [...huntSpots().filter(q => !q.cage), ...CAGES.filter(q => q.x).map(cageAt)];
-  for (const s of huntSpots()) for (let R = s.cage ? 3 : 1, y = -R; y <= R; y++) for (let x = -R; x <= R; x++) huntSoil.add((s.cx + x) + ',' + (s.cy + y));
+  huntClear(); huntSoil.clear(); huntList = [...huntSpots().filter(q => !q.cage && !q.hole), ...CAGES.filter(q => q.x).map(cageAt)];
+  for (const q of HOLES) for (const [x, y] of holeCells(q)) huntSoil.add(x + ',' + y); // (a hole's bed only: you dig right up to it)
+  for (const s of huntSpots()) if (!s.hole) for (let R = s.cage ? 3 : 1, y = -R; y <= R; y++) for (let x = -R; x <= R; x++) huntSoil.add((s.cx + x) + ',' + (s.cy + y));
 }
 const ravenGone = r => hunt.fed.has(r.i); // fed: he has flown and his tree stands empty
 // would a dam at (x, y) be too close to one?
@@ -8947,7 +8960,7 @@ $('ravenNo').onclick = () => setOffer(null);
 // pauses the game, as the map does.
 const bagEl = $('bag'); let bagOpen = false, bagPick = '';
 function setBag(open) {
-  if (open && !hunt.have.length) return;
+  if (open && !hunt.have.length && palsHelped().length < 2) return;
   if (open && !inSafeZone(player.x, player.y)) return nag('🔒 Must be at a dam');
   if (open) { if (panelOpen()) setPanel(true); if (mapOpen) setMap(false); setOffer(null); setFound(null); bagPick = hunt.have.find(id => id !== hunt.item) || hunt.item; for (const k in keys) keys[k] = false; pointer = null; }
   bagOpen = open; bagEl.classList.toggle('hidden', !open); document.body.classList.toggle('bagOpen', open);
@@ -8960,13 +8973,15 @@ function itemCanvas(cv, id) { // an item's icon, on a canvas of the page
   const c = cv.getContext('2d'); c.setTransform(cv.width / 68, 0, 0, cv.width / 68, cv.width / 2, cv.width / 2); itemArt(c)[id]();
 }
 function refreshBag() {
-  $('bagBtn').classList.toggle('hidden', !hunt.have.length); refreshItemBtn();
+  $('bagBtn').classList.toggle('hidden', !hunt.have.length && palsHelped().length < 2); refreshItemBtn();
   if (!bagOpen) return;
+  const pals = palsHelped(), pal = pals.find(q => q.id === friends.pal); $('bagT').textContent = pals.length ? 'Treasures & friends' : 'Treasures';
   const w = itemOf(hunt.item), p = itemOf(bagPick), on = bagPick === hunt.item;
-  $('bagBody').innerHTML = `<div class="worn${w ? '' : ' none'}">${w ? `<canvas data-ic="${w.id}" data-s="82"></canvas><div><small>Equipped</small><b>${w.nm}</b><p>${w.tx}</p></div>` : '<div><small>Equipped</small><b>Nothing</b><p>Pick a treasure below.</p></div>'}</div>
+  $('bagBody').innerHTML = `${pals.length ? `<p class="lab">Travelling with you</p><div id="pals">${pals.map(q => `<button class="pal${q === pal ? ' on' : ''}" data-pal="${q.id}"><canvas data-s="52"></canvas><b>${q.nm(q.n())}</b></button>`).join('')}</div>${pal ? `<p id="palTx">${pal.tx}</p>` : ''}` : ''}<div class="worn${w ? '' : ' none'}">${w ? `<canvas data-ic="${w.id}" data-s="82"></canvas><div><small>Equipped</small><b>${w.nm}</b><p>${w.tx}</p></div>` : '<div><small>Equipped</small><b>Nothing</b><p>Pick a treasure below.</p></div>'}</div>
     <p class="lab">Stash</p><div id="stash">${ITEMS.map(q => hunt.have.includes(q.id) ? `<button class="slot${q.id === bagPick ? ' on' : ''}" data-id="${q.id}"><canvas data-ic="${q.id}" data-s="56"></canvas><b>${q.nm}</b></button>` : '<div class="slot empty"><i>?</i><b>Not found</b></div>').join('')}</div>
     ${p ? `<div class="pick"><b>${p.nm}</b><small>${cdTx(p)}</small><p>${p.tx}</p><button id="equipBtn" class="${on ? 'take' : ''}">${on ? 'Take off' : 'Equip'}</button></div>` : ''}`;
-  for (const cv of $('bagBody').querySelectorAll('canvas')) itemCanvas(cv, cv.dataset.ic);
+  for (const b of $('bagBody').querySelectorAll('.pal')) { palIcon(b.firstElementChild, PALS.find(q => q.id === b.dataset.pal).head); b.onclick = () => { setPal(b.dataset.pal); refreshBag(); }; }
+  for (const cv of $('bagBody').querySelectorAll('canvas[data-ic]')) itemCanvas(cv, cv.dataset.ic);
   for (const b of $('bagBody').querySelectorAll('.slot[data-id]')) b.onclick = () => { bagPick = b.dataset.id; refreshBag(); };
   if (p) $('equipBtn').onclick = () => equipItem(on ? '' : bagPick);
 }
@@ -9219,7 +9234,7 @@ const PERCH = 300, PERCH_FAR = 400; // px from you: where it looks for a tree to
 const MONKEY_UP = 78, SWING = 170, HOPS = 90; // px: how high its hand is in the treetops; one swing; one bound on open ground
 const monkeys = [];                // { x, y, st: 'free' | 'wait' | 'fetch' | 'take' | 'home', carry, from, tree, run, a, dir, up, ... }
 const cageAt = q => ({ x: q.x + 114, y: q.y + 10, rad: 36 }); // the cage itself, beside the fire
-const cagesSeen = () => CAGES.filter(q => q.x && friends.seen.has(q.i) && !friends.free.has(q.i));
+const cagesSeen = () => RESCUES.filter(q => q.x && (q.hole ? friends.seenH : friends.seen).has(q.i) && !helped(q)); // (the waterholes too)
 const cageSites = [];
 function cageSite(q) {
   const { i, th } = q; if (cageSites[i]) return cageSites[i];
@@ -9239,6 +9254,7 @@ function newMonkey(x, y, st) {
 function openCage(q) {
   if (friends.free.has(q.i)) return;
   const c = cageAt(q); q.openT = now; friends.free.add(q.i); friends.seen.add(q.i);
+  setPal('monkey');
   for (let i = 0; i < CAGE_N; i++) { const m = newMonkey(c.x - 18 + i * 36, c.y - 11, 'free'); m.i = i; m.q = q; }
 }
 function monkeyGo(m, tx, ty, sp, dt) { // straight there, over anything
@@ -9266,10 +9282,18 @@ function updateFriends(dt) {
     }
     if (!friends.seen.has(q.i) && onScreen(q.x, q.y, 0)) { friends.seen.add(q.i); save(); }
   }
-  const want = friends.free.size * CAGE_N;
-  while (monkeys.length < want) { const a = monkeys.length * 2.4; newMonkey(player.x + Math.cos(a) * 110, player.y + Math.sin(a) * 110, 'wait'); } // (a loaded game)
+  updateHoles();
+  for (let i = monkeys.length - 1; i >= 0; i--) { // the ones another kind took over from run off
+    const m = monkeys[i]; if (!m.bye) continue;
+    m.moving = false; m.bye += dt; const a = Math.atan2(m.y - player.y, m.x - player.x); monkeyGo(m, m.x + Math.cos(a) * 200, m.y + Math.sin(a) * 200, MONKEY_SPEED, dt);
+    if (m.bye > BYE) monkeys.splice(i, 1);
+  }
+  const want = friends.pal === 'monkey' ? friends.free.size * CAGE_N : 0;
+  for (let n = monkeys.filter(m => !m.bye).length; n < want; n++) { const a = n * 2.4, R = palIn ? Math.hypot(VW(), VH()) / 2 + 60 : 110; newMonkey(player.x + Math.cos(a) * R, player.y + Math.sin(a) * R, 'wait'); } // (a loaded game, or swapped in at a dam)
+  if (friends.pal === 'monkey') palIn = false;
   const load = monkeyLoad();
   for (const m of monkeys) {
+    if (m.bye) continue;
     m.moving = false; m.t += dt;
     let wood = false; // are there treetops here to swing through?
     if (m.st !== 'free') { const cx = Math.floor(m.x / CELL), cy = Math.floor(m.y / CELL); for (let y = -1; y <= 1 && !wood; y++) for (let x = -1; x <= 1 && !wood; x++) wood = !!treeAt(cx + x, cy + y); }
@@ -9329,18 +9353,18 @@ function monkeyWait(m, dt) {
 // the first pair say what they do; later ones only that they have come
 function meetMonkeys(m) {
   if (friends.free.size > 1) { floatText(m.x, m.y - 90, '🐒 +' + CAGE_N + ' monkeys', '#ffd98a', 18); save(); return; }
-  $('foundT').textContent = 'New friends!'; $('foundNm').textContent = 'Two monkeys'; $('foundTx').textContent = 'They carry your loggers\u2019 wood to the dam through the treetops.'; $('foundSub').textContent = 'More are caged deeper in the Painforest.';
-  const cv = $('foundIc'), S = +cv.dataset.s || 64, dpr = Math.min(3, window.devicePixelRatio || 1); cv.width = cv.height = Math.round(S * dpr); cv.style.width = cv.style.height = S + 'px';
-  const c = cv.getContext('2d'); c.setTransform(cv.width / 26, 0, 0, cv.height / 26, cv.width / 2, cv.height / 2); monkeyHead(c, 0, 0.5);
-  foundEl.classList.remove('hidden'); save();
+  showFriend('Two monkeys', 'They carry your loggers\u2019 wood to the dam through the treetops.', palsHelped().length > 1 ? 'One kind travels at a time. Swap at a dam: 🎒' : 'More are caged deeper in the Painforest.', PALS[0].head);
 }
-function saveFriends() { try { localStorage.setItem('db3_friends', JSON.stringify({ m: [...friends.free], s: [...friends.seen] })); } catch (e) {} }
+function saveFriends() { try { localStorage.setItem('db3_friends', JSON.stringify({ m: [...friends.free], s: [...friends.seen], h: [...friends.dug], hs: [...friends.seenH], at: HOLES.map(q => q.x ? [q.cx, q.cy] : friends.at[q.i] || 0), p: friends.pal })); } catch (e) {} }
 function loadFriends() { // (on the script's last lines, before huntSetup)
   if (NOSAVE || !getCookie('db3_save')) return;
   try {
     const d = JSON.parse(localStorage.getItem('db3_friends') || 'null'); if (!d) return;
     for (const i of d.m || []) if (CAGES[i]) friends.free.add(i);
     for (const i of d.s || []) if (CAGES[i]) friends.seen.add(i);
+    for (const i of d.h || []) if (HOLES[i]) friends.dug.add(i);
+    for (const i of d.hs || []) if (HOLES[i]) friends.seenH.add(i);
+    friends.at = d.at || []; friends.pal = d.p || (friends.free.size ? 'monkey' : friends.dug.size ? 'giraffe' : ''); // (a save from when there were only monkeys)
   } catch (e) {}
 }
 // The art. A capuchin, side on: 'swing' hangs by a hand at (x, y), 'sit' has its seat there. o.log: carrying wood
@@ -9397,6 +9421,7 @@ function drawCage(q) { // lashed poles; the front swings away as it opens
 const seatOf = t => { const L = treeLook(t); return L.r * 0.9 * (L.th || 1) + L.r * (L.shape === 'pine' ? 0.7 : 0.8); };
 const inTops = m => m.st !== 'free' && !(m.st === 'wait' && (m.seat || !m.moving)) && m.up > 0.5;
 function drawMonkeyOf(m) {
+  if (m.bye && !m.fading) { m.fading = true; ctx.save(); ctx.globalAlpha = byeA(m); drawMonkeyOf(m); ctx.restore(); m.fading = false; return; }
   const log = m.carry > 0;
   if (m.st === 'free') { // from the cage: one up onto its roof, one down to the ground
     const c = cageAt(m.q), u = smooth((m.t - 0.8) / 1.1), hop = Math.sin(u * Math.PI) * 34, x = m.i ? c.x + 21 + 19 * u : c.x - 21 + 11 * u, y = m.i ? c.y - 11 + 55 * u : c.y - 11 - 64 * u;
@@ -9416,19 +9441,273 @@ function friendSprites(sprites) {
   for (const m of monkeys) if (!inTops(m) && m.st !== 'free' && onScreen(m.x, m.y)) sprites.push({ y: m.y + 0.5, f: () => drawMonkeyOf(m) });
 }
 const friendsOver = () => { for (const m of monkeys) if ((inTops(m) || m.st === 'free') && onScreen(m.x, m.y)) drawMonkeyOf(m); };
-function cageMark(c, x, y, s) { // on the map and minimap, from when you first see it until it is open
-  c.save(); c.translate(x, y); c.scale(s, s); c.beginPath(); c.arc(0, 0, 14, 0, 7); c.fillStyle = '#7fbf6a'; c.fill(); c.strokeStyle = '#3b2412'; c.lineWidth = 2.6; c.stroke(); c.scale(0.95, 0.95); monkeyHead(c, 0, 0.5); c.restore();
+function cageMark(c, x, y, s, q) { // on the map and minimap, from when you first see it until it is open
+  c.save(); c.translate(x, y); c.scale(s, s); c.beginPath(); c.arc(0, 0, 14, 0, 7); c.fillStyle = q.hole ? '#7cc4e0' : '#7fbf6a'; c.fill(); c.strokeStyle = '#3b2412'; c.lineWidth = 2.6; c.stroke(); if (q.hole) { c.scale(0.72, 0.72); giraffeHead(c, -4, 5); } else { c.scale(0.95, 0.95); monkeyHead(c, 0, 0.5); } c.restore();
 }
 function drawCageArrow() {
   if (!state.ventured) return;
   let r = null, best = CAGE_SEE / M_PER_CELL * CELL;
-  for (const q of CAGES) if (q.x && !friends.free.has(q.i)) { const d = Math.hypot(q.x - player.x, q.y - player.y); if (d < best) { best = d; r = q; } }
+  for (const q of RESCUES) if (q.x && !helped(q)) { const d = Math.hypot(q.x - player.x, q.y - player.y); if (d < best) { best = d; r = q; } }
   if (!r || (Math.abs(r.x - player.x) < VW() / 2 && Math.abs(r.y - player.y) < VH() / 2)) return;
   const a = Math.atan2(r.y - player.y, r.x - player.x), R = Math.min(W / 2 - 40, H / 2 - 40), p = 1 + Math.sin(now * 3) * 0.06;
   ctx.save(); ctx.translate(W / 2 + Math.cos(a) * R, H / 2 + Math.sin(a) * R);
   ctx.save(); ctx.rotate(a); ctx.scale(p, p); ctx.fillStyle = '#5a3320'; ctx.strokeStyle = '#fff3dc'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-10, -12); ctx.lineTo(-5, 0); ctx.lineTo(-10, 12); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
-  monkeyHead(ctx, -14, 32); ctx.font = '800 13px Rubik, sans-serif'; ctx.textAlign = 'left'; ctx.lineWidth = 3.5; ctx.strokeStyle = '#3b2412'; outText(Math.round(best / CELL * M_PER_CELL) + 'm', 2, 37, '#fff3dc');
+  if (r.hole) giraffeHead(ctx, -20, 36); else monkeyHead(ctx, -14, 32); ctx.font = '800 13px Rubik, sans-serif'; ctx.textAlign = 'left'; ctx.lineWidth = 3.5; ctx.strokeStyle = '#3b2412'; outText(Math.round(best / CELL * M_PER_CELL) + 'm', 2, 37, '#fff3dc');
   ctx.restore();
+}
+
+// ---------- animal friends: the giraffes ----------
+// Tuskland's friends (the owner's, 2026-12-25, branch `giraffes`). Three waterholes in the east have dried up, in threats
+// 2, 4 and 6: dig a canal to one, from the river or any water, and its giraffe joins you for good. No enemy guards it.
+// Each carries three of your archers in a basket: they shoot RIDE_DMG harder from up there, no farther (the owner's: no
+// range), ground animals hit them as they hit anyone (the owner's) but every hit does half (RIDE_HURT). The giraffe
+// itself is nobody's target and has no health. When a rider dies the nearest archer climbs up.
+// A rider's x, y is on the ground under its seat, so whatever picks, hits or spaces beavers works on it unchanged; only
+// its drawing is up in the basket (drawKit is skipped for it). b.mount: its giraffe; b.seat: 0 to 2; b.seated: it is up.
+// A hole's place works as a raven's does, but it is SAVED (friends.at): you have to dig right up to it, and the search
+// for clear ground would move a hole that has a canal beside it.
+const HOLES = [2, 4, 6].map((th, i) => ({ i, th, hole: true, x: 0, y: 0, cx: 0, cy: 0, openT: -99, from: null, joined: false }));
+const RIDE_DMG = 1.2, RIDE_HURT = 0.5; // the owner's
+const RIDER = [-25, 0, 25];        // px along its back
+const SADDLE = 97;                 // px: how high the riders sit
+const HOLE_RX = 128, HOLE_RY = 80, FILL_T = 1.6, SIP_T = 5.2; // the bed; secs for the water to run in; until it has drunk and joins you
+const HOLE_RIVER = [13, 27];       // cells from a hole to the river: 40 to 80 m of digging
+const holeCells = q => { const out = []; for (let y = -1; y <= 1; y++) for (let x = -2; x <= 2; x++) if (Math.abs(x) < 2 || !y) out.push([q.cx + x, q.cy + y]); return out; };
+const RESCUES = [...CAGES, ...HOLES];
+const helped = q => (q.hole ? friends.dug : friends.free).has(q.i);
+const giraffes = [];               // { x, y, a, dir, moving, walk, nav, closing, bye }
+const giraffeN = () => HOLES.filter(q => friends.dug.has(q.i) && q.joined).length;
+const holeSites = [];
+function holeSite(q) { // near the river, with a straight, cliff-free way to it three cells wide
+  const { i, th } = q; if (holeSites[i]) return holeSites[i];
+  const lo = threatR(th) / CELL + 8, hi = threatR(th + 1) / CELL - 8, far = (list, cx, cy, m) => list.every(([x, y]) => Math.hypot(x - cx, y - cy) * M_PER_CELL >= m);
+  const T = ITEMS.map((_, k) => treasureSite(k)), R = RAVENS.map(ravenSite);
+  for (let k = 0; k < 6000; k++) {
+    const a = BIOME_AT.E + (hash(i, k, 451) - 0.5) * 1.5, r = lo + (hi - lo) * hash(i, k, 452), cx = Math.round(Math.cos(a) * r), cy = Math.round(Math.sin(a) * r), d = riverD(cx, cy);
+    if (d < HOLE_RIVER[0] || d > HOLE_RIVER[1] || !huntGround(cx, cy, th, 'E', 4) || !far(T, cx, cy, 160) || !far(R, cx, cy, 160)) continue;
+    const n = riverNear(cx + 0.5, cy + 0.5); if (!n) continue;
+    let ok = true;
+    for (let s = 0; s <= n[0] && ok; s++) { const x = Math.floor(cx + 0.5 + (n[1] - cx - 0.5) * s / n[0]), y = Math.floor(cy + 0.5 + (n[2] - cy - 0.5) * s / n[0]); for (let v = -1; v <= 1 && ok; v++) for (let u = -1; u <= 1 && ok; u++) ok = rawCliff(x + u, y + v) < 0; }
+    if (ok) return holeSites[i] = [cx, cy];
+  }
+  return holeSites[i] = [Math.round((lo + hi) / 2), 0]; // (never seen)
+}
+function placeHole(q) { // the saved place, while it is still good ground
+  const s = friends.at[q.i], dug = friends.dug.has(q.i);
+  const [cx, cy] = s && (dug || huntGround(s[0], s[1], q.th, 'E', 3)) ? s : huntNear(...holeSite(q), q.th, 'E', 3);
+  Object.assign(q, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL });
+  if (dug) { q.joined = true; for (const [x, y] of holeCells(q)) canals.add(x + ',' + y); }
+}
+// which kinds you have helped, and the one that travels with you (one at a time, swapped at a dam)
+const PALS = [
+  { id: 'monkey', n: () => friends.free.size * CAGE_N, nm: n => n + ' monkeys', tx: 'They carry your loggers\u2019 wood to the dam.', head: c => monkeyHead(c, 0, 0.5) },
+  { id: 'giraffe', n: giraffeN, nm: n => n === 1 ? '1 giraffe' : n + ' giraffes', tx: 'Three archers ride each: 20% more damage dealt, half the damage taken.', head: c => { c.scale(0.86, 0.86); giraffeHead(c, -6, 5); } },
+];
+const palsHelped = () => PALS.filter(p => p.n() > 0);
+let palIn = false; // the ones arriving come from off screen
+function setPal(id) {
+  if (friends.pal === id) return;
+  friends.pal = id; palIn = true;
+  for (const m of monkeys) if (id !== 'monkey' && !m.bye) { if (m.carry > 0) { state.wood += m.carry; state.total += m.carry; m.carry = 0; } m.from = null; m.tree = null; m.bye = 0.01; m.st = 'wait'; m.seat = false; } // (what it carries is brought home)
+  for (const g of giraffes) if (id !== 'giraffe' && !g.bye) g.bye = 0.01;
+  save();
+}
+const BYE = 1.8; // secs it takes to walk off
+const byeA = m => m.bye ? Math.max(0, 1 - m.bye / BYE) : 1;
+function newcomer(i) { // where one turns up: beside you in a loaded game, else just off screen
+  const a = heading() + Math.PI + (i % 2 ? 1 : -1) * (0.4 + i * 0.3), r = palIn ? Math.hypot(VW(), VH()) / 2 + 90 : 150;
+  return openSpot(player.x + Math.cos(a) * r, player.y + Math.sin(a) * r);
+}
+function newGiraffe(x, y) { const g = { x, y, a: 0, dir: 1, moving: false, walk: 0, nav: null, closing: false, bye: 0, ph: giraffes.length * 1.7, isGiraffe: true }; giraffes.push(g); return g; }
+
+// the waterholes: has the water reached one?
+function updateHoles() {
+  for (const q of HOLES) {
+    if (!q.x || q.joined) continue;
+    if (friends.dug.has(q.i)) {
+      const t = now - q.openT;
+      if (t > FILL_T && !q.full) { q.full = true; for (const [x, y] of holeCells(q)) canals.add(x + ',' + y); save(); }
+      if (t > SIP_T) { q.joined = true; setPal('giraffe'); palIn = false; const g = newGiraffe(q.x + 136, q.y + 8); g.dir = -1; meetGiraffe(g); }
+      continue;
+    }
+    if (Math.hypot(q.x - player.x, q.y - player.y) > 2000) continue;
+    if (!friends.seenH.has(q.i) && onScreen(q.x, q.y, 0)) { friends.seenH.add(q.i); save(); }
+    const C = holeCells(q), own = new Set(C.map(c => c + ''));
+    for (const [x, y] of C) for (const [u, v] of NEAR4) if (!own.has((x + u) + ',' + (y + v)) && isWater(x + u, y + v) && !q.from) q.from = [(x + u + 0.5) * CELL, (y + v + 0.5) * CELL];
+    if (q.from) { q.openT = now; q.full = false; friends.dug.add(q.i); friends.seenH.add(q.i); if (digging) setDigging(false); setBuild(false); save(); }
+  }
+}
+function meetGiraffe(g) {
+  if (friends.dug.size > 1) { floatText(g.x, g.y - 190, '🦒 +1 giraffe', '#ffd98a', 18); save(); return; }
+  showFriend('A giraffe', PALS[1].tx, palsHelped().length > 1 ? 'One kind travels at a time. Swap at a dam: 🎒' : 'More are thirsty deeper in Tuskland.', PALS[1].head);
+}
+function showFriend(nm, tx, sub, head) {
+  $('foundT').textContent = 'New friends!'; $('foundNm').textContent = nm; $('foundTx').textContent = tx; $('foundSub').textContent = sub;
+  palIcon($('foundIc'), head); foundEl.classList.remove('hidden'); refreshBag(); save();
+}
+function palIcon(cv, head) {
+  const S = +cv.dataset.s || 64, dpr = Math.min(3, window.devicePixelRatio || 1); cv.width = cv.height = Math.round(S * dpr); cv.style.width = cv.style.height = S + 'px';
+  const c = cv.getContext('2d'); c.setTransform(cv.width / 30, 0, 0, cv.height / 30, cv.width / 2, cv.height / 2); head(c);
+}
+
+// THE HERD, once a frame, after assignFighters and before the family moves: who rides, and where each giraffe goes.
+function offGiraffe(b) { b.mount = null; b.seated = false; b.nav = null; }
+function updateGiraffes(dt) {
+  if (NOSAVE) return;
+  for (let i = giraffes.length - 1; i >= 0; i--) if (giraffes[i].bye > BYE) giraffes.splice(i, 1);
+  const want = friends.pal === 'giraffe' ? giraffeN() : 0;
+  for (let n = giraffes.filter(g => !g.bye).length; n < want; n++) newGiraffe(...newcomer(n));
+  if (giraffes.length) palIn = palIn && friends.pal !== 'giraffe';
+  for (const b of buddies) if (b.mount && (b.job !== 'archer' || b.down || napDam || b.mount.bye || !giraffes.includes(b.mount))) offGiraffe(b);
+  if (!giraffes.length) return;
+  const herd = giraffes.filter(g => !g.bye);
+  if (!napDam) for (const g of herd) for (let s = 0; s < 3; s++) {
+    if (buddies.some(b => b.mount === g && b.seat === s)) continue;
+    const b = nearestTarget(buddies, g.x, g.y, 900, o => o.job === 'archer' && !o.mount && !o.down);
+    if (!b) break;
+    b.mount = g; b.seat = s; b.seated = false;
+  }
+  herd.forEach((g, i) => {
+    if (Math.hypot(g.x - player.x, g.y - player.y) > 800) { [g.x, g.y] = newcomer(i); g.nav = null; } // left far behind
+    let foe = null, bd = 1e9;
+    for (const b of buddies) if (b.mount === g && b.seated && b.foe && b.foeKind !== 'wasp' && foeAlive(b.foe)) { const d = Math.hypot(b.foe.x - g.x, b.foe.y - g.y); if (d < bd) { bd = d; foe = b.foe; } }
+    if (foe) { // it steps up as an archer does, until its riders have the nearest of their enemies in range, and stands
+      const los = clearLine(g.x, g.y, foe.x, foe.y, 4);
+      if (bd > BOW_RANGE - 16 || !los) g.closing = true; else if (bd < BOW_RANGE * 0.84) g.closing = false;
+      if (g.closing) kitWalk(g, foe.x, foe.y, FIGHTER_SPEED, dt, 40); else g.moving = false;
+      if (!g.moving && Math.abs(foe.x - g.x) > 30) g.dir = foe.x < g.x ? -1 : 1;
+    } else {
+      g.closing = false;
+      let x, y;
+      if (napDam) { // the family naps: it waits at the water's edge
+        const a = Math.atan2(g.y - napDam.y, g.x - napDam.x), p = { x: napDam.x + Math.cos(a) * (napDam.r + 74), y: napDam.y + Math.sin(a) * (napDam.r + 74) };
+        outOfDams(p, 70); [x, y] = openSpot(p.x, p.y);
+        if (!g.moving) g.dir = napDam.x < g.x ? -1 : 1;
+      } else { // one at each shoulder of the family, the third behind it
+        const a = heading() + (i === 2 ? Math.PI : i ? -2.3 : 2.3), r = i === 2 ? 270 : 190;
+        [x, y] = placeAt(player.x + Math.cos(a) * r, player.y + Math.sin(a) * r);
+      }
+      const lag = Math.hypot(x - g.x, y - g.y);
+      if (g.moving || lag > 26) followTo(g, x, y, SPEED * (1 + Math.min(1, lag / 160)), dt); // (it lets you potter about before it moves)
+    }
+    outOfDams(g, 60);
+    if (g.moving && Math.abs(Math.cos(g.a)) > 0.25) g.dir = Math.cos(g.a) < 0 ? -1 : 1;
+    // two never stand inside each other
+    for (const o of herd) if (o !== g) { const dx = g.x - o.x, dy = g.y - o.y, d = Math.hypot(dx, dy) || 1; if (d < 90) { g.x += (dx || 1) / d * 60 * dt; g.y += dy / d * 60 * dt; cliffPush(g, BODY); } }
+  });
+  for (const g of giraffes) if (g.bye) { g.bye += dt; const a = Math.atan2(g.y - player.y, g.x - player.x); kitWalk(g, g.x + Math.cos(a) * 200, g.y + Math.sin(a) * 200, MED_SP, dt); g.dir = Math.cos(a) < 0 ? -1 : 1; }
+}
+// An archer with a giraffe: it walks to it and climbs up, then shoots from there. It never gives ground: it can't get off.
+function riderAI(b, dt) {
+  const g = b.mount;
+  b.following = false; b.closing = false; b.backT = 0;
+  if (!b.seated) {
+    b.fighting = false;
+    if (Math.hypot(b.x - g.x, b.y - g.y) > 30) { kitWalk(b, g.x, g.y, SPEED * 1.6, dt, 4); if (Math.hypot(b.x - player.x, b.y - player.y) > 800) rejoin(b); return; }
+    b.seated = true;
+  }
+  b.x = g.x - g.dir * 5 + RIDER[b.seat]; b.y = g.y; b.moving = false;
+  if (b.foe && !foeAlive(b.foe)) b.foe = null;
+  const foe = b.foe;
+  b.fighting = !!foe && b.foeKind !== 'wasp';
+  const aim = foe ? Math.atan2(foe.y - b.y, foe.x - b.x) : g.dir > 0 ? 0.95 : Math.PI - 0.95;
+  b.a += angTo(b.a, aim) * Math.min(1, 12 * dt);
+  if (foe && b.jabCd <= 0 && Math.hypot(foe.x - b.x, foe.y - b.y) < BOW_RANGE + 12 && clearLine(b.x, b.y, foe.x, foe.y, 4)) shootBow(b, foe, SADDLE);
+}
+
+// The art (settled on companions-preview.html: change it there first). Standing up like the trees, seen from the side,
+// (x, y) between its feet. o.drink 0..1 lowers the neck; o.riders: the archers in the basket; o.walk: its stride
+const GF = { coat: '#f4dca6', far: '#d9b678', patch: '#a9582a', mane: '#7c3f1e', hoof: '#4a3020', muzzle: '#fbeccb' };
+const lerp = (a, b, t) => a + (b - a) * t;
+function gPatch(x, y, r) { ctx.fillStyle = GF.patch; ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + x, q = r * (0.82 + 0.25 * hash(i, Math.round(x + y * 3), 7)); ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } ctx.closePath(); ctx.fill(); }
+function giraffeHead(c, x, y, r = 0.1) {
+  const bl = (a, b, d, e, f = 0) => { c.beginPath(); c.ellipse(a, b, d, e, f, 0, 7); c.fill(); }, ln = (col, w, a, b, d, e) => { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke(); };
+  c.save(); c.translate(x, y); c.rotate(r);
+  ln(GF.coat, 3, -1, -5, -4, -15); ln(GF.coat, 3, 4, -5, 2, -16); c.fillStyle = GF.mane; bl(-4, -16, 2.6, 2.6); bl(2, -17, 2.6, 2.6);
+  c.fillStyle = GF.far; bl(-8, -5, 7, 3, 0.35);
+  c.fillStyle = GF.coat; bl(3, 0, 11, 7.5); c.fillStyle = GF.muzzle; bl(14, 3, 8, 5, 0.15);
+  c.fillStyle = '#3b2412'; bl(18.5, 1.6, 1.1, 1.1); ln('#8a5a3a', 1.2, 13, 6, 19, 5.4);
+  c.fillStyle = '#1a1008'; bl(4, -2, 2, 2.4); c.fillStyle = '#fff'; bl(4.6, -2.8, 0.7, 0.7);
+  c.restore();
+}
+function drawGiraffe(x, y, dir = 1, o = {}) {
+  const w = o.walk || 0, dr = o.drink || 0, t = now + (o.ph || 0), breathe = Math.sin(t * 1.6) * 0.8;
+  shadow(x, y + 2, 50, 12, 0.24);
+  ctx.save(); ctx.translate(x, y); ctx.scale(dir, 1);
+  const leg = (lx, ph, far) => {
+    const s = o.moving ? Math.sin(w + ph) * 9 : 0, up = o.moving ? Math.max(0, Math.cos(w + ph)) * 5 : 0, fx = lx + s + (lx > 0 ? dr * (far ? 12 : -8) : 0), c = far ? GF.far : GF.coat;
+    mkLimb(c, 9, [lx, -58], [lx + s * 0.3, -32]); mkLimb(c, 6.5, [lx + s * 0.3, -32], [fx, -4 - up]);
+    ctx.fillStyle = GF.hoof; ctx.beginPath(); ctx.roundRect(fx - 4.5, -6 - up, 10, 6, 2); ctx.fill();
+  };
+  leg(-23, 0, true); leg(27, Math.PI, true);
+  mkLimb(GF.coat, 3.5, [-36, -72], [-48, -62], [-45, -42 + Math.sin(t * 2) * 2]); ctx.fillStyle = GF.mane; blob(-45, -38 + Math.sin(t * 2) * 2, 3.5, 6);
+  // neck and head: one arm swung from the shoulder
+  const ang = lerp(-1.2, 0.98, dr) + Math.sin(t * 1.1) * 0.02, L = 74, sx = 30, sy = -74, ex = sx + Math.cos(ang) * L, ey = sy + Math.sin(ang) * L;
+  ctx.save(); ctx.translate(sx, sy); ctx.rotate(ang);
+  ctx.fillStyle = GF.mane; ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(L, -9); ctx.lineTo(L, 0); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill();
+  const neck = () => { ctx.beginPath(); ctx.moveTo(-8, -13); ctx.lineTo(L, -6); ctx.lineTo(L, 6); ctx.lineTo(-10, 18); ctx.closePath(); };
+  ctx.fillStyle = GF.coat; neck(); ctx.fill(); ctx.save(); neck(); ctx.clip();
+  for (const [px, py, r] of [[4, -6, 7], [17, 4, 7], [28, -5, 6], [40, 4, 6], [51, -4, 5], [61, 3, 4.5], [5, 10, 6]]) gPatch(px, py, r);
+  ctx.restore(); ctx.restore();
+  const body = () => { ctx.beginPath(); ctx.ellipse(0, -66 + breathe * 0.4, 41, 18, -0.13, 0, 7); };
+  ctx.fillStyle = GF.coat; body(); ctx.fill(); ctx.save(); body(); ctx.clip();
+  for (const [px, py, r] of [[-30, -68, 8], [-15, -75, 8], [-16, -58, 7], [0, -66, 8.5], [14, -78, 7.5], [15, -57, 8], [30, -70, 8.5], [-29, -53, 6]]) gPatch(px, py, r);
+  ctx.restore();
+  leg(-29, Math.PI, false); leg(21, 0, false);
+  giraffeHead(ctx, ex, ey, lerp(0.18, 1.05, dr));
+  ctx.restore();
+  if (o.riders) drawBasket(x - dir * 5, y - 84, o.riders);
+  ctx.lineCap = 'butt';
+}
+function drawBasket(x, y, riders) { // woven, strapped on its back, the archers looking over the side
+  ctx.fillStyle = '#5e3a1a'; ctx.beginPath(); ctx.roundRect(x - 43, y - 15, 86, 22, 8); ctx.fill();
+  for (const b of riders) drawBeaver({ ...b, x: x + RIDER[b.seat], y: y - 13 + (b.seat % 2) * 2, moving: false }, kitScale(b), AGE_FUR.archer[b.age || 0]);
+  ctx.fillStyle = '#a8763e'; ctx.beginPath(); ctx.roundRect(x - 45, y - 3, 90, 17, 6); ctx.fill();
+  for (let i = 0; i < 9; i++) mkLimb(i % 2 ? '#c4935a' : '#8a5a2e', 2.4, [x - 38 + i * 9.5, y], [x - 38 + i * 9.5, y + 11]);
+  mkLimb('#d9b36a', 3, [x - 43, y - 2], [x + 43, y - 2]);
+  mkLimb('#7a3f22', 4, [x - 24, y + 14], [x - 22, y + 33]); mkLimb('#7a3f22', 4, [x + 24, y + 14], [x + 22, y + 31]);
+  for (const b of riders) if (b.hp < maxHpOf(b)) hpBar(x + RIDER[b.seat] - 11, y - 40, 22, 4, 22 * b.hp / maxHpOf(b), '#ff6b8a');
+}
+function drawGiraffeOf(g) {
+  const riders = buddies.filter(b => b.mount === g && b.seated).sort((p, q) => p.seat - q.seat);
+  const drink = napDam && !g.moving && !g.bye ? Math.max(0, Math.sin(now * 0.5 + g.ph)) ** 2 * 0.9 : 0; // sips while the family naps
+  ctx.save(); ctx.globalAlpha = byeA(g);
+  drawGiraffe(g.x, g.y, g.dir, { riders, moving: g.moving, walk: g.walk * 0.55, drink, ph: g.ph });
+  ctx.restore();
+}
+// a waterhole's bed: cracked mud, and the water running in from where the canal met it (then it is canal: canalArt draws it)
+function drawHoles() {
+  for (const q of HOLES) {
+    if (!q.x || !onScreen(q.x, q.y, 220)) continue;
+    const { x, y } = q, dug = friends.dug.has(q.i), rx = HOLE_RX, ry = HOLE_RY;
+    ctx.fillStyle = '#b8935a'; blob(x, y, rx + 12, ry + 10); ctx.fillStyle = '#8d6a42'; blob(x, y, rx, ry); ctx.fillStyle = '#a17c50'; blob(x, y + 5, rx * 0.88, ry * 0.84);
+    ctx.save(); ctx.beginPath(); ctx.ellipse(x, y + 5, rx * 0.88, ry * 0.84, 0, 0, 7); ctx.clip(); ctx.strokeStyle = '#6b4c2c'; ctx.lineWidth = 2.4;
+    const v = (i, j) => [x - 130 + i * 30 + hash(i, j, 3) * 18 + (j % 2) * 14, y - 84 + j * 22 + hash(i, j, 4) * 12];
+    ctx.beginPath();
+    for (let i = 0; i < 9; i++) for (let j = 0; j < 8; j++) { ctx.moveTo(...v(i, j)); ctx.lineTo(...v(i + 1, j)); if ((i + j) % 2) { ctx.moveTo(...v(i, j)); ctx.lineTo(...v(i, j + 1)); } }
+    ctx.stroke(); ctx.restore();
+    if (dug) {
+      const f = q.joined ? 1 : smooth((now - q.openT) / FILL_T), [sx, sy] = q.from || [x, y];
+      ctx.save(); ctx.beginPath(); ctx.ellipse(x, y, rx * 0.97, ry * 0.95, 0, 0, 7); ctx.clip();
+      ctx.fillStyle = waterCol(1, biome(q.cx, q.cy)); blob(lerp(sx, x, f), lerp(sy, y, f), 30 + rx * f, 26 + ry * f); ctx.restore();
+    }
+  }
+}
+function giraffeSprites(sprites) {
+  for (const q of HOLES) {
+    if (!q.x || !onScreen(q.x, q.y, 320)) continue;
+    const t = friends.dug.has(q.i) ? q.joined ? 99 : now - q.openT : -1;
+    if (!q.joined) sprites.push({ y: q.y + 8, f: () => drawGiraffe(q.x + 136, q.y + 8, -1, { drink: t < 0 ? 0.62 : t < FILL_T ? lerp(0.62, 0.3, t / FILL_T) : t > SIP_T - 0.8 ? 0.95 * (SIP_T - t) / 0.8 : 0.3 + 0.65 * smooth((t - FILL_T) / 0.7) }) });
+    const b = smooth((t - 2.2) / 0.8); // and it blooms
+    if (b > 0) for (const [dx, dy, s] of [[-52, 26, 0.95], [20, 40, 0.8], [-8, -30, 0.85]]) sprites.push({ y: q.y + dy - 30, f: () => drawLily(q.x + dx, q.y + dy, s * b, dx, 1, 6) });
+  }
+  for (const g of giraffes) if (onScreen(g.x, g.y, 200)) sprites.push({ y: g.y + 0.6, f: () => drawGiraffeOf(g) });
+}
+function holeHint() { // over a thirsty one, once you are near
+  for (const q of HOLES) if (q.x && !friends.dug.has(q.i) && Math.hypot(q.x - player.x, q.y - player.y) < 420) {
+    ctx.font = '800 17px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#3b2412'; ctx.lineJoin = 'round';
+    outText('Its waterhole dried up', q.x, q.y - 128, '#fff3dc'); outText('🌊 Dig a canal to it', q.x, q.y - 104, '#ffd98a');
+  }
 }
 
 // ---------- raven and treasure art ----------
@@ -9766,7 +10045,7 @@ function godMarkers() {
     if (his.includes(i)) outText(Math.round(Math.hypot(rv.x - godSpots[i].x, rv.y - godSpots[i].y) / CELL * M_PER_CELL).toLocaleString() + ' m', x, y + 41 * up, '#ffd98a');
     ctx.globalAlpha = 1;
   });
-  for (const q of CAGES) { const [x, y] = godXY(q); cageMark(ctx, x, y, 1.1); }
+  for (const q of RESCUES) { const [x, y] = godXY(q); cageMark(ctx, x, y, 1.1, q); }
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const r of RAVENS) {
     const [x, y] = godXY(r);
@@ -9927,6 +10206,7 @@ window.__beaver = {
   // ravens and treasures
   flights, dragonComes, dragonsLeave, drakesAt, soloStats, RAVENS, ITEMS, hunt, feedRaven, treasureSite, ravenSite, huntSpots, huntBlocks, openChest, equipItem, setBag, setOffer, get offerR() { return offerR; }, updateHunt, saveHunt, useItem, updateItems, guardWasps, burning, eating, feared, lured, frostX, get duck() { return duck; },
   // animal friends
+  HOLES, holeSite, holeCells, giraffes, setPal, palsHelped, PALS, updateGiraffes,
   CAGES, cageSite, cageAt, friends, monkeys, openCage, updateFriends,
   // stranded beavers
   startRescue: () => startEvent('rescue'), endRescue: endEvent, get rescue() { return rescue; }, RESCUE_AGGRO,
