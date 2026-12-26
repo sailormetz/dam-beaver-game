@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798178987;
+const BUILD = 1798252244;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -328,6 +328,8 @@ function graced(cx, cy) { return state.grace > 0 && foeThreat(cx, cy) < 2; }
 // equipped. Up here because save() and treeAt() read them; huntCells is null until huntSetup() runs on the last lines.
 const hunt = { fed: new Set(), found: [], have: [], item: '', cd: {} };
 let huntCells = null;
+// Animals you have helped (see animal friends): the monkeys' cages opened, and those seen (they go on the map)
+const friends = { free: new Set(), seen: new Set() };
 const blasted = new Set();         // 'cx,cy' cliff cells the demolition crew blew up
 const CANAL_COST = 5, DAM_MIN_GAP = 12 * CELL;
 // Dam prices (the owner's, 2026-12-22: "more frequent, but house fewer beavers"): the first new dam costs DAM_FIRST 1,000 (the owner's, 2026-12-25; 500 before),
@@ -2436,7 +2438,7 @@ function load() {
   if (NOSAVE) return; // the formation test and the god's-eye view start from nothing and leave the save alone
   if (/[?&]reset\b/.test(location.search)) {
     delCookie('db3_save'); delCookie('db3_build_open');
-    for (const k of ['db3_forest', 'db3_build', 'db3_camps', 'db3_homes', 'db3_secs', 'db3_event', 'db3_hunt']) localStorage.removeItem(k);
+    for (const k of ['db3_forest', 'db3_build', 'db3_camps', 'db3_homes', 'db3_secs', 'db3_event', 'db3_hunt', 'db3_friends']) localStorage.removeItem(k);
     { const q = new URLSearchParams(location.search); q.delete('reset'); const rest = q.toString(); history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '')); }
     return;
   }
@@ -2595,7 +2597,7 @@ function save() {
   })));
   // beavers growing up always tick, so this is written every save
   try { localStorage.setItem('db3_build', JSON.stringify({ dv: 2, rv: 1, c: [...canals], x: [...blasted], h: [...cliffDmg].map(([k, d]) => [k, Math.round(d * 10) / 10]), d: outposts.map(o => [o.cx, o.cy, o.lv, o.pd[0], o.pd[1]]), nm: [...damNames], g: growing.map(g => [g.key, g.age, JOBS.indexOf(g.job), Math.round(g.t), r(g.carry)]) })); } catch (e) {}
-  saveEvent(); saveHunt();
+  saveEvent(); saveHunt(); saveFriends();
   if (homesDirty) { // (a home's timer runs while it is dirty, so this is written until every one has run out)
     const out = {}; let ticking = false;
     for (const k in homes) out[k] = [...homes[k]].map(([key, r]) => { if (r.t > 0) ticking = true; const o = [key, r.g, Math.ceil(r.t)]; if (r.at) o.push([r.at.cx, r.at.cy]); if (r.at && r.old) o.push(r.old.map(c => [c.cx, c.cy])); return o; });
@@ -3250,7 +3252,7 @@ function outpostSpot() {
   spot.ok = false;
   if (!best) spot.why = 'Must be in water';
   else if (allDams().some(d => Math.hypot(d.x - spot.x, d.y - spot.y) < DAM_MIN_GAP)) spot.why = 'Too close to a dam';
-  else if (huntBlocks(spot.x, spot.y)) spot.why = RAVENS.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a raven' : 'Too close to a treasure';
+  else if (huntBlocks(spot.x, spot.y)) spot.why = RAVENS.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a raven' : CAGES.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a camp' : 'Too close to a treasure';
   else if ((spot.block = damBlockers(spot)).length) {
     spot.why = spot.block.some(q => q.k === 'foe') ? '⚠️ Enemies nearby' : 'Land must be clear';
   }
@@ -4865,7 +4867,7 @@ function campClearing(cx, cy) {
 // the last hunter is down: the camp burns, its home area rests, and then hunters camp somewhere else in it
 function razeCamp(c) {
   camps.splice(camps.indexOf(c), 1);
-  homeCleared('hunter', c.key);
+  if (c.cage) openCage(c.cage); else homeCleared('hunter', c.key); // (a cage's camp never comes back)
   for (let i = 0; i < 40; i++) { const a = Math.random() * 7, v = 40 + Math.random() * 160; parts.push({ x: c.x + (Math.random() - .5) * 40, y: c.y - 20, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 100, life: 0.8 + Math.random() * 0.6, t: 0, c: i % 3 ? '#ff8a3d' : '#ffd23f', s: 3 + Math.random() * 5 }); }
   floatText(c.x, c.y - 80, '🔥 CAMP DESTROYED!', '#ffb347', 24);
   shake = Math.max(shake, 8);
@@ -4932,7 +4934,7 @@ function updateHunters(dt0) {
     homesNear('hunter', 2800, (kx, ky) => {
       const t = huntCamp(kx, ky);
       if (!t || camps.some(c => c.key === t.key) || !homeReady('hunter', t, 2800)) return;
-      if (damWithin(t.x, t.y, 350)) return; // dams keep hunters away
+      if (damWithin(t.x, t.y, 350) || CAGES.some(q => Math.hypot(q.x - t.x, q.y - t.y) < 700)) return; // dams keep hunters away, and a cage has its own
       const c = { ...t, hunters: [], k: kindRoll(foeThreat(t.cx, t.cy), hash(t.cx, t.cy, 127)) };
       camps.push(c);
       for (let i = 0; i < HUNTERS_PER_CAMP; i++) { const h = newHunter(c, i); c.hunters.push(h); hunters.push(h); }
@@ -4962,6 +4964,7 @@ function updateHunters(dt0) {
         h.postT = 8 + Math.random() * 7;
         const ra = Math.random() * 7, rr = Math.random() < 0.5 ? 50 : 90 + Math.random() * 120;
         h.post = [h.camp.x + Math.cos(ra) * rr, h.camp.y + Math.sin(ra) * rr * 0.8];
+        if (h.camp.cage) { const q = cageAt(h.camp.cage); if (Math.hypot(h.post[0] - q.x, h.post[1] - q.y) < 80) h.post = [h.camp.x - 60, h.camp.y + 40]; } // (not into the cage)
         h.base = Math.atan2(h.post[1] - h.camp.y, h.post[0] - h.camp.x);
       }
       const t = spot(h); if (t) alertCamp(h, t);
@@ -6416,8 +6419,8 @@ function moveCollide(e, nx, ny, rad) {
     const dx = e.x - t.x, dy = e.y - t.y, d = Math.hypot(dx, dy);
     if (d < tr && d > 0.001) { e.x = t.x + dx / d * tr; e.y = t.y + dy / d * tr; }
   }
-  for (const q of huntList) { // a raven's trunk, a chest
-    const tr = 12 + rad, dx = e.x - q.x, dy = e.y - q.y, d = Math.hypot(dx, dy);
+  for (const q of huntList) { // a raven's trunk, a chest, a cage
+    const tr = (q.rad || 12) + rad, dx = e.x - q.x, dy = e.y - q.y, d = Math.hypot(dx, dy);
     if (d < tr && d > 0.001) { e.x = q.x + dx / d * tr; e.y = q.y + dy / d * tr; }
   }
   cliffPush(e, rad);
@@ -6679,6 +6682,7 @@ function update(dt) {
   if (!state.ventured) for (const b of buddies) holdKit(b); // nobody ends a frame beyond the safe zone (catch-up jumps, paths round cliffs)
   if (!napDam && !FORMTEST) for (const b of buddies) if (!b.down && b.job !== 'idle' && !b.exiting) outOfDams(b, 2); // the dams are shut while you are out
 
+  updateFriends(dt);
   updateCycle(dt);
   updateEvents(dt);
   updateHunt(dt);
@@ -7738,7 +7742,7 @@ function draw() {
   itemGround();
   // y-sorted sprites
   const sprites = [];
-  huntSprites(sprites); itemSprites(sprites);
+  huntSprites(sprites); itemSprites(sprites); friendSprites(sprites);
   for (const c of camps) sprites.push({ y: c.y - 34, f: () => drawTent(c) });
   for (const h of hunters) sprites.push({ y: h.y, f: () => drawHunter(h) });
   for (let cy = c0y; cy <= c1y; cy++) for (let cx = c0x; cx <= c1x; cx++) {
@@ -7878,6 +7882,7 @@ function draw() {
 
   if (event && event.ev.over) event.ev.over();
   huntOver(); // a raven flying off
+  friendsOver(); // monkeys in the treetops
   itemOver();
   drawBuildGhost();
   drawTwilight();
@@ -7912,6 +7917,7 @@ function draw() {
   const mk = eventMark();
   if (mk) edgeArrow(mk.x, mk.y, mk.col || '#ffe14a', mk.label, true, 0.8);
   drawRavenArrow();
+  drawCageArrow();
   if (event) { // the running event's name, top centre
     ctx.font = '900 13px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#1b2b3b';
     outText(`${event.ev.ic} ${event.ev.nm}`, W / 2, 20, '#fff3dc');
@@ -8302,6 +8308,8 @@ function drawNight(camX, camY) {
   for (const d of allDams()) light(d.x, d.y, d.r + 60);
   { const mk = eventMark(); if (mk) light(mk.x, mk.y, mk.r || 150); } // the running event's place shows in the dark
   for (const t of hunt.found) if (!t.open) light(t.x, t.y - 12, 110);
+  for (const m of monkeys) light(m.x, m.y - 40, 70);
+  for (const q of CAGES) if (q.x && !friends.free.has(q.i)) { const c = cageAt(q); light(c.x, c.y - 30, 110); }
   for (const c of camps) if (c.hunters.length) light(c.x, c.y, 170 + Math.sin(now * 9) * 6); // campfire
   for (const h of hunters) light(h.x, h.y, 70); // lantern
   ctx.save();
@@ -8509,6 +8517,7 @@ function drawMapBiomes(w, h, rings) {
   }
   for (const d of allDams()) { const [x, y] = mapToScreen(d.x, d.y, w, h), rr = Math.max(9, d.r / CELL * mapScale); busy.push([x, y - 8, Math.max(60, rr), rr + 16]); } // half width, half height
   for (const t of hunt.found) if (!t.open) busy.push(mapToScreen(t.x, t.y, w, h).concat(16, 16));
+  for (const q of cagesSeen()) busy.push(mapToScreen(q.x, q.y, w, h).concat(16, 16));
   { const mk = eventMark(); if (mk) busy.push(mapToScreen(mk.x, mk.y, w, h).concat(16, 16)); }
   mctx.save(); mctx.font = '800 11px Rubik, Trebuchet MS, sans-serif'; mctx.textAlign = 'center'; mctx.textBaseline = 'middle'; mctx.lineJoin = 'round';
   for (const k in at) {
@@ -8573,6 +8582,7 @@ function drawMap() {
     mctx.font = '900 16px Trebuchet MS, sans-serif'; mctx.textAlign = 'center'; mctx.fillText(mk.ic, x, y + 5);
   } }
   for (const t of hunt.found) if (!t.open) { const [x, y] = mapToScreen(t.x, t.y, w, h); treasureMark(mctx, x, y, 0.85); } // marked treasures
+  for (const q of cagesSeen()) { const [x, y] = mapToScreen(q.x, q.y, w, h); cageMark(mctx, x, y, 0.85); }
   drawMapBiomes(w, h, rings);
   // you: a pulsing dot with a heading arrow (pinned to the edge if you're off the map view)
   let [px, py] = mapToScreen(player.x, player.y, w, h);
@@ -8677,6 +8687,10 @@ function drawMini() {
     const x = S / 2 + (t.x - player.x) / CELL * k, y = S / 2 + (t.y - player.y) / CELL * k;
     if (x > -6 && y > -6 && x < S + 6 && y < S + 6) treasureMark(mini, x, y, 0.55);
   }
+  for (const q of cagesSeen()) {
+    const x = S / 2 + (q.x - player.x) / CELL * k, y = S / 2 + (q.y - player.y) / CELL * k;
+    if (x > -6 && y > -6 && x < S + 6 && y < S + 6) cageMark(mini, x, y, 0.55);
+  }
   mini.save(); mini.translate(S / 2, S / 2); mini.rotate(player.a);
   mini.fillStyle = '#ffd98a'; mini.strokeStyle = '#3b2412'; mini.lineWidth = 1.5;
   mini.beginPath(); mini.moveTo(6, 0); mini.lineTo(-4, -4); mini.lineTo(-2, 0); mini.lineTo(-4, 4); mini.closePath(); mini.fill(); mini.stroke();
@@ -8744,32 +8758,35 @@ function ravenSite(rv) {
   return ravenSites[i] = [Math.round(Math.cos(BIOME_AT[bi]) * (lo + hi) / 2), Math.round(Math.sin(BIOME_AT[bi]) * (lo + hi) / 2)]; // (never seen)
 }
 // the nearest good ground to (cx, cy) in this save: no water of yours, no dam within HUNT_CLEAR, no other raven or treasure close by
-function huntNear(cx, cy, th, bi) {
+function huntNear(cx, cy, th, bi, R0 = 2) { // (R0: how many cells round it must be clear; past 2, dry too)
+  const wet = R0 > 2 ? R0 : 1;
   const ok = (x, y) => {
-    for (let v = y - 1; v <= y + 1; v++) for (let u = x - 1; u <= x + 1; u++) if (isWater(u, v)) return false;
+    for (let v = y - wet; v <= y + wet; v++) for (let u = x - wet; u <= x + wet; u++) if (isWater(u, v)) return false;
     const px = (x + 0.5) * CELL, py = (y + 0.5) * CELL;
-    return huntGround(x, y, th, bi) && allDams().every(d => Math.hypot(d.x - px, d.y - py) > HUNT_CLEAR) && !huntSpots().some(s => Math.hypot(s.x - px, s.y - py) < 300);
+    return huntGround(x, y, th, bi, R0) && allDams().every(d => Math.hypot(d.x - px, d.y - py) > HUNT_CLEAR) && !huntSpots().some(s => Math.hypot(s.x - px, s.y - py) < 300);
   };
   for (let R = 0; R <= 45; R++) for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) if (Math.max(Math.abs(x), Math.abs(y)) === R && ok(cx + x, cy + y)) return [cx + x, cy + y];
   return [cx, cy];
 }
 // every raven's tree and every treasure on the map (opened ones too: the empty chest stays)
-function huntSpots() { return [...RAVENS.filter(r => r.x), ...hunt.found]; }
+function huntSpots() { return [...RAVENS.filter(r => r.x), ...CAGES.filter(q => q.x), ...hunt.found]; }
 let huntList = []; // the same, kept by huntGrounds() for what asks every frame
 // The ground kept free of trees: round a raven's tree, more of it to the south so no crown hides him, and round a chest.
 function huntClear() {
   huntCells = new Set();
   for (const r of RAVENS) if (r.x) for (let y = -1; y <= 3; y++) for (let x = -2; x <= 2; x++) if (Math.abs(x) < 2 || (y >= 0 && y < 3)) huntCells.add((r.cx + x) * 100003 + r.cy + y);
+  for (const q of CAGES) if (q.x) for (let y = -2; y <= 3; y++) for (let x = -3; x <= 4; x++) huntCells.add((q.cx + x) * 100003 + q.cy + y);
   for (const t of hunt.found) for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) if (x * x + y * y < 11) huntCells.add((t.cx + x) * 100003 + t.cy + y);
 }
 const huntSoil = new Set(); // the cells nothing may be dug in: the trunk's and the chest's, and those round them
 function huntSetup() {
   for (const r of RAVENS) { const [cx, cy] = huntNear(...ravenSite(r), r.th, r.bi); Object.assign(r, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); }
+  for (const q of CAGES) { const [cx, cy] = huntNear(...cageSite(q), q.th, 'S', 3); Object.assign(q, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); }
   huntGrounds();
 }
 function huntGrounds() {
-  huntClear(); huntSoil.clear(); huntList = huntSpots();
-  for (const s of huntSpots()) for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) huntSoil.add((s.cx + x) + ',' + (s.cy + y));
+  huntClear(); huntSoil.clear(); huntList = [...huntSpots().filter(q => !q.cage), ...CAGES.filter(q => q.x).map(cageAt)];
+  for (const s of huntSpots()) for (let R = s.cage ? 3 : 1, y = -R; y <= R; y++) for (let x = -R; x <= R; x++) huntSoil.add((s.cx + x) + ',' + (s.cy + y));
 }
 const ravenGone = r => hunt.fed.has(r.i); // fed: he has flown and his tree stands empty
 // would a dam at (x, y) be too close to one?
@@ -8959,7 +8976,7 @@ $('bagX').onclick = () => setBag(false);
 const foundEl = $('found');
 function setFound(q) { foundEl.classList.toggle('hidden', !q); }
 function showFound(q) {
-  $('foundNm').textContent = q.nm; $('foundTx').textContent = q.tx; $('foundSub').textContent = 'In your 🎒 stash. Equip it at a dam.';
+  $('foundT').textContent = 'Treasure!'; $('foundNm').textContent = q.nm; $('foundTx').textContent = q.tx; $('foundSub').textContent = 'In your 🎒 stash. Equip it at a dam.';
   itemCanvas($('foundIc'), q.id); setFound(q);
 }
 $('foundOk').onclick = () => setFound(null);
@@ -9180,6 +9197,238 @@ function itemOver() {
     ctx.strokeStyle = '#2f9a8a'; ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.beginPath();
     for (const f of foesUp()) if (feared(f)) { const fy = f.y - 28 - bigOf(f) - (f.alt || 0) * 70; for (let k = -1; k <= 1; k++) { ctx.moveTo(f.x + k * 9, fy); ctx.lineTo(f.x + k * 9 + Math.sin(now * 22 + k) * 2, fy - 9); } } ctx.stroke();
   }
+}
+
+// ---------- animal friends: the monkeys ----------
+// The owner's, 2026-12-25 (branch `monkeys`): help an animal in each biome and it helps the family from then on. The
+// monkeys (the Painforest) are the first; the looks were settled on companions-preview.html (untracked): change them
+// there first. Three cages in the south, in threats 2, 4 and 6, each in a hunter's camp: beat the hunter and its two
+// monkeys join you, for good. What they do (the owner's: they grab the wood from loggers): wait in the trees near you,
+// take the wood of a logger at least half full, top up from others close by, carry it to the nearest dam's edge straight
+// through the treetops, over cliffs and water, and come back. The logger never stops chopping; one that fills up first
+// hauls its own as always. Nothing attacks them and they use no beaver room.
+// In Defensive and Retreat they take nothing new (loggers aren't chopping) and stay by you; a load on its way still goes home.
+// A camp's place works as a raven's does (cageSite, then huntNear), so no dam or canal can take its ground.
+const CAGES = [2, 4, 6].map((th, i) => ({ i, th, cage: true, x: 0, y: 0, cx: 0, cy: 0, openT: -99 }));
+const CAGE_N = 2;                  // monkeys to a cage
+const CAGE_SEE = 40;               // m: its arrow shows from here, as a raven's does
+const MONKEY_SPEED = HAUL_SPEED[0]; // px/s: a hauling kit's
+const monkeyLoad = () => kitCap(); // a kit's full load, so it rises with your Haul
+const TOP_UP = 260;                // px: how far it goes for a second logger's wood
+const PERCH = 300, PERCH_FAR = 400; // px from you: where it looks for a tree to wait in, and when it moves on
+const MONKEY_UP = 78, SWING = 170, HOPS = 90; // px: how high its hand is in the treetops; one swing; one bound on open ground
+const monkeys = [];                // { x, y, st: 'free' | 'wait' | 'fetch' | 'take' | 'home', carry, from, tree, run, a, dir, up, ... }
+const cageAt = q => ({ x: q.x + 114, y: q.y + 10, rad: 36 }); // the cage itself, beside the fire
+const cagesSeen = () => CAGES.filter(q => q.x && friends.seen.has(q.i) && !friends.free.has(q.i));
+const cageSites = [];
+function cageSite(q) {
+  const { i, th } = q; if (cageSites[i]) return cageSites[i];
+  const lo = threatR(th) / CELL + 14, hi = threatR(th + 1) / CELL - 14, far = (list, cx, cy, m) => list.every(([x, y]) => Math.hypot(x - cx, y - cy) * M_PER_CELL >= m);
+  const T = ITEMS.map((_, k) => treasureSite(k)), R = RAVENS.map(ravenSite);
+  for (let k = 0; k < 900; k++) {
+    const a = BIOME_AT.S + (hash(i, k, 441) - 0.5) * 1.1, r = lo + (hi - lo) * hash(i, k, 442), cx = Math.round(Math.cos(a) * r), cy = Math.round(Math.sin(a) * r);
+    if (huntGround(cx, cy, th, 'S', 3) && far(T, cx, cy, 200) && far(R, cx, cy, 200)) return cageSites[i] = [cx, cy];
+  }
+  return cageSites[i] = [0, Math.round((lo + hi) / 2)]; // (never seen)
+}
+function newMonkey(x, y, st) {
+  const m = { x, y, st, t: 0, carry: 0, from: null, tree: null, pick: 0, run: monkeys.length * 65, a: 0, dir: 1, up: 0, ph: monkeys.length * 2.1, moving: false };
+  monkeys.push(m); return m;
+}
+// the hunter is beaten: the front falls open and they climb out
+function openCage(q) {
+  if (friends.free.has(q.i)) return;
+  const c = cageAt(q); q.openT = now; friends.free.add(q.i); friends.seen.add(q.i);
+  for (let i = 0; i < CAGE_N; i++) { const m = newMonkey(c.x - 18 + i * 36, c.y - 11, 'free'); m.i = i; m.q = q; }
+}
+function monkeyGo(m, tx, ty, sp, dt) { // straight there, over anything
+  const dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy), s = Math.min(d, sp * dt);
+  if (d < 0.5) return true;
+  m.x += dx / d * s; m.y += dy / d * s; m.run += s; m.a = Math.atan2(dy, dx); m.moving = true;
+  if (Math.abs(dx) > 8) m.dir = dx < 0 ? -1 : 1;
+  return d - s < 1;
+}
+const spokenFor = b => monkeys.some(m => m.from === b);
+const canGive = b => b.job === 'worker' && !b.hauling && !b.down && b.carry > 0 && !spokenFor(b);
+function nearestGiver(m, ok, reach = 1e9) {
+  let best = null, bd = reach;
+  for (const b of buddies) if (canGive(b) && ok(b)) { const d = Math.hypot(b.x - m.x, b.y - m.y); if (d < bd) { bd = d; best = b; } }
+  return best;
+}
+function updateFriends(dt) {
+  if (NOSAVE) return;
+  for (const q of CAGES) if (q.x && !friends.free.has(q.i)) {
+    const d = Math.hypot(q.x - player.x, q.y - player.y);
+    if (d > 2800) continue;
+    if (!camps.some(c => c.cage === q)) { // its camp, with the one hunter every camp has
+      const c = { key: 'cage' + q.i, cx: q.cx, cy: q.cy, x: q.x, y: q.y, cage: q, hunters: [], k: kindRoll(foeThreat(q.cx, q.cy), hash(q.cx, q.cy, 127)) };
+      camps.push(c); const h = newHunter(c, 0); c.hunters.push(h); hunters.push(h);
+    }
+    if (!friends.seen.has(q.i) && onScreen(q.x, q.y, 0)) { friends.seen.add(q.i); save(); }
+  }
+  const want = friends.free.size * CAGE_N;
+  while (monkeys.length < want) { const a = monkeys.length * 2.4; newMonkey(player.x + Math.cos(a) * 110, player.y + Math.sin(a) * 110, 'wait'); } // (a loaded game)
+  const load = monkeyLoad();
+  for (const m of monkeys) {
+    m.moving = false; m.t += dt;
+    let wood = false; // are there treetops here to swing through?
+    if (m.st !== 'free') { const cx = Math.floor(m.x / CELL), cy = Math.floor(m.y / CELL); for (let y = -1; y <= 1 && !wood; y++) for (let x = -1; x <= 1 && !wood; x++) wood = !!treeAt(cx + x, cy + y); }
+    m.up += ((wood ? 1 : 0) - m.up) * Math.min(1, 7 * dt);
+    if (m.st === 'free') { // out of the cage
+      if (m.t > 2.2) { m.st = 'wait'; const c = cageAt(m.q); m.x = m.i ? c.x + 40 : c.x - 10; m.y = c.y + (m.i ? 44 : 6); if (!m.i) meetMonkeys(m); }
+      continue;
+    }
+    if (m.st === 'wait' && (m.pick -= dt) <= 0) {
+      m.pick = 0.3;
+      if (!herding() && !napDam && (m.from = nearestGiver(m, b => b.carry >= 0.5 * capOf(b)))) { m.st = 'fetch'; m.tree = null; }
+    }
+    if (m.st === 'fetch') {
+      const b = m.from;
+      if (!b || !buddies.includes(b) || b.job !== 'worker' || b.hauling || !(b.carry > 0) || herding()) { m.from = null; m.st = m.carry > 0 ? 'home' : 'wait'; }
+      else if (monkeyGo(m, b.x, b.y + 1, MONKEY_SPEED, dt) || Math.hypot(b.x - m.x, b.y - m.y) < 10) { m.st = 'take'; m.t = 0; }
+    } else if (m.st === 'take') { // hanging over it, a moment
+      if (m.t > 0.35) {
+        const b = m.from; m.from = null;
+        if (b && buddies.includes(b) && b.carry > 0) { const n = Math.min(b.carry, load - m.carry); b.carry -= n; m.carry += n; for (let i = 0; i < 4; i++) chip(b.x, b.y - 14, i % 2 ? '#8b5a2b' : '#e1b77e'); }
+        const more = load - m.carry > 0.15 * load && !herding() ? nearestGiver(m, o => o !== b && o.carry >= 0.15 * load, TOP_UP) : null;
+        if (more) { m.from = more; m.st = 'fetch'; } else m.st = m.carry > 0 ? 'home' : 'wait'; // (waiting for a fuller load was measured: no better)
+      }
+    } else if (m.st === 'home') {
+      const p = dropSpot(m);
+      if (atStore(m.x, m.y) || monkeyGo(m, p.x, p.y, MONKEY_SPEED, dt)) {
+        state.wood += m.carry; state.total += m.carry;
+        floatText(m.x, m.y - 50, '+' + fmt(Math.max(1, m.carry)) + ' 🪵', '#7fffa0', 15);
+        for (let i = 0; i < 6; i++) chip(m.x + (Math.random() - .5) * 20, m.y - 6, i % 2 ? '#8b5a2b' : '#e1b77e');
+        m.carry = 0; m.st = 'wait'; m.pick = 0;
+      }
+    }
+    if (m.st === 'wait') monkeyWait(m, dt);
+  }
+}
+// nothing to carry: up a tree near you, or sitting by you where there are none
+function monkeyWait(m, dt) {
+  const d = Math.hypot(player.x - m.x, player.y - m.y);
+  if (d > 2400) { const a = Math.atan2(m.y - player.y, m.x - player.x); m.x = player.x + Math.cos(a) * 900; m.y = player.y + Math.sin(a) * 900; m.tree = null; } // you fainted, or ran far
+  if (m.tree && (state.felled.has(m.tree.key) || Math.hypot(m.tree.x - player.x, m.tree.y - player.y) > PERCH_FAR || !treeAt(m.tree.cx, m.tree.cy))) { m.tree = null; m.look = 0; }
+  if (!m.tree && (m.look = (m.look || 0) - dt) <= 0) {
+    m.look = 0.5; let bs = 1e9;
+    for (const t of nearbyTrees(player.x, player.y, PERCH)) {
+      if (hp.has(t.key) || monkeys.some(o => o !== m && o.tree && o.tree.key === t.key)) continue; // (not one being chopped)
+      const s = Math.abs(t.d - 150) + Math.hypot(t.x - m.x, t.y - m.y) * 0.4;
+      if (s < bs) { bs = s; m.tree = { key: t.key, x: t.x, y: t.y, cx: Math.floor(t.x / CELL), cy: Math.floor(t.y / CELL), t }; }
+    }
+  }
+  const sp = MONKEY_SPEED * (1 + Math.min(1, Math.max(0, d - 400) / 400)); // (it hurries when you have left it behind)
+  if (m.tree) { m.seat = monkeyGo(m, m.tree.x, m.tree.y + 1, sp, dt) || !m.moving; return; }
+  m.seat = false;
+  const a = fanA + Math.PI + (monkeys.indexOf(m) - (monkeys.length - 1) / 2) * 0.5, p = { x: player.x + Math.cos(a) * 110, y: player.y + Math.sin(a) * 110 };
+  outOfDams(p, 22);
+  const far = Math.hypot(p.x - m.x, p.y - m.y);
+  if (far > (m.trot ? 2 : 40)) { m.trot = true; monkeyGo(m, p.x, p.y, Math.max(sp, SPEED * 1.2), dt); } else m.trot = false;
+}
+// the first pair say what they do; later ones only that they have come
+function meetMonkeys(m) {
+  if (friends.free.size > 1) { floatText(m.x, m.y - 90, '🐒 +' + CAGE_N + ' monkeys', '#ffd98a', 18); save(); return; }
+  $('foundT').textContent = 'New friends!'; $('foundNm').textContent = 'Two monkeys'; $('foundTx').textContent = 'They carry your loggers\u2019 wood to the dam through the treetops.'; $('foundSub').textContent = 'More are caged deeper in the Painforest.';
+  const cv = $('foundIc'), S = +cv.dataset.s || 64, dpr = Math.min(3, window.devicePixelRatio || 1); cv.width = cv.height = Math.round(S * dpr); cv.style.width = cv.style.height = S + 'px';
+  const c = cv.getContext('2d'); c.setTransform(cv.width / 26, 0, 0, cv.height / 26, cv.width / 2, cv.height / 2); monkeyHead(c, 0, 0.5);
+  foundEl.classList.remove('hidden'); save();
+}
+function saveFriends() { try { localStorage.setItem('db3_friends', JSON.stringify({ m: [...friends.free], s: [...friends.seen] })); } catch (e) {} }
+function loadFriends() { // (on the script's last lines, before huntSetup)
+  if (NOSAVE || !getCookie('db3_save')) return;
+  try {
+    const d = JSON.parse(localStorage.getItem('db3_friends') || 'null'); if (!d) return;
+    for (const i of d.m || []) if (CAGES[i]) friends.free.add(i);
+    for (const i of d.s || []) if (CAGES[i]) friends.seen.add(i);
+  } catch (e) {}
+}
+// The art. A capuchin, side on: 'swing' hangs by a hand at (x, y), 'sit' has its seat there. o.log: carrying wood
+const MK = { fur: '#4b2f1f', lite: '#6e4830', cream: '#f0dbb0', face: '#e3ab7d' };
+const smooth = u => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
+function mkLimb(col, w, ...p) { // a rounded stroke through points, bent through the middle one when there are three
+  ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(...p[0]);
+  if (p.length === 3) ctx.quadraticCurveTo(...p[1], ...p[2]); else p.slice(1).forEach(q => ctx.lineTo(...q)); ctx.stroke();
+}
+function monkeyHead(c, x, y, r = 0) {
+  const bl = (a, b, d, e) => { c.beginPath(); c.ellipse(a, b, d, e, 0, 0, 7); c.fill(); };
+  c.save(); c.translate(x, y); c.rotate(r);
+  c.fillStyle = MK.cream; bl(-8.5, 0, 3.6, 4); bl(8.5, 0, 3.6, 4); c.fillStyle = MK.face; bl(-8.7, 0.4, 2, 2.4); bl(8.7, 0.4, 2, 2.4);
+  c.fillStyle = MK.cream; bl(0, 0, 9, 8.6); c.fillStyle = MK.fur; c.beginPath(); c.arc(0, -1, 9, Math.PI * 1.02, Math.PI * 1.98); c.quadraticCurveTo(4, -5.5, 0, -3); c.quadraticCurveTo(-4, -5.5, -9, -1); c.fill();
+  c.fillStyle = MK.face; bl(0, 3, 5.6, 4.4); c.fillStyle = '#1a1008'; bl(-3, -0.6, 1.5, 1.8); bl(3, -0.6, 1.5, 1.8); bl(-0.9, 2.2, 0.6, 0.6); bl(0.9, 2.2, 0.6, 0.6);
+  c.strokeStyle = '#8a4a34'; c.lineWidth = 1.1; c.lineCap = 'round'; c.beginPath(); c.moveTo(-2.2, 4.6); c.quadraticCurveTo(0, 6, 2.2, 4.6); c.stroke(); c.restore();
+}
+function monkeyLog(x, y, r = 0) { ctx.save(); ctx.translate(x, y); ctx.rotate(r); for (const [a, b] of [[0, 0], [2, -5]]) { ctx.fillStyle = '#8b5a2b'; ctx.beginPath(); ctx.roundRect(-13 + a, -3 + b, 26, 6, 2.5); ctx.fill(); ctx.fillStyle = '#e8c088'; blob(12 + a, b, 2, 2.8); } ctx.restore(); }
+function drawMonkey(x, y, pose, o = {}) {
+  const s = o.s || 1, t = now * 2 + (o.ph || 0), ang = o.ang || 0;
+  if (pose === 'sit' && !o.air) shadow(x, y + 1, 13 * s, 5 * s, 0.22);
+  ctx.save(); ctx.translate(x, y); ctx.scale((o.dir || 1) * s, s); if (ang) ctx.rotate(ang);
+  if (pose === 'swing') {
+    const k = Math.sin(ang) * 5;
+    mkLimb(MK.fur, 4, [-3, 34], [-20 - k, 42], [-19 - k, 26]);
+    mkLimb(MK.lite, 4.6, [0, 0], [-8, 12], [-5, 31]); ctx.fillStyle = MK.face; blob(0, 0, 3, 3.2); ctx.translate(3, 9);
+    mkLimb(MK.fur, 5, [-2, 36], [-9 - k, 42], [-5 - k, 49]); mkLimb(MK.fur, 5, [3, 36], [8 - k, 43], [3 - k, 50]);
+    ctx.fillStyle = MK.fur; blob(0, 29, 7.6, 11.5); ctx.fillStyle = MK.cream; blob(1.5, 25, 5, 6);
+    if (o.log) monkeyLog(9, 34, 0.25);
+    mkLimb(MK.lite, 4.6, [-4, 23], [-8, 32], [o.log ? 5 : -4, o.log ? 34 : 38 + k]);
+    monkeyHead(ctx, 3, 13, -ang * 0.6);
+  } else {
+    mkLimb(MK.fur, 4, [-6, -5], [-24, -2 + Math.sin(t) * 2], [-19, -20 + Math.sin(t) * 3]);
+    ctx.fillStyle = MK.fur; blob(0, -11, 9, 12); ctx.fillStyle = MK.cream; blob(1, -15, 6, 6.5);
+    mkLimb(MK.fur, 5.4, [-5, -4], [-12, -10], [-9, 0]); mkLimb(MK.fur, 5.4, [5, -4], [12, -10], [9, 0]);
+    if (o.log) monkeyLog(2, -9);
+    const h = o.hold ? -15 : -6, q = o.hold ? 12 : 8; mkLimb(MK.lite, 4.4, [-7, -17], [-14, -11], [-q, h]); mkLimb(MK.lite, 4.4, [7, -17], [14, -11], [q, h]);
+    monkeyHead(ctx, 1, -27 + Math.sin(t) * 0.7, Math.sin(t * 0.6) * 0.1);
+  }
+  ctx.restore();
+}
+function drawCage(q) { // lashed poles; the front swings away as it opens
+  const { x: gx, y: gy } = cageAt(q), free = friends.free.has(q.i), open = free ? smooth((now - q.openT) / 0.8) : 0, W2 = 46, H2 = 66;
+  shadow(gx, gy + 3, 54, 13, 0.28);
+  for (let i = 0; i < 5; i++) mkLimb('#6b4423', 5, [gx - W2 + 8 + i * 19, gy - 16], [gx - W2 + 8 + i * 19, gy - H2 - 8]);
+  ctx.fillStyle = '#5e3a1a'; ctx.beginPath(); ctx.roundRect(gx - W2 - 5, gy - 14, W2 * 2 + 10, 16, 4); ctx.fill(); ctx.fillStyle = '#7a4b25'; ctx.beginPath(); ctx.roundRect(gx - W2 - 5, gy - 18, W2 * 2 + 10, 10, 4); ctx.fill();
+  if (!free) for (const i of [0, 1]) drawMonkey(gx - 18.4 + i * 36.8, gy - 11, 'sit', { hold: 1, ph: i * 3, s: 0.95 });
+  ctx.save(); ctx.translate(gx - W2, gy); ctx.scale(1 - open * 1.45, 1); ctx.translate(-gx + W2, -gy);
+  for (let i = 0; i < 6; i++) mkLimb('#a8763e', 5.5, [gx - W2 + i * 18.4, gy - 6], [gx - W2 + i * 18.4, gy - H2]); mkLimb('#8a5a2e', 5, [gx - W2, gy - 30], [gx + W2, gy - 30]); ctx.restore();
+  ctx.fillStyle = '#8a5a2e'; ctx.beginPath(); ctx.roundRect(gx - W2 - 7, gy - H2 - 9, W2 * 2 + 14, 11, 4); ctx.fill(); for (const x of [gx - W2, gx + W2]) mkLimb('#d9b36a', 3, [x, gy - H2 - 9], [x, gy - H2 + 2]);
+  ctx.lineCap = 'butt';
+}
+// how high its seat is in a tree's crown
+const seatOf = t => { const L = treeLook(t); return L.r * 0.9 * (L.th || 1) + L.r * (L.shape === 'pine' ? 0.7 : 0.8); };
+const inTops = m => m.st !== 'free' && !(m.st === 'wait' && (m.seat || !m.moving)) && m.up > 0.5;
+function drawMonkeyOf(m) {
+  const log = m.carry > 0;
+  if (m.st === 'free') { // from the cage: one up onto its roof, one down to the ground
+    const c = cageAt(m.q), u = smooth((m.t - 0.8) / 1.1), hop = Math.sin(u * Math.PI) * 34, x = m.i ? c.x + 21 + 19 * u : c.x - 21 + 11 * u, y = m.i ? c.y - 11 + 55 * u : c.y - 11 - 64 * u;
+    return drawMonkey(x, y - hop, 'sit', { s: 0.95, ph: m.ph, air: hop > 1 });
+  }
+  if (inTops(m)) { // hand over hand: it hangs and swings half of each stretch, and flies the other half
+    const u = m.run / SWING % 1, hang = u < 0.5, off = m.moving ? ((hang ? 0 : (u - 0.5) * 2) - u) * SWING : 0, ang = !m.moving ? Math.sin(now * 9) * 0.12 : hang ? 0.9 - 1.8 * smooth(u * 2) : -0.9 + 1.8 * (u - 0.5) * 2;
+    return drawMonkey(m.x + Math.cos(m.a) * off, m.y + Math.sin(m.a) * off - MONKEY_UP * m.up - (hang ? 0 : Math.sin((u - 0.5) * 2 * Math.PI) * 14), 'swing', { ang, log, dir: m.dir });
+  }
+  if (m.st === 'wait' && m.tree && m.seat) return drawMonkey(m.x, m.y - seatOf(m.tree.t), 'sit', { ph: m.ph, dir: m.dir, air: true });
+  const u = m.moving ? m.run / HOPS % 1 : 0, h = Math.sin(u * Math.PI) * 24; // bounding over open ground
+  if (h > 1) shadow(m.x, m.y + 1, 12, 5, 0.2);
+  drawMonkey(m.x, m.y - h, 'sit', { ph: m.ph, dir: m.dir, log, air: h > 1, ang: m.moving ? 0.25 - 0.5 * (1 - u) : 0 });
+}
+function friendSprites(sprites) {
+  for (const q of CAGES) if (q.x && onScreen(q.x, q.y, 260)) sprites.push({ y: cageAt(q).y, f: () => drawCage(q) });
+  for (const m of monkeys) if (!inTops(m) && m.st !== 'free' && onScreen(m.x, m.y)) sprites.push({ y: m.y + 0.5, f: () => drawMonkeyOf(m) });
+}
+const friendsOver = () => { for (const m of monkeys) if ((inTops(m) || m.st === 'free') && onScreen(m.x, m.y)) drawMonkeyOf(m); };
+function cageMark(c, x, y, s) { // on the map and minimap, from when you first see it until it is open
+  c.save(); c.translate(x, y); c.scale(s, s); c.beginPath(); c.arc(0, 0, 14, 0, 7); c.fillStyle = '#7fbf6a'; c.fill(); c.strokeStyle = '#3b2412'; c.lineWidth = 2.6; c.stroke(); c.scale(0.95, 0.95); monkeyHead(c, 0, 0.5); c.restore();
+}
+function drawCageArrow() {
+  if (!state.ventured) return;
+  let r = null, best = CAGE_SEE / M_PER_CELL * CELL;
+  for (const q of CAGES) if (q.x && !friends.free.has(q.i)) { const d = Math.hypot(q.x - player.x, q.y - player.y); if (d < best) { best = d; r = q; } }
+  if (!r || (Math.abs(r.x - player.x) < VW() / 2 && Math.abs(r.y - player.y) < VH() / 2)) return;
+  const a = Math.atan2(r.y - player.y, r.x - player.x), R = Math.min(W / 2 - 40, H / 2 - 40), p = 1 + Math.sin(now * 3) * 0.06;
+  ctx.save(); ctx.translate(W / 2 + Math.cos(a) * R, H / 2 + Math.sin(a) * R);
+  ctx.save(); ctx.rotate(a); ctx.scale(p, p); ctx.fillStyle = '#5a3320'; ctx.strokeStyle = '#fff3dc'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-10, -12); ctx.lineTo(-5, 0); ctx.lineTo(-10, 12); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
+  monkeyHead(ctx, -14, 32); ctx.font = '800 13px Rubik, sans-serif'; ctx.textAlign = 'left'; ctx.lineWidth = 3.5; ctx.strokeStyle = '#3b2412'; outText(Math.round(best / CELL * M_PER_CELL) + 'm', 2, 37, '#fff3dc');
+  ctx.restore();
 }
 
 // ---------- raven and treasure art ----------
@@ -9517,6 +9766,8 @@ function godMarkers() {
     if (his.includes(i)) outText(Math.round(Math.hypot(rv.x - godSpots[i].x, rv.y - godSpots[i].y) / CELL * M_PER_CELL).toLocaleString() + ' m', x, y + 41 * up, '#ffd98a');
     ctx.globalAlpha = 1;
   });
+  for (const q of CAGES) { const [x, y] = godXY(q); cageMark(ctx, x, y, 1.1); }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const r of RAVENS) {
     const [x, y] = godXY(r);
     disc(x, y, 12, '#2b2560', r === rv ? '#ffd98a' : '#cfc8ff');
@@ -9619,7 +9870,7 @@ function frame(t) {
 // exists: opening it asks canalSpot() -> treeAt() -> campClearing(), which reads constants declared far below the
 // build section, and run from there it threw before the first frame whenever a tree cell was in reach of the player
 // (a green screen on every load until the cookie was cleared).
-loadHunt(); huntSetup(); refreshBag(); // (before anything asks for a tree near one)
+loadHunt(); loadFriends(); huntSetup(); refreshBag(); // (before anything asks for a tree near one)
 setBuild(getCookie('db3_build_open') === '1');
 loadEvent(); // (an event that was running when the game was last saved)
 for (const d of allDams()) clearDamGround(d); // (dams built before ponds needed clear ground: no block over the water)
@@ -9675,6 +9926,8 @@ window.__beaver = {
   hunters, camps, shots, huntCamp, campClearing, hitHunter, hitEagle, fireMusket, razeCamp,
   // ravens and treasures
   flights, dragonComes, dragonsLeave, drakesAt, soloStats, RAVENS, ITEMS, hunt, feedRaven, treasureSite, ravenSite, huntSpots, huntBlocks, openChest, equipItem, setBag, setOffer, get offerR() { return offerR; }, updateHunt, saveHunt, useItem, updateItems, guardWasps, burning, eating, feared, lured, frostX, get duck() { return duck; },
+  // animal friends
+  CAGES, cageSite, cageAt, friends, monkeys, openCage, updateFriends,
   // stranded beavers
   startRescue: () => startEvent('rescue'), endRescue: endEvent, get rescue() { return rescue; }, RESCUE_AGGRO,
   eventSpot, eventWood, get grove() { return grove; }, get vein() { return vein; }, get bloodMoon() { return bloodMoon; }, get lostF() { return lostF; }, get alphaEv() { return alphaEv; }, cliffLv,

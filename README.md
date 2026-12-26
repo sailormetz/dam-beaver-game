@@ -171,6 +171,13 @@ A kit with teeth bites for 10 about twice a second, so two kits fell a Sapling i
 
 A tap item has its own button between Build and the strategy (or X). Its recharge starts at the tap and keeps running while it is in the stash.
 
+## Animal friends: the monkeys
+
+- **Three pairs of monkeys are caged in the Painforest** (south), one pair each in threats 2, 4 and 6, in a hunter's camp. A small brown arrow points to one once you're within 40 m, and it stays on your map from when you first see it.
+- **Beat the hunter and the cage opens.** The two monkeys join you for good; that camp never comes back.
+- **They carry your loggers' wood.** They wait in the trees near you, take the wood of any logger at least half full, top up from others close by and swing it to the nearest dam, straight over trees, cliffs and water. The logger never stops chopping; one that fills up first hauls its own as always.
+- Each carries a kit's full load, so they get stronger with your Haul. Nothing attacks them and they take no beaver room. In Defensive and Retreat they stay by you and take nothing new.
+
 ## What's out there
 
 - 🎲 **Events.** Once you've ventured forth, every sunset there is a 40% chance that the night brings an event, and every dawn a 20% chance that the day does (no day events exist yet). Which event is a second roll among those that can happen where you stand, common ones coming up more than uncommon and rare ones (weights 6 / 3 / 1), never the same twice running when there's another. One event at a time; you have until that night (or day) ends, and sleeping till dawn gives a night event up. The running event is saved with your game.
