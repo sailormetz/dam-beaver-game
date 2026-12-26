@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798306056;
+const BUILD = 1798306351;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -330,7 +330,7 @@ const hunt = { fed: new Set(), found: [], have: [], item: '', cd: {} };
 let huntCells = null;
 // Animals you have helped (see animal friends): the monkeys' cages opened, and those seen (they go on the map)
 // dug, seenH: the same for the giraffes' waterholes; at: where each hole is ([cx, cy]); pal: the kind that travels with you
-const friends = { free: new Set(), seen: new Set(), dug: new Set(), seenH: new Set(), at: [], pal: '' };
+const friends = { free: new Set(), seen: new Set(), dug: new Set(), seenH: new Set(), at: [], pal: '', sett: new Set(), seenS: new Set(), rest: [] }; // sett, seenS: the badgers' setts; rest: secs until each beaten badger is back
 const blasted = new Set();         // 'cx,cy' cliff cells the demolition crew blew up
 const CANAL_COST = 5, DAM_MIN_GAP = 12 * CELL;
 // Dam prices (the owner's, 2026-12-22: "more frequent, but house fewer beavers"): the first new dam costs DAM_FIRST 1,000 (the owner's, 2026-12-25; 500 before),
@@ -1752,11 +1752,12 @@ const garbHp = (l = state.lv.garb) => BOW_HP + ladAdd(handLv('garb', l), 15, 60)
 // (Before: shots 1.5 s, wolf bites 1.3, zombie bites 1.2, clubs 1.1, wolverines 0.5, bears 1.6.)
 const ATK_CD = 1;
 const BOW_RANGE = 230, BOW_CD = ATK_CD, ARROW_SPEED = 640, SHOT_TRAIL = 46; // SHOT_TRAIL: px of pale streak drawn behind a shot
-const isFighter = b => b.job === 'warrior' || b.job === 'archer';
+const isWar = b => b.job === 'warrior' || b.job === 'badger'; // fights up close (a badger friend fights as a warrior does)
+const isFighter = b => isWar(b) || b.job === 'archer';
 const JOBS = ['idle', 'worker', 'warrior', 'archer', 'demo']; // the order jobs are saved in (new ones go on the end). A sixth row in an old save is its foragers: load() frees them
 const JOBS_FIRST = JOBS.slice(1).concat('idle'); // free kits last: the order the family is rebuilt in on load, and how growUp breaks a tie
 const perJob = f => Object.fromEntries(JOBS.map(j => [j, f(j)])); // { idle: f('idle'), worker: f('worker'), ... }
-const JOB_NM = { idle: 'kit', worker: 'worker', warrior: 'warrior', archer: 'archer', demo: 'blaster' };
+const JOB_NM = { idle: 'kit', worker: 'worker', warrior: 'warrior', archer: 'archer', demo: 'blaster', badger: 'badger' };
 // Combat is kept plain on purpose (the owner's call: simplify, then build up only what works smoothly). Warriors
 // and melee foes walk straight at each other, stop when in reach and trade blows. MELEE is the one reach for all
 // of them (a warrior's jab, a wolf's or zombie's bite, a hunter's club), and everyone stops MELEE_STOP short of its
@@ -1789,7 +1790,7 @@ const RING_TRY = 24;
 function ringSpot(b, foe) {
   const R = MELEE_STOP + bigOf(foe), gap = ageGap(WAR_GAP, b, b) * 0.9, N = RING_TRY;
   const mates = [], others = [];
-  for (const o of buddies) if (o !== b && o.job === 'warrior' && o.foe === foe && o.inReach) mates.push(o);
+  for (const o of buddies) if (o !== b && isWar(o) && o.foe === foe && o.inReach) mates.push(o);
   if (!mates.length) return null;
   for (const l of MELEE_FOES) for (const o of l) if (o !== foe && FOE_UP(o) && Math.hypot(o.x - foe.x, o.y - foe.y) < R + CROSS_GAP + bigOf(o) + 4) others.push(o);
   const a0 = Math.atan2(b.y - foe.y, b.x - foe.x);
@@ -2634,7 +2635,7 @@ keepAwake();
 
 if (isCliff(Math.floor(state.px / CELL), Math.floor(state.py / CELL))) { state.px = (START_CX + 0.5) * CELL; state.py = 0.5 * CELL; }
 const player = { x: state.px, y: state.py, a: 0, moving: false, chomp: 0, walk: 0, hp: state.hp }; // chomp stays 0: drawBeaver reads it on every beaver
-const maxHpOf = b => Math.round((b.job === 'warrior' ? armorHp() : b.job === 'archer' ? garbHp() : b.job === 'worker' ? workerHp() : BUDDY_HP) * ageHp(b));
+const maxHpOf = b => Math.round((b.job === 'badger' ? armorHp() * BADGER_HP : b.job === 'warrior' ? armorHp() : b.job === 'archer' ? garbHp() : b.job === 'worker' ? workerHp() : BUDDY_HP) * ageHp(b));
 function newKit(job, x, y, age = 0) {
   const b = { job, age, hp: 0, down: false, carry: 0, logs: 0, x, y, a: Math.random() * 7, target: null, chompT: Math.random(), chomp: 0, jab: 0, jabCd: 0, walk: 0, moving: false };
   b.hp = maxHpOf(b);
@@ -2703,7 +2704,7 @@ function growUp(age = selAge) {
 }
 // everyone rests: every kit is free
 function restAll() {
-  for (const b of buddies) if (b.job !== 'idle') { state.fam[b.job]--; state.fam.idle++; b.job = 'idle'; b.target = null; b.hauling = false; b.rockT = null; b.hp = Math.min(b.hp, maxHpOf(b)); }
+  for (const b of buddies) if (b.job !== 'idle' && b.job !== 'badger') { state.fam[b.job]--; state.fam.idle++; b.job = 'idle'; b.target = null; b.hauling = false; b.rockT = null; b.hp = Math.min(b.hp, maxHpOf(b)); }
   refreshUI(); save();
 }
 
@@ -3256,7 +3257,7 @@ function outpostSpot() {
   spot.ok = false;
   if (!best) spot.why = 'Must be in water';
   else if (allDams().some(d => Math.hypot(d.x - spot.x, d.y - spot.y) < DAM_MIN_GAP)) spot.why = 'Too close to a dam';
-  else if (huntBlocks(spot.x, spot.y)) spot.why = RAVENS.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a raven' : CAGES.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a camp' : HOLES.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a waterhole' : 'Too close to a treasure';
+  else if (huntBlocks(spot.x, spot.y)) spot.why = RAVENS.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a raven' : CAGES.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a camp' : HOLES.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a waterhole' : SETTS.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a burrow' : 'Too close to a treasure';
   else if ((spot.block = damBlockers(spot)).length) {
     spot.why = spot.block.some(q => q.k === 'foe') ? '⚠️ Enemies nearby' : 'Land must be clear';
   }
@@ -4135,6 +4136,7 @@ function tally() { state.kills++; refreshTally(); }
 function refreshTally() { const el = document.getElementById('tally'); if (el) el.textContent = `☠️ ${state.kills.toLocaleString()} killed · 🪦 ${state.lost.toLocaleString()} lost`; }
 function killKit(b) {
   const i = buddies.indexOf(b); if (i < 0) return;
+  if (b.job === 'badger') { badgerDown(b); return; } // never dies: it limps home
   buddies.splice(i, 1); state.lost++; refreshTally();
   state.fam[b.job] = Math.max(0, state.fam[b.job] - 1);
   graves.push({ x: b.x, y: b.y, t0: now });
@@ -4477,7 +4479,7 @@ function updateWilds(dt) {
   if (wildScanT <= 0 && state.ventured) {
     wildScanT = 1;
     const come = h => {
-      if (!h || wilds.some(w => w.home.kind === h.kind && w.home.key === h.key) || !homeReady(h.kind, h, HOME_IN) || damWithin(h.x, h.y, 260) || graced(h.cx, h.cy)) return;
+      if (!h || SETTS.some(q => q.x && !q.joined && Math.hypot(q.x - h.x, q.y - h.y) < 600) || wilds.some(w => w.home.kind === h.kind && w.home.key === h.key) || !homeReady(h.kind, h, HOME_IN) || damWithin(h.x, h.y, 260) || graced(h.cx, h.cy)) return;
       const S = WILD[h.sp];
       if (S.n === 1) { wilds.push(newWild(h.sp, h.k, h)); return; }
       const mix = wildMix(S.n, foeThreat(h.cx, h.cy));
@@ -4490,14 +4492,16 @@ function updateWilds(dt) {
   }
   if (!wilds.length) return;
   const targets = beaverTargets();
+  for (const q of SETTS) q.mad = wilds.some(w => w.home.set === q && w.target); // both packs come at once
   for (const w of wilds) {
     const S = WILD[w.sp], H = w.home;
     w.biteCd -= dt * frenzy(w); w.bite = Math.max(0, w.bite - dt * 4); w.hurt = Math.max(0, w.hurt - dt);
     const sh = S.leash === SENSE.predator.leash ? shadeX() : 1, leash = S.leash * sh;
     if (w.target && (!targets.includes(w.target) || Math.hypot(w.target.x - H.x, w.target.y - H.y) > leash)) w.target = null;
-    if (!w.target) w.target = nearestTarget(targets, w.x, w.y, S.aggro * sh, t => Math.hypot(t.x - H.x, t.y - H.y) < leash);
+    if (!w.target) w.target = nearestTarget(targets, w.x, w.y, H.set && H.set.mad ? Infinity : S.aggro * sh, t => Math.hypot(t.x - H.x, t.y - H.y) < leash);
     let tx = w.x, ty = w.y, sp = S.speed;
-    if (!w.target) { // at home: amble from spot to spot around it
+    if (!w.target && H.set) [tx, ty, sp] = settRing(w); // round the badgers' burrow
+    else if (!w.target) { // at home: amble from spot to spot around it
       w.roamT -= dt;
       if (w.roamT <= 0) { w.roamT = 5 + Math.random() * 7; w.ph += 1.5 + Math.random() * 3; w.pr = S.roam * (w.room || 1) * (0.4 + Math.random() * 0.8); }
       tx = H.x + Math.cos(w.ph) * w.pr; ty = H.y + Math.sin(w.ph) * w.pr * 0.8;
@@ -4507,7 +4511,7 @@ function updateWilds(dt) {
     const C = S.step || (S.step = { list: wilds, run: S.speed, gap: S.gap, rad: S.rad, pad: S.rad + 2, push: 30, acc: 6, wade: WOLF_WADE, turn: 8, stride: 0.07,
       bite: (e, t) => { e.biteCd = ATK_CD; e.bite = 1; e.a = Math.atan2(t.y - e.y, t.x - e.x); if (e.hits > 1) soloHit(e, e.sp, t, S.dmg * lvMul(e.k), e); else hurtBeaver(t, S.dmg * lvMul(e.k), e); } });
     w.throwing = false;
-    if (!S.rock || feared(w)) { meleeStep(w, dt, C, tx, ty, sp); continue; }
+    if (!S.rock || feared(w)) { meleeStep(w, dt, C, tx, ty, sp); if (H.set && !w.target && !sp) settSnap(w, dt); continue; }
     // a rodent stands off: it walks in until its prey is well inside ROCK_RANGE, then stands and throws once a
     // second, walking again only once the prey is out of range (so it doesn't dither at the edge)
     const t = w.target;
@@ -4601,7 +4605,8 @@ function hitWild(w, amt) {
   if (w.sp === 'dragon') { dragonBeaten(w); return; } // he never dies: he flies away
   wilds.splice(wilds.indexOf(w), 1); tally(); if (!w.home.t) dropMeat(S.meat || w.sp, w.x, w.y, w.k); // (no meat from the dragons, the owner's)
   // its own MEAT_DROP (the rodents share one)
-  if (!w.home.t && !wilds.some(o => o.home === w.home)) homeCleared(w.home.kind, w.home.key); // the home rests, then is at another place in its area
+  if (w.home.set) { if (--w.home.set.left <= 0) freeSett(w.home.set, w); }
+  else if (!w.home.t && !wilds.some(o => o.home === w.home)) homeCleared(w.home.kind, w.home.key); // the home rests, then is at another place in its area
   for (let i = 0; i < 14; i++) chip(w.x + (Math.random() - .5) * 30, w.y - Math.random() * 14, i % 2 ? K.coat : K.tip);
   shake = Math.max(shake, 3);
 }
@@ -5002,7 +5007,7 @@ const CHASE_OFF = 150;
 // ---------- who fights what ----------
 // Every enemy a fighter b could go for, shown to see(foe, kind, how far).
 function foeScan(b, see) {
-  const war = b.job === 'warrior', dist = f => Math.hypot(f.x - b.x, f.y - b.y);
+  const war = isWar(b), dist = f => Math.hypot(f.x - b.x, f.y - b.y);
   // a warrior doesn't chase past CHASE_OFF px beyond the edge of the screen: it lets that foe go and comes back
   const cw = VW() / 2 + CHASE_OFF, ch = VH() / 2 + CHASE_OFF, far = f => war && (Math.abs(f.x - player.x) > cw || Math.abs(f.y - player.y) > ch);
   //  - wolves, snakes, zombies and storm foes (a gator only once it surfaces) within 520px, if within 300px of b or 600px of you
@@ -5045,14 +5050,14 @@ function assignFighters() {
   }
   if (!F.length) return;
   const claims = new Map(); // foe → { r: the highest aggro rank sent at it, war: warriors sent }
-  const claim = (b, f) => { const c = claims.get(f) || { r: -1, war: 0 }; c.r = Math.max(c.r, aggroRank(b)); if (b.job === 'warrior') c.war++; claims.set(f, c); };
-  const room = (b, f) => b.job !== 'warrior' || ((claims.get(f) || {}).war || 0) < RING_FIT(ageGap(WAR_GAP, b, b), bigOf(f));
+  const claim = (b, f) => { const c = claims.get(f) || { r: -1, war: 0 }; c.r = Math.max(c.r, aggroRank(b)); if (isWar(b)) c.war++; claims.set(f, c); };
+  const room = (b, f) => !isWar(b) || ((claims.get(f) || {}).war || 0) < RING_FIT(ageGap(WAR_GAP, b, b), bigOf(f));
   let left = [];
   for (const b of F) {
     const opts = [];
     foeScan(b, (f, kind, d) => opts.push({ f, kind, d }));
     b.opts = opts;
-    const keep = b.job === 'warrior' && b.inReach && opts.find(o => o.f === b.lastFoe);
+    const keep = isWar(b) && b.inReach && opts.find(o => o.f === b.lastFoe);
     if (keep) { b.foe = keep.f; b.foeKind = keep.kind; claim(b, keep.f); }
     else if (opts.length) left.push(b);
   }
@@ -5062,7 +5067,7 @@ function assignFighters() {
       const r = aggroRank(b);
       for (const o of b.opts) {
         if (!room(b, o.f)) continue;
-        const c = claims.get(o.f), covered = r < 2 || aggroRank(o.f.target) >= 2 || (c && c.war > 0); // (archers: all alike, the nearest)
+        const c = claims.get(o.f), covered = r < 2 || aggroRank(o.f.target) >= r || (c && c.r >= r); // (a badger goes for what is on a warrior too) // (archers: all alike, the nearest)
         const sc = (covered ? 1e4 : 0) + o.d - (o.f === b.lastFoe ? FOE_STICK : 0);
         if (sc < bs) { bs = sc; bb = b; bo = o; }
       }
@@ -5078,7 +5083,7 @@ function assignFighters() {
   }
   for (const b of F) { // wasps, for a fighter with nothing bigger. An archer skips one that already has a shot on its way
     if (b.foe) continue;
-    const war = b.job === 'warrior', cw = VW() / 2 + CHASE_OFF, ch = VH() / 2 + CHASE_OFF;
+    const war = isWar(b), cw = VW() / 2 + CHASE_OFF, ch = VH() / 2 + CHASE_OFF;
     let best = 240;
     for (const w of wasps) {
       if ((!war && arrows.some(a => a.foe === w)) || (war && (Math.abs(w.x - player.x) > cw || Math.abs(w.y - player.y) > ch))) continue;
@@ -5093,19 +5098,20 @@ const pickFoe = b => [b.foe, b.foeKind];
 // a few abreast. Warriors take the front ranks, archers the ranks behind them and demolition beavers the last; within
 // each, kits stand in front, then teens, then adults, and the ranks open up to fit the biggest beaver in them.
 const DEF_ARCH_IN = 6 * KIT_SZ; // Defensive: how many px nearer you the archers' rings are than the fan's own (the owner asked for a few)
+const rankAge = b => b.job === 'badger' ? -1 : b.age || 0; // badgers stand with the warriors, first among them (the owner's: with them)
 function escortSpot(b) {
   // one pass over the family, no lists: how many stand in each kind's ranks, the biggest of them, and b's place
   // among its own kind (k: the youngest first, and in family order within an age)
-  const gi = b.job === 'demo' ? 2 : b.job === 'archer' ? 1 : 0, age = b.age || 0, len = [0, 0, 0];
+  const gi = b.job === 'demo' ? 2 : b.job === 'archer' ? 1 : 0, age = rankAge(b), len = [0, 0, 0];
   const hd = gi === 2 && herdDemo.get(b);
   if (hd) return hd; // herded: in line behind the workers
   const noDemo = herdDemo.size > 0; // (herded demolition beavers aren't in the ranks)
   let big = 0, k = 0, found = false;
   for (const o of buddies) {
-    const g = o.job === 'warrior' ? 0 : o.job === 'archer' ? 1 : o.job === 'demo' ? (noDemo ? -1 : 2) : -1;
+    const g = isWar(o) ? 0 : o.job === 'archer' ? 1 : o.job === 'demo' ? (noDemo ? -1 : 2) : -1;
     if (g < 0 || o.down || !o.following) continue;
-    const a = o.age || 0;
-    len[g]++; if (a > big) big = a;
+    const a = rankAge(o);
+    len[g]++; if (a < 0) big = 2; else if (a > big) big = a; // (a badger is as broad as an adult)
     if (o === b) found = true; else if (g === gi && (a < age || (a === age && !found))) k++;
   }
   if (!found) k = 0;
@@ -5187,7 +5193,7 @@ function warriorAI(b, dt) {
       else if (!b.inReach) kitWalk(b, foe.x, foe.y, FIGHTER_SPEED, dt, MELEE_STOP + big); else b.moving = false;
     }
     if (!b.moving || Math.hypot(foe.x - b.x, foe.y - b.y) < 60 + bigOf(foe)) b.a = Math.atan2(foe.y - b.y, foe.x - b.x);
-    if (!wasp) kitApart(b, dt, WAR_GAP, o => o.job === 'warrior' && o.foe, true); // fighting warriors never stand inside each other
+    if (!wasp) kitApart(b, dt, WAR_GAP, o => isWar(o) && o.foe, true); // fighting warriors never stand inside each other
     if (b.jabCd <= 0 && Math.hypot(foe.x - b.x, foe.y - b.y) < (wasp ? 32 : MELEE + bigOf(foe)) && (kind !== 'eagle' || foe.alt < 0.5) // eagles: only when they swoop low
         && (wasp || !(foe.guardT > now))) { // no gang-jabbing: one jab per FOE_GUARD per foe
       b.jabCd = JAB_CD / ageSpd(b); b.jab = 1;
@@ -5210,7 +5216,8 @@ const foeAlive = f => zombies.includes(f) || wolves.includes(f) || snakes.includ
 // harder the nearer they are (apartStep, the rule every melee body shares).
 const ARCHER_GAP = 30;
 const MELEE_FOES = [wolves, snakes, wilds, zombies], FOE_UP = o => !o.leaving && !o.dust && !(o.rise < 1);
-const ageGap = (gap, b, o) => gap * (AGE_ROOM[b.age || 0] + AGE_ROOM[o.age || 0]) / 2; // wider for teens and adults
+const roomOf = b => b.job === 'badger' ? BADGER_ROOM : AGE_ROOM[b.age || 0];
+const ageGap = (gap, b, o) => gap * (roomOf(b) + roomOf(o)) / 2; // wider for teens and adults
 function kitApart(b, dt, gap, ok, foes) {
   let st = apartStep(b, buddies, o => ageGap(gap, b, o), dt, ok);
   if (foes) for (const l of MELEE_FOES) { // (warriors) and off every melee foe too
@@ -5469,7 +5476,7 @@ function foesNear(x, y, r) {
 // for workers: pulling the family back is what the Defensive and Retreat stances and the dam ring are for. It is off
 // for every job now; the `down` code is still there behind this flag.
 const RETREAT_HURT = false;
-const AGGRO_RANK = { warrior: 2, archer: 1 };
+const AGGRO_RANK = { badger: 3, warrior: 2, archer: 1 }; // (badgers above warriors: the owner's)
 const aggroRank = t => !t || !(t === player || buddies.includes(t)) ? -1 : t === player ? 0 : AGGRO_RANK[t.job] || 0; // -1: on nobody (or someone gone)
 // air: an arrow can hit an eagle at any height
 function hitFoe(f, amt, from, air) {
@@ -6621,6 +6628,7 @@ function update(dt) {
 
   // family: kits rest at home, workers chop and haul, warriors and archers fight, demolition beavers blast cliffs. You only lead.
   updateNap();
+  updateBadgers(dt); // (before the beds are given out: one that comes while you nap needs one)
   const beds = napSpots();
   const fan = workFan(dt);
   assignFighters();
@@ -6683,7 +6691,7 @@ function update(dt) {
       kitWalk(b, ex.x, ex.y, SPEED, dt, 0);
       continue;
     }
-    if (b.job === 'warrior') { warriorAI(b, dt); continue; }
+    if (isWar(b)) { warriorAI(b, dt); continue; }
     if (b.job === 'archer') { archerAI(b, dt); continue; }
     if (b.job === 'demo') { demoAI(b, dt); continue; }
     workerAI(b, dt, fan);
@@ -7541,8 +7549,8 @@ function drawZombie(z) {
 // One of the family (the i-th of `buddies`) in its age's size and coat, with what floats over it: the nap's
 // z z z, or a health bar once it is hurt.
 function drawKit(b, i) {
-  const age = b.age || 0, sc = kitScale(b);
-  drawBeaver(b, sc, b.down ? FUR_DOWN : (AGE_FUR[b.job] || AGE_FUR.worker)[age]);
+  const age = b.age || 0, sc = b.job === 'badger' ? 0.85 : kitScale(b);
+  if (b.job === 'badger') drawBadger(b); else drawBeaver(b, sc, b.down ? FUR_DOWN : (AGE_FUR[b.job] || AGE_FUR.worker)[age]);
   if (b.down || (b.job !== 'idle' && napDam && !b.moving)) {
     ctx.font = '900 13px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#c9d6ff';
     ctx.fillText(b.down && !inSafeZone(b.x, b.y) ? '🩹' : 'z z z', b.x, b.y - 24 * sc / 0.8 - Math.sin(now * 3 + i) * 3);
@@ -7661,7 +7669,7 @@ function draw() {
     }
   }
 
-  drawHoles();
+  drawHoles(); drawSetts();
   // river (smooth band): the bank first, then the water over it
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   const rivers = riverRuns(c0x, c0y, c1x, c1y);
@@ -7753,7 +7761,7 @@ function draw() {
   itemGround();
   // y-sorted sprites
   const sprites = [];
-  huntSprites(sprites); itemSprites(sprites); friendSprites(sprites); giraffeSprites(sprites);
+  huntSprites(sprites); itemSprites(sprites); friendSprites(sprites); giraffeSprites(sprites); badgerSprites(sprites);
   for (const c of camps) sprites.push({ y: c.y - 34, f: () => drawTent(c) });
   for (const h of hunters) sprites.push({ y: h.y, f: () => drawHunter(h) });
   for (let cy = c0y; cy <= c1y; cy++) for (let cx = c0x; cx <= c1x; cx++) {
@@ -7893,7 +7901,7 @@ function draw() {
 
   if (event && event.ev.over) event.ev.over();
   huntOver(); // a raven flying off
-  friendsOver(); holeHint(); // monkeys in the treetops
+  friendsOver(); holeHint(); settHint(); // monkeys in the treetops
   itemOver();
   drawBuildGhost();
   drawTwilight();
@@ -8008,7 +8016,7 @@ function cryOut(b) {
   const a = Math.atan2(b.y - player.y, b.x - player.x), c = cries.find(c => Math.abs(angTo(c.a, a)) < CRY_ARC);
   if (c) { c.a = a; c.t = now; return; }
   cries.push({ a, t: now });
-  edgePulse(b.x, b.y, PULSE_HURT, '🦫', 0.7);
+  edgePulse(b.x, b.y, PULSE_HURT, b.job === 'badger' ? '🦡' : '🦫', 0.7);
 }
 
 // ---------- the eagle's mark
@@ -8232,7 +8240,7 @@ function exitSpot(d, b) {
 // across the upper half of the circle in NAP_ORDER. A huddle is a round pack (a sunflower spiral, NAP_C px a beaver,
 // wider for teens and adults), the biggest beavers in the middle; when the family is too big for the water the
 // huddles all tighten together. Free kits (which rest at the dam nearest them) are the last huddle.
-const NAP_ORDER = ['worker', 'warrior', 'archer', 'demo', 'idle'], NAP_C = 20 * KIT_SZ, NAP_GAP = 40 * KIT_SZ;
+const NAP_ORDER = ['worker', 'warrior', 'badger', 'archer', 'demo', 'idle'], NAP_C = 20 * KIT_SZ, NAP_GAP = 40 * KIT_SZ;
 const napHome = b => b.down || b.job === 'idle' || !napDam ? nearestDam(b.x, b.y) : napDam;
 function napSpots() {
   const beds = new Map(), byDam = new Map();
@@ -8245,7 +8253,7 @@ function napSpots() {
   for (const [d, g] of byDam) {
     const huddles = NAP_ORDER.filter(j => g[j]).map(j => {
       const list = g[j].slice().sort((a, b) => b.age - a.age); // stable: the same beaver keeps its place
-      const c = NAP_C * list.reduce((s, b) => s + AGE_SC[b.age], 0) / list.length / AGE_SC[0];
+      const c = NAP_C * list.reduce((s, b) => s + (b.job === 'badger' ? AGE_SC[2] * 1.2 : AGE_SC[b.age]), 0) / list.length / AGE_SC[0];
       return { list, c, R: c * Math.sqrt(list.length) };
     });
     const total = huddles.reduce((s, h) => s + 2 * h.R, 0) + NAP_GAP * (huddles.length - 1);
@@ -8322,6 +8330,7 @@ function drawNight(camX, camY) {
   for (const m of monkeys) light(m.x, m.y - 40, 70);
   for (const q of CAGES) if (q.x && !friends.free.has(q.i)) { const c = cageAt(q); light(c.x, c.y - 30, 110); }
   for (const q of HOLES) if (q.x && !q.joined) light(q.x + 60, q.y - 40, 190);
+  for (const q of SETTS) if (q.x && !q.joined) light(q.x, q.y, 230);
   for (const g of giraffes) light(g.x, g.y - 80, 110 * byeA(g) + 1);
   for (const c of camps) if (c.hunters.length) light(c.x, c.y, 170 + Math.sin(now * 9) * 6); // campfire
   for (const h of hunters) light(h.x, h.y, 70); // lantern
@@ -8790,6 +8799,7 @@ function huntClear() {
   for (const r of RAVENS) if (r.x) for (let y = -1; y <= 3; y++) for (let x = -2; x <= 2; x++) if (Math.abs(x) < 2 || (y >= 0 && y < 3)) huntCells.add((r.cx + x) * 100003 + r.cy + y);
   for (const q of CAGES) if (q.x) for (let y = -2; y <= 3; y++) for (let x = -3; x <= 4; x++) huntCells.add((q.cx + x) * 100003 + q.cy + y);
   for (const q of HOLES) if (q.x) for (let y = -2; y <= 3; y++) for (let x = -3; x <= 4; x++) huntCells.add((q.cx + x) * 100003 + q.cy + y);
+  for (const q of SETTS) if (q.x) for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) if (x * x + y * y < 18) huntCells.add((q.cx + x) * 100003 + q.cy + y);
   for (const t of hunt.found) for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) if (x * x + y * y < 11) huntCells.add((t.cx + x) * 100003 + t.cy + y);
 }
 const huntSoil = new Set(); // the cells nothing may be dug in: the trunk's and the chest's, and those round them
@@ -8797,12 +8807,13 @@ function huntSetup() {
   for (const r of RAVENS) { const [cx, cy] = huntNear(...ravenSite(r), r.th, r.bi); Object.assign(r, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); }
   for (const q of CAGES) { const [cx, cy] = huntNear(...cageSite(q), q.th, 'S', 3); Object.assign(q, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); }
   for (const q of HOLES) placeHole(q);
+  for (const q of SETTS) { const [cx, cy] = huntNear(...settSite(q), q.th, 'W', 4); Object.assign(q, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); }
   huntGrounds();
 }
 function huntGrounds() {
-  huntClear(); huntSoil.clear(); huntList = [...huntSpots().filter(q => !q.cage && !q.hole), ...CAGES.filter(q => q.x).map(cageAt)];
+  huntClear(); huntSoil.clear(); huntList = [...huntSpots().filter(q => !q.cage && !q.hole && !q.sett), ...CAGES.filter(q => q.x).map(cageAt)];
   for (const q of HOLES) for (const [x, y] of holeCells(q)) huntSoil.add(x + ',' + y); // (a hole's bed only: you dig right up to it)
-  for (const s of huntSpots()) if (!s.hole) for (let R = s.cage ? 3 : 1, y = -R; y <= R; y++) for (let x = -R; x <= R; x++) huntSoil.add((s.cx + x) + ',' + (s.cy + y));
+  for (const s of huntSpots()) if (!s.hole) for (let R = s.cage || s.sett ? 3 : 1, y = -R; y <= R; y++) for (let x = -R; x <= R; x++) huntSoil.add((s.cx + x) + ',' + (s.cy + y));
 }
 const ravenGone = r => hunt.fed.has(r.i); // fed: he has flown and his tree stands empty
 // would a dam at (x, y) be too close to one?
@@ -9237,7 +9248,7 @@ const PERCH = 120, PERCH_FAR = 170; // px from its place among the workers: wher
 const MONKEY_UP = 78, SWING = 170, HOPS = 90; // px: how high its hand is in the treetops; one swing; one bound on open ground
 const monkeys = [];                // { x, y, st: 'free' | 'wait' | 'fetch' | 'take' | 'home', carry, from, tree, run, a, dir, up, ... }
 const cageAt = q => ({ x: q.x + 114, y: q.y + 10, rad: 36 }); // the cage itself, beside the fire
-const cagesSeen = () => RESCUES.filter(q => q.x && (q.hole ? friends.seenH : friends.seen).has(q.i) && !helped(q)); // (the waterholes too)
+const cagesSeen = () => RESCUES.filter(q => q.x && (q.hole ? friends.seenH : q.sett ? friends.seenS : friends.seen).has(q.i) && !helped(q)); // (the waterholes and setts too)
 const cageSites = [];
 function cageSite(q) {
   const { i, th } = q; if (cageSites[i]) return cageSites[i];
@@ -9359,7 +9370,7 @@ function meetMonkeys(m) {
   if (friends.free.size > 1) { floatText(m.x, m.y - 90, '🐒 +' + CAGE_N + ' monkeys', '#ffd98a', 18); save(); return; }
   showFriend('Two monkeys', 'They carry your loggers\u2019 wood to the dam through the treetops.', palsHelped().length > 1 ? 'One kind travels at a time. Swap at a dam: 🎒' : 'More are caged deeper in the Painforest.', PALS[0].head);
 }
-function saveFriends() { try { localStorage.setItem('db3_friends', JSON.stringify({ m: [...friends.free], s: [...friends.seen], h: [...friends.dug], hs: [...friends.seenH], at: HOLES.map(q => q.x ? [q.cx, q.cy] : friends.at[q.i] || 0), p: friends.pal })); } catch (e) {} }
+function saveFriends() { try { localStorage.setItem('db3_friends', JSON.stringify({ m: [...friends.free], s: [...friends.seen], h: [...friends.dug], hs: [...friends.seenH], at: HOLES.map(q => q.x ? [q.cx, q.cy] : friends.at[q.i] || 0), b: [...friends.sett], bs: [...friends.seenS], r: friends.rest.map(s => Math.ceil(s)), p: friends.pal })); } catch (e) {} }
 function loadFriends() { // (on the script's last lines, before huntSetup)
   if (NOSAVE || !getCookie('db3_save')) return;
   try {
@@ -9368,6 +9379,9 @@ function loadFriends() { // (on the script's last lines, before huntSetup)
     for (const i of d.s || []) if (CAGES[i]) friends.seen.add(i);
     for (const i of d.h || []) if (HOLES[i]) friends.dug.add(i);
     for (const i of d.hs || []) if (HOLES[i]) friends.seenH.add(i);
+    for (const i of d.b || []) if (SETTS[i]) { friends.sett.add(i); SETTS[i].joined = true; }
+    for (const i of d.bs || []) if (SETTS[i]) friends.seenS.add(i);
+    friends.rest = (d.r || []).filter(s => s > 0).slice(0, friends.sett.size * SETT_N);
     friends.at = d.at || []; friends.pal = d.p || (friends.free.size ? 'monkey' : friends.dug.size ? 'giraffe' : ''); // (a save from when there were only monkeys)
   } catch (e) {}
 }
@@ -9446,7 +9460,7 @@ function friendSprites(sprites) {
 }
 const friendsOver = () => { for (const m of monkeys) if ((inTops(m) || m.st === 'free') && onScreen(m.x, m.y)) drawMonkeyOf(m); };
 function cageMark(c, x, y, s, q) { // on the map and minimap, from when you first see it until it is open
-  c.save(); c.translate(x, y); c.scale(s, s); c.beginPath(); c.arc(0, 0, 14, 0, 7); c.fillStyle = q.hole ? '#7cc4e0' : '#7fbf6a'; c.fill(); c.strokeStyle = '#3b2412'; c.lineWidth = 2.6; c.stroke(); if (q.hole) { c.scale(0.72, 0.72); giraffeHead(c, -4, 5); } else { c.scale(0.95, 0.95); monkeyHead(c, 0, 0.5); } c.restore();
+  c.save(); c.translate(x, y); c.scale(s, s); c.beginPath(); c.arc(0, 0, 14, 0, 7); c.fillStyle = q.hole ? '#7cc4e0' : q.sett ? '#c98a4a' : '#7fbf6a'; c.fill(); c.strokeStyle = '#3b2412'; c.lineWidth = 2.6; c.stroke(); if (q.hole) { c.scale(0.72, 0.72); giraffeHead(c, -4, 5); } else if (q.sett) { c.scale(0.95, 0.95); badgerHead(c, 0, 0.5); } else { c.scale(0.95, 0.95); monkeyHead(c, 0, 0.5); } c.restore();
 }
 function drawCageArrow() {
   if (!state.ventured) return;
@@ -9456,7 +9470,7 @@ function drawCageArrow() {
   const a = Math.atan2(r.y - player.y, r.x - player.x), R = Math.min(W / 2 - 40, H / 2 - 40), p = 1 + Math.sin(now * 3) * 0.06;
   ctx.save(); ctx.translate(W / 2 + Math.cos(a) * R, H / 2 + Math.sin(a) * R);
   ctx.save(); ctx.rotate(a); ctx.scale(p, p); ctx.fillStyle = '#5a3320'; ctx.strokeStyle = '#fff3dc'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-10, -12); ctx.lineTo(-5, 0); ctx.lineTo(-10, 12); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
-  if (r.hole) giraffeHead(ctx, -20, 36); else monkeyHead(ctx, -14, 32); ctx.font = '800 13px Rubik, sans-serif'; ctx.textAlign = 'left'; ctx.lineWidth = 3.5; ctx.strokeStyle = '#3b2412'; outText(Math.round(best / CELL * M_PER_CELL) + 'm', 2, 37, '#fff3dc');
+  if (r.hole) giraffeHead(ctx, -20, 36); else if (r.sett) badgerHead(ctx, -14, 32); else monkeyHead(ctx, -14, 32); ctx.font = '800 13px Rubik, sans-serif'; ctx.textAlign = 'left'; ctx.lineWidth = 3.5; ctx.strokeStyle = '#3b2412'; outText(Math.round(best / CELL * M_PER_CELL) + 'm', 2, 37, '#fff3dc');
   ctx.restore();
 }
 
@@ -9477,8 +9491,9 @@ const SADDLE = 97;                 // px: how high the riders sit
 const HOLE_RX = 128, HOLE_RY = 80, FILL_T = 1.6, SIP_T = 5.2; // the bed; secs for the water to run in; until it has drunk and joins you
 const HOLE_RIVER = [13, 27];       // cells from a hole to the river: 40 to 80 m of digging
 const holeCells = q => { const out = []; for (let y = -1; y <= 1; y++) for (let x = -2; x <= 2; x++) if (Math.abs(x) < 2 || !y) out.push([q.cx + x, q.cy + y]); return out; };
-const RESCUES = [...CAGES, ...HOLES];
-const helped = q => (q.hole ? friends.dug : friends.free).has(q.i);
+const SETTS = [2, 4, 6].map((th, i) => ({ i, th, sett: true, x: 0, y: 0, cx: 0, cy: 0, openT: -99, left: 0, joined: false, mad: false })); // the badgers' (see below)
+const RESCUES = [...CAGES, ...HOLES, ...SETTS];
+const helped = q => (q.hole ? friends.dug : q.sett ? friends.sett : friends.free).has(q.i);
 const giraffes = [];               // { x, y, a, dir, moving, walk, nav, closing, bye }
 const giraffeN = () => HOLES.filter(q => friends.dug.has(q.i) && q.joined).length;
 const holeSites = [];
@@ -9506,6 +9521,7 @@ function placeHole(q) { // the saved place, while it is still good ground
 const PALS = [
   { id: 'monkey', n: () => friends.free.size * CAGE_N, nm: n => n + ' monkeys', tx: 'They carry your loggers\u2019 wood to the dam.', head: c => monkeyHead(c, 0, 0.5) },
   { id: 'giraffe', n: giraffeN, nm: n => n === 1 ? '1 giraffe' : n + ' giraffes', tx: 'Three archers ride each: 20% more damage dealt, half the damage taken.', head: c => { c.scale(0.86, 0.86); giraffeHead(c, -6, 5); } },
+  { id: 'badger', n: () => badgerN(), nm: n => n + ' badgers' + (friends.rest.length ? ` (${friends.rest.length} resting)` : ''), tx: 'They fight with your warriors and draw the enemies. A beaten one rests for 3 minutes.', head: c => badgerHead(c, 0, 0.5) },
 ];
 const palsHelped = () => PALS.filter(p => p.n() > 0);
 let palIn = false; // the ones arriving come from off screen
@@ -9514,6 +9530,7 @@ function setPal(id) {
   friends.pal = id; palIn = true;
   for (const m of monkeys) if (id !== 'monkey' && !m.bye) { if (m.carry > 0) { state.wood += m.carry; state.total += m.carry; m.carry = 0; } m.from = null; m.tree = null; m.bye = 0.01; m.st = 'wait'; m.seat = false; } // (what it carries is brought home)
   for (const g of giraffes) if (id !== 'giraffe' && !g.bye) g.bye = 0.01;
+  if (id !== 'badger') for (const b of buddies.filter(b => b.job === 'badger')) badgerOff(b, false);
   save();
 }
 const BYE = 1.8; // secs it takes to walk off
@@ -9741,6 +9758,146 @@ function holeHint() { // over a thirsty one, once you are near
   for (const q of HOLES) if (q.x && !friends.dug.has(q.i) && Math.hypot(q.x - player.x, q.y - player.y) < 420) {
     ctx.font = '800 17px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#3b2412'; ctx.lineJoin = 'round';
     outText('Its waterhole dried up', q.x, q.y - 128, '#fff3dc'); outText('🌊 Dig a canal to it', q.x, q.y - 104, '#ffd98a');
+  }
+}
+
+// ---------- animal friends: the badgers ----------
+// Rustwood's friends (the owner's, branch `badgers`): fighters who draw the enemies more than warriors do. Three setts in
+// the west, in threats 2, 4 and 6. Two fox packs at once have a pair cornered at each (the owner's: "2 packs at once, big
+// challenge"), each pack as big as any fox pack there; when one fox comes for you they all do. Beat them all and the
+// pair joins for good. The badgers hold the burrow themselves and can't be hurt there, nor do they fight for you.
+// A badger in the family is a beaver with the job 'badger' in `buddies` (never in state.fam: it takes no room, isn't
+// saved with the family and can't be assigned), so whatever picks, hits, spaces, heals or naps beavers works on it, and
+// it fights with warriorAI: a kit warrior's damage, BADGER_HP times its health, both by your Weapon and Armor. Beaten
+// (badgerDown), it limps off home and is back REST_T later, however you spend it (friends.rest, saved).
+const SETT_N = 2, BADGER_HP = 2, BADGER_ROOM = 1.45, REST_T = 180;
+const SETT_OUT = 1.6;              // secs: from the last fox falling until they join you
+const badgersOff = [];             // the ones walking off, only drawn: { ..., t, hurt }
+const badgerN = () => SETTS.filter(q => q.joined).length * SETT_N;
+const settSites = [];
+function settSite(q) {
+  const { i, th } = q; if (settSites[i]) return settSites[i];
+  const lo = threatR(th) / CELL + 16, hi = threatR(th + 1) / CELL - 16, far = (list, cx, cy, m) => list.every(([x, y]) => Math.hypot(x - cx, y - cy) * M_PER_CELL >= m);
+  const T = ITEMS.map((_, k) => treasureSite(k)), R = RAVENS.map(ravenSite);
+  for (let k = 0; k < 2000; k++) {
+    const a = BIOME_AT.W + (hash(i, k, 461) - 0.5) * 1.1, r = lo + (hi - lo) * hash(i, k, 462), cx = Math.round(Math.cos(a) * r), cy = Math.round(Math.sin(a) * r);
+    if (huntGround(cx, cy, th, 'W', 4) && far(T, cx, cy, 200) && far(R, cx, cy, 200)) return settSites[i] = [cx, cy];
+  }
+  return settSites[i] = [-Math.round((lo + hi) / 2), 0]; // (never seen)
+}
+function updateBadgers(dt) {
+  if (NOSAVE) return;
+  for (const q of SETTS) {
+    if (!q.x || q.joined) continue;
+    if (friends.sett.has(q.i)) { // free: they climb out, then they are yours
+      if (now - q.openT > SETT_OUT) {
+        q.joined = true; setPal('badger'); palIn = false;
+        for (const s of [-1, 1]) { const b = newKit('badger', q.x + s * 26, q.y + 48); b.a = Math.PI / 2; }
+        meetBadgers(q);
+      }
+      continue;
+    }
+    const d = Math.hypot(q.x - player.x, q.y - player.y), here = wilds.some(w => w.home.set === q);
+    if (here && d > HOME_OUT) { for (let i = wilds.length - 1; i >= 0; i--) if (wilds[i].home.set === q) wilds.splice(i, 1); } // (left behind: they are all back next time)
+    else if (!here && d < HOME_IN && state.ventured) {
+      q.left = 0;
+      for (const side of [0, 1]) {
+        const h = { kind: 'sett', key: 'sett' + q.i + side, kx: q.cx, ky: q.cy + side, cx: q.cx, cy: q.cy, x: q.x, y: q.y, sp: 'fox', set: q, side }, mix = wildMix(WILD.fox.n, foeThreat(q.cx, q.cy)), n = mix.reduce((a, b) => a + b, 0);
+        let j = 0;
+        mix.forEach((m, k) => { for (let e = 0; e < m; e++, j++) {
+          const w = newWild('fox', k, h, j), row = Math.floor(j / 5), c = Math.min(5, n - row * 5); // five to a row, a pack to each side
+          w.ringA = (side ? Math.PI : 0) + (j % 5 - (c - 1) / 2) * 0.52 + (row % 2) * 0.2; w.ringR = 88 + row * 34; w.ph = j * 1.7 + side;
+          [w.x, w.y] = settRing(w); w.a = Math.atan2(q.y - w.y, q.x - w.x);
+          wilds.push(w); q.left++;
+        } });
+      }
+    }
+    if (!friends.seenS.has(q.i) && onScreen(q.x, q.y, 0)) { friends.seenS.add(q.i); save(); }
+  }
+  for (let i = friends.rest.length - 1; i >= 0; i--) if ((friends.rest[i] -= dt) <= 0) { friends.rest.splice(i, 1); palIn = palIn || friends.pal === 'badger'; }
+  if (friends.pal === 'badger') {
+    const want = badgerN() - friends.rest.length;
+    for (let n = buddies.filter(b => b.job === 'badger').length; n < want; n++) newKit('badger', ...newcomer(n));
+    palIn = false;
+  }
+  for (let i = badgersOff.length - 1; i >= 0; i--) {
+    const b = badgersOff[i]; b.t += dt;
+    const d = b.hurt ? nearestDam(b.x, b.y) : null, a = d ? Math.atan2(d.y - b.y, d.x - b.x) : Math.atan2(b.y - player.y, b.x - player.x);
+    kitWalk(b, b.x + Math.cos(a) * 200, b.y + Math.sin(a) * 200, b.hurt ? 80 : MED_SP, dt);
+    if (b.t > (b.hurt ? LIMP_T : BYE)) badgersOff.splice(i, 1);
+  }
+}
+const LIMP_T = 5; // secs a beaten one is seen limping off
+function badgerOff(b, hurt) { const i = buddies.indexOf(b); if (i >= 0) buddies.splice(i, 1); badgersOff.push({ x: b.x, y: b.y, a: b.a, walk: b.walk, moving: true, nav: null, jab: 0, t: 0, hurt }); }
+function badgerDown(b) {
+  badgerOff(b, true); friends.rest.push(REST_T);
+  floatText(b.x, b.y - 44, '🦡 Back in ' + fmtT(REST_T), '#ffd98a', 16); save();
+}
+// a fox with nobody to chase holds its place in the ring, swaying, and snaps at the burrow
+function settRing(w) {
+  const q = w.home.set, a = w.ringA + Math.sin(now * 0.7 + w.ph) * 0.09, x = q.x + Math.cos(a) * w.ringR, y = q.y + Math.sin(a) * w.ringR * 0.9;
+  return [x, y, Math.hypot(x - w.x, y - w.y) > 14 ? 90 : 0];
+}
+function settSnap(w, dt) {
+  const q = w.home.set; w.a += angTo(w.a, Math.atan2(q.y - w.y, q.x - w.x)) * Math.min(1, 8 * dt);
+  if (w.ringR < 100 && Math.sin(now * 3 + w.ph * 3) > 0.985) w.bite = 1;
+}
+function freeSett(q) {
+  if (friends.sett.has(q.i)) return;
+  friends.sett.add(q.i); friends.seenS.add(q.i); q.openT = now; save();
+}
+function meetBadgers(q) {
+  if (friends.sett.size > 1) { floatText(q.x, q.y - 40, '🦡 +' + SETT_N + ' badgers', '#ffd98a', 18); save(); return; }
+  showFriend('Two badgers', PALS[2].tx, palsHelped().length > 1 ? 'One kind travels at a time. Swap at a dam: 🎒' : 'More are cornered deeper in Rustwood.', PALS[2].head);
+}
+// from above like every fighter, facing +x: low, broad and gray, the head white with two black stripes
+function drawBadger(b) {
+  const st = b.moving ? Math.sin(b.walk) * 4 : 0, sw = b.jab || 0, sc = 0.95, limp = b.hurt ? Math.abs(Math.sin(b.walk * 0.5)) * 2 : 0;
+  shadow(b.x, b.y + 5, 25 * sc, 12 * sc, 0.26);
+  ctx.save(); ctx.translate(b.x, b.y - 5 + limp); ctx.rotate(b.a); ctx.scale(sc, sc); ctx.translate(sw * 5, 0);
+  ctx.fillStyle = (b.hitT > 0 || b.fightT > 0) && Math.floor(now * 6) % 2 ? '#ff4a3a' : '#cfd0cc'; blob(-25, Math.sin(now * 3 + b.walk) * 1.5, 8, 4.5); // (its tail blinks as a beaver's does)
+  const paw = (x, y, f) => { ctx.fillStyle = '#1f1c1e'; blob(x, y, 6.5, 4.8); if (f) for (const d of [-2.6, 0, 2.6]) mkLimb('#f3ead2', 1.7, [x + 5, y + d], [x + 11, y + d * 1.2]); };
+  paw(-15 + st, -13); paw(-15 - st, 13); paw(11 - st + sw * 11, -12 + sw * 4, 1); paw(11 + st, 12, 1);
+  ctx.fillStyle = '#6f7278'; blob(-4, 0, 22, 15.5);
+  ctx.fillStyle = '#8e9196'; blob(-5, 0, 18, 10); ctx.fillStyle = '#b3b5b6'; blob(-7, 0, 13, 4.6);
+  for (let i = 0; i < 9; i++) { const y = -9 + (i * 7) % 19, x = -19 + i * 3.4; mkLimb('#d9dad8', 1.2, [x, y], [x - 4, y * 1.05]); }
+  const hx = 19;
+  ctx.fillStyle = '#1f1c1e'; blob(hx - 5, -9, 4, 3.4); blob(hx - 5, 9, 4, 3.4); ctx.fillStyle = '#f4f1e8'; blob(hx - 5.4, -10, 2, 1.7); blob(hx - 5.4, 10, 2, 1.7);
+  ctx.fillStyle = '#f4f1e8'; blob(hx, 0, 11, 9.4); blob(hx + 9, 0, 7.5, 5);
+  ctx.fillStyle = '#1f1c1e'; for (const q of [-1, 1]) { ctx.beginPath(); ctx.moveTo(hx - 9, q * 3); ctx.quadraticCurveTo(hx + 2, q * 2.4, hx + 12, q * 1.8); ctx.quadraticCurveTo(hx + 4, q * 8.4, hx - 8, q * 7.4); ctx.closePath(); ctx.fill(); }
+  ctx.fillStyle = '#fff'; blob(hx + 4, -4.4, 1.2, 1.2); blob(hx + 4, 4.4, 1.2, 1.2);
+  ctx.fillStyle = '#1f1c1e'; blob(hx + 16, 0, 2.6, 2.8);
+  if (sw > 0.2) { ctx.globalAlpha *= sw; for (const d of [-5, 0, 5]) mkLimb('#fff8e6', 2, [36, -15 + d], [46 + d * 0.4, -4 + d], [39, 9 + d]); }
+  ctx.restore(); ctx.lineCap = 'butt';
+}
+function badgerHead(c, x, y) { // face on, for the icons
+  const bl = (a, b, d, e) => { c.beginPath(); c.ellipse(a, b, d, e, 0, 0, 7); c.fill(); };
+  c.save(); c.translate(x, y);
+  c.fillStyle = '#1f1c1e'; bl(-7.6, -5.6, 3.2, 3.2); bl(7.6, -5.6, 3.2, 3.2); c.fillStyle = '#f4f1e8'; bl(-7.8, -6, 1.6, 1.6); bl(7.8, -6, 1.6, 1.6);
+  c.fillStyle = '#8e9196'; bl(0, 0, 10, 8.6); c.fillStyle = '#f4f1e8'; bl(0, 0.6, 8.8, 8.2); bl(0, 5.4, 4.8, 4.4);
+  c.fillStyle = '#1f1c1e'; for (const q of [-1, 1]) { c.beginPath(); c.moveTo(q * 2, -7); c.quadraticCurveTo(q * 8, -5, q * 6.4, 2.4); c.quadraticCurveTo(q * 4.6, 5, q * 2.6, 5); c.quadraticCurveTo(q * 3, 0, q * 2, -7); c.fill(); }
+  c.fillStyle = '#fff'; bl(-4.4, -0.4, 1.1, 1.1); bl(4.4, -0.4, 1.1, 1.1); c.fillStyle = '#1f1c1e'; bl(0, 6.6, 2.2, 1.7); c.restore();
+}
+function drawSetts() { // the burrow; it stays, empty, once they have left
+  for (const q of SETTS) {
+    if (!q.x || !onScreen(q.x, q.y, 160)) continue;
+    const { x, y } = q;
+    ctx.fillStyle = '#8d7048'; blob(x, y + 6, 66, 38); ctx.fillStyle = '#a5845a'; blob(x, y, 57, 30); ctx.fillStyle = '#23160c'; blob(x, y + 3, 34, 19); ctx.fillStyle = '#120a05'; blob(x, y + 1, 28, 14);
+  }
+}
+function badgerSprites(sprites) {
+  for (const q of SETTS) if (q.x && !q.joined && onScreen(q.x, q.y, 160)) for (const s of [-1, 1]) { // back to back, then out to meet you
+    const out = friends.sett.has(q.i) ? smooth((now - q.openT - 0.3) / (SETT_OUT - 0.3)) : 0, y = lerp(q.y + 2, q.y + 48, out), u = (now + (s > 0 ? 0.5 : 0)) % 1;
+    sprites.push({ y, f: () => drawBadger({ x: q.x + s * lerp(21, 26, out), y, a: lerp(s > 0 ? 0 : Math.PI, Math.PI / 2, Math.min(1, out * 3)), jab: !friends.sett.has(q.i) && u < 0.3 ? 1 - u / 0.3 : 0, moving: out > 0 && out < 1, walk: out > 0 ? now * 12 : s }) });
+  }
+  for (const b of badgersOff) if (onScreen(b.x, b.y, 60)) sprites.push({ y: b.y, f: () => {
+    ctx.save(); ctx.globalAlpha = Math.max(0, Math.min(1, ((b.hurt ? LIMP_T : BYE) - b.t) / 1.2)); drawBadger(b);
+    if (b.hurt) { ctx.font = '900 13px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText('🩹', b.x, b.y - 28); } ctx.restore(); } });
+}
+function settHint() { // over a besieged burrow, once you are near
+  for (const q of SETTS) if (q.x && !friends.sett.has(q.i) && Math.hypot(q.x - player.x, q.y - player.y) < 480) {
+    ctx.font = '800 17px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#3b2412'; ctx.lineJoin = 'round';
+    outText('Cornered by two fox packs', q.x, q.y + 156, '#fff3dc'); outText('🗡️ Beat them all', q.x, q.y + 180, '#ffd98a'); // (below: above, a phone's HUD covers it as you come from the south)
   }
 }
 
@@ -10240,7 +10397,7 @@ window.__beaver = {
   // ravens and treasures
   flights, dragonComes, dragonsLeave, drakesAt, soloStats, RAVENS, ITEMS, hunt, feedRaven, treasureSite, ravenSite, huntSpots, huntBlocks, openChest, equipItem, setBag, setOffer, get offerR() { return offerR; }, updateHunt, saveHunt, useItem, updateItems, guardWasps, burning, eating, feared, lured, frostX, get duck() { return duck; },
   // animal friends
-  HOLES, holeSite, holeCells, giraffes, setPal, palsHelped, PALS, updateGiraffes,
+  SETTS, settSite, updateBadgers, badgerN, freeSett, HOLES, holeSite, holeCells, giraffes, setPal, palsHelped, PALS, updateGiraffes,
   CAGES, cageSite, cageAt, friends, monkeys, openCage, updateFriends,
   // stranded beavers
   startRescue: () => startEvent('rescue'), endRescue: endEvent, get rescue() { return rescue; }, RESCUE_AGGRO,

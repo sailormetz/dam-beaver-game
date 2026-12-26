@@ -185,6 +185,13 @@ A tap item has its own button between Build and the strategy (or X). Its recharg
 - **Three archers ride on each giraffe.** They climb up by themselves, deal **20% more damage** and take **half damage**. They don't shoot any farther. The giraffes walk at the sides of your archers' formation. Nothing attacks the giraffe itself; if a rider dies, the nearest archer takes the seat. At a dam they climb down and nap with everyone else.
 - **One kind of animal travels with you at a time.** New friends come along at once; swap at a dam in the 🎒 menu.
 
+## Animal friends: the badgers
+
+- **Three pairs of badgers are cornered in Rustwood** (west), in threats 2, 4 and 6, each at their burrow by **two fox packs at once**: 6 foxes at the first, 12 at the second, 26 at the third. When one fox comes for you, they all do.
+- **Beat every fox** and the pair joins you for good.
+- **They fight with your warriors**: a kit warrior's damage and twice its health, both growing with your Weapon and Armor upgrades. Enemies they hit turn on them, even off a warrior.
+- **They never die.** A beaten badger limps home and is back in 3 minutes. They take no room in the family.
+
 ## What's out there
 
 - 🎲 **Events.** Once you've ventured forth, every sunset there is a 40% chance that the night brings an event, and every dawn a 20% chance that the day does (no day events exist yet). Which event is a second roll among those that can happen where you stand, common ones coming up more than uncommon and rare ones (weights 6 / 3 / 1), never the same twice running when there's another. One event at a time; you have until that night (or day) ends, and sleeping till dawn gives a night event up. The running event is saved with your game.
