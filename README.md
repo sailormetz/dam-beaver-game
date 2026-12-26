@@ -192,6 +192,13 @@ A tap item has its own button between Build and the strategy (or X). Its recharg
 - **They fight with your warriors**: a kit warrior's damage and twice its health, both growing with your Weapon and Armor upgrades. Enemies they hit turn on them, even off a warrior.
 - **They never die.** A beaten badger limps home and is back in 3 minutes. They take no room in the family.
 
+## Animal friends: the chickadees
+
+- **Three bare trees in Snowhere** (north), in threats 2, 4 and 6, each shelter four chickadees hunted by hawks: 3 hawks at the first, 8 at the second, 14 at the third.
+- **Shoot down every hawk** and the four join you for good.
+- **They fly round your own beaver** and mob enemy birds. Each four take on one hawk or eagle: it waits 1 second longer between dives and loses 4 health a second. When there are more fours than birds, they double up.
+- **They eat wasps.** Nothing hurts them, and they take no room in the family.
+
 ## What's out there
 
 - 🎲 **Events.** Once you've ventured forth, every sunset there is a 40% chance that the night brings an event, and every dawn a 20% chance that the day does (no day events exist yet). Which event is a second roll among those that can happen where you stand, common ones coming up more than uncommon and rare ones (weights 6 / 3 / 1), never the same twice running when there's another. One event at a time; you have until that night (or day) ends, and sleeping till dawn gives a night event up. The running event is saved with your game.

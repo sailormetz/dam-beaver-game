@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798306351;
+const BUILD = 1798306734;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -330,7 +330,7 @@ const hunt = { fed: new Set(), found: [], have: [], item: '', cd: {} };
 let huntCells = null;
 // Animals you have helped (see animal friends): the monkeys' cages opened, and those seen (they go on the map)
 // dug, seenH: the same for the giraffes' waterholes; at: where each hole is ([cx, cy]); pal: the kind that travels with you
-const friends = { free: new Set(), seen: new Set(), dug: new Set(), seenH: new Set(), at: [], pal: '', sett: new Set(), seenS: new Set(), rest: [] }; // sett, seenS: the badgers' setts; rest: secs until each beaten badger is back
+const friends = { free: new Set(), seen: new Set(), dug: new Set(), seenH: new Set(), at: [], pal: '', sett: new Set(), seenS: new Set(), rest: [], roost: new Set(), seenR: new Set() }; // sett, seenS: the badgers' setts; rest: secs until each beaten badger is back; roost, seenR: the chickadees' trees
 const blasted = new Set();         // 'cx,cy' cliff cells the demolition crew blew up
 const CANAL_COST = 5, DAM_MIN_GAP = 12 * CELL;
 // Dam prices (the owner's, 2026-12-22: "more frequent, but house fewer beavers"): the first new dam costs DAM_FIRST 1,000 (the owner's, 2026-12-25; 500 before),
@@ -3257,7 +3257,7 @@ function outpostSpot() {
   spot.ok = false;
   if (!best) spot.why = 'Must be in water';
   else if (allDams().some(d => Math.hypot(d.x - spot.x, d.y - spot.y) < DAM_MIN_GAP)) spot.why = 'Too close to a dam';
-  else if (huntBlocks(spot.x, spot.y)) spot.why = RAVENS.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a raven' : CAGES.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a camp' : HOLES.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a waterhole' : SETTS.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a burrow' : 'Too close to a treasure';
+  else if (huntBlocks(spot.x, spot.y)) spot.why = RAVENS.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a raven' : CAGES.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a camp' : HOLES.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a waterhole' : SETTS.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a burrow' : ROOSTS.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a nest' : 'Too close to a treasure';
   else if ((spot.block = damBlockers(spot)).length) {
     spot.why = spot.block.some(q => q.k === 'foe') ? '⚠️ Enemies nearby' : 'Land must be clear';
   }
@@ -4243,7 +4243,7 @@ function updateEagles(dt) {
       if (!state.ventured) break; // nothing hostile before you venture forth
       homesNear(kind, HOME_IN, (kx, ky) => {
         const t = birdTerritory(kind, kx, ky);
-        if (!t || eagles.some(e => e.bird === kind && e.key === t.key) || !homeReady(kind, t, HOME_IN) || graced(t.cx, t.cy)) return;
+        if (!t || nearRoost(t) || eagles.some(e => e.bird === kind && e.key === t.key) || !homeReady(kind, t, HOME_IN) || graced(t.cx, t.cy)) return;
         if (damWithin(t.x, t.y, 260)) return; // dams scare them off
         const B = BIRD[kind], a = Math.random() * 7, { hpX, ...solo } = soloStats(kind, foeThreat(t.cx, t.cy)), ehp = Math.round(B.hp * lvMul(t.k) * hpX);
         eagles.push({ ...solo, bird: kind, k: t.k, key: t.key, hx: t.x, hy: t.y, x: t.x + Math.cos(a) * B.ring, y: t.y + Math.sin(a) * B.ring, ang: a, a: 0, alt: 1,
@@ -4276,7 +4276,7 @@ function updateEagles(dt) {
       const T = e.target, ha = Math.atan2(e.y - T.y, e.x - T.x) + dt * 1.2;
       gx = T.x + Math.cos(ha) * 130; gy = T.y + Math.sin(ha) * 130; sp = 230;
       e.alt = Math.min(1, e.alt + dt * 1.5);
-      if (e.cd <= 0) { e.st = 'dive'; e.t = 0; e.cd = B.every; }
+      if (e.cd <= 0) { e.st = 'dive'; e.t = 0; e.cd = B.every + pester(e); }
     } else if (e.st === 'dive') {
       const T = e.target, d = Math.hypot(T.x - e.x, T.y - e.y);
       gx = T.x; gy = T.y; sp = 430;
@@ -4316,7 +4316,8 @@ function hitEagle(e, amt) {
   if (e.hp > 0) return;
   const B = BIRD[e.bird || 'eagle'];
   eagles.splice(eagles.indexOf(e), 1); tally(); dropMeat(B.meat, e.x, e.y, e.k);
-  homeCleared(e.bird || 'eagle', e.key); // its home rests, then it is back at another place in it
+  if (e.roost) { if (--e.roost.left <= 0) freeRoost(e.roost); }
+  else homeCleared(e.bird || 'eagle', e.key); // its home rests, then it is back at another place in it
   for (let i = 0; i < 18; i++) chip(e.x + (Math.random() - .5) * 40, e.y - Math.random() * 20, i % 3 ? '#5a3b1f' : '#f2eee0');
   shake = Math.max(shake, 6);
 }
@@ -6711,6 +6712,7 @@ function update(dt) {
   updateDynas(dt);
   tickHomes(dt);
   updateEagles(dt);
+  updateChicks(dt);
   updateSnakes(dt);
   updateWilds(dt);
   updateHunters(dt);
@@ -7761,7 +7763,7 @@ function draw() {
   itemGround();
   // y-sorted sprites
   const sprites = [];
-  huntSprites(sprites); itemSprites(sprites); friendSprites(sprites); giraffeSprites(sprites); badgerSprites(sprites);
+  huntSprites(sprites); itemSprites(sprites); friendSprites(sprites); giraffeSprites(sprites); badgerSprites(sprites); chickSprites(sprites);
   for (const c of camps) sprites.push({ y: c.y - 34, f: () => drawTent(c) });
   for (const h of hunters) sprites.push({ y: h.y, f: () => drawHunter(h) });
   for (let cy = c0y; cy <= c1y; cy++) for (let cx = c0x; cx <= c1x; cx++) {
@@ -7817,6 +7819,7 @@ function draw() {
   for (const s of sprites) s.f();
 
   for (const e of eagles) drawEagle(e);
+  chicksOver();
   drawStormFx();
   for (let i = booms.length - 1; i >= 0; i--) {
     const B = booms[i], BR = B.r, k = (now - B.t0) / 0.5;
@@ -7901,7 +7904,7 @@ function draw() {
 
   if (event && event.ev.over) event.ev.over();
   huntOver(); // a raven flying off
-  friendsOver(); holeHint(); settHint(); // monkeys in the treetops
+  friendsOver(); holeHint(); settHint(); roostHint(); // monkeys in the treetops
   itemOver();
   drawBuildGhost();
   drawTwilight();
@@ -8331,6 +8334,7 @@ function drawNight(camX, camY) {
   for (const q of CAGES) if (q.x && !friends.free.has(q.i)) { const c = cageAt(q); light(c.x, c.y - 30, 110); }
   for (const q of HOLES) if (q.x && !q.joined) light(q.x + 60, q.y - 40, 190);
   for (const q of SETTS) if (q.x && !q.joined) light(q.x, q.y, 230);
+  for (const q of ROOSTS) if (q.x && !q.joined) light(q.x, q.y - 50, 230);
   for (const g of giraffes) light(g.x, g.y - 80, 110 * byeA(g) + 1);
   for (const c of camps) if (c.hunters.length) light(c.x, c.y, 170 + Math.sin(now * 9) * 6); // campfire
   for (const h of hunters) light(h.x, h.y, 70); // lantern
@@ -8800,6 +8804,7 @@ function huntClear() {
   for (const q of CAGES) if (q.x) for (let y = -2; y <= 3; y++) for (let x = -3; x <= 4; x++) huntCells.add((q.cx + x) * 100003 + q.cy + y);
   for (const q of HOLES) if (q.x) for (let y = -2; y <= 3; y++) for (let x = -3; x <= 4; x++) huntCells.add((q.cx + x) * 100003 + q.cy + y);
   for (const q of SETTS) if (q.x) for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) if (x * x + y * y < 18) huntCells.add((q.cx + x) * 100003 + q.cy + y);
+  for (const q of ROOSTS) if (q.x) for (let y = -2; y <= 4; y++) for (let x = -3; x <= 3; x++) huntCells.add((q.cx + x) * 100003 + q.cy + y);
   for (const t of hunt.found) for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) if (x * x + y * y < 11) huntCells.add((t.cx + x) * 100003 + t.cy + y);
 }
 const huntSoil = new Set(); // the cells nothing may be dug in: the trunk's and the chest's, and those round them
@@ -8808,6 +8813,7 @@ function huntSetup() {
   for (const q of CAGES) { const [cx, cy] = huntNear(...cageSite(q), q.th, 'S', 3); Object.assign(q, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); }
   for (const q of HOLES) placeHole(q);
   for (const q of SETTS) { const [cx, cy] = huntNear(...settSite(q), q.th, 'W', 4); Object.assign(q, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); }
+  for (const q of ROOSTS) { const [cx, cy] = huntNear(...roostSite(q), q.th, 'N', 3); Object.assign(q, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); }
   huntGrounds();
 }
 function huntGrounds() {
@@ -9248,7 +9254,7 @@ const PERCH = 120, PERCH_FAR = 170; // px from its place among the workers: wher
 const MONKEY_UP = 78, SWING = 170, HOPS = 90; // px: how high its hand is in the treetops; one swing; one bound on open ground
 const monkeys = [];                // { x, y, st: 'free' | 'wait' | 'fetch' | 'take' | 'home', carry, from, tree, run, a, dir, up, ... }
 const cageAt = q => ({ x: q.x + 114, y: q.y + 10, rad: 36 }); // the cage itself, beside the fire
-const cagesSeen = () => RESCUES.filter(q => q.x && (q.hole ? friends.seenH : q.sett ? friends.seenS : friends.seen).has(q.i) && !helped(q)); // (the waterholes and setts too)
+const cagesSeen = () => RESCUES.filter(q => q.x && (q.hole ? friends.seenH : q.sett ? friends.seenS : q.roost ? friends.seenR : friends.seen).has(q.i) && !helped(q)); // (the waterholes and setts too)
 const cageSites = [];
 function cageSite(q) {
   const { i, th } = q; if (cageSites[i]) return cageSites[i];
@@ -9370,7 +9376,7 @@ function meetMonkeys(m) {
   if (friends.free.size > 1) { floatText(m.x, m.y - 90, '🐒 +' + CAGE_N + ' monkeys', '#ffd98a', 18); save(); return; }
   showFriend('Two monkeys', 'They carry your loggers\u2019 wood to the dam through the treetops.', palsHelped().length > 1 ? 'One kind travels at a time. Swap at a dam: 🎒' : 'More are caged deeper in the Painforest.', PALS[0].head);
 }
-function saveFriends() { try { localStorage.setItem('db3_friends', JSON.stringify({ m: [...friends.free], s: [...friends.seen], h: [...friends.dug], hs: [...friends.seenH], at: HOLES.map(q => q.x ? [q.cx, q.cy] : friends.at[q.i] || 0), b: [...friends.sett], bs: [...friends.seenS], r: friends.rest.map(s => Math.ceil(s)), p: friends.pal })); } catch (e) {} }
+function saveFriends() { try { localStorage.setItem('db3_friends', JSON.stringify({ m: [...friends.free], s: [...friends.seen], h: [...friends.dug], hs: [...friends.seenH], at: HOLES.map(q => q.x ? [q.cx, q.cy] : friends.at[q.i] || 0), b: [...friends.sett], bs: [...friends.seenS], r: friends.rest.map(s => Math.ceil(s)), c: [...friends.roost], cs: [...friends.seenR], p: friends.pal })); } catch (e) {} }
 function loadFriends() { // (on the script's last lines, before huntSetup)
   if (NOSAVE || !getCookie('db3_save')) return;
   try {
@@ -9381,6 +9387,8 @@ function loadFriends() { // (on the script's last lines, before huntSetup)
     for (const i of d.hs || []) if (HOLES[i]) friends.seenH.add(i);
     for (const i of d.b || []) if (SETTS[i]) { friends.sett.add(i); SETTS[i].joined = true; }
     for (const i of d.bs || []) if (SETTS[i]) friends.seenS.add(i);
+    for (const i of d.c || []) if (ROOSTS[i]) { friends.roost.add(i); ROOSTS[i].joined = true; }
+    for (const i of d.cs || []) if (ROOSTS[i]) friends.seenR.add(i);
     friends.rest = (d.r || []).filter(s => s > 0).slice(0, friends.sett.size * SETT_N);
     friends.at = d.at || []; friends.pal = d.p || (friends.free.size ? 'monkey' : friends.dug.size ? 'giraffe' : ''); // (a save from when there were only monkeys)
   } catch (e) {}
@@ -9460,7 +9468,7 @@ function friendSprites(sprites) {
 }
 const friendsOver = () => { for (const m of monkeys) if ((inTops(m) || m.st === 'free') && onScreen(m.x, m.y)) drawMonkeyOf(m); };
 function cageMark(c, x, y, s, q) { // on the map and minimap, from when you first see it until it is open
-  c.save(); c.translate(x, y); c.scale(s, s); c.beginPath(); c.arc(0, 0, 14, 0, 7); c.fillStyle = q.hole ? '#7cc4e0' : q.sett ? '#c98a4a' : '#7fbf6a'; c.fill(); c.strokeStyle = '#3b2412'; c.lineWidth = 2.6; c.stroke(); if (q.hole) { c.scale(0.72, 0.72); giraffeHead(c, -4, 5); } else if (q.sett) { c.scale(0.95, 0.95); badgerHead(c, 0, 0.5); } else { c.scale(0.95, 0.95); monkeyHead(c, 0, 0.5); } c.restore();
+  c.save(); c.translate(x, y); c.scale(s, s); c.beginPath(); c.arc(0, 0, 14, 0, 7); c.fillStyle = q.hole ? '#7cc4e0' : q.sett ? '#c98a4a' : q.roost ? '#a9c6e8' : '#7fbf6a'; c.fill(); c.strokeStyle = '#3b2412'; c.lineWidth = 2.6; c.stroke(); if (q.hole) { c.scale(0.72, 0.72); giraffeHead(c, -4, 5); } else if (q.sett) { c.scale(0.95, 0.95); badgerHead(c, 0, 0.5); } else if (q.roost) { c.scale(0.95, 0.95); chickHead(c, 0, 0.5); } else { c.scale(0.95, 0.95); monkeyHead(c, 0, 0.5); } c.restore();
 }
 function drawCageArrow() {
   if (!state.ventured) return;
@@ -9470,7 +9478,7 @@ function drawCageArrow() {
   const a = Math.atan2(r.y - player.y, r.x - player.x), R = Math.min(W / 2 - 40, H / 2 - 40), p = 1 + Math.sin(now * 3) * 0.06;
   ctx.save(); ctx.translate(W / 2 + Math.cos(a) * R, H / 2 + Math.sin(a) * R);
   ctx.save(); ctx.rotate(a); ctx.scale(p, p); ctx.fillStyle = '#5a3320'; ctx.strokeStyle = '#fff3dc'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-10, -12); ctx.lineTo(-5, 0); ctx.lineTo(-10, 12); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
-  if (r.hole) giraffeHead(ctx, -20, 36); else if (r.sett) badgerHead(ctx, -14, 32); else monkeyHead(ctx, -14, 32); ctx.font = '800 13px Rubik, sans-serif'; ctx.textAlign = 'left'; ctx.lineWidth = 3.5; ctx.strokeStyle = '#3b2412'; outText(Math.round(best / CELL * M_PER_CELL) + 'm', 2, 37, '#fff3dc');
+  if (r.hole) giraffeHead(ctx, -20, 36); else if (r.sett) badgerHead(ctx, -14, 32); else if (r.roost) chickHead(ctx, -14, 32); else monkeyHead(ctx, -14, 32); ctx.font = '800 13px Rubik, sans-serif'; ctx.textAlign = 'left'; ctx.lineWidth = 3.5; ctx.strokeStyle = '#3b2412'; outText(Math.round(best / CELL * M_PER_CELL) + 'm', 2, 37, '#fff3dc');
   ctx.restore();
 }
 
@@ -9492,8 +9500,9 @@ const HOLE_RX = 128, HOLE_RY = 80, FILL_T = 1.6, SIP_T = 5.2; // the bed; secs f
 const HOLE_RIVER = [13, 27];       // cells from a hole to the river: 40 to 80 m of digging
 const holeCells = q => { const out = []; for (let y = -1; y <= 1; y++) for (let x = -2; x <= 2; x++) if (Math.abs(x) < 2 || !y) out.push([q.cx + x, q.cy + y]); return out; };
 const SETTS = [2, 4, 6].map((th, i) => ({ i, th, sett: true, x: 0, y: 0, cx: 0, cy: 0, openT: -99, left: 0, joined: false, mad: false })); // the badgers' (see below)
-const RESCUES = [...CAGES, ...HOLES, ...SETTS];
-const helped = q => (q.hole ? friends.dug : q.sett ? friends.sett : friends.free).has(q.i);
+const ROOSTS = [2, 4, 6].map((th, i) => ({ i, th, roost: true, rad: 16, x: 0, y: 0, cx: 0, cy: 0, openT: -99, left: 0, joined: false })); // the chickadees'
+const RESCUES = [...CAGES, ...HOLES, ...SETTS, ...ROOSTS];
+const helped = q => (q.hole ? friends.dug : q.sett ? friends.sett : q.roost ? friends.roost : friends.free).has(q.i);
 const giraffes = [];               // { x, y, a, dir, moving, walk, nav, closing, bye }
 const giraffeN = () => HOLES.filter(q => friends.dug.has(q.i) && q.joined).length;
 const holeSites = [];
@@ -9522,6 +9531,7 @@ const PALS = [
   { id: 'monkey', n: () => friends.free.size * CAGE_N, nm: n => n + ' monkeys', tx: 'They carry your loggers\u2019 wood to the dam.', head: c => monkeyHead(c, 0, 0.5) },
   { id: 'giraffe', n: giraffeN, nm: n => n === 1 ? '1 giraffe' : n + ' giraffes', tx: 'Three archers ride each: 20% more damage dealt, half the damage taken.', head: c => { c.scale(0.86, 0.86); giraffeHead(c, -6, 5); } },
   { id: 'badger', n: () => badgerN(), nm: n => n + ' badgers' + (friends.rest.length ? ` (${friends.rest.length} resting)` : ''), tx: 'They fight with your warriors and draw the enemies. A beaten one rests for 3 minutes.', head: c => badgerHead(c, 0, 0.5) },
+  { id: 'chick', n: () => chickN(), nm: n => n + ' chickadees', tx: 'Each four pester a hawk or eagle: it dives 1 second less often and takes damage. They eat wasps too.', head: c => chickHead(c, 0, 0.5) },
 ];
 const palsHelped = () => PALS.filter(p => p.n() > 0);
 let palIn = false; // the ones arriving come from off screen
@@ -9531,6 +9541,7 @@ function setPal(id) {
   for (const m of monkeys) if (id !== 'monkey' && !m.bye) { if (m.carry > 0) { state.wood += m.carry; state.total += m.carry; m.carry = 0; } m.from = null; m.tree = null; m.bye = 0.01; m.st = 'wait'; m.seat = false; } // (what it carries is brought home)
   for (const g of giraffes) if (id !== 'giraffe' && !g.bye) g.bye = 0.01;
   if (id !== 'badger') for (const b of buddies.filter(b => b.job === 'badger')) badgerOff(b, false);
+  for (const c of chicks) if (id !== 'chick' && !c.bye) c.bye = 0.01;
   save();
 }
 const BYE = 1.8; // secs it takes to walk off
@@ -9898,6 +9909,174 @@ function settHint() { // over a besieged burrow, once you are near
   for (const q of SETTS) if (q.x && !friends.sett.has(q.i) && Math.hypot(q.x - player.x, q.y - player.y) < 480) {
     ctx.font = '800 17px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#3b2412'; ctx.lineJoin = 'round';
     outText('Cornered by two fox packs', q.x, q.y + 156, '#fff3dc'); outText('🗡️ Beat them all', q.x, q.y + 180, '#ffd98a'); // (below: above, a phone's HUD covers it as you come from the south)
+  }
+}
+
+// ---------- animal friends: the chickadees ----------
+// Snowhere's friends (the owner's, branch `chickadees`): small birds that spoil other birds' attacks. Three bare trees in
+// the north, in threats 2, 4 and 6, each with FLOCK chickadees huddled in it and hawks hunting them (ROOST_HAWKS): shoot
+// every hawk down and the four are yours. They fly round your own beaver and land there when all is quiet. Each FLOCK of
+// them mobs one hawk or eagle that is after somebody: it waits PESTER secs more between its dives and loses CHICK_DMG a
+// second (both the owner's). With more flocks than birds they double up. With no bird about they eat wasps. Nothing
+// hurts them. `chicks` holds them all; flockOf[g] is what the g-th four are at: { e: the bird, on: they have reached it, t }.
+const FLOCK = 4, PESTER = 1, CHICK_DMG = 4;
+const ROOST_HAWKS = [3, 8, 14];     // hawks at each tree
+const ROOST_OUT = 1.2;             // secs from the last hawk's fall until they fly to you
+const CHICK_SEE = 520, CHICK_LEAVE = 760; // px from you: birds they go for, and where they let one go
+const WASP_SEE = 320, CHICK_SPEED = 330;
+const PERCHES = [[-38, -118, 1], [56, -104, -1], [30, -144, -1], [-50, -82, 1]]; // on the tree's limbs, from its foot
+const chicks = [];                 // { x, y, vx, vy, a, alt, g, ph, land, wasp, eat, bye }
+const flockOf = [];
+const chickN = () => ROOSTS.filter(q => q.joined).length * FLOCK;
+const nearRoost = h => ROOSTS.some(q => q.x && !q.joined && Math.hypot(q.x - h.x, q.y - h.y) < 600); // (no other bird lives by one until it is won)
+const pester = e => { let n = 0; for (const f of flockOf) if (f.e === e && f.on) n++; return n * PESTER; };
+const roostSites = [];
+function roostSite(q) {
+  const { i, th } = q; if (roostSites[i]) return roostSites[i];
+  const lo = threatR(th) / CELL + 16, hi = threatR(th + 1) / CELL - 16, far = (list, cx, cy, m) => list.every(([x, y]) => Math.hypot(x - cx, y - cy) * M_PER_CELL >= m);
+  const T = ITEMS.map((_, k) => treasureSite(k)), R = RAVENS.map(ravenSite);
+  for (let k = 0; k < 2000; k++) {
+    const a = BIOME_AT.N + (hash(i, k, 471) - 0.5) * 1.1, r = lo + (hi - lo) * hash(i, k, 472), cx = Math.round(Math.cos(a) * r), cy = Math.round(Math.sin(a) * r);
+    if (huntGround(cx, cy, th, 'N', 3) && far(T, cx, cy, 200) && far(R, cx, cy, 200)) return roostSites[i] = [cx, cy];
+  }
+  return roostSites[i] = [0, -Math.round((lo + hi) / 2)]; // (never seen)
+}
+function newChick(x, y, alt = 40) { const n = chicks.filter(c => !c.bye).length; const c = { x, y, vx: 0, vy: 0, a: 0, alt, g: Math.floor(n / FLOCK), i: n % FLOCK, ph: n * 2.4, land: 0, wasp: null, eat: 0, bye: 0 }; chicks.push(c); return c; }
+function updateChicks(dt) {
+  if (NOSAVE) return;
+  for (const q of ROOSTS) {
+    if (!q.x || q.joined) continue;
+    if (friends.roost.has(q.i)) {
+      if (now - q.openT > ROOST_OUT) {
+        q.joined = true; setPal('chick'); palIn = false;
+        for (const [x, y] of PERCHES) newChick(q.x + x, q.y, -y);
+        meetChicks(q);
+      }
+      continue;
+    }
+    const d = Math.hypot(q.x - player.x, q.y - player.y);
+    if (d < HOME_IN && state.ventured && !eagles.some(e => e.roost === q)) { // (updateEagles puts them away; left behind, all are back next time)
+      q.left = ROOST_HAWKS[q.i];
+      for (let j = 0; j < q.left; j++) {
+        const a = j / q.left * Math.PI * 2, k = kindRoll(foeThreat(q.cx, q.cy), hash(q.cx + j, q.cy, 473)), { hpX, ...solo } = soloStats('hawk', q.th), h = Math.round(BIRD.hawk.hp * lvMul(k) * hpX);
+        eagles.push({ ...solo, bird: 'hawk', k, key: 'roost' + q.i + '-' + j, roost: q, hx: q.x, hy: q.y - 40, x: q.x + Math.cos(a) * BIRD.hawk.ring, y: q.y - 40 + Math.sin(a) * BIRD.hawk.ring, ang: a, a: 0, alt: 1,
+          st: 'circle', target: null, cd: j * 0.35, hp: h, mhp: h, hurt: 0, t: 0, vx: 0, vy: 0, flap: j * 1.3 });
+      }
+    }
+    if (!friends.seenR.has(q.i) && onScreen(q.x, q.y, 0)) { friends.seenR.add(q.i); save(); }
+  }
+  if (friends.pal === 'chick') {
+    const want = chickN();
+    for (let n = chicks.filter(c => !c.bye).length; n < want; n++) { const a = n * 2.4, R = palIn ? Math.hypot(VW(), VH()) / 2 + 60 : 60; newChick(player.x + Math.cos(a) * R, player.y + Math.sin(a) * R); }
+    palIn = false;
+  }
+  flockHunt(dt);
+  for (let i = chicks.length - 1; i >= 0; i--) if (chickFly(chicks[i], dt)) chicks.splice(i, 1);
+}
+// what each four are after: the nearest bird to you that has left its circle, one that no other four has first
+function flockHunt(dt) {
+  const n = friends.pal === 'chick' ? Math.floor(chickN() / FLOCK) : 0; flockOf.length = Math.min(flockOf.length, n);
+  while (flockOf.length < n) flockOf.push({ e: null, on: false, t: 0 });
+  const D = e => Math.hypot(e.x - player.x, e.y - player.y);
+  for (const f of flockOf) if (f.e && (!eagles.includes(f.e) || f.e.st === 'circle' || D(f.e) > CHICK_LEAVE)) { f.e = null; f.on = false; }
+  const up = eagles.filter(e => e.st !== 'circle' && D(e) < CHICK_SEE).sort((a, b) => D(a) - D(b)), on = e => flockOf.filter(f => f.e === e).length;
+  for (const f of flockOf) {
+    const free = up.find(e => !on(e)); // (four that had doubled up go to a bird that has nobody)
+    if (free && (!f.e || on(f.e) > 1)) { f.e = free; f.on = false; f.t = 0; }
+    else if (!f.e && up.length) { f.e = up.reduce((a, b) => on(b) < on(a) ? b : a); f.on = false; f.t = 0; }
+    if (f.e && f.on && (f.t += dt) >= 1) { f.t -= 1; const e = f.e; hitEagle(e, CHICK_DMG); if (!eagles.includes(e)) { f.e = null; f.on = false; } }
+  }
+}
+function chickFly(c, dt) { // true once it has gone
+  const f = flockOf[c.g], e = !c.bye && f && f.e; c.eat = Math.max(0, c.eat - dt);
+  let gx, gy, ga, sp = CHICK_SPEED, near = 30;
+  if (c.bye) { c.bye += dt; const a = Math.atan2(c.y - player.y, c.x - player.x); gx = c.x + Math.cos(a) * 200; gy = c.y + Math.sin(a) * 200; ga = 70; c.land = 0; if (c.bye > BYE) return true; }
+  else if (e) { // round and round the bird, at its own height
+    const q = now * 3.4 + c.i * Math.PI / 2, r = (40 + Math.sin(now * 7 + c.i * 2) * 14) * (e.sc || 1);
+    gx = e.x + Math.cos(q) * r; gy = e.y + Math.sin(q) * r * 0.7; ga = 26 + e.alt * 66; sp = 560; c.wasp = null; c.land = 0;
+    if (!f.on && Math.hypot(e.x - c.x, e.y - c.y) < 80) { f.on = true; const s = e.mobbed || (e.mobbed = new Set()); if (!s.has(c.g)) { s.add(c.g); e.cd += PESTER; } } // (the wait it is in already is longer too, or a short fight was over before they mattered)
+  } else {
+    if (c.wasp && !wasps.includes(c.wasp)) c.wasp = null;
+    if (!c.wasp && c.eat <= 0 && wasps.length) c.wasp = wasps.filter(w => Math.hypot(w.x - player.x, w.y - player.y) < WASP_SEE && !chicks.some(o => o.wasp === w)).sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0] || null;
+    if (c.wasp) {
+      const w = c.wasp; gx = w.x; gy = w.y; ga = 20; sp = 400; c.land = 0;
+      if (Math.hypot(w.x - c.x, w.y - c.y) < 16) { splat(w); c.wasp = null; c.eat = 0.6; for (let i = 0; i < 4; i++) chip(w.x, w.y - 10, i % 2 ? '#f2c230' : '#2b2420'); }
+    } else { // round you: on the wing while you move, down on the ground beside you when you rest
+      const rest = playerIdle > 2 && !foesNear(player.x, player.y, 300).length, q = c.ph + now * (1.1 + c.i * 0.12), r = rest ? 44 + (c.g + c.i) % 3 * 13 : 44 + c.g * 12 + Math.sin(now * 1.7 + c.ph) * 10;
+      gx = player.x + Math.cos(rest ? c.ph : q) * r; gy = player.y + Math.sin(rest ? c.ph : q) * r * 0.75; ga = 36 + c.g * 8 + Math.sin(now * 2.3 + c.ph) * 6;
+      const d = Math.hypot(gx - c.x, gy - c.y); sp = Math.max(CHICK_SPEED, d * 2.2); if (d > 1600) { c.x = gx + 500; c.y = gy - 300; }
+      if (rest && d < 26) { c.land = Math.min(1, c.land + dt * 2.5); if (c.land > 0.6) { c.x += (gx - c.x) * Math.min(1, dt * 5); c.y += (gy - c.y) * Math.min(1, dt * 5); c.vx = c.vy = 0; } ga = 0; } else if (!rest || d > 60) c.land = 0; // (you may have fainted: up and after you)
+    }
+  }
+  if (c.land <= 0.6) {
+    const dx = gx - c.x, dy = gy - c.y, d = Math.hypot(dx, dy) || 1, v = sp * Math.min(1, d / near), k = Math.min(1, dt * 9);
+    c.vx += (dx / d * v - c.vx) * k; c.vy += (dy / d * v - c.vy) * k; c.x += c.vx * dt; c.y += c.vy * dt;
+    if (Math.hypot(c.vx, c.vy) > 20) c.a += angTo(c.a, Math.atan2(c.vy, c.vx)) * Math.min(1, dt * 12);
+  }
+  c.alt += (ga - c.alt) * Math.min(1, dt * 5);
+  return false;
+}
+function freeRoost(q) {
+  if (friends.roost.has(q.i)) return;
+  friends.roost.add(q.i); friends.seenR.add(q.i); q.openT = now; save();
+}
+function meetChicks(q) {
+  if (friends.roost.size > 1) { floatText(q.x, q.y - 150, '🐦 +' + FLOCK + ' chickadees', '#ffd98a', 18); save(); return; }
+  showFriend('Four chickadees', PALS[3].tx, palsHelped().length > 1 ? 'One kind travels at a time. Swap at a dam: 🎒' : 'More are hunted deeper in Snowhere.', PALS[3].head);
+}
+// Looks settled with the owner on companions-preview.html. On the wing it is seen from above like the hawk; at rest side on
+const CD = { cap: '#1c1f27', cheek: '#ffffff', back: '#66758a', wing: '#3d4858', side: '#e2b98a' };
+const cdPoly = (col, ...p) => { ctx.fillStyle = col; ctx.beginPath(); p.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.fill(); };
+function drawChick(x, y, a, ph, alt) {
+  shadow(x, y, 6, 2.6, 0.2);
+  ctx.save(); ctx.translate(x, y - alt); ctx.rotate(a);
+  const f = Math.sin(now * 26 + ph) * 0.45;
+  cdPoly(CD.wing, [-6, -2.4], [-17, -3.6], [-17, 3.6], [-6, 2.4]);
+  for (const q of [-1, 1]) { ctx.fillStyle = CD.wing; ctx.beginPath(); ctx.moveTo(4, q * 3); ctx.quadraticCurveTo(3, q * 15 * (1 - f), -5, q * 16 * (1 - f)); ctx.quadraticCurveTo(-9, q * 9 * (1 - f), -5, q * 2); ctx.closePath(); ctx.fill(); mkLimb('#dfe6ee', 1.1, [2, q * 5], [-4, q * 12 * (1 - f)]); }
+  ctx.fillStyle = CD.side; blob(-1, 0, 8.4, 6); ctx.fillStyle = CD.back; blob(-2, 0, 8, 4.3);
+  ctx.fillStyle = CD.cheek; blob(7.5, 0, 4.8, 6); ctx.fillStyle = CD.cap; blob(7.5, 0, 5.2, 3.6);
+  cdPoly('#14161c', [12, -1.4], [16, 0], [12, 1.4]); ctx.restore(); ctx.lineCap = 'butt';
+}
+function drawPerched(x, y, s, dir, ph) {
+  const hop = Math.max(0, Math.sin(now * 2.2 + ph)) ** 8 * 3;
+  ctx.save(); ctx.translate(x, y - hop); ctx.scale(dir * s, s);
+  mkLimb('#2b2420', 1.3, [-1, -3], [-1, 1]); mkLimb('#2b2420', 1.3, [3, -3], [3, 1]);
+  cdPoly(CD.wing, [-6, -9], [-19, -3], [-17, 0], [-4, -4]);
+  ctx.fillStyle = '#f6efe2'; blob(0, -10, 9.4, 8.4); ctx.fillStyle = CD.side; blob(-1, -6.4, 7.6, 4.4);
+  ctx.fillStyle = CD.back; blob(-4, -12, 7.4, 5.4, 0.5); ctx.fillStyle = CD.wing; blob(-4.6, -9, 7.4, 3.4, 0.45); mkLimb('#dfe6ee', 1, [-9, -7.6], [-2, -9]);
+  ctx.fillStyle = CD.cheek; blob(4, -18, 7, 6.6);
+  ctx.save(); ctx.beginPath(); ctx.ellipse(4, -18, 7.2, 6.8, 0, 0, 7); ctx.clip(); ctx.fillStyle = CD.cap; ctx.fillRect(-6, -26, 20, 7.4); blob(6.5, -11.4, 5, 3); ctx.restore();
+  cdPoly('#14161c', [10, -18.6], [15, -17], [10, -15.6]); ctx.fillStyle = '#fff'; blob(7, -19.6, 0.9, 0.9); ctx.restore(); ctx.lineCap = 'butt';
+}
+function chickHead(c, x, y) { // face on, for the icons
+  const bl = (a, b, d, e) => { c.beginPath(); c.ellipse(a, b, d, e, 0, 0, 7); c.fill(); };
+  c.save(); c.translate(x, y); c.fillStyle = CD.cheek; bl(0, 0, 9.6, 8.8);
+  c.save(); c.beginPath(); c.ellipse(0, 0, 9.7, 8.9, 0, 0, 7); c.clip(); c.fillStyle = CD.cap; bl(0, -8.4, 11, 7.6); bl(0, 8.8, 5.4, 4.4); c.restore();
+  c.fillStyle = '#14161c'; bl(-4.2, -1.4, 1.7, 1.7); bl(4.2, -1.4, 1.7, 1.7); c.fillStyle = '#fff'; bl(-3.8, -2, 0.6, 0.6); bl(4.6, -2, 0.6, 0.6);
+  c.fillStyle = '#5a5046'; c.beginPath(); c.moveTo(-2, 0.6); c.lineTo(2, 0.6); c.lineTo(0, 4.6); c.closePath(); c.fill(); c.restore();
+}
+function drawRoost(q) { // an old bare tree with a hollow, under snow; it stays, empty, once they have left
+  const { x, y } = q, b = '#6a4a35', d = '#54392a', P = (u, v) => [x + u, y + v];
+  shadow(x, y + 2, 34, 9, 0.2);
+  mkLimb(d, 9, P(4, -74), P(26, -98), P(32, -176)); mkLimb(b, 9, P(-4, -66), P(-30, -88), P(-52, -156)); mkLimb(b, 8, P(6, -80), P(40, -92), P(74, -142)); mkLimb(b, 6, P(-20, -90), P(-50, -104), P(-68, -118));
+  cdPoly(b, P(-22, 2), P(-15, -40), P(-13, -90), P(13, -90), P(15, -40), P(22, 2)); mkLimb(d, 2, P(-8, -8), P(-7, -26)); mkLimb(d, 2, P(9, -70), P(8, -84));
+  ctx.fillStyle = d; blob(x, y - 50, 11, 13); ctx.fillStyle = '#1b110b'; blob(x, y - 49, 8, 10);
+  mkLimb('#f7fbff', 4.5, P(-27, -95), P(-40, -114), P(-51, -150)); mkLimb('#f7fbff', 4, P(22, -94), P(46, -103), P(70, -142)); ctx.fillStyle = '#f7fbff'; blob(x - 1, y - 91, 14, 5); blob(x, y + 3, 30, 6);
+  if (!q.joined) PERCHES.forEach(([u, v, dir], i) => drawPerched(x + u + (friends.roost.has(q.i) ? 0 : Math.sin(now * 34 + i) * 0.5), y + v, 0.95, dir, i * 2)); // (they shiver)
+  ctx.lineCap = 'butt';
+}
+const chickDown = c => c.land > 0.6 && c.alt < 8;
+function chickSprites(sprites) {
+  for (const q of ROOSTS) if (q.x && onScreen(q.x, q.y, 200)) sprites.push({ y: q.y, f: () => drawRoost(q) });
+  for (const c of chicks) if (chickDown(c) && onScreen(c.x, c.y, 30)) sprites.push({ y: c.y, f: () => { shadow(c.x, c.y + 1, 8, 3, 0.2); drawPerched(c.x, c.y, 0.8, c.x < player.x ? 1 : -1, c.ph); } });
+}
+function chicksOver() { // on the wing, over everything
+  for (const c of chicks) if (!chickDown(c) && onScreen(c.x, c.y, 120)) { ctx.save(); ctx.globalAlpha = byeA(c); drawChick(c.x, c.y, c.a, c.ph, c.alt); ctx.restore(); }
+}
+function roostHint() {
+  for (const q of ROOSTS) if (q.x && !friends.roost.has(q.i) && Math.hypot(q.x - player.x, q.y - player.y) < 480) {
+    ctx.font = '800 17px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#3b2412'; ctx.lineJoin = 'round';
+    outText('Hunted by hawks', q.x, q.y + 40, '#fff3dc'); outText('🏹 Shoot them down', q.x, q.y + 64, '#ffd98a');
   }
 }
 
@@ -10397,7 +10576,7 @@ window.__beaver = {
   // ravens and treasures
   flights, dragonComes, dragonsLeave, drakesAt, soloStats, RAVENS, ITEMS, hunt, feedRaven, treasureSite, ravenSite, huntSpots, huntBlocks, openChest, equipItem, setBag, setOffer, get offerR() { return offerR; }, updateHunt, saveHunt, useItem, updateItems, guardWasps, burning, eating, feared, lured, frostX, get duck() { return duck; },
   // animal friends
-  SETTS, settSite, updateBadgers, badgerN, freeSett, HOLES, holeSite, holeCells, giraffes, setPal, palsHelped, PALS, updateGiraffes,
+  ROOSTS, roostSite, chicks, chickN, freeRoost, flockOf, SETTS, settSite, updateBadgers, badgerN, freeSett, HOLES, holeSite, holeCells, giraffes, setPal, palsHelped, PALS, updateGiraffes,
   CAGES, cageSite, cageAt, friends, monkeys, openCage, updateFriends,
   // stranded beavers
   startRescue: () => startEvent('rescue'), endRescue: endEvent, get rescue() { return rescue; }, RESCUE_AGGRO,
