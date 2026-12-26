@@ -103,14 +103,14 @@ Wood is the primary resource. Loggers harvest it from trees, which come in types
 
 ## Trees
 
-Any tool cuts any tree. There is no "this tree needs that tool" rule: the life of a tree alone makes the wrong tool impractical. **Stats (the owner's, 2026-12-25):** life 100 / 300 / 660 / 1,020 / 1,440 / 1,920 / 2,460 (20% up from the Birch on, it was 550 … 2,050, because teens mowed through trees; **Saplings and Pines are the beginner trees and stay out of such changes**, the owner's) and wood 2 / 5 / 10 / 17 / 26 / 37 / 50 (+3, then each step 2 more than the last; it was 2 / 5 / 14 / 26 / 42 / 62 / 86), Sapling to Ancient. Wood per 1,000 life is now nearly flat: 20, 17, 15, 17, 18, 19, 20 (it rose from 17 to 42). Wood standing in each threat ring on its own (sampled): threat 1 32k, 2 209k, 3 553k, 4 1.2M, 5 2.1M, 6 3.6M, 7 5.5M, 8 7.8M, 9 10.4M.
+Any tool cuts any tree. There is no "this tree needs that tool" rule: the life of a tree alone makes the wrong tool impractical. **Stats (the owner's, 2026-12-25):** life 100 / 350 (the owner's, 2026-12-26; 300 before) / 660 / 1,020 / 1,440 / 1,920 / 2,460 (20% up from the Birch on, it was 550 … 2,050, because teens mowed through trees; **Saplings and Pines are the beginner trees and stay out of such changes**, the owner's) and wood 2 / 5 / 10 / 17 / 26 / 37 / 50 (+3, then each step 2 more than the last; it was 2 / 5 / 14 / 26 / 42 / 62 / 86), Sapling to Ancient. Wood per 1,000 life is now nearly flat: 20, 14, 15, 17, 18, 19, 20 (it rose from 17 to 42). Wood standing in each threat ring on its own (sampled): threat 1 32k, 2 209k, 3 553k, 4 1.2M, 5 2.1M, 6 3.6M, 7 5.5M, 8 7.8M, 9 10.4M.
 
 Threat numbers in this section are the ones the screen shows and the rings mark. Since 2026-12-19 the code's tree knobs use the same number (`TREE_TOP` 11); they used to be one lower.
 
 | Tree | Life | Wood | Starts at threat | Reaches its half at threat |
 |---|---|---|---|---|
 | Sapling | 100 | 2 | home | |
-| Pine | 300 | 5 | home, 20% in the safe zone and 30% from its edge (the owner's) | 2.6 (365 m), at 45% |
+| Pine | 350 | 5 | home, 20% in the safe zone and 30% from its edge (the owner's) | 2.6 (365 m), at 45% |
 | Birch | 660 | 10 | 1.4 (115 m) | 4.33 (840 m) |
 | Oak | 1,020 | 17 | 2.8 (420 m) | 6 (1,300 m) |
 | Cedar | 1,440 | 26 | 4.27 (825 m) | 7.67 (1,760 m) |

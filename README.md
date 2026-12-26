@@ -81,7 +81,7 @@ There are seven kinds of tree, and **any tool cuts any of them**: nothing is loc
 | Tree | Life | Wood | First appears | At its most common around |
 |---|---|---|---|---|
 | Sapling | 100 | 2 | home | the safe zone (8 trees in 10; 7 in 10 just outside it); then thinning alongside the Pines, a little fewer than them |
-| Pine | 300 | 5 | home (2 trees in 10 in the safe zone, 3 just outside it) | threat 2.6 (365 m), 45% |
+| Pine | 350 | 5 | home (2 trees in 10 in the safe zone, 3 just outside it) | threat 2.6 (365 m), 45% |
 | Birch | 660 | 10 | threat 1.4 (115 m) | threat 4.2 (805 m), 45% |
 | Oak | 1,020 | 17 | threat 2.8 (420 m) | threat 5.7 (1,220 m), 45% |
 | Cedar | 1,440 | 26 | threat 4.3 (825 m) | threat 7.2 (1,630 m), 45% |

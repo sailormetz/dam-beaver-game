@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798260307;
+const BUILD = 1798306574;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -74,11 +74,11 @@ function hash(x, y, s) {
 // 300, 600, 1,000, 1,500, 2,100, 2,800 (each step 100 more than the last) and wood on the Fibonacci line 2, 3, 5, 8,
 // 13, 21, 34. (Before: life 10 / 35 / 125 / 440 / 1,500 / 5,400 / 19,000, wood 2 / 13 / 45 / 170 / 630 / 2,500 / 9,500.)
 // NOW (the owner's, 2026-12-25): life 20% up from the Birch on (it was 550 / 850 / 1,200 / 1,600 / 2,050;
-// Saplings and Pines are the beginner trees and keep 100 and 300) and wood 2 / 5 / 10 / 17 / 26 /
+// Saplings and Pines are the beginner trees: 100, and 350 for the Pine, the owner's, 2026-12-26; 300 before) and wood 2 / 5 / 10 / 17 / 26 /
 // 37 / 50, each step 2 more than the last (+3, +5, +7 ... +13; it was 2 / 5 / 14 / 26 / 42 / 62 / 86).
 const TYPES = [
   { name: 'Sapling', hp: 100, wood: 2,    r: 13, leaf: '#6dbb4f', dark: '#4f9a3a', shape: 'round' },
-  { name: 'Pine',    hp: 300, wood: 5,    r: 18, leaf: '#2f7d44', dark: '#235f33', shape: 'pine' },
+  { name: 'Pine',    hp: 350, wood: 5,    r: 18, leaf: '#2f7d44', dark: '#235f33', shape: 'pine' },
   { name: 'Birch',   hp: 660, wood: 10,  r: 21, leaf: '#9ccf5e', dark: '#78ad40', shape: 'round', bark: '#e9e4d6' },
   { name: 'Oak',     hp: 1020, wood: 17,  r: 26, leaf: '#3f8f35', dark: '#2e7128', shape: 'round', plumes: 5 },
   { name: 'Cedar',   hp: 1440, wood: 26,  r: 29, leaf: '#4c9488', dark: '#34706a', shape: 'pine', bark: '#6e5a48', flare: true },
