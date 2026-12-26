@@ -519,7 +519,7 @@
       <li><i class="em">🦫</i><span><b>Family:</b> give free beavers a job and grow them up.</span></li>
       <li><i class="em">🛠️</i><span><b>Upgrades:</b> each tool has 5 levels, then comes a new tool that costs far more.</span></li>
       <li><i class="em">🌱</i><span>Grow kits into teens and teens into adults with 🥩 meat. They get tougher and carry more. It can't be undone.</span></li>
-      <li><i class="em">💤</i><span>Step into a dam and the family follows you in to sleep. At night, <b>Sleep till dawn</b> skips it.</span></li>
+      <li><i class="em">💤</i><span>Step into a dam and the family follows you in to sleep. By day a dam heals them. At night it doesn't, but <b>Sleep till dawn</b> heals everyone.</span></li>
     </ul></section>
     <section><h3><i class="em">🪵</i>Resources</h3><ul>
       <li><i class="em">🥩</i><span><b>Meat</b> drops from animals you kill. Loggers carry it home before it spoils.</span></li>
@@ -554,7 +554,7 @@
 // then keeps that pair for ten minutes and through tab restores. If they differ: reload fresh (a new address, so the
 // phone's cache is skipped), every few seconds, up to MAX times; after that run whatever came (__pageV = 0).
 (function () {
-  var V = 1798309528, KEY = 'db3_vtry', MAX = 8, tries = 0;
+  var V = 1798309797, KEY = 'db3_vtry', MAX = 8, tries = 0;
   try { tries = +sessionStorage.getItem(KEY) || 0; } catch (e) {}
   window.__pageV = tries < MAX ? V : 0;
   function ok() {

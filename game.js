@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798309528;
+const BUILD = 1798309797;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -3716,6 +3716,11 @@ const canSleep = () => isNight() && state.cycle < CYCLE - SLEEP_LEFT && inSafeZo
 function sleepNight() {
   if (!canSleep()) return;
   state.cycle = CYCLE - SLEEP_LEFT; nightSpawned = true; hordeTwo = true; packCd = PACK_EVERY;
+  // a night's sleep heals everyone (the owner's), wherever they are; your dam's water shows its green Full health
+  let hurt = player.hp < maxHp();
+  player.hp = state.hp = maxHp();
+  for (const b of buddies) { const m = maxHpOf(b); if (b.hp < m) { b.hp = m; hurt = true; } b.down = false; }
+  if (hurt) damHeal.set(damKey(damAt(player.x, player.y)), { heal: false, t0: now });
   save();
 }
 function updateCycle(dt) {
@@ -6848,10 +6853,11 @@ function update(dt) {
   // healing: fast at the dam, slow trickle elsewhere once you've been left alone a bit
   // (at a dam a full heal takes HEAL_T seconds whatever your top health; the trickle is 2% of it a second)
   const top = maxHp(), pDam = damAt(player.x, player.y);
-  if (pDam) { damIn.add(pDam); if (player.hp < top) hurtIn(pDam, player.hp / top); }
+  const dark = isNight(); // dams don't heal at night: Sleep does (the owner's, 2026-12-26; see sleepNight)
+  if (pDam && !dark) { damIn.add(pDam); if (player.hp < top) hurtIn(pDam, player.hp / top); }
   healSignal();
   if (player.hp < top) {
-    const rate = pDam ? top / HEAL_T * floodHeal(player.x, player.y) : now - hurtT > 4 && !hotAt(player.x, player.y) ? 0.02 * top : 0; // (no trickle in the heat, or it would undo it)
+    const rate = pDam && !dark ? top / HEAL_T * floodHeal(player.x, player.y) : now - hurtT > 4 && !hotAt(player.x, player.y) ? 0.02 * top : 0; // (no trickle in the heat, or it would undo it)
     player.hp = Math.min(top, player.hp + rate * dt);
   }
   state.hp = player.hp;
@@ -6905,7 +6911,7 @@ function update(dt) {
     const MX = maxHpOf(b);
     b.chomp = Math.max(0, b.chomp - dt * 5); b.jab = Math.max(0, b.jab - dt * 4); b.jabCd -= dt;
     if (b.hp > MX) b.hp = MX; // (a worker with a Health tier that changes job)
-    if (home) { damIn.add(dd); if (b.hp < MX) hurtIn(dd, b.hp / MX); b.hp = Math.min(MX, b.hp + MX / HEAL_T * floodHeal(b.x, b.y) * dt); }
+    if (home && !dark) { damIn.add(dd); if (b.hp < MX) hurtIn(dd, b.hp / MX); b.hp = Math.min(MX, b.hp + MX / HEAL_T * floodHeal(b.x, b.y) * dt); }
     if (b.down && b.hp >= MX) { b.down = false; b.target = null; }
     // the nap takes everyone, fighters in a fight included (the owner's rule: in the safe zone everything naps)
     if (b.down || napDam || b.job === 'idle') {
