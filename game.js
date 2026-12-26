@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798311990;
+const BUILD = 1798312347;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -964,7 +964,8 @@ function openCliff(cx, cy) {
 // number, so a threat 8 wolf pack paid 142. Now:
 //   A PACK ANIMAL rolls a chance for 1 piece whatever its level, since the pack itself grows; from threat MEAT_LATE 4
 //     (where it dies) the chance is MEAT_LATE_X a third better, the owner's: a wolf pack pays about 4 there
-//   A BIG SOLO never grows in number, so it always drops, with 1 more piece every 2 levels
+//   A BIG SOLO never grows in number, so it always drops, with 1 more piece every 2 levels, and the same third more
+//     from MEAT_LATE (the owner's); a part of a piece is the chance of one more
 //   A small solo (hawk, rodent) rolls its chance, flat
 // A new enemy needs an entry here and a dropMeat call where it dies.
 // Zombies, hunters and wasps drop none. A pile spoils MEAT_SPOIL seconds after it lands. Only loggers pick it up, and
@@ -990,7 +991,7 @@ function putMeat(x, y, n) {
 }
 function dropMeat(id, x, y, k = 0) {
   const D = MEAT_DROP[id]; // (k is the level less 1)
-  const v = D.big ? D.big + Math.floor((k || 0) / 2) : D.small || D.pack * (threatAt(x, y) >= MEAT_LATE ? MEAT_LATE_X : 1);
+  const v = D.small || (D.big ? D.big + Math.floor((k || 0) / 2) : D.pack) * (threatAt(x, y) >= MEAT_LATE ? MEAT_LATE_X : 1);
   const got = Math.floor(v) + (Math.random() < v - Math.floor(v) ? 1 : 0);
   if (got > 0) putMeat(x, y, got);
 }

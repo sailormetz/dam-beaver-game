@@ -31,10 +31,10 @@ The entries further down were written for `dam-beaver` and describe ladders, tre
 ## MEAT RE-CUT: LEVEL NO LONGER MULTIPLIES IT (2026-12-26, the owner's: "meat drops are too much... especially late game"). Where any entry gives other meat drops, or says meat multiplies by `lvMul`, this wins.
 
 - **Why it ran away:** packs grow in number each threat and each member's drop was also x its level, so it was counted twice.
-- **Pack animals** (`pack` in `MEAT_DROP`): a chance of 1 piece at any level: wolf, snake, fox 25%, warthog 50%; **from threat `MEAT_LATE` 4 (where it dies) x `MEAT_LATE_X` 4/3**, the owner's ("threat 4 giving 4 per pack, and later threats by the same proportion"). Giving the boost to every pack kind and not to solos is my reading.
-- **Big solos** (`big`): eagle 2, jaguar 3, moose 3, alpha 5, +1 every 2 levels. **Small** (`small`): hawk and the dormant rodents 50%, flat. My numbers, accepted.
+- **Pack animals** (`pack` in `MEAT_DROP`): a chance of 1 piece at any level: wolf, snake, fox 25%, warthog 50%; **from threat `MEAT_LATE` 4 (where it dies) x `MEAT_LATE_X` 4/3**, the owner's ("threat 4 giving 4 per pack, and later threats by the same proportion"). Every pack kind and, on the owner's word later the same day, the big solos too; hawks not.
+- **Big solos** (`big`): eagle 2, jaguar 3, moose 3, alpha 5, +1 every 2 levels, then the same x 4/3 from threat 4 (a part of a piece is the chance of one more). **Small** (`small`): hawk and the dormant rodents 50%, flat. My numbers, accepted.
 - `GROW_MEAT` 25 / 50 and raven prices unchanged. The blood moon's wood still uses `lvMul`.
-- A wolf pack at threats 2 / 4 / 6 / 8, before (calculated) > now (300 packs each, killed in the game): 1.7 > 1.4, 8 > 4.0, 42 > 7.6, 142 > 12.6. Level 1 / 4 / 8 / 12: eagle 2 / 3 / 5 / 7, jaguar and moose 3 / 4 / 6 / 8.
+- A wolf pack at threats 2 / 4 / 6 / 8, before (calculated) > now (300 packs each, killed in the game): 1.7 > 1.4, 8 > 4.0, 42 > 7.6, 142 > 12.6. Level 1 at threat 2, then level 4 / 8 / 12 at threats 4 / 6 / 8: eagle 2 / 4 / 6.7 / 9.3, jaguar and moose 3 / 5.3 / 8 / 10.7, alpha 5 / 8 / 10.7 / 13.3.
 - **Not played.** Watch: an adult costs 75 meat in all, so replacing several lost far out now takes many fights.
 
 ## ORE IS GEMS NOW, AND THE ROCKS SHOW THEM (2026-12-26, the owner's; built on the branch `gems`, merged to `main` the same day; `// ---------- gems`, looks in `drawGems`). Where any entry says ore, `dropOre`, `oreChance`, `ORE_*`, `state.ore`, `b.ore` or a chance rolled when a block breaks, this wins.
