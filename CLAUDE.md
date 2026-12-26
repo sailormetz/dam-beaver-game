@@ -36,6 +36,10 @@ The entries further down were written for `dam-beaver` and describe ladders, tre
 - Wood standing, before > after, threats 1 to 9: 33k > 32k, 237k > 209k, 715k > 553k, 1.69M > 1.20M, 3.2M > 2.1M, 5.6M > 3.6M, 8.8M > 5.5M, 12.9M > 7.8M, 17.3M > 10.4M (threat 1 counted cell by cell, the rest 20,000 cells each); the average tree 3.1 / 4.4 / 6.6 / 9.7 / 13.5 / 18.0 / 23.4 / 28.6 / 33.5.
 - Checked: each kind pays its new wood; 3 tier 1 workers in 40s in the home woods felled 10 trees as kits, 12 as teens (with Saplings at 120 and Pines at 360). Not played.
 
+## THREE WORKERS ON A PINE (2026-12-26, the owner's). Where any entry gives a Pine a crew of 2, this wins.
+
+`TREE_CREW` is [2, 3, 3, 3, 4, 4, 5]; every other kind is unchanged. Checked: 9 kit workers in the home woods worked Pines in threes and Saplings in twos, never nearer than 35px to each other while chopping. Wood income not measured; not played.
+
 ## LEVELS STEP BY 35 × THE TIER (2026-12-26, the owner's). Where any entry gives a staircase of 30 x the tier, or other ladder prices, this wins.
 
 `LAD_STAIR` 35 (was 30), on all seven ladders (one shared number; the owner was looking at Chop and the warrior's Weapon, and 40 was tried on paper). A tool still costs `TIER_X` 4 x the last level. Chop, Haul and Blast: 135 … 275, tool 1,100, 345 … 625, 2,500, 730 … 1,150, 4,600; 297,350 a ladder (was 256,100). The fighters' four: 235 … 375, 1,500, 445 … 725, 2,900, 830 … 1,250, 5,000; 305,950 (was 264,700). Nothing charged to saves. Checked: the prices read back in the game. Not played.

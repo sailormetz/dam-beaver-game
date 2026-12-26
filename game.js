@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798307257;
+const BUILD = 1798307673;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -834,7 +834,7 @@ const FAN_R0 = 84 * KIT_SZ, FAN_RING = 46 * KIT_SZ, FAN_GAP = 46 * KIT_SZ, FAN_H
 // How many workers can chop one tree at a time, by tree type (Sapling → Ancient): the bigger the tree, the more fit
 // round it. It was 2 for every tree; the owner asked for more. A worker still takes a tree nobody has first, and
 // joins the least crowded one in reach when there isn't one.
-const TREE_CREW = [2, 2, 3, 3, 4, 4, 5]; // most workers on one tree, Sapling → Ancient (the owner's, 2026-12-18: +1 every other kind; was 3 / 3 / 4 / 5 / 6 / 7 / 8)
+const TREE_CREW = [2, 3, 3, 3, 4, 4, 5]; // most workers on one tree, Sapling → Ancient (the owner's; Pines 3 since 2026-12-26, 2 before; first 3 / 3 / 4 / 5 / 6 / 7 / 8)
 // Workers on one tree stand evenly round its trunk, so a full crew doesn't pile onto one spot: a tree has TREE_CREW
 // places on a ring of treeRing(t, b) px, and a worker takes the free one nearest the side it comes from (b.treeA, its
 // angle round the trunk). Beside a cliff the places that are blocked move round the trunk to open ground (treePlaces);
