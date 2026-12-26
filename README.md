@@ -176,13 +176,13 @@ A tap item has its own button between Build and the strategy (or X). Its recharg
 - **Three pairs of monkeys are caged in the Painforest** (south), one pair each in threats 2, 4 and 6, in a hunter's camp. A small brown arrow points to one once you're within 40 m, and it stays on your map from when you first see it.
 - **Beat the hunter and the cage opens.** The two monkeys join you for good; that camp never comes back.
 - **They carry your loggers' wood.** They wait in the trees near you, take the wood of any logger at least half full, top up from others close by and swing it to the nearest dam, straight over trees, cliffs and water. The logger never stops chopping; one that fills up first hauls its own as always.
-- Each carries a kit's full load, so they get stronger with your Haul. Nothing attacks them and they take no beaver room. In Defensive and Retreat they stay by you and take nothing new.
+- Each carries a kit's full load, so they get stronger with your Haul. Nothing attacks them and they take no beaver room. When they have nothing to carry they stand with your workers. In Defensive and Retreat they stay in the workers' formation and take nothing new.
 
 ## Animal friends: the giraffes
 
 - **Three giraffes are stranded in Tuskland** (east), one each in threats 2, 4 and 6, each at a dried-up waterhole about 40 m from the river. They show up the same way as the monkeys: an arrow from 40 m, and a mark on the map once seen.
 - **Dig a canal to the waterhole** and it fills, the giraffe drinks and joins you for good. You'll need loggers to clear the way, since canals need open ground.
-- **Three archers ride on each giraffe.** They climb up by themselves, deal **20% more damage** and take **half damage**. They don't shoot any farther. Nothing attacks the giraffe itself; if a rider dies, the nearest archer takes the seat. At a dam they climb down and nap with everyone else.
+- **Three archers ride on each giraffe.** They climb up by themselves, deal **20% more damage** and take **half damage**. They don't shoot any farther. The giraffes walk at the sides of your archers' formation. Nothing attacks the giraffe itself; if a rider dies, the nearest archer takes the seat. At a dam they climb down and nap with everyone else.
 - **One kind of animal travels with you at a time.** New friends come along at once; swap at a dam in the 🎒 menu.
 
 ## What's out there

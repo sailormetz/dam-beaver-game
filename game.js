@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798261495;
+const BUILD = 1798306056;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -879,6 +879,7 @@ function treeSlot(b, t) {
   return best;
 }
 let fanA = null;    // the fan's heading: it swings toward the player's
+let theFan = null;   // this frame's workFan, for the animals
 let playerIdle = 0; // seconds you've been standing still
 const angTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)); // shortest turn from a to b
 function workFan(dt) {
@@ -887,20 +888,21 @@ function workFan(dt) {
   const turn = angTo(fanA, player.a), step = 5 * dt;
   fanA += Math.abs(turn) <= step ? turn : Math.sign(turn) * step;
   const ws = buddies.filter(b => b.job === 'worker' && !b.down);
+  const mk = monkeys.filter(m => !m.bye && m.st !== 'free'), crew = ws.length ? [...ws, ...mk] : mk; // monkeys stand with the workers, after them (the owner's)
   const at = new Map(), pts = [], claim = new Map();
   let big = 0; for (const b of ws) big = Math.max(big, b.age || 0);
   const sz = AGE_SC[big] / AGE_SC[0];
   let i = 0, k = 0, r = FAN_R0;
   herdBack = 0;
-  if (herding() && ws.length) {
+  if (herding() && crew.length) {
     // Defensive and Retreat (the owner's, from the formation test): tight arcs behind you, sized to the biggest
     // worker, all facing your way. (Retreat was a square block of rows until the owner chose the fan for both.)
     const g = HERD_GAP * sz;
-    for (let j = 0, left = ws.length; left > 0; j++) {
+    for (let j = 0, left = crew.length; left > 0; j++) {
       const rr = HERD_R0 * sz + j * g, m = Math.min(Math.max(1, Math.floor(2 * HERD_WRAP * rr / g) + 1), left);
       for (let q = 0; q < m; q++, i++) {
         const a = fanA + Math.PI + (q - (m - 1) / 2) * g / rr;
-        at.set(ws[i], i);
+        at.set(crew[i], i);
         pts.push({ x: player.x + Math.cos(a) * rr, y: player.y + Math.sin(a) * rr, da: 0 });
       }
       left -= m; herdBack = rr;
@@ -917,7 +919,7 @@ function workFan(dt) {
   const ds = buddies.filter(b => b.job === 'demo' && !b.down);
   if (ds.length) {
     let db = 0; for (const b of ds) db = Math.max(db, b.age || 0);
-    const herd = herding(), dz = AGE_SC[db] / AGE_SC[0], g = HERD_GAP * (herd ? Math.max(dz, ws.length ? sz : 0) : dz), r0 = (herd ? HERD_R0 : ESCORT_BACK) * dz;
+    const herd = herding(), dz = AGE_SC[db] / AGE_SC[0], g = HERD_GAP * (herd ? Math.max(dz, crew.length ? sz : 0) : dz), r0 = (herd ? HERD_R0 : ESCORT_BACK) * dz;
     const pl = []; let last = r0;
     for (let j = 0, q = 0; q < ds.length; j++) {
       const rr = r0 + j * g, m = Math.min(Math.max(1, Math.floor(2 * HERD_WRAP * rr / g) + 1), ds.length - q);
@@ -929,14 +931,15 @@ function workFan(dt) {
     ds.forEach((b, q) => herdDemo.set(b, [pl[q][0] + bx * d, pl[q][1] + by * d, fanA]));
     herdBack = last + d;
   }
-  while (i < ws.length) {
-    r = FAN_R0 + k * FAN_RING;
-    const capN = Math.max(2, Math.floor(2 * FAN_HALF * r / FAN_GAP)), m = Math.min(capN, ws.length - i);
+  while (i < crew.length) {
+    const rr = FAN_R0 + k * FAN_RING;
+    if (i < ws.length) r = rr; // (the workers' leash goes by their own rings)
+    const capN = Math.max(2, Math.floor(2 * FAN_HALF * rr / FAN_GAP)), m = Math.min(capN, crew.length - i);
     const gap = Math.min(2 * FAN_HALF / m, 0.8); // spread along the arc; a few workers bunch toward the front
     for (let j = 0; j < m; j++, i++) {
       const da = (j - (m - 1) / 2) * gap, a = fanA + da;
-      at.set(ws[i], i);
-      pts.push({ x: player.x + Math.cos(a) * r, y: player.y + Math.sin(a) * r, da });
+      at.set(crew[i], i);
+      pts.push({ x: player.x + Math.cos(a) * rr, y: player.y + Math.sin(a) * rr, da });
     }
     k++;
   }
@@ -945,7 +948,7 @@ function workFan(dt) {
   for (const b of ws) if (b.target) claim.set(b.target.key, (claim.get(b.target.key) || 0) + 1);
   // r and pad: the spots stand closer in than they did before beavers shrank (KIT_SZ), but the crew works the same
   // ground: its leash goes by the fan's old radius r, and each worker reaches pad px farther from its spot
-  return { a: fanA, r: r / KIT_SZ, pad: r / KIT_SZ - r, idle: playerIdle > 0.6, at, pts, claim };
+  return theFan = { a: fanA, r: r / KIT_SZ, pad: r / KIT_SZ - r, idle: playerIdle > 0.6, at, pts, claim };
 }
 
 // a cliff block that's gone: open ground (rubble) from now on, saved with the build
@@ -9218,7 +9221,7 @@ function itemOver() {
 // The owner's, 2026-12-25 (branch `monkeys`): help an animal in each biome and it helps the family from then on. The
 // monkeys (the Painforest) are the first; the looks were settled on companions-preview.html (untracked): change them
 // there first. Three cages in the south, in threats 2, 4 and 6, each in a hunter's camp: beat the hunter and its two
-// monkeys join you, for good. What they do (the owner's: they grab the wood from loggers): wait in the trees near you,
+// monkeys join you, for good. What they do (the owner's: they grab the wood from loggers): wait with the workers (monkeyWait),
 // take the wood of a logger at least half full, top up from others close by, carry it to the nearest dam's edge straight
 // through the treetops, over cliffs and water, and come back. The logger never stops chopping; one that fills up first
 // hauls its own as always. Nothing attacks them and they use no beaver room.
@@ -9230,7 +9233,7 @@ const CAGE_SEE = 40;               // m: its arrow shows from here, as a raven's
 const MONKEY_SPEED = HAUL_SPEED[0]; // px/s: a hauling kit's
 const monkeyLoad = () => kitCap(); // a kit's full load, so it rises with your Haul
 const TOP_UP = 260;                // px: how far it goes for a second logger's wood
-const PERCH = 300, PERCH_FAR = 400; // px from you: where it looks for a tree to wait in, and when it moves on
+const PERCH = 120, PERCH_FAR = 170; // px from its place among the workers: where it looks for a tree to wait in, and when it moves on
 const MONKEY_UP = 78, SWING = 170, HOPS = 90; // px: how high its hand is in the treetops; one swing; one bound on open ground
 const monkeys = [];                // { x, y, st: 'free' | 'wait' | 'fetch' | 'take' | 'home', carry, from, tree, run, a, dir, up, ... }
 const cageAt = q => ({ x: q.x + 114, y: q.y + 10, rad: 36 }); // the cage itself, beside the fire
@@ -9329,26 +9332,27 @@ function updateFriends(dt) {
     if (m.st === 'wait') monkeyWait(m, dt);
   }
 }
-// nothing to carry: up a tree near you, or sitting by you where there are none
+// Nothing to carry: with the workers (the owner's). It has a place in their formation in every stance (workFan), after
+// the last of them; while you stand still in Natural, or nap, it sits up a tree beside that place if there is one.
 function monkeyWait(m, dt) {
   const d = Math.hypot(player.x - m.x, player.y - m.y);
   if (d > 2400) { const a = Math.atan2(m.y - player.y, m.x - player.x); m.x = player.x + Math.cos(a) * 900; m.y = player.y + Math.sin(a) * 900; m.tree = null; } // you fainted, or ran far
-  if (m.tree && (state.felled.has(m.tree.key) || Math.hypot(m.tree.x - player.x, m.tree.y - player.y) > PERCH_FAR || !treeAt(m.tree.cx, m.tree.cy))) { m.tree = null; m.look = 0; }
-  if (!m.tree && (m.look = (m.look || 0) - dt) <= 0) {
+  const p = { x: player.x, y: player.y }, i = theFan && theFan.at.get(m);
+  if (i !== undefined && theFan && theFan.pts[i]) { p.x = theFan.pts[i].x; p.y = theFan.pts[i].y; }
+  outOfDams(p, 22);
+  const perch = napDam || (theFan && theFan.idle && !herding());
+  if (m.tree && (!perch || state.felled.has(m.tree.key) || Math.hypot(m.tree.x - p.x, m.tree.y - p.y) > PERCH_FAR || !treeAt(m.tree.cx, m.tree.cy))) { m.tree = null; m.look = 0; }
+  if (perch && !m.tree && (m.look = (m.look || 0) - dt) <= 0) {
     m.look = 0.5; let bs = 1e9;
-    for (const t of nearbyTrees(player.x, player.y, PERCH)) {
+    for (const t of nearbyTrees(p.x, p.y, PERCH)) {
       if (hp.has(t.key) || monkeys.some(o => o !== m && o.tree && o.tree.key === t.key)) continue; // (not one being chopped)
-      const s = Math.abs(t.d - 150) + Math.hypot(t.x - m.x, t.y - m.y) * 0.4;
-      if (s < bs) { bs = s; m.tree = { key: t.key, x: t.x, y: t.y, cx: Math.floor(t.x / CELL), cy: Math.floor(t.y / CELL), t }; }
+      if (t.d < bs) { bs = t.d; m.tree = { key: t.key, x: t.x, y: t.y, cx: Math.floor(t.x / CELL), cy: Math.floor(t.y / CELL), t }; }
     }
   }
-  const sp = MONKEY_SPEED * (1 + Math.min(1, Math.max(0, d - 400) / 400)); // (it hurries when you have left it behind)
+  const far = Math.hypot(p.x - m.x, p.y - m.y), sp = Math.max(MONKEY_SPEED, SPEED * 1.2) * (1 + Math.min(1, far / 400)); // (it hurries when you have left it behind)
   if (m.tree) { m.seat = monkeyGo(m, m.tree.x, m.tree.y + 1, sp, dt) || !m.moving; return; }
   m.seat = false;
-  const a = fanA + Math.PI + (monkeys.indexOf(m) - (monkeys.length - 1) / 2) * 0.5, p = { x: player.x + Math.cos(a) * 110, y: player.y + Math.sin(a) * 110 };
-  outOfDams(p, 22);
-  const far = Math.hypot(p.x - m.x, p.y - m.y);
-  if (far > (m.trot ? 2 : 40)) { m.trot = true; monkeyGo(m, p.x, p.y, Math.max(sp, SPEED * 1.2), dt); } else m.trot = false;
+  if (far > (m.trot ? FOLLOW_STOP : 14)) { m.trot = true; monkeyGo(m, p.x, p.y, sp, dt); } else m.trot = false;
 }
 // the first pair say what they do; later ones only that they have come
 function meetMonkeys(m) {
@@ -9550,6 +9554,34 @@ function palIcon(cv, head) {
   const c = cv.getContext('2d'); c.setTransform(cv.width / 30, 0, 0, cv.height / 30, cv.width / 2, cv.height / 2); head(c);
 }
 
+// WHERE THEY WALK (the owner's: on the sides of the archers' formation, wide enough to fit): level with the archers on
+// foot, or with where the archers' first rank would be when all of them ride; one to each side, the third in file
+// behind one of them. Each takes the nearest place there where it is drawn over nobody's place in the formation
+// (it is tall, so it needs more room on the south side). Kept as [back, side] from you, along the heading, so it
+// turns with the family; not worked out afresh while fighters are away fighting.
+let herdPlanT = 0;
+function planHerd(herd) {
+  const ha = heading(), c = Math.cos(ha), s = Math.sin(ha), spots = [[player.x, player.y]], out = [];
+  let back = 0, n = 0;
+  for (const b of buddies) if (b.following && !b.down && !b.mount && (b.job === 'archer' || b.job === 'warrior' || b.job === 'demo')) {
+    const [x, y] = escortSpot(b); spots.push([x, y]);
+    if (b.job === 'archer') { back -= (x - player.x) * c + (y - player.y) * s; n++; }
+  }
+  if (theFan) for (const p of theFan.pts) spots.push([p.x, p.y]);
+  back = n ? back / n : state.stance === 'defensive' ? 0 : herdBack ? herdBack + ESCORT_GAP : ESCORT_BACK;
+  herd.forEach((g, i) => {
+    let best = null, bs = 1e9;
+    for (const sg of i < 2 ? [i ? -1 : 1] : [1, -1]) for (let d = 0; d <= (i < 2 ? 45 : 165); d += 15) for (let w = i < 2 ? 30 : Math.max(30, Math.abs(herd[sg > 0 ? 0 : 1].goal[1]) - 30); w <= 400; w += 10) {
+      const cost = w + d * (i < 2 ? 1.5 : 0.6) - (g.off && Math.sign(g.off[1]) === sg ? 25 : 0);
+      if (cost >= bs) break;
+      const x = player.x - c * (back + d) - s * w * sg, y = player.y - s * (back + d) + c * w * sg;
+      if (spots.some(([px, py]) => Math.abs(px - x) < 58 && py > y - 108 && py < y + 22) || out.some(([px, py]) => Math.abs(px - x) < 108 && Math.abs(py - y) < 56)) continue;
+      bs = cost; best = [back + d, w * sg, x, y];
+    }
+    if (!best) best = [back + 120, i ? -160 : 160, 1e9, 1e9];
+    out.push([best[2], best[3]]); g.goal = [best[0], best[1]]; if (!g.off) g.off = g.goal.slice();
+  });
+}
 // THE HERD, once a frame, after assignFighters and before the family moves: who rides, and where each giraffe goes.
 function offGiraffe(b) { b.mount = null; b.seated = false; b.nav = null; }
 function updateGiraffes(dt) {
@@ -9567,6 +9599,7 @@ function updateGiraffes(dt) {
     if (!b) break;
     b.mount = g; b.seat = s; b.seated = false;
   }
+  if (!napDam && ((herdPlanT -= dt) <= 0 || herd.some(g => !g.goal))) { herdPlanT = 0.2; if (herd.some(g => !g.goal) || !buddies.some(b => isFighter(b) && !b.mount && b.fighting)) planHerd(herd); }
   herd.forEach((g, i) => {
     if (Math.hypot(g.x - player.x, g.y - player.y) > 800) { [g.x, g.y] = newcomer(i); g.nav = null; } // left far behind
     let foe = null, bd = 1e9;
@@ -9583,17 +9616,18 @@ function updateGiraffes(dt) {
         const a = Math.atan2(g.y - napDam.y, g.x - napDam.x), p = { x: napDam.x + Math.cos(a) * (napDam.r + 74), y: napDam.y + Math.sin(a) * (napDam.r + 74) };
         outOfDams(p, 70); [x, y] = openSpot(p.x, p.y);
         if (!g.moving) g.dir = napDam.x < g.x ? -1 : 1;
-      } else { // one at each shoulder of the family, the third behind it
-        const a = heading() + (i === 2 ? Math.PI : i ? -2.3 : 2.3), r = i === 2 ? 270 : 190;
-        [x, y] = placeAt(player.x + Math.cos(a) * r, player.y + Math.sin(a) * r);
+      } else { // at the archers' side
+        const ha = heading(), e = Math.min(1, 4 * dt); g.off[0] += (g.goal[0] - g.off[0]) * e; g.off[1] += (g.goal[1] - g.off[1]) * e;
+        [x, y] = placeAt(player.x - Math.cos(ha) * g.off[0] - Math.sin(ha) * g.off[1], player.y - Math.sin(ha) * g.off[0] + Math.cos(ha) * g.off[1]);
       }
       const lag = Math.hypot(x - g.x, y - g.y);
-      if (g.moving || lag > 26) followTo(g, x, y, SPEED * (1 + Math.min(1, lag / 160)), dt); // (it lets you potter about before it moves)
+      if (g.moving || lag > 12) followTo(g, x, y, SPEED * (1 + Math.min(1, lag / 160)), dt); // (it lets you potter about before it moves)
+      else if (!napDam && Math.abs(Math.cos(heading())) > 0.25) g.dir = Math.cos(heading()) < 0 ? -1 : 1; // at rest it looks your way
     }
     outOfDams(g, 60);
     if (g.moving && Math.abs(Math.cos(g.a)) > 0.25) g.dir = Math.cos(g.a) < 0 ? -1 : 1;
     // two never stand inside each other
-    for (const o of herd) if (o !== g) { const dx = g.x - o.x, dy = g.y - o.y, d = Math.hypot(dx, dy) || 1; if (d < 90) { g.x += (dx || 1) / d * 60 * dt; g.y += dy / d * 60 * dt; cliffPush(g, BODY); } }
+    for (const o of herd) if (o !== g) { const dx = g.x - o.x, dy = g.y - o.y, d = Math.hypot(dx, dy) || 1; if (d < 50) { g.x += (dx || 1) / d * 60 * dt; g.y += dy / d * 60 * dt; cliffPush(g, BODY); } }
   });
   for (const g of giraffes) if (g.bye) { g.bye += dt; const a = Math.atan2(g.y - player.y, g.x - player.x); kitWalk(g, g.x + Math.cos(a) * 200, g.y + Math.sin(a) * 200, MED_SP, dt); g.dir = Math.cos(a) < 0 ? -1 : 1; }
 }
