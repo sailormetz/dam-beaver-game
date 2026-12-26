@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798306940;
+const BUILD = 1798307210;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -997,7 +997,7 @@ function dropMeat(id, x, y, k = 0) {
 function meatFor(b, reach) {
   let best = null, bd = 1e9;
   for (const m of meats) {
-    if (m.by || (m.no && m.no.has(b)) || !inZone(m.x, m.y) || Math.hypot(m.x - player.x, m.y - player.y) > reach) continue;
+    if (m.by || (m.no && m.no.has(b)) || (m.st && meats.some(o => o.st === m.st && o.by)) || !inZone(m.x, m.y) || Math.hypot(m.x - player.x, m.y - player.y) > reach) continue;
     const d = Math.hypot(m.x - b.x, m.y - b.y);
     if (d < bd) { bd = d; best = m; }
   }
@@ -1005,9 +1005,15 @@ function meatFor(b, reach) {
   return best;
 }
 function takeMeat(b, m) {
-  const k = Math.min(m.n, meatCap(b) - (b.meat || 0));
-  b.meat = (b.meat || 0) + k; m.n -= k; m.by = null; b.meatT = null;
-  if (m.n <= 0) meats.splice(meats.indexOf(m), 1);
+  // (a stack is fetched like one pile: its other piles too, the ones nearest spoiling first)
+  const all = m.st ? meats.filter(o => o === m || (o.st === m.st && !o.by)).sort((p, q) => p.t - q.t) : [m];
+  let k = 0;
+  for (const o of all) {
+    const g = Math.min(o.n, meatCap(b) - (b.meat || 0));
+    b.meat = (b.meat || 0) + g; o.n -= g; k += g;
+    if (o.n <= 0) meats.splice(meats.indexOf(o), 1);
+  }
+  m.by = null; b.meatT = null;
   floatText(b.x, b.y - 36, `+${k} ${MEAT_IC}`, '#ffb3a0', 14);
 }
 function updateMeat(dt) {
@@ -1017,7 +1023,46 @@ function updateMeat(dt) {
     const m = meats[i];
     if (m.by && m.by.meatT !== m) m.by = null; // its logger died, was called off or went home
     if ((m.t -= dt) <= 0) { if (m.by) m.by.meatT = null; meats.splice(i, 1); }
+    else if (m.ox || m.oy) { const f = Math.exp(-9 * dt); m.ox *= f; m.oy *= f; if (Math.hypot(m.ox, m.oy) < 3) m.ox = m.oy = 0; }
   }
+  if ((stackT -= dt) <= 0) { stackT = 0.25; stackMeat(); }
+}
+// STACKS (the owner's, 2026-12-26: late fights left too much meat lying about): with MEAT_BUSY steaks or more on the
+// ground, piles near each other slide together into stacks of STACK_MAX at most, each drawn as one steak with "x4".
+// Every pile in a stack keeps its own pieces and spoil time (m.st is the shared stack, m.ox / m.oy the slide still to
+// go), so no meat is won or lost by it. A stack stays one until it is fetched or spoils.
+const MEAT_BUSY = 12, STACK_MAX = 4, STACK_R = 130, STACK_APART = 44; // steaks; steaks; px a pile slides; px between stacks
+let stackT = 0;
+function stackMeat() {
+  let tot = 0; for (const m of meats) tot += m.n;
+  if (tot < MEAT_BUSY || meats.every(m => m.st)) return;
+  for (let i = 0; i < meats.length; i++) { // a big drop becomes several piles first
+    const m = meats[i];
+    if (!m.st && m.n > STACK_MAX) { meats.push({ x: m.x, y: m.y, n: m.n - STACK_MAX, t: m.t, by: null, no: null }); m.n = STACK_MAX; }
+  }
+  const stacks = new Map(); // stack -> steaks in it
+  for (const m of meats) if (m.st) stacks.set(m.st, (stacks.get(m.st) || 0) + m.n);
+  for (const m of meats) {
+    if (m.st) continue;
+    let st = null, bd = STACK_R;
+    for (const [q, n] of stacks) {
+      const d = Math.hypot(q.x - m.x, q.y - m.y);
+      if (n + m.n <= STACK_MAX && d < bd && clearLine(m.x, m.y, q.x, q.y)) { bd = d; st = q; }
+    }
+    if (!st) st = stackSpot(m, stacks);
+    stacks.set(st, (stacks.get(st) || 0) + m.n);
+    m.st = st; m.ox = m.x - st.x; m.oy = m.y - st.y; m.x = st.x; m.y = st.y;
+  }
+}
+// where a new stack lies: where its first pile fell, or the nearest open ground clear of the other stacks
+function stackSpot(m, stacks) {
+  const free = (x, y) => { for (const q of stacks.keys()) if (Math.hypot(q.x - x, q.y - y) < STACK_APART) return false; return true; };
+  if (free(m.x, m.y)) return { x: m.x, y: m.y };
+  for (let r = STACK_APART / 2; r <= STACK_APART * 5; r += STACK_APART / 2) for (let i = 0; i < 12; i++) {
+    const a = i * Math.PI / 6, x = m.x + Math.cos(a) * r, y = m.y + Math.sin(a) * r;
+    if (free(x, y) && canStand(x, y) && !damWithin(x, y, 16) && clearLine(m.x, m.y, x, y)) return { x, y };
+  }
+  return { x: m.x, y: m.y };
 }
 // one steak (the emoji), centred on x, y, size px, turned by rot
 function drawSteak(x, y, size, rot = 0) {
@@ -1025,7 +1070,7 @@ function drawSteak(x, y, size, rot = 0) {
   ctx.font = `${Math.round(size)}px Trebuchet MS, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; // (an emoji takes the fill's opacity)
   ctx.fillText(MEAT_IC, 0, 0); ctx.textBaseline = 'alphabetic'; ctx.restore();
 }
-// a pile shows every piece as its own steak (the owner's: not one steak with "x3" beside it), in a small heap
+// a pile shows every piece as its own steak (the owner's), in a small heap, until the ground gets busy (see STACKS)
 const MEAT_SZ = 30, MEAT_HEAP = 11; // px: a steak's size, and how far apart they lie
 function meatSpots(m) {
   const out = [];
@@ -1038,6 +1083,22 @@ function drawMeat(m) {
   shadow(m.x, m.y + 6, 15 + r, 5 + r * 0.6, 0.25);
   for (const [dx, dy, rot] of spots) drawSteak(m.x + dx, m.y + dy, MEAT_SZ, rot);
   const w = 24; hpBar(m.x - w / 2, m.y + 16 + r * 0.7, w, 3, w * m.t / MEAT_SPOIL, m.t < 15 ? '#ff6a4a' : '#ffb3a0');
+}
+// a stack: one steak and its count. Piles still sliding in are drawn on their way and not counted yet
+function drawStack(st, ms) {
+  let n = 0, lo = 1e9, hi = 0;
+  for (const m of ms) {
+    if (m.ox || m.oy) { drawSteak(m.x + m.ox, m.y + m.oy, MEAT_SZ); continue; }
+    n += m.n; lo = Math.min(lo, m.t); hi = Math.max(hi, m.t);
+  }
+  if (!n || (hi < 10 && Math.floor(now * 5) % 2)) return; // it blinks once all of it is about to spoil
+  shadow(st.x, st.y + 6, 15, 5, 0.25);
+  drawSteak(st.x, st.y, MEAT_SZ, (Math.floor(st.y) % 9 - 4) * 0.06);
+  if (n > 1) {
+    ctx.font = '800 16px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.strokeStyle = '#2a1206';
+    outText('x' + n, st.x + 15, st.y + 13, '#fff');
+  }
+  const w = 24; hpBar(st.x - w / 2, st.y + 18, w, 3, w * lo / MEAT_SPOIL, lo < 15 ? '#ff6a4a' : '#ffb3a0'); // the piece that spoils first
 }
 
 // ---------- ore ----------
@@ -7787,7 +7848,13 @@ function draw() {
     ctx.restore();
   } });
   for (let i = graves.length - 1; i >= 0; i--) if (now - graves[i].t0 > 60) graves.splice(i, 1);
-  for (const m of meats) sprites.push({ y: m.y, f: () => drawMeat(m) });
+  const mStacks = new Map();
+  for (const m of meats) {
+    if (!m.st) sprites.push({ y: m.y, f: () => drawMeat(m) });
+    else if (mStacks.has(m.st)) mStacks.get(m.st).push(m);
+    else mStacks.set(m.st, [m]);
+  }
+  for (const [st, ms] of mStacks) sprites.push({ y: st.y, f: () => drawStack(st, ms) });
   for (const g of graves) sprites.push({ y: g.y, f: () => {
     ctx.globalAlpha = Math.min(1, (60 - (now - g.t0)) / 5);
     ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🪦', g.x, g.y);
