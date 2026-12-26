@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798311716;
+const BUILD = 1798311990;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -959,24 +959,24 @@ function openCliff(cx, cy) {
 }
 // ---------- meat ----------
 // The owner's: beavers eat meat, and growing up is paid in it (GROW_MEAT), so combat pays for maturity. An animal that
-// dies may leave a pile of meat where it fell. NO TIERS ANY MORE (the owner's, 2026-12-20): each enemy has its own
-// MEAT_DROP [chance, pieces] as makes sense. A PACK ANIMAL rolls a chance for 1 piece, a better chance for a tougher
-// one (snake, fox, wolf 50%; warthog 75%, over three times a wolf's health); A SOLO always drops, more pieces for a
-// harder fight (hawk 1, rodent 1, eagle and jaguar 3, moose 4, the alpha wolf 5). The numbers are mine, accepted.
-// SCALED BY LEVEL (the owner's, the same day): the drop's worth (chance x pieces) is multiplied by the enemy's level
-// multiplier (lvMul: x1.25 at level 2, x1.55 at 3 ...), so meat keeps pace with how tough it is; the whole part always
-// falls and the leftover fraction is the chance of one more piece (a level 2 mid drops 1 or 2, half and half). The
-// owner's first idea was +1 piece every 2 levels; this matches it for 1-piece drops at odd levels and keeps the big
-// solos' lead at every level. Meat is always whole. A new enemy needs an entry here and a dropMeat call where it dies.
+// dies may leave a pile of meat where it fell; MEAT_DROP holds each kind's drop. RE-CUT 2026-12-26 (the owner's: "too
+// much... especially late game"): the drop used to be multiplied by the enemy's level (lvMul) while packs also grew in
+// number, so a threat 8 wolf pack paid 142. Now:
+//   A PACK ANIMAL rolls a chance for 1 piece whatever its level, since the pack itself grows; from threat MEAT_LATE 4
+//     (where it dies) the chance is MEAT_LATE_X a third better, the owner's: a wolf pack pays about 4 there
+//   A BIG SOLO never grows in number, so it always drops, with 1 more piece every 2 levels
+//   A small solo (hawk, rodent) rolls its chance, flat
+// A new enemy needs an entry here and a dropMeat call where it dies.
 // Zombies, hunters and wasps drop none. A pile spoils MEAT_SPOIL seconds after it lands. Only loggers pick it up, and
 // only in Natural (never in Defensive or Retreat); each carries meatCap(b) (MEAT_CAP x its age's load multiple: 4 / 6
 // / 8, my numbers) beside its wood, runs home when full, and any beaver's meat is stashed inside a dam's ring. A
 // beaver that dies drops what it carried where it died, with a fresh timer. Piles and carried meat aren't saved.
 const MEAT_IC = '🥩', MEAT_SPOIL = 60, MEAT_CAP = 4;
-const MEAT_DROP = {
-  // (the owner's, 2026-12-21: too much meat before threat 2; packs were 50%, hawks and rodents always)
-  snake: [0.33, 1], fox: [0.33, 1], wolf: [0.33, 1], hog: [0.75, 1],                      // packs: a chance of 1, per member
-  hawk: [0.75, 1], rodent: [0.75, 1], eagle: [1, 3], jaguar: [1, 3], moose: [1, 4], alpha: [1, 5], // solos: always, by the fight
+const MEAT_LATE = 4, MEAT_LATE_X = 4 / 3;
+const MEAT_DROP = { // pack / small: the chance of 1 piece; big: pieces at level 1
+  snake: { pack: 0.25 }, fox: { pack: 0.25 }, wolf: { pack: 0.25 }, hog: { pack: 0.5 },
+  hawk: { small: 0.5 }, rodent: { small: 0.5 },
+  eagle: { big: 2 }, jaguar: { big: 3 }, moose: { big: 3 }, alpha: { big: 5 },
 };
 const meats = []; // piles on the ground: {x, y, n pieces, t secs left, by: the logger coming for it, no: loggers that can't reach it}
 const meatCap = b => Math.round(MEAT_CAP * ageX(b));
@@ -989,7 +989,8 @@ function putMeat(x, y, n) {
   meats.push({ x, y, n, t: MEAT_SPOIL, by: null, no: null });
 }
 function dropMeat(id, x, y, k = 0) {
-  const [chance, n] = MEAT_DROP[id], v = chance * n * lvMul(k || 0);
+  const D = MEAT_DROP[id]; // (k is the level less 1)
+  const v = D.big ? D.big + Math.floor((k || 0) / 2) : D.small || D.pack * (threatAt(x, y) >= MEAT_LATE ? MEAT_LATE_X : 1);
   const got = Math.floor(v) + (Math.random() < v - Math.floor(v) ? 1 : 0);
   if (got > 0) putMeat(x, y, got);
 }
