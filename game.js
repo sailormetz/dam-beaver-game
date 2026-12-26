@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798309797;
+const BUILD = 1798310703;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -6853,11 +6853,11 @@ function update(dt) {
   // healing: fast at the dam, slow trickle elsewhere once you've been left alone a bit
   // (at a dam a full heal takes HEAL_T seconds whatever your top health; the trickle is 2% of it a second)
   const top = maxHp(), pDam = damAt(player.x, player.y);
-  const dark = isNight(); // dams don't heal at night: Sleep does (the owner's, 2026-12-26; see sleepNight)
+  const dark = isNight(); // nobody heals at night, your own trickle included: Sleep does it (the owner's, 2026-12-26; see sleepNight)
   if (pDam && !dark) { damIn.add(pDam); if (player.hp < top) hurtIn(pDam, player.hp / top); }
   healSignal();
   if (player.hp < top) {
-    const rate = pDam && !dark ? top / HEAL_T * floodHeal(player.x, player.y) : now - hurtT > 4 && !hotAt(player.x, player.y) ? 0.02 * top : 0; // (no trickle in the heat, or it would undo it)
+    const rate = dark ? 0 : pDam ? top / HEAL_T * floodHeal(player.x, player.y) : now - hurtT > 4 && !hotAt(player.x, player.y) ? 0.02 * top : 0; // (no trickle in the heat, or it would undo it)
     player.hp = Math.min(top, player.hp + rate * dt);
   }
   state.hp = player.hp;

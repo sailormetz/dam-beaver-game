@@ -30,7 +30,7 @@ The entries further down were written for `dam-beaver` and describe ladders, tre
 
 ## DAMS DON'T HEAL AT NIGHT, SLEEP HEALS EVERYONE (2026-12-26, the owner's). Where any entry says a dam's ring heals day and night, this wins.
 
-While `isNight()` a dam heals nobody (you, workers, free kits) and its water shows no healing red. `sleepNight` puts you and every beaver, wherever they are, at full health the moment it is tapped; the dam's water goes green. Mine: your own slow trickle (2% a second once left alone for 4s) still works at night, in a dam too, as it does outside. Fainting still wakes you at full health.
+While `isNight()` a dam heals nobody (you, workers, free kits) and its water shows no healing red. `sleepNight` puts you and every beaver, wherever they are, at full health the moment it is tapped; the dam's water goes green. Your own slow trickle (2% a second once left alone for 4s) is off at night too, everywhere (the owner's). Fainting still wakes you at full health.
 
 ## PACK TACTICS (2026-12-26, the owner's: packs should have "different general tactics and feels"; built on the branch `pack-tactics`; `// ---------- pack tactics`). Where any entry says every foe picks the nearest, or that `spreadFights` was rolled back, this wins.
 
