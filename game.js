@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798307949;
+const BUILD = 1798307673;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1953,60 +1953,6 @@ function meleeStep(e, dt, C, tx, ty, sp) {
   e.moving = v > 8;
   if (facePrey(e, dt)) { if (v > 25) e.walk += dt * v * C.stride; }
   else if (v > 8) { const a = Math.atan2(e.vy, e.vx); e.a = C.turn ? e.a + angTo(e.a, a) * Math.min(1, dt * C.turn) : a; e.walk += dt * v * C.stride; }
-}
-// ROOM IN A FIGHT (the owner's, 2026-12-26: a pack and the warriors "clump into a mass"; "I want more room, while
-// maintaining hit boxes and circling mechanics as they are"). The gaps above keep bodies from overlapping; this keeps
-// separate duels apart. A KNOT is a foe with the warriors standing in reach of it, and it moves as one piece, so
-// nobody's place round a foe, reach or stop distance changes. Knots nearer than FIGHT_ROOM.gap to each other slide
-// apart at up to FIGHT_ROOM.sp px/s. A foe is never slid away from the one it is biting, nor that one from it
-// (`ties`): the two swing round each other instead. Only duels a warrior is part of move: foes still running in don't (fanned out,
-// a pack all reached its prey at once and got at the archers), nor one biting an archer or a worker (it slid away from
-// the warriors coming to pull it off). Runs once a frame, after every melee foe and fighter has moved.
-const FIGHT_ROOM = { gap: 90, sp: 90 };
-function spreadFights(dt) {
-  const G = FIGHT_ROOM.gap, knots = [], of = new Map();
-  if (!G) return;
-  for (const l of MELEE_FOES) for (const f of l) if (f.target && FOE_UP(f) && !feared(f)) {
-    const k = { f, on: [f], x: 0, y: 0 };
-    knots.push(k); of.set(f, k);
-  }
-  for (const b of buddies) if (b.inReach && b.fighting && of.has(b.foe)) { const k = of.get(b.foe); k.on.push(b); of.set(b, k); }
-  const duels = knots.filter(k => k.on.length > 1 || (k.f.planted && isWar(k.f.target)));
-  if (duels.length < 2) return;
-  for (let i = 0; i < duels.length; i++) for (let j = i + 1; j < duels.length; j++) {
-    const p = duels[i], q = duels[j];
-    if (Math.hypot(p.f.x - q.f.x, p.f.y - q.f.y) > G + 160 + bigOf(p.f) + bigOf(q.f)) continue;
-    if (p.f.target === q.f.target) continue; // both on one beaver: they stand round it as they always have
-    for (const a of p.on) for (const b of q.on) {
-      if (a.target === b || b.target === a) continue; // these two are fighting each other
-      const g = G + (a === p.f ? bigOf(a) : 0) + (b === q.f ? bigOf(b) : 0), dx = a.x - b.x, dy = a.y - b.y, d = Math.hypot(dx, dy);
-      if (d >= g || d < 0.01) continue;
-      const w = (1 - d / g) / d;
-      p.x += dx * w; p.y += dy * w; q.x -= dx * w; q.y -= dy * w;
-    }
-  }
-  for (const k of duels) { // the push, as px/s
-    const n = Math.hypot(k.x, k.y);
-    if (n < 0.04) { k.x = k.y = 0; continue; } // (as good as clear: stand still)
-    const sp = FIGHT_ROOM.sp * Math.min(1, n * 2);
-    k.x *= sp / n; k.y *= sp / n;
-  }
-  // the ties: whatever would part a foe from the beaver it is biting is taken off both
-  for (let pass = 0; pass < 3; pass++) for (const k of duels) {
-    const t = k.f.target, o = of.get(t);
-    if (o === k) continue;
-    const dx = t.x - k.f.x, dy = t.y - k.f.y, d = Math.hypot(dx, dy) || 1;
-    if (d < MELEE_STOP + bigOf(k.f)) continue;
-    const part = (((o ? o.x : 0) - k.x) * dx + ((o ? o.y : 0) - k.y) * dy) / d;
-    if (part <= 0) continue;
-    const h = o ? part / 2 : part;
-    k.x += dx / d * h; k.y += dy / d * h;
-    if (o) { o.x -= dx / d * h; o.y -= dy / d * h; }
-  }
-  for (const k of duels) if (k.x || k.y) for (const e of k.on) {
-    if (e === k.f) { const rad = e.sp ? WILD[e.sp].rad : 12; moveCollide(e, e.x + k.x * dt, e.y + k.y * dt, rad); pushOutOfZones(e, rad + 2); }
-    else { e.x += k.x * dt; e.y += k.y * dt; cliffPush(e, 12); outOfDams(e, 2); if (!state.ventured) holdKit(e); }
-  }
 }
 const CLIFF_HP = 1000;                                       // a low cliff block's HP (only a demolition beaver's dynamite takes it off)
 const cliffHp = (cx, cy) => CLIFF_HP * 2 ** Math.max(0, cliffLv(cx, cy)); // each height level doubles it: 1,000, 2,000, 4,000 (the owner's; 100, 200, 400 before)
@@ -6830,7 +6776,6 @@ function update(dt) {
   updateChicks(dt);
   updateSnakes(dt);
   updateWilds(dt);
-  spreadFights(dt);
   updateHunters(dt);
   updateMate(dt);
   updatePonds(dt);
@@ -10675,7 +10620,7 @@ window.__beaver = {
   fightsOff, edgePulse, pulses, cries, hurtBeaver, PULSE_WOLF, PULSE_HORDE, growUp, ageN, setAge: a => { selAge = a; refreshUI(); }, ageSpd, AGE_X, AGE_HP, AGE_SPD, GROW_N, GROW_MEAT, GROW_T, meats, MEAT_DROP, MEAT_SPOIL, MEAT_CAP, meatCap, dropMeat, putMeat, updateMeat, growing, grownUp,
   KIT_SZ, YOU_SZ, AGE_SC, kitScale, escortSpot, napSpots, treeRing, workFan, fan: () => ({ a: fanA }), get napDam() { return napDam; }, setStance, cycleStance, STANCES,
   // fighters
-  FIGHT_ROOM, newWolf, bloods, bloodSpray, jabExt, JAB_REACH, JAB_LUNGE, pickFoe, assignFighters, foeScan, CHASE_OFF, jabDmg, spearDmg, armorHp, bowDmg, garbHp, archerAI, arrows, foesNear, hitFoe,
+  newWolf, bloods, bloodSpray, jabExt, JAB_REACH, JAB_LUNGE, pickFoe, assignFighters, foeScan, CHASE_OFF, jabDmg, spearDmg, armorHp, bowDmg, garbHp, archerAI, arrows, foesNear, hitFoe,
   // demolition and cliffs
   demoAI, demoFocus, demoPick, tapBlock, blockAt, demoSlot, demoFan, get demoPin() { return demoPin; }, DEMO_LEAVE_M: 20, BOOM_R, demoDmg, blastSpill, BLAST_DMG, BLAST_SPILL, blastAt, dynas, blastPend, DEMO_RANGE, DEMO_CD, DEMO_SEEK, DEMO_LEAVE, DEMO_LEASH, CLIFF_HP, cliffHp, cliffLv, rawCliff, CLIFF_HIGH, chewCliff, cliffDmg, openCliff, blasted,
   // females and births
