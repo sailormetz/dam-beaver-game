@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798312347;
+const BUILD = 1798336651;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -331,6 +331,12 @@ let huntCells = null;
 // Animals you have helped (see animal friends): the monkeys' cages opened, and those seen (they go on the map)
 // dug, seenH: the same for the giraffes' waterholes; at: where each hole is ([cx, cy]); pal: the kind that travels with you
 const friends = { free: new Set(), seen: new Set(), dug: new Set(), seenH: new Set(), at: [], pal: '', sett: new Set(), seenS: new Set(), rest: [], roost: new Set(), seenR: new Set() }; // sett, seenS: the badgers' setts; rest: secs until each beaten badger is back; roost, seenR: the chickadees' trees
+// The mercenaries (see their section): those hired, the one with you, their levels, the secs a beaten one still rests, the
+// share of its health one had when it left. Up here because famSize() reads it.
+const band = { have: [], on: '', lv: {}, rest: {}, hp: {}, come: false };
+const MERC_ROOM = 6; // the places one takes in the family (the owner's)
+const MERC_JOBS = ['walrus', 'porcupine', 'raccoon', 'sloth'], isMerc = b => MERC_JOBS.includes(b.job);
+const isArch = b => b.job === 'archer' || b.job === 'porcupine'; // fights from range
 const blasted = new Set();         // 'cx,cy' cliff cells the demolition crew blew up
 const CANAL_COST = 5, DAM_MIN_GAP = 12 * CELL;
 // Dam prices (the owner's, 2026-12-22: "more frequent, but house fewer beavers"): the first new dam costs DAM_FIRST 1,000 (the owner's, 2026-12-25; 500 before),
@@ -1833,12 +1839,12 @@ const garbHp = (l = state.lv.garb) => BOW_HP + ladAdd(handLv('garb', l), 15, 60)
 // (Before: shots 1.5 s, wolf bites 1.3, zombie bites 1.2, clubs 1.1, wolverines 0.5, bears 1.6.)
 const ATK_CD = 1;
 const BOW_RANGE = 230, BOW_CD = ATK_CD, ARROW_SPEED = 640, SHOT_TRAIL = 46; // SHOT_TRAIL: px of pale streak drawn behind a shot
-const isWar = b => b.job === 'warrior' || b.job === 'badger'; // fights up close (a badger friend fights as a warrior does)
-const isFighter = b => isWar(b) || b.job === 'archer';
+const isWar = b => b.job === 'warrior' || b.job === 'badger' || b.job === 'walrus' || b.job === 'raccoon'; // fights up close (a badger friend fights as a warrior does)
+const isFighter = b => isWar(b) || isArch(b);
 const JOBS = ['idle', 'worker', 'warrior', 'archer', 'demo']; // the order jobs are saved in (new ones go on the end). A sixth row in an old save is its foragers: load() frees them
 const JOBS_FIRST = JOBS.slice(1).concat('idle'); // free kits last: the order the family is rebuilt in on load, and how growUp breaks a tie
 const perJob = f => Object.fromEntries(JOBS.map(j => [j, f(j)])); // { idle: f('idle'), worker: f('worker'), ... }
-const JOB_NM = { idle: 'kit', worker: 'worker', warrior: 'warrior', archer: 'archer', demo: 'blaster', badger: 'badger' };
+const JOB_NM = { idle: 'kit', worker: 'worker', warrior: 'warrior', archer: 'archer', demo: 'blaster', badger: 'badger', walrus: 'walrus', porcupine: 'porcupine', raccoon: 'raccoon', sloth: 'sloth' };
 // Combat is kept plain on purpose (the owner's call: simplify, then build up only what works smoothly). Warriors
 // and melee foes walk straight at each other, stop when in reach and trade blows. MELEE is the one reach for all
 // of them (a warrior's jab, a wolf's or zombie's bite, a hunter's club), and everyone stops MELEE_STOP short of its
@@ -2043,13 +2049,13 @@ const KIT_SPEED = SLOW_SP, FIGHTER_SPEED = MED_SP, MATE_SPEED = SPEED;
 // what's going on"), and no damage was changed, so a fight is the same fight at half the pace. The numbers doubled:
 // BUDDY_HP, W_HP, WAR_HP, BOW_HP, MAX_HP (you), WOLF_HP, SNAKE_HP, ZOMBIE_HP, EAGLE_HP, HUNTER_HP, WILD's and BEAST's hp, and
 // with them a kit's healing at a dam (50 a second) and what makes a gator let go (120). Wasps still die in one hit.
-const WOLF_DMG = 25, /* the owner's, 2026-12-21 (20 for a moment the same day) */ WOLF_BITE_CD = ATK_CD, WOLF_SPEED = MED_SP, PACK = 3, /* wolves in a threat 1 pack (the owner's, 2026-12-21; 5 before); packSize grows it */ PACK_EVERY = 60, PACK_FIRST = 10, BUDDY_HP = 100; /* the owner's, 2026-12-17 (200 since health was doubled) */ // PACK + 1 for each whole threat level: 5 throughout threat 1 (the owner's; it was 3 + 1), 6 in threat 2
+const WOLF_DMG = 30, /* the owner's, 2026-12-26 (25 before) */ /* 2026-12-21 (20 for a moment the same day) */ WOLF_BITE_CD = ATK_CD, WOLF_SPEED = MED_SP, PACK = 3, /* wolves in a threat 1 pack (the owner's, 2026-12-21; 5 before); packSize grows it */ PACK_EVERY = 60, PACK_FIRST = 10, BUDDY_HP = 100; /* the owner's, 2026-12-17 (200 since health was doubled) */ // PACK + 1 for each whole threat level: 5 throughout threat 1 (the owner's; it was 3 + 1), 6 in threat 2
 const WOUNDED = 0.5; // a kit at or below half HP limps home to heal (dormant while RETREAT_HURT is off); at 0 it dies for good
 // The first QUICK_KITS females of a game give their kit the moment they nest, so a new family starts at once (the
 // owner asked). It's counted for the whole game, not per dam: a new dam's first females wait like any others.
 const QUICK_KITS = 3; // the starting room (POP_BASE): 4 from the owner's raise from 2 (a whole starting family at once) until room fell to 3, 2026-12-20, and only at the home dam
-const WOLF_HP = 300, /* the owner's, 2026-12-21 (350 before) */ JAB_CD = ATK_CD, GESTATION = 45; // seconds a nesting female is pregnant (the owner cut it from 120 to 80, then to 45)
-const famSize = () => { let n = growing.length * GROW_N; for (const j of JOBS) n += state.fam[j]; return n; }; // beavers growing up in a pond still take their places
+const WOLF_HP = 325, /* the owner's, 2026-12-26 (300 before) */ JAB_CD = ATK_CD, GESTATION = 45; // seconds a nesting female is pregnant (the owner cut it from 120 to 80, then to 45)
+const famSize = () => { let n = growing.length * GROW_N + (band.on ? MERC_ROOM : 0); for (const j of JOBS) n += state.fam[j]; return n; }; // beavers growing up in a pond still take their places
 // Growing up: GROW_N kits become one teen, GROW_N teens one adult, for good, freeing GROW_N - 1 places in the
 // population (GROW_N 1 since 2026-12-18, the owner's: one kit is one teen, so no places are freed; it was 4, 3 tried once). b.age: 0 kit, 1 teen, 2 adult.
 // Health is the point of growing up: AGE_HP (x2.5 an age) on health, AGE_X (x1.5 an age) on damage (chop, jab, shot,
@@ -2098,7 +2104,7 @@ const jabDmg = () => spearDmg();
 // Night wolves and zombies are the fourth tier: they see anywhere and never give up (only death, a dam's ring or dawn).
 // Everything lets go of prey that reaches a dam's ring. A new placed enemy takes one of these, not numbers of its own.
 const SENSE = { predator: { see: 300, leash: 600 }, territorial: { see: 200, leash: 420 }, grazer: { see: 120, leash: 280 } };
-const EAGLE_HP = 450, EAGLE_DMG = 200, /* the owner's, 2026-12-21: a fragile beast that one-shots a lot; levels multiply it from its first appearance (700 / 250 before) */ /* the owner's, 2026-12-20 (200 before; 120 before that, 80 before health was doubled) */ /* the owner's: solo, so strong; a dive almost one-shots a kit worker (they were 260 and 25) */ EAGLE_EVERY = 3, /* seconds between dives; 2 until the owner asked for 3 */ EAGLE_AGGRO = SENSE.predator.see, EAGLE_LEASH = SENSE.predator.leash; /* 165 / 520 before the tiers */
+const EAGLE_HP = 500, /* the owner's, 2026-12-26 (450 before) */ EAGLE_DMG = 200, /* the owner's, 2026-12-21: a fragile beast that one-shots a lot; levels multiply it from its first appearance (700 / 250 before) */ /* the owner's, 2026-12-20 (200 before; 120 before that, 80 before health was doubled) */ /* the owner's: solo, so strong; a dive almost one-shots a kit worker (they were 260 and 25) */ EAGLE_EVERY = 3, /* seconds between dives; 2 until the owner asked for 3 */ EAGLE_AGGRO = SENSE.predator.see, EAGLE_LEASH = SENSE.predator.leash; /* 165 / 520 before the tiers */
 const eagles = [];
 let nightSpawned = false, warned = false, hordeTwo = false, packCd = 0;
 const isNight = () => state.cycle >= DAY_LEN;
@@ -2531,7 +2537,7 @@ function load() {
   if (NOSAVE) return; // the formation test and the god's-eye view start from nothing and leave the save alone
   if (/[?&]reset\b/.test(location.search)) {
     delCookie('db3_save'); delCookie('db3_build_open');
-    for (const k of ['db3_forest', 'db3_build', 'db3_camps', 'db3_homes', 'db3_secs', 'db3_event', 'db3_hunt', 'db3_friends']) localStorage.removeItem(k);
+    for (const k of ['db3_forest', 'db3_build', 'db3_camps', 'db3_homes', 'db3_secs', 'db3_event', 'db3_hunt', 'db3_friends', 'db3_band']) localStorage.removeItem(k);
     { const q = new URLSearchParams(location.search); q.delete('reset'); const rest = q.toString(); history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '')); }
     return;
   }
@@ -2690,7 +2696,7 @@ function save() {
   })));
   // beavers growing up always tick, so this is written every save
   try { localStorage.setItem('db3_build', JSON.stringify({ dv: 2, rv: 1, c: [...canals], x: [...blasted], h: [...cliffDmg].map(([k, d]) => [k, Math.round(d * 10) / 10]), d: outposts.map(o => [o.cx, o.cy, o.lv, o.pd[0], o.pd[1]]), nm: [...damNames], g: growing.map(g => [g.key, g.age, JOBS.indexOf(g.job), Math.round(g.t), r(g.carry)]) })); } catch (e) {}
-  saveEvent(); saveHunt(); saveFriends();
+  saveEvent(); saveHunt(); saveFriends(); saveBand();
   if (homesDirty) { // (a home's timer runs while it is dirty, so this is written until every one has run out)
     const out = {}; let ticking = false;
     for (const k in homes) out[k] = [...homes[k]].map(([key, r]) => { if (r.t > 0) ticking = true; const o = [key, r.g, Math.ceil(r.t)]; if (r.at) o.push([r.at.cx, r.at.cy]); if (r.at && r.old) o.push(r.old.map(c => [c.cx, c.cy])); return o; });
@@ -2723,7 +2729,7 @@ keepAwake();
 
 if (isCliff(Math.floor(state.px / CELL), Math.floor(state.py / CELL))) { state.px = (START_CX + 0.5) * CELL; state.py = 0.5 * CELL; }
 const player = { x: state.px, y: state.py, a: 0, moving: false, chomp: 0, walk: 0, hp: state.hp }; // chomp stays 0: drawBeaver reads it on every beaver
-const maxHpOf = b => Math.round((b.job === 'badger' ? armorHp() * BADGER_HP : b.job === 'warrior' ? armorHp() : b.job === 'archer' ? garbHp() : b.job === 'worker' ? workerHp() : BUDDY_HP) * ageHp(b));
+const maxHpOf = b => Math.round((isMerc(b) ? mercHp(b.job) : b.job === 'badger' ? armorHp() * BADGER_HP : b.job === 'warrior' ? armorHp() : b.job === 'archer' ? garbHp() : b.job === 'worker' ? workerHp() : BUDDY_HP) * ageHp(b));
 function newKit(job, x, y, age = 0) {
   const b = { job, age, hp: 0, down: false, carry: 0, logs: 0, x, y, a: Math.random() * 7, target: null, chompT: Math.random(), chomp: 0, jab: 0, jabCd: 0, walk: 0, moving: false };
   b.hp = maxHpOf(b);
@@ -2792,7 +2798,7 @@ function growUp(age = selAge) {
 }
 // everyone rests: every kit is free
 function restAll() {
-  for (const b of buddies) if (b.job !== 'idle' && b.job !== 'badger') { state.fam[b.job]--; state.fam.idle++; b.job = 'idle'; b.target = null; b.hauling = false; b.rockT = null; b.hp = Math.min(b.hp, maxHpOf(b)); }
+  for (const b of buddies) if (b.job !== 'idle' && b.job !== 'badger' && !isMerc(b)) { state.fam[b.job]--; state.fam.idle++; b.job = 'idle'; b.target = null; b.hauling = false; b.rockT = null; b.hp = Math.min(b.hp, maxHpOf(b)); }
   refreshUI(); save();
 }
 
@@ -2816,6 +2822,7 @@ window.addEventListener('keydown', e => {
   if (mapOpen) return;
   if (bagOpen) { if (k === 'i' || e.key === 'Escape') setBag(false); return; }
   if (e.key === 'Escape' && !foundEl.classList.contains('hidden')) { setFound(null); return; }
+  if (e.key === 'Escape' && hireAt) { setHire(null); return; }
   if (e.key === 'Escape' && offerR) { setOffer(null); return; }
   keys[k] = true;
   const hk = /^\d$/.test(e.key) ? HOTKEYS[(+e.key + 9) % 10] : undefined;
@@ -3207,7 +3214,7 @@ function refreshUI() {
   if ($famHud.dataset.h !== fh) { $famHud.dataset.h = fh; $famHud.innerHTML = fh; }
   // beside it, the family at a glance (the owner's): workers, demolition, warriors, archers and the free ones, each in
   // its colour, as long as its share
-  const brk = FAM_BRK.concat('idle').map(j => [j, state.fam[j]]).filter(x => x[1]).map(([j, n]) => `<span style="flex:${n};background:${FAM_COL[j]}">${n}</span>`).join('');
+  const brk = FAM_BRK.concat('idle').map(j => [j, state.fam[j]]).filter(x => x[1]).map(([j, n]) => `<span style="flex:${n};background:${FAM_COL[j]}">${n}</span>`).join('') + (band.on ? `<span style="flex:${MERC_ROOM};background:#c79af2">⚔️</span>` : ''); // (and the mercenary's room)
   if ($brk.dataset.h !== brk) { $brk.dataset.h = brk; $brk.innerHTML = brk; }
   refreshKits(fs, capN);
   // the tabs: what you could buy on each right now, and which is open
@@ -3236,6 +3243,7 @@ function refreshUI() {
     }
   }
   if (fol) parts.push(nestRoom() >= 1 ? `💕 Leading ${fol}: bring them to a dam` : `💕 Leading ${fol}: no room for their kits yet`);
+  if (band.on) parts.push(`⚔️ ${mercQ(band.on).nm} takes ${MERC_ROOM} room`);
   $('famNote').textContent = parts.join(' · ');
   refreshTally();
   // day/night ring drains through the current phase
@@ -3345,7 +3353,7 @@ function outpostSpot() {
   spot.ok = false;
   if (!best) spot.why = 'Must be in water';
   else if (allDams().some(d => Math.hypot(d.x - spot.x, d.y - spot.y) < DAM_MIN_GAP)) spot.why = 'Too close to a dam';
-  else if (huntBlocks(spot.x, spot.y)) spot.why = RAVENS.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a raven' : CAGES.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a camp' : HOLES.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a waterhole' : SETTS.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a burrow' : ROOSTS.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a nest' : 'Too close to a treasure';
+  else if (huntBlocks(spot.x, spot.y)) spot.why = RAVENS.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a raven' : MERCS.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a camp' : CAGES.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a camp' : HOLES.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a waterhole' : SETTS.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a burrow' : ROOSTS.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a nest' : 'Too close to a treasure';
   else if ((spot.block = damBlockers(spot)).length) {
     spot.why = spot.block.some(q => q.k === 'foe') ? '⚠️ Enemies nearby' : 'Land must be clear';
   }
@@ -3740,6 +3748,7 @@ function sleepNight() {
   let hurt = player.hp < maxHp();
   player.hp = state.hp = maxHp();
   for (const b of buddies) { const m = maxHpOf(b); if (b.hp < m) { b.hp = m; hurt = true; } b.down = false; }
+  band.hp = {}; // (the mercenaries at their camps slept too)
   if (hurt) damHeal.set(damKey(damAt(player.x, player.y)), { heal: false, t0: now });
   save();
 }
@@ -4230,6 +4239,7 @@ function refreshTally() { const el = document.getElementById('tally'); if (el) e
 function killKit(b) {
   const i = buddies.indexOf(b); if (i < 0) return;
   if (b.job === 'badger') { badgerDown(b); return; } // never dies: it limps home
+  if (isMerc(b)) { mercDown(b); return; } // (nor does a mercenary)
   buddies.splice(i, 1); state.lost++; refreshTally();
   state.fam[b.job] = Math.max(0, state.fam[b.job] - 1);
   graves.push({ x: b.x, y: b.y, t0: now });
@@ -4336,7 +4346,7 @@ function updateEagles(dt) {
       if (!state.ventured) break; // nothing hostile before you venture forth
       homesNear(kind, HOME_IN, (kx, ky) => {
         const t = birdTerritory(kind, kx, ky);
-        if (!t || nearRoost(t) || eagles.some(e => e.bird === kind && e.key === t.key) || !homeReady(kind, t, HOME_IN) || graced(t.cx, t.cy)) return;
+        if (!t || nearRoost(t) || nearCamp(t) || eagles.some(e => e.bird === kind && e.key === t.key) || !homeReady(kind, t, HOME_IN) || graced(t.cx, t.cy)) return;
         if (damWithin(t.x, t.y, 260)) return; // dams scare them off
         const B = BIRD[kind], a = Math.random() * 7, { hpX, ...solo } = soloStats(kind, foeThreat(t.cx, t.cy)), ehp = Math.round(B.hp * lvMul(t.k) * hpX);
         eagles.push({ ...solo, bird: kind, k: t.k, key: t.key, hx: t.x, hy: t.y, x: t.x + Math.cos(a) * B.ring, y: t.y + Math.sin(a) * B.ring, ang: a, a: 0, alt: 1,
@@ -4448,7 +4458,7 @@ function updateSnakes(dt) {
     snakeScanT = 1;
     homesNear('snake', HOME_IN, (kx, ky) => {
       const den = snakeDen(kx, ky);
-      if (!den || snakes.some(s => s.den.key === den.key) || !homeReady('snake', den, HOME_IN) || graced(den.cx, den.cy)) return;
+      if (!den || nearCamp(den) || snakes.some(s => s.den.key === den.key) || !homeReady('snake', den, HOME_IN) || graced(den.cx, den.cy)) return;
       if (damWithin(den.x, den.y, 260)) return; // never near a dam
       const th = threatCell(den.cx, den.cy), mix = wolfMix(snakeGroup(th), th);
       let i = 0;
@@ -4495,16 +4505,16 @@ function hitSnake(s, amt) {
 // They behave as snakes do: stay by their home, lock onto the nearest beaver that comes within `aggro` px, let go
 // past `leash` px from home, bite once a second at MELEE. Clear a home and it rests (homeRest), then is at
 // another place in its area. Not saved.
-const DRAGON_HP = 1600, DRAGON_DMG = 30, DRAKE_HP = 120, DRAKE_DMG = 15, DRAKE_N = 3; // level 1, before a treasure's threat; DRAKE_N of the small ones in threat 3, then +1, +2, +3 a threat
+const DRAGON_HP = 2000, DRAGON_DMG = 40, /* the owner's, 2026-12-26 (1,600 / 30 before) */ DRAKE_HP = 120, DRAKE_DMG = 15, DRAKE_N = 3; // level 1, before a treasure's threat; DRAKE_N of the small ones in threat 3, then +1, +2, +3 a threat
 const wildKinds = rows => rows.map(([nm, sc, coat, mid, dark, tip, hurt], k) => ({ nm, sc, coat, mid, dark, tip, hurt, hp: kindX(k), dmg: kindX(k) }));
 const WILD = {
-  fox: { biome: 'W', n: 3, hp: 150, dmg: 40, /* the owner's, 2026-12-22 (60, then 50 before); groups of 3 (175 for a while the same day; 4 of 250 / 40 before) */ speed: MED_SP, aggro: SENSE.predator.see, leash: SENSE.predator.leash, rad: 9, gap: 24, roam: 34, bar: [26, 26], icon: '🦊', nm: 'FOX', draw: drawFox,
+  fox: { biome: 'W', n: 3, hp: 200, dmg: 45, /* the owner's, 2026-12-26 (150 / 40; 60, then 50 before); groups of 3 (175 for a while the same day; 4 of 250 / 40 before) */ speed: MED_SP, aggro: SENSE.predator.see, leash: SENSE.predator.leash, rad: 9, gap: 24, roam: 34, bar: [26, 26], icon: '🦊', nm: 'FOX', draw: drawFox,
     kinds: wildKinds([['Brown fox', 1, '#b8622a', '#96481c', '#3a2418', '#f4ead8', '#f0d8b8'], ['Gray fox', 1.12, '#858a94', '#646974', '#33363d', '#eceef2', '#e8e0d0'], ['White fox', 1.25, '#f3f5f8', '#d3d9e2', '#8f98a8', '#ffffff', '#ffb3a6']]) },
-  hog: { biome: 'E', n: 2, hp: 700, dmg: 20, /* the owner's, 2026-12-22 (750 / 25, then 750 / 20 before); pairs (800 earlier that day; 4 of 1,200 / 20 before) */ speed: MED_SP, aggro: SENSE.grazer.see, leash: SENSE.grazer.leash, rad: 12, gap: 32, roam: 40, bar: [34, 32], icon: '🐗', nm: 'WARTHOG', draw: drawHog,
+  hog: { biome: 'E', n: 2, hp: 750, dmg: 25, /* the owner's, 2026-12-26 (700 / 20; 750 / 25, then 750 / 20 before); pairs (800 earlier that day; 4 of 1,200 / 20 before) */ speed: MED_SP, aggro: SENSE.grazer.see, leash: SENSE.grazer.leash, rad: 12, gap: 32, roam: 40, bar: [34, 32], icon: '🐗', nm: 'WARTHOG', draw: drawHog,
     kinds: wildKinds([['Brown warthog', 1, '#7a5a40', '#4e3524', '#3a281c', '#f3ead2', '#e8d0b0'], ['Gray warthog', 1.12, '#7d7f86', '#4c4e56', '#36383f', '#f3ead2', '#e8e0d0'], ['White warthog', 1.25, '#eceae4', '#b9b6ae', '#8a8780', '#fffdf2', '#ffb3a6']]) },
   jaguar: { biome: 'S', n: 1, hp: 500, dmg: 100, /* the owner's, 2026-12-22 (600 the day before; 800, then 700 earlier that day; 900 / 120 before) */ speed: FAST_SP, aggro: SENSE.predator.see, leash: SENSE.predator.leash, rad: 12, gap: 30, roam: 30, bar: [38, 34], icon: '🐆', nm: 'JAGUAR', draw: drawJaguar,
     kinds: wildKinds([['Brown jaguar', 1, '#c98f3c', '#a8702a', '#2a1c10', '#f6e6c4', '#f4e0b8'], ['Gray jaguar', 1.12, '#8f939c', '#6f737c', '#22242a', '#e4e6ea', '#e8e0d0'], ['White jaguar', 1.25, '#f1f3f6', '#d2d7df', '#5a6170', '#ffffff', '#ffb3a6']]) },
-  moose: { biome: 'N', n: 1, hp: 1500, dmg: 30, /* the owner's, 2026-12-22 (1,600 / 40, 1,700, 1,800 before) */ speed: SLOW_SP, aggro: SENSE.grazer.see, leash: SENSE.grazer.leash, rad: 16, gap: 40, roam: 30, bar: [48, 50], icon: '🦌', nm: 'MOOSE', draw: drawMoose,
+  moose: { biome: 'N', n: 1, hp: 1800, dmg: 30, /* the owner's, 2026-12-26 (1,500; 1,600 / 40, 1,700, 1,800 before) */ speed: SLOW_SP, aggro: SENSE.grazer.see, leash: SENSE.grazer.leash, rad: 16, gap: 40, roam: 30, bar: [48, 50], icon: '🦌', nm: 'MOOSE', draw: drawMoose,
     kinds: wildKinds([['Brown moose', 1, '#6a4a30', '#4a3120', '#2e1e14', '#d9c39a', '#e8d0b0'], ['Gray moose', 1.12, '#767a84', '#555962', '#32353c', '#dcd6c6', '#e8e0d0'], ['White moose', 1.25, '#f0f2f5', '#c9cfd9', '#7c8494', '#e6d9b8', '#ffb3a6']]) },
 };
 // THE ROCK-THROWING RODENTS (2026-12-19, the owner asked for "a new common enemy for each biome that is based on a
@@ -4604,7 +4614,7 @@ function foxPick(w, targets, see, ok) {
   for (const t of targets) {
     const d = Math.hypot(t.x - w.x, t.y - w.y);
     if (d >= see || !ok(t)) continue;
-    const tier = t === player || t.job === 'archer' ? 1 : isWar(t) ? 2 : 0;
+    const tier = t === player || isArch(t) ? 1 : isWar(t) ? 2 : 0;
     const sc = tier * 1e4 + (onIt(wilds, t, w) >= room ? 5e3 : 0) + d + 150 * t.hp / (t === player ? maxHp() : maxHpOf(t));
     if (sc < bs) { bs = sc; best = t; }
   }
@@ -4718,7 +4728,7 @@ function updateWilds(dt) {
   if (wildScanT <= 0 && state.ventured) {
     wildScanT = 1;
     const come = h => {
-      if (!h || SETTS.some(q => q.x && !q.joined && Math.hypot(q.x - h.x, q.y - h.y) < 600) || wilds.some(w => w.home.kind === h.kind && w.home.key === h.key) || !homeReady(h.kind, h, HOME_IN) || damWithin(h.x, h.y, 260) || graced(h.cx, h.cy)) return;
+      if (!h || nearCamp(h) || SETTS.some(q => q.x && !q.joined && Math.hypot(q.x - h.x, q.y - h.y) < 600) || wilds.some(w => w.home.kind === h.kind && w.home.key === h.key) || !homeReady(h.kind, h, HOME_IN) || damWithin(h.x, h.y, 260) || graced(h.cx, h.cy)) return;
       const S = WILD[h.sp];
       if (S.n === 1) { wilds.push(newWild(h.sp, h.k, h)); return; }
       const mix = wildMix(S.n, foeThreat(h.cx, h.cy));
@@ -5195,7 +5205,7 @@ function updateHunters(dt0) {
     homesNear('hunter', 2800, (kx, ky) => {
       const t = huntCamp(kx, ky);
       if (!t || camps.some(c => c.key === t.key) || !homeReady('hunter', t, 2800)) return;
-      if (damWithin(t.x, t.y, 350) || RESCUES.some(q => Math.hypot(q.x - t.x, q.y - t.y) < 700)) return; // dams keep hunters away, a cage has its own, and none sits at a waterhole
+      if (damWithin(t.x, t.y, 350) || nearCamp(t) || RESCUES.some(q => Math.hypot(q.x - t.x, q.y - t.y) < 700)) return; // dams keep hunters away, a cage has its own, and none sits at a waterhole
       const c = { ...t, hunters: [], k: kindRoll(foeThreat(t.cx, t.cy), hash(t.cx, t.cy, 127)) };
       camps.push(c);
       for (let i = 0; i < HUNTERS_PER_CAMP; i++) { const h = newHunter(c, i); c.hunters.push(h); hunters.push(h); }
@@ -5269,7 +5279,7 @@ function foeScan(b, see) {
   // anything inside its range, and only walks toward a foe that is already on somebody (within ARCHER_HELP px of
   // its prey, to back that fight up) or is shooting (a hunter). A foe still on its way it waits for, in its rank,
   // and one minding its own business out of range (a coiled snake, a hunter on watch, a guard wolf) it leaves alone.
-  const arch = b.job === 'archer';
+  const arch = isArch(b);
   const idleFar = (f, d) => arch && d > BOW_RANGE + 12 && !(hunters.includes(f) ? shooting(f) : f.throwing || f.target && Math.hypot(f.target.x - f.x, f.target.y - f.y) < ARCHER_HELP); // (a rodent throwing at someone is in a fight)
   const ground = (f, kind) => { if (far(f) || idleFar(f, dist(f))) return; const d = dist(f); if (d < 520 && (d < 300 || Math.hypot(f.x - player.x, f.y - player.y) < 600)) see(f, kind, d); };
   for (const w of wolves) if (!w.leaving) ground(w, 'wolf');
@@ -5297,7 +5307,7 @@ function assignFighters() {
   const F = [];
   for (const b of buddies) if (isFighter(b)) {
     b.lastFoe = b.foe; b.foe = null; b.foeKind = null; b.reserve = false;
-    if (!noFight() && !b.down && !napDam) F.push(b);
+    if (!noFight() && !b.down && !napDam) { if (b.job === 'raccoon') mercFoe(b); else F.push(b); } // (the raccoon picks its own)
   }
   if (!F.length) return;
   const claims = new Map(); // foe → { r: the highest aggro rank sent at it, war: warriors sent }
@@ -5351,6 +5361,7 @@ const pickFoe = b => [b.foe, b.foeKind];
 const DEF_ARCH_IN = 6 * KIT_SZ; // Defensive: how many px nearer you the archers' rings are than the fan's own (the owner asked for a few)
 const rankAge = b => b.job === 'badger' ? -1 : b.age || 0; // badgers stand with the warriors, first among them (the owner's: with them)
 function escortSpot(b) {
+  if (isMerc(b)) return mercSpot(b); // beside you
   // one pass over the family, no lists: how many stand in each kind's ranks, the biggest of them, and b's place
   // among its own kind (k: the youngest first, and in family order within an age)
   const gi = b.job === 'demo' ? 2 : b.job === 'archer' ? 1 : 0, age = rankAge(b), len = [0, 0, 0];
@@ -5359,7 +5370,7 @@ function escortSpot(b) {
   const noDemo = herdDemo.size > 0; // (herded demolition beavers aren't in the ranks)
   let big = 0, k = 0, found = false;
   for (const o of buddies) {
-    const g = isWar(o) ? 0 : o.job === 'archer' ? 1 : o.job === 'demo' ? (noDemo ? -1 : 2) : -1;
+    const g = isMerc(o) ? -1 : isWar(o) ? 0 : o.job === 'archer' ? 1 : o.job === 'demo' ? (noDemo ? -1 : 2) : -1;
     if (g < 0 || o.down || !o.following) continue;
     const a = rankAge(o);
     len[g]++; if (a < 0) big = 2; else if (a > big) big = a; // (a badger is as broad as an adult)
@@ -5433,22 +5444,23 @@ function warriorAI(b, dt) {
   if (!foe) holdRank(b, dt, far);
   else {
     const fd = Math.hypot(foe.x - b.x, foe.y - b.y), big = bigOf(foe);
-    if (wasp) kitWalk(b, foe.x, foe.y, FIGHTER_SPEED, dt, 30);
+    if (wasp) kitWalk(b, foe.x, foe.y, fightSp(b), dt, 30);
     else {
       // a place in its ring (assignFighters sends no more than fit): walk in, then stand until the foe is out of
       // reach. A reserve waits a row back until a place frees up.
       if (fd <= MELEE_STOP + big + 1 && !b.reserve) b.inReach = true; else if (fd > MELEE + big - 2) b.inReach = false;
       const spot = b.reserve || b.inReach ? null : ringSpot(b, foe);
-      if (b.reserve || spot === false) kitWalk(b, foe.x, foe.y, FIGHTER_SPEED, dt, MELEE_STOP + big + ageGap(WAR_GAP, b, b) + RING_WAIT);
-      else if (spot) kitWalk(b, spot[0], spot[1], FIGHTER_SPEED, dt, 2);
-      else if (!b.inReach) kitWalk(b, foe.x, foe.y, FIGHTER_SPEED, dt, MELEE_STOP + big); else b.moving = false;
+      if (b.reserve || spot === false) kitWalk(b, foe.x, foe.y, fightSp(b), dt, MELEE_STOP + big + ageGap(WAR_GAP, b, b) + RING_WAIT);
+      else if (spot) kitWalk(b, spot[0], spot[1], fightSp(b), dt, 2);
+      else if (!b.inReach) kitWalk(b, foe.x, foe.y, fightSp(b), dt, MELEE_STOP + big); else b.moving = false;
     }
     if (!b.moving || Math.hypot(foe.x - b.x, foe.y - b.y) < 60 * FIGHT_SZ + bigOf(foe)) b.a = Math.atan2(foe.y - b.y, foe.x - b.x);
     if (!wasp) kitApart(b, dt, WAR_GAP, o => isWar(o) && o.foe, true); // fighting warriors never stand inside each other
     if (b.jabCd <= 0 && Math.hypot(foe.x - b.x, foe.y - b.y) < (wasp ? 32 : MELEE + bigOf(foe)) && (kind !== 'eagle' || foe.alt < 0.5) // eagles: only when they swoop low
-        && (wasp || !(foe.guardT > now))) { // no gang-jabbing: one jab per FOE_GUARD per foe
-      b.jabCd = JAB_CD / ageSpd(b); b.jab = 1;
+        && (wasp || isMerc(b) || !(foe.guardT > now))) { // no gang-jabbing: one jab per FOE_GUARD per foe
+      b.jabCd = isMerc(b) ? mercCd(b.job) : JAB_CD / ageSpd(b); b.jab = 1;
       if (wasp) splat(foe);
+      else if (isMerc(b)) mercHit(b, foe);
       else { foe.guardT = now + FOE_GUARD; bloodSpray(foe, b); hitFoe(foe, jabDmg() * ageX(b), b); }
     }
   }
@@ -5467,7 +5479,7 @@ const foeAlive = f => zombies.includes(f) || wolves.includes(f) || snakes.includ
 // harder the nearer they are (apartStep, the rule every melee body shares).
 const ARCHER_GAP = 30 * FIGHT_SZ;
 const MELEE_FOES = [wolves, snakes, wilds, zombies], FOE_UP = o => !o.leaving && !o.dust && !(o.rise < 1);
-const roomOf = b => b.job === 'badger' ? BADGER_ROOM : AGE_ROOM[b.age || 0];
+const roomOf = b => b.job === 'walrus' ? 1.8 : b.job === 'badger' || isMerc(b) ? BADGER_ROOM : AGE_ROOM[b.age || 0];
 const ageGap = (gap, b, o) => gap * (roomOf(b) + roomOf(o)) / 2; // wider for teens and adults
 function kitApart(b, dt, gap, ok, foes) {
   let st = apartStep(b, buddies, o => ageGap(gap, b, o), dt, ok);
@@ -5480,9 +5492,10 @@ function kitApart(b, dt, gap, ok, foes) {
   cliffPush(b, 12);
   if (!state.ventured) holdKit(b);
 }
-const archerApart = (b, dt) => kitApart(b, dt, ARCHER_GAP, o => o.job === 'archer' && o.fighting);
+const archerApart = (b, dt) => kitApart(b, dt, ARCHER_GAP, o => isArch(o) && o.fighting);
 // one shot. up: how high above the ground it is loosed from (an archer riding a giraffe, who also hits harder)
 function shootBow(b, foe, up = 10) {
+  if (isMerc(b)) { shootQuill(b, foe); return; }
   b.jabCd = BOW_CD / ageSpd(b); b.jab = 1;
   const a = Math.atan2(foe.y - b.y, foe.x - b.x);
   arrows.push({ x: b.x + Math.cos(a) * 14, y: b.y - up + Math.sin(a) * 14, tx: foe.x, ty: foe.y - 10, foe, dmg: bowDmg() * ageX(b) * (b.seated ? RIDE_DMG : 1), by: b, a, t: 0, stone: tierOf('bow') === 0 });
@@ -5727,7 +5740,7 @@ function foesNear(x, y, r) {
 // for workers: pulling the family back is what the Defensive and Retreat stances and the dam ring are for. It is off
 // for every job now; the `down` code is still there behind this flag.
 const RETREAT_HURT = false;
-const AGGRO_RANK = { badger: 3, warrior: 2, archer: 1 }; // (badgers above warriors: the owner's)
+const AGGRO_RANK = { badger: 3, walrus: 3, warrior: 2, archer: 1, porcupine: 1 }; // (badgers above warriors: the owner's)
 const aggroRank = t => !t || !(t === player || buddies.includes(t)) ? -1 : t === player ? 0 : AGGRO_RANK[t.job] || 0; // -1: on nobody (or someone gone)
 // air: an arrow can hit an eagle at any height
 function hitFoe(f, amt, from, air) {
@@ -6886,6 +6899,7 @@ function update(dt) {
 
   // family: kits rest at home, workers chop and haul, warriors and archers fight, demolition beavers blast cliffs. You only lead.
   updateNap();
+  updateMercs(dt);
   updateBadgers(dt); // (before the beds are given out: one that comes while you nap needs one)
   const beds = napSpots();
   const fan = workFan(dt);
@@ -6950,7 +6964,8 @@ function update(dt) {
       continue;
     }
     if (isWar(b)) { warriorAI(b, dt); continue; }
-    if (b.job === 'archer') { archerAI(b, dt); continue; }
+    if (isArch(b)) { archerAI(b, dt); continue; }
+    if (b.job === 'sloth') { slothAI(b, dt); continue; }
     if (b.job === 'demo') { demoAI(b, dt); continue; }
     workerAI(b, dt, fan);
   }
@@ -7843,8 +7858,8 @@ function drawZombie(z) {
 // One of the family (the i-th of `buddies`) in its age's size and coat, with what floats over it: the nap's
 // z z z, or a health bar once it is hurt.
 function drawKit(b, i) {
-  const age = b.age || 0, sc = b.job === 'badger' ? 0.85 : kitScale(b);
-  if (b.job === 'badger') drawBadger(b); else drawBeaver(b, sc, b.down ? FUR_DOWN : (AGE_FUR[b.job] || AGE_FUR.worker)[age]);
+  const age = b.age || 0, sc = isMerc(b) ? 1.15 : b.job === 'badger' ? 0.85 : kitScale(b);
+  if (isMerc(b)) drawMerc(b); else if (b.job === 'badger') drawBadger(b); else drawBeaver(b, sc, b.down ? FUR_DOWN : (AGE_FUR[b.job] || AGE_FUR.worker)[age]);
   if (b.down || (b.job !== 'idle' && napDam && !b.moving)) {
     ctx.font = '900 13px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#c9d6ff';
     ctx.fillText(b.down && !inSafeZone(b.x, b.y) ? '🩹' : 'z z z', b.x, b.y - 24 * sc / 0.8 - Math.sin(now * 3 + i) * 3);
@@ -8052,10 +8067,10 @@ function draw() {
   drawEagleMarks();
   drawBloodStains();
   if (event && event.ev.ground) event.ev.ground();
-  itemGround();
+  itemGround(); mercGround();
   // y-sorted sprites
   const sprites = [];
-  huntSprites(sprites); itemSprites(sprites); friendSprites(sprites); giraffeSprites(sprites); badgerSprites(sprites); chickSprites(sprites);
+  huntSprites(sprites); itemSprites(sprites); friendSprites(sprites); giraffeSprites(sprites); badgerSprites(sprites); chickSprites(sprites); mercSprites(sprites);
   for (const c of camps) sprites.push({ y: c.y - 34, f: () => drawTent(c) });
   for (const h of hunters) sprites.push({ y: h.y, f: () => drawHunter(h) });
   for (let cy = c0y; cy <= c1y; cy++) for (let cx = c0x; cx <= c1x; cx++) {
@@ -8203,7 +8218,7 @@ function draw() {
   if (event && event.ev.over) event.ev.over();
   huntOver(); // a raven flying off
   friendsOver(); holeHint(); settHint(); roostHint(); // monkeys in the treetops
-  itemOver();
+  itemOver(); mercOver();
   drawBuildGhost();
   drawTwilight();
   drawNight(camX, camY);
@@ -8318,7 +8333,7 @@ function cryOut(b) {
   const a = Math.atan2(b.y - player.y, b.x - player.x), c = cries.find(c => Math.abs(angTo(c.a, a)) < CRY_ARC);
   if (c) { c.a = a; c.t = now; return; }
   cries.push({ a, t: now });
-  edgePulse(b.x, b.y, PULSE_HURT, b.job === 'badger' ? '🦡' : '🦫', 0.7);
+  edgePulse(b.x, b.y, PULSE_HURT, b.job === 'badger' ? '🦡' : isMerc(b) ? '⚔️' : '🦫', 0.7);
 }
 
 // ---------- the eagle's mark
@@ -8542,7 +8557,7 @@ function exitSpot(d, b) {
 // across the upper half of the circle in NAP_ORDER. A huddle is a round pack (a sunflower spiral, NAP_C px a beaver,
 // wider for teens and adults), the biggest beavers in the middle; when the family is too big for the water the
 // huddles all tighten together. Free kits (which rest at the dam nearest them) are the last huddle.
-const NAP_ORDER = ['worker', 'warrior', 'badger', 'archer', 'demo', 'idle'], NAP_C = 20 * KIT_SZ, NAP_GAP = 40 * KIT_SZ;
+const NAP_ORDER = ['worker', 'warrior', 'badger', 'archer', 'demo', ...MERC_JOBS, 'idle'], NAP_C = 20 * KIT_SZ, NAP_GAP = 40 * KIT_SZ;
 const napHome = b => b.down || b.job === 'idle' || !napDam ? nearestDam(b.x, b.y) : napDam;
 function napSpots() {
   const beds = new Map(), byDam = new Map();
@@ -8555,7 +8570,7 @@ function napSpots() {
   for (const [d, g] of byDam) {
     const huddles = NAP_ORDER.filter(j => g[j]).map(j => {
       const list = g[j].slice().sort((a, b) => b.age - a.age); // stable: the same beaver keeps its place
-      const c = NAP_C * list.reduce((s, b) => s + (b.job === 'badger' ? AGE_SC[2] * 1.2 : AGE_SC[b.age]), 0) / list.length / AGE_SC[0];
+      const c = NAP_C * list.reduce((s, b) => s + (isMerc(b) ? AGE_SC[2] * 1.5 : b.job === 'badger' ? AGE_SC[2] * 1.2 : AGE_SC[b.age]), 0) / list.length / AGE_SC[0];
       return { list, c, R: c * Math.sqrt(list.length) };
     });
     const total = huddles.reduce((s, h) => s + 2 * h.R, 0) + NAP_GAP * (huddles.length - 1);
@@ -8634,6 +8649,7 @@ function drawNight(camX, camY) {
   for (const q of HOLES) if (q.x && !q.joined) light(q.x + 60, q.y - 40, 190);
   for (const q of SETTS) if (q.x && !q.joined) light(q.x, q.y, 230);
   for (const q of ROOSTS) if (q.x && !q.joined) light(q.x, q.y - 50, 230);
+  for (const q of MERCS) if (q.x) light(q.x - 20, q.y + 20, 220 + Math.sin(now * 9 + q.i) * 6);
   for (const g of giraffes) light(g.x, g.y - 80, 110 * byeA(g) + 1);
   for (const c of camps) if (c.hunters.length) light(c.x, c.y, 170 + Math.sin(now * 9) * 6); // campfire
   for (const h of hunters) light(h.x, h.y, 70); // lantern
@@ -8842,6 +8858,7 @@ function drawMapBiomes(w, h, rings) {
   }
   for (const d of allDams()) { const [x, y] = mapToScreen(d.x, d.y, w, h), rr = Math.max(9, d.r / CELL * mapScale); busy.push([x, y - 8, Math.max(60, rr), rr + 16]); } // half width, half height
   for (const t of hunt.found) if (!t.open) busy.push(mapToScreen(t.x, t.y, w, h).concat(16, 16));
+  for (const q of MERCS) if (q.x) busy.push(mapToScreen(q.x, q.y, w, h).concat(16, 16));
   for (const q of cagesSeen()) busy.push(mapToScreen(q.x, q.y, w, h).concat(16, 16));
   { const mk = eventMark(); if (mk) busy.push(mapToScreen(mk.x, mk.y, w, h).concat(16, 16)); }
   mctx.save(); mctx.font = '800 11px Rubik, Trebuchet MS, sans-serif'; mctx.textAlign = 'center'; mctx.textBaseline = 'middle'; mctx.lineJoin = 'round';
@@ -8908,6 +8925,7 @@ function drawMap() {
   } }
   for (const t of hunt.found) if (!t.open) { const [x, y] = mapToScreen(t.x, t.y, w, h); treasureMark(mctx, x, y, 0.85); } // marked treasures
   for (const q of cagesSeen()) { const [x, y] = mapToScreen(q.x, q.y, w, h); cageMark(mctx, x, y, 0.85, q); }
+  for (const q of MERCS) if (q.x) { const [x, y] = mapToScreen(q.x, q.y, w, h); mercMark(mctx, Math.max(20, Math.min(w - 20, x)), Math.max(76, Math.min(h - 20, y)), x < 0 || y < 0 || x > w || y > h ? 0.75 : 0.95, band.have.includes(q.id)); } // one out of view sits at the map's edge toward it, clear of the buttons
   drawMapBiomes(w, h, rings);
   // you: a pulsing dot with a heading arrow (pinned to the edge if you're off the map view)
   let [px, py] = mapToScreen(player.x, player.y, w, h);
@@ -9012,6 +9030,10 @@ function drawMini() {
     const x = S / 2 + (t.x - player.x) / CELL * k, y = S / 2 + (t.y - player.y) / CELL * k;
     if (x > -6 && y > -6 && x < S + 6 && y < S + 6) treasureMark(mini, x, y, 0.55);
   }
+  for (const q of MERCS) if (q.x) {
+    const x = S / 2 + (q.x - player.x) / CELL * k, y = S / 2 + (q.y - player.y) / CELL * k;
+    if (x > -6 && y > -6 && x < S + 6 && y < S + 6) mercMark(mini, x, y, 0.6, band.have.includes(q.id));
+  }
   for (const q of cagesSeen()) {
     const x = S / 2 + (q.x - player.x) / CELL * k, y = S / 2 + (q.y - player.y) / CELL * k;
     if (x > -6 && y > -6 && x < S + 6 && y < S + 6) cageMark(mini, x, y, 0.55, q);
@@ -9094,7 +9116,7 @@ function huntNear(cx, cy, th, bi, R0 = 2) { // (R0: how many cells round it must
   return [cx, cy];
 }
 // every raven's tree and every treasure on the map (opened ones too: the empty chest stays)
-function huntSpots() { return [...RAVENS.filter(r => r.x), ...RESCUES.filter(q => q.x), ...hunt.found]; }
+function huntSpots() { return [...RAVENS.filter(r => r.x), ...RESCUES.filter(q => q.x), ...MERCS.filter(q => q.x), ...hunt.found]; }
 let huntList = []; // the same, kept by huntGrounds() for what asks every frame
 // The ground kept free of trees: round a raven's tree, more of it to the south so no crown hides him, and round a chest.
 function huntClear() {
@@ -9104,6 +9126,7 @@ function huntClear() {
   for (const q of HOLES) if (q.x) for (let y = -2; y <= 3; y++) for (let x = -3; x <= 4; x++) huntCells.add((q.cx + x) * 100003 + q.cy + y);
   for (const q of SETTS) if (q.x) for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) if (x * x + y * y < 18) huntCells.add((q.cx + x) * 100003 + q.cy + y);
   for (const q of ROOSTS) if (q.x) for (let y = -2; y <= 4; y++) for (let x = -3; x <= 3; x++) huntCells.add((q.cx + x) * 100003 + q.cy + y);
+  for (const q of MERCS) if (q.x) for (let y = -2; y <= 4; y++) for (let x = -3; x <= 3; x++) huntCells.add((q.cx + x) * 100003 + q.cy + y);
   for (const t of hunt.found) for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) if (x * x + y * y < 11) huntCells.add((t.cx + x) * 100003 + t.cy + y);
 }
 const huntSoil = new Set(); // the cells nothing may be dug in: the trunk's and the chest's, and those round them
@@ -9113,12 +9136,13 @@ function huntSetup() {
   for (const q of HOLES) placeHole(q);
   for (const q of SETTS) { const [cx, cy] = huntNear(...settSite(q), q.th, 'W', 4); Object.assign(q, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); }
   for (const q of ROOSTS) { const [cx, cy] = huntNear(...roostSite(q), q.th, 'N', 3); Object.assign(q, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); }
+  for (const q of MERCS) { const [cx, cy] = huntNear(...mercSite(q), q.th, q.bi, 3); Object.assign(q, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); } // (last, so no older place moves)
   huntGrounds();
 }
 function huntGrounds() {
   huntClear(); huntSoil.clear(); huntList = [...huntSpots().filter(q => !q.cage && !q.hole && !q.sett), ...CAGES.filter(q => q.x).map(cageAt)];
   for (const q of HOLES) for (const [x, y] of holeCells(q)) huntSoil.add(x + ',' + y); // (a hole's bed only: you dig right up to it)
-  for (const s of huntSpots()) if (!s.hole) for (let R = s.cage || s.sett ? 3 : 1, y = -R; y <= R; y++) for (let x = -R; x <= R; x++) huntSoil.add((s.cx + x) + ',' + (s.cy + y));
+  for (const s of huntSpots()) if (!s.hole) for (let R = s.cage || s.sett || s.merc ? 3 : 1, y = -R; y <= R; y++) for (let x = -R; x <= R; x++) huntSoil.add((s.cx + x) + ',' + (s.cy + y));
 }
 const ravenGone = r => hunt.fed.has(r.i); // fed: he has flown and his tree stands empty
 // would a dam at (x, y) be too close to one?
@@ -9278,8 +9302,9 @@ $('ravenNo').onclick = () => setOffer(null);
 // equip (the owner's; the button is hidden elsewhere, body.safe): the slot, the stash and the one you tapped. It
 // pauses the game, as the map does.
 const bagEl = $('bag'); let bagOpen = false, bagPick = '';
+const bagShut = () => !hunt.have.length && !band.have.length && palsHelped().length < 2; // nothing to show in it yet
 function setBag(open) {
-  if (open && !hunt.have.length && palsHelped().length < 2) return;
+  if (open && bagShut()) return;
   if (open && !inSafeZone(player.x, player.y)) return nag('🔒 Must be at a dam');
   if (open) { if (panelOpen()) setPanel(true); if (mapOpen) setMap(false); setOffer(null); setFound(null); bagPick = hunt.have.find(id => id !== hunt.item) || hunt.item; for (const k in keys) keys[k] = false; pointer = null; }
   bagOpen = open; bagEl.classList.toggle('hidden', !open); document.body.classList.toggle('bagOpen', open);
@@ -9292,16 +9317,17 @@ function itemCanvas(cv, id) { // an item's icon, on a canvas of the page
   const c = cv.getContext('2d'); c.setTransform(cv.width / 68, 0, 0, cv.width / 68, cv.width / 2, cv.width / 2); itemArt(c)[id]();
 }
 function refreshBag() {
-  $('bagBtn').classList.toggle('hidden', !hunt.have.length && palsHelped().length < 2); refreshItemBtn();
+  $('bagBtn').classList.toggle('hidden', bagShut()); refreshItemBtn();
   if (!bagOpen) return;
-  const pals = palsHelped(), pal = pals.find(q => q.id === friends.pal); $('bagT').textContent = pals.length ? 'Treasures & friends' : 'Treasures';
+  const pals = palsHelped(), pal = pals.find(q => q.id === friends.pal); $('bagT').textContent = pals.length || band.have.length ? 'Treasures & friends' : 'Treasures';
   const w = itemOf(hunt.item), p = itemOf(bagPick), on = bagPick === hunt.item;
-  $('bagBody').innerHTML = `${pals.length ? `<p class="lab">Travelling with you</p><div id="pals">${pals.map(q => `<button class="pal${q === pal ? ' on' : ''}" data-pal="${q.id}"><canvas data-s="52"></canvas><b>${q.nm(q.n())}</b></button>`).join('')}</div>${pal ? `<p id="palTx">${pal.tx}</p>` : ''}` : ''}<div class="worn${w ? '' : ' none'}">${w ? `<canvas data-ic="${w.id}" data-s="82"></canvas><div><small>Equipped</small><b>${w.nm}</b><p>${w.tx}</p></div>` : '<div><small>Equipped</small><b>Nothing</b><p>Pick a treasure below.</p></div>'}</div>
+  $('bagBody').innerHTML = `${pals.length ? `<p class="lab">Travelling with you</p><div id="pals">${pals.map(q => `<button class="pal${q === pal ? ' on' : ''}" data-pal="${q.id}"><canvas data-s="52"></canvas><b>${q.nm(q.n())}</b></button>`).join('')}</div>${pal ? `<p id="palTx">${pal.tx}</p>` : ''}` : ''}${bandHtml()}<div class="worn${w ? '' : ' none'}">${w ? `<canvas data-ic="${w.id}" data-s="82"></canvas><div><small>Equipped</small><b>${w.nm}</b><p>${w.tx}</p></div>` : '<div><small>Equipped</small><b>Nothing</b><p>Pick a treasure below.</p></div>'}</div>
     <p class="lab">Stash</p><div id="stash">${ITEMS.map(q => hunt.have.includes(q.id) ? `<button class="slot${q.id === bagPick ? ' on' : ''}" data-id="${q.id}"><canvas data-ic="${q.id}" data-s="56"></canvas><b>${q.nm}</b></button>` : '<div class="slot empty"><i>?</i><b>Not found</b></div>').join('')}</div>
     ${p ? `<div class="pick"><b>${p.nm}</b><small>${cdTx(p)}</small><p>${p.tx}</p><button id="equipBtn" class="${on ? 'take' : ''}">${on ? 'Take off' : 'Equip'}</button></div>` : ''}`;
-  for (const b of $('bagBody').querySelectorAll('.pal')) { palIcon(b.firstElementChild, PALS.find(q => q.id === b.dataset.pal).head); b.onclick = () => { setPal(b.dataset.pal); refreshBag(); }; }
+  for (const b of $('bagBody').querySelectorAll('[data-pal]')) { palIcon(b.firstElementChild, PALS.find(q => q.id === b.dataset.pal).head); b.onclick = () => { setPal(b.dataset.pal); refreshBag(); }; }
   for (const cv of $('bagBody').querySelectorAll('canvas[data-ic]')) itemCanvas(cv, cv.dataset.ic);
   for (const b of $('bagBody').querySelectorAll('.slot[data-id]')) b.onclick = () => { bagPick = b.dataset.id; refreshBag(); };
+  wireBand();
   if (p) $('equipBtn').onclick = () => equipItem(on ? '' : bagPick);
 }
 $('bagBtn').onclick = () => setBag(true);
@@ -9890,7 +9916,7 @@ let herdPlanT = 0;
 function planHerd(herd) {
   const ha = heading(), c = Math.cos(ha), s = Math.sin(ha), spots = [[player.x, player.y]], out = [];
   let back = 0, n = 0;
-  for (const b of buddies) if (b.following && !b.down && !b.mount && (b.job === 'archer' || b.job === 'warrior' || b.job === 'demo')) {
+  for (const b of buddies) if (b.following && !b.down && !b.mount && (b.job === 'archer' || b.job === 'warrior' || b.job === 'demo' || isMerc(b))) {
     const [x, y] = escortSpot(b); spots.push([x, y]);
     if (b.job === 'archer') { back -= (x - player.x) * c + (y - player.y) * s; n++; }
   }
@@ -10715,6 +10741,7 @@ function godMarkers() {
     ctx.globalAlpha = 1;
   });
   for (const q of RESCUES) { const [x, y] = godXY(q); cageMark(ctx, x, y, 1.1, q); }
+  for (const q of MERCS) { const [x, y] = godXY(q); mercMark(ctx, x, y, 1.1); }
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const r of RAVENS) {
     const [x, y] = godXY(r);
@@ -10793,6 +10820,357 @@ function godStep(dt) {
   $godTx.innerHTML = `🏠 ${Math.round(d * M_PER_CELL).toLocaleString()} m<br>⚠️ threat ${foeThreat(cx, cy).toFixed(2)}<br>${land}<br>version ${GOD_VER}`;
 }
 
+// ---------- the mercenaries ----------
+// The owner's, 2026-12-26 (branch `mercenaries`; they replaced goblin traders, never merged). One a biome, each at a camp
+// on the map with the same icon: a WALRUS (north, melee), a PORCUPINE (east, ranged), a RACCOON (west, assassin) and a
+// SLOTH (south, healer). Hired for meat and gems, then brought along from the 🎒 menu, one at a time; it takes MERC_ROOM
+// places in the family and walks beside your own beaver. Each has a ladder of its own (10 levels, no tiers). They have no
+// tap ability: that was taken out "for now". The stats at level 0 are the owner's; what a level adds, the prices, the
+// places, the rest and who goes for whom are mine.
+// One that is with you is a beaver with its own job in `buddies` (as a badger is), never in state.fam: whatever picks,
+// hits, spaces, heals or naps beavers works on it. The walrus and the raccoon run warriorAI, the porcupine archerAI.
+const MERCS = [
+  { id: 'walrus', bi: 'N', nm: 'Walrus', role: 'Melee', hp: 800, dmg: 30, tx: 'Rakes its tusks through several enemies at once. They go for it before your warriors.' },
+  { id: 'porcupine', bi: 'E', nm: 'Porcupine', role: 'Ranged', hp: 400, dmg: 70, tx: 'Its quills go through several enemies in a line.' },
+  { id: 'raccoon', bi: 'W', nm: 'Raccoon', role: 'Assassin', hp: 200, dmg: 100, tx: 'Goes for the enemy with the most health. Its hits pull none onto it.' },
+  { id: 'sloth', bi: 'S', nm: 'Sloth', role: 'Healer', hp: 400, dmg: 0, tx: 'Its staff heals the most hurt beavers near you, day and night.' },
+].map((q, i) => ({ ...q, i, th: 2, merc: true, rad: 34, x: 0, y: 0, cx: 0, cy: 0, armed: true }));
+const mercQ = id => MERCS.find(q => q.id === id);
+const HIRE_MEAT = 40, HIRE_GEMS = 30;    // once each, for good
+const MERC_LV = 10, MERC_HP_X = 0.5, MERC_DMG_X = 0.5; // levels; what each adds, as a share of the first health and damage (6x at the top)
+const mercCost = l => ({ gems: 20 + 15 * l, meat: 30 + 20 * l }); // the first level's price is the owner's; 875 gems and 1,200 meat a ladder
+const MERC_CD = 2, WALRUS_R = 34, RAKE_ARC = 1.9;  // secs between attacks; px past a melee's reach; rad to each side of the one it goes for
+// what else a level gives, each its own (the owner's): one more enemy raked, one more pierced, a quicker stab (2s to 0.5s), one more healed
+const mercN = (id, l = mercLv(id)) => (id === 'sloth' ? 5 : 3) + l;
+const mercCd = (id, l = mercLv(id)) => id === 'sloth' ? SLOTH_CD : id === 'raccoon' ? MERC_CD - 0.15 * l : MERC_CD;
+const QUILL_R = 300, QUILL_SPEED = 620, QUILL_W = 17;
+const SLOTH_CD = 3, SLOTH_X = 0.1, SLOTH_R = 230; // secs; share of each one's top health (the same at every level); px
+const MERC_REST = 300;                   // secs before a beaten one is back
+const CAMP_M = [270, 340];               // m from the start (threat 2 begins at 200)
+const mercLv = id => band.lv[id] || 0;
+const mercHp = (id, l = mercLv(id)) => mercQ(id).hp * (1 + MERC_HP_X * l);
+const mercDmg = (id, l = mercLv(id)) => mercQ(id).dmg * (1 + MERC_DMG_X * l);
+const fullCd = (id, l) => +mercCd(id, l).toFixed(2) + 's';
+const mercStat = (id, l) => `${fmtP(mercHp(id, l))} HP · ` + (id === 'sloth' ? `heals ${mercN(id, l)} by ${SLOTH_X * 100}%` : id === 'raccoon' ? `${fmtP(mercDmg(id, l))} damage` : `${id === 'walrus' ? 'hits' : 'pierces'} ${mercN(id, l)} for ${fmtP(mercDmg(id, l))}`) + ` every ${fullCd(id, l)}`;
+const mercBody = () => buddies.find(isMerc) || null;
+const fightSp = b => b.job === 'walrus' ? SLOW_SP : b.job === 'raccoon' ? FAST_SP : FIGHTER_SPEED;
+
+// THE CAMPS: in their biome, in threat 2, away from the ravens and the animals' rescues; pure, then moved off this
+// save's water and dams by huntNear, last of all, so that no older place moved. No enemy lives near one (nearCamp).
+const mercSites = [];
+function mercSite(q) {
+  if (mercSites[q.i]) return mercSites[q.i];
+  const site = r => r.hole ? holeSite(r) : r.sett ? settSite(r) : r.roost ? roostSite(r) : cageSite(r), lo = CAMP_M[0] / M_PER_CELL, hi = CAMP_M[1] / M_PER_CELL;
+  const off = [...RAVENS.map(ravenSite), ...RESCUES.filter(r => r.th === 2).map(site)];
+  for (let k = 0; k < 2000; k++) {
+    const a = BIOME_AT[q.bi] + (hash(q.i, k, 482) - 0.5) * 1.1, r = lo + (hi - lo) * hash(q.i, k, 483), cx = Math.round(Math.cos(a) * r), cy = Math.round(Math.sin(a) * r);
+    if (huntGround(cx, cy, 2, q.bi, 3) && off.every(([x, y]) => Math.hypot(x - cx, y - cy) * M_PER_CELL > 90)) return mercSites[q.i] = [cx, cy];
+  }
+  return mercSites[q.i] = [Math.round(Math.cos(BIOME_AT[q.bi]) * lo), Math.round(Math.sin(BIOME_AT[q.bi]) * lo)]; // (never seen)
+}
+const nearCamp = h => MERCS.some(q => q.x && Math.hypot(q.x - h.x, q.y - h.y) < 520);
+
+// HIRING: the offer opens as you walk up (as the raven's does; the game goes on) and closes as you walk off
+let hireAt = null, hireWas = '';
+const hireEl = $('hire'), $hireGo = $('hireGo');
+function setHire(q) {
+  hireAt = q; hireWas = ''; hireEl.classList.toggle('hidden', !q); if (!q) return;
+  q.armed = false; $('hireT').textContent = q.nm; $('hireRole').textContent = q.role; $('hireTx').textContent = q.tx; $('hireSt').textContent = mercStat(q.id, mercLv(q.id));
+  palIcon($('hireIc'), MERC_HEAD[q.id]); refreshHire();
+}
+const hireNo = () => state.meat < HIRE_MEAT ? 'Not enough meat' : state.gems < HIRE_GEMS ? 'Not enough gems' : '';
+function refreshHire() {
+  const no = hireNo(); if (no + '.' === hireWas) return;
+  hireWas = no + '.'; $hireGo.classList.toggle('no', !!no); $hireGo.setAttribute('aria-disabled', String(!!no)); $('hireWhy').textContent = no;
+}
+function hire(id) {
+  const q = mercQ(id); if (band.have.includes(id) || hireNo()) return false;
+  state.meat -= HIRE_MEAT; state.gems -= HIRE_GEMS; band.have.push(id); bandPick = id; setHire(null);
+  showFriend(q.nm + ' hired', q.tx, `Bring it along at a dam: 🎒. It takes ${MERC_ROOM} room.`, MERC_HEAD[id]); $('foundT').textContent = 'New mercenary!';
+  refreshUI(); save();
+  return true;
+}
+$hireGo.onclick = () => { if (hireAt) hire(hireAt.id); };
+$('hireNo').onclick = () => setHire(null);
+
+// IN THE 🎒 MENU, only at a dam: bring one along (it needs the room; the one before it goes back to its camp), send it
+// back, or buy it a level (gems and meat)
+let bandPick = '';
+function mercNo(id) { // why it can't come ('' when it can)
+  return !band.have.includes(id) ? 'Not hired' : !band.on && famRoom() < MERC_ROOM ? `Needs ${MERC_ROOM} free room` : '';
+}
+function bringMerc(id) { // '' sends the present one back
+  if (id === band.on || (id && mercNo(id))) return false;
+  if (!inSafeZone(player.x, player.y)) return false;
+  const b = mercBody(); if (b) { band.hp[b.job] = b.hp / maxHpOf(b); buddies.splice(buddies.indexOf(b), 1); mercOff.push({ ...b, t: 0, hurt: false }); }
+  band.on = id; band.come = true;
+  refreshBag(); refreshUI(); save();
+  return true;
+}
+const poorFor = c => state.meat < c.meat ? 'Not enough meat' : state.gems < c.gems ? 'Not enough gems' : '';
+function buyMerc(id) {
+  const l = mercLv(id), c = mercCost(l);
+  if (!band.have.includes(id) || l >= MERC_LV || poorFor(c) || !inSafeZone(player.x, player.y)) return false;
+  const b = mercBody(), h = b && b.job === id ? maxHpOf(b) : 0;
+  state.gems -= c.gems; state.meat -= c.meat; band.lv[id] = l + 1; if (h) b.hp += maxHpOf(b) - h;
+  refreshBag(); refreshUI(); save();
+  return true;
+}
+function bandHtml() {
+  if (!band.have.length) return ''; // only the hired ones are listed (the owner's)
+  if (!band.have.includes(bandPick)) bandPick = band.on || band.have[0];
+  const tabs = `<p class="lab">Mercenaries</p><div id="band">${MERCS.filter(m => band.have.includes(m.id)).map(m => `<button class="pal${m.id === bandPick ? ' on' : ''}" data-merc="${m.id}"><canvas data-s="52"></canvas><b>${m.nm}<small>${band.on === m.id ? 'With you' : 'At camp'}</small></b></button>`).join('')}</div>`;
+  const id = bandPick, q = mercQ(id), l = mercLv(id), on = band.on === id, no = on ? '' : mercNo(id), top = l >= MERC_LV, cost = mercCost(l), poor = top ? '' : poorFor(cost), rest = band.rest[id];
+  return `${tabs}<div class="pick mercBox"><b>${q.nm}</b><small>Level ${l}/${MERC_LV}</small><p>${q.tx}</p><p class="mSt">${mercStat(id, l)}${top ? '' : `<br><b>Next:</b> ${mercStat(id, l + 1)}`}</p>${rest > 0 ? `<p class="rest">Beaten: resting ${fmtT(rest)}</p>` : ''}<div class="pips">${Array.from({ length: MERC_LV }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</div>
+    <div class="mBtns"><button id="mercUp" class="${top || poor ? 'no' : ''}"><span>${top ? 'Maxed' : `<i class="em">💎</i>${cost.gems} <i class="em">🥩</i>${cost.meat}`}</span><small>${top ? '' : poor || 'Level ' + (l + 1)}</small></button>
+    <button id="mercOn" class="${no ? 'no' : on ? 'take' : ''}"><span>${on ? 'Send back' : 'Bring along'}</span><small>${no || `${on ? 'Frees' : 'Takes'} ${MERC_ROOM} room`}</small></button></div></div>`;
+}
+function wireBand() {
+  for (const b of $('bagBody').querySelectorAll('[data-merc]')) { palIcon(b.firstElementChild, MERC_HEAD[b.dataset.merc]); b.onclick = () => { bandPick = b.dataset.merc; refreshBag(); }; }
+  if ($('mercUp')) { $('mercUp').onclick = () => buyMerc(bandPick); $('mercOn').onclick = () => bringMerc(band.on === bandPick ? '' : bandPick); }
+}
+function saveBand() {
+  const b = mercBody();
+  try { localStorage.setItem('db3_band', JSON.stringify({ h: band.have, on: band.on, lv: band.lv, r: Object.fromEntries(Object.entries(band.rest).map(([k, t]) => [k, Math.ceil(t)])), hp: { ...band.hp, ...(b ? { [b.job]: Math.round(b.hp / maxHpOf(b) * 1000) / 1000 } : {}) } })); } catch (e) {}
+}
+function loadBand() { // (on the script's last lines, before huntSetup)
+  if (NOSAVE || !getCookie('db3_save')) return;
+  try {
+    const d = JSON.parse(localStorage.getItem('db3_band') || 'null'); if (!d) return;
+    band.have = (d.h || []).filter(id => mercQ(id)); band.on = band.have.includes(d.on) ? d.on : '';
+    for (const id of band.have) {
+      band.lv[id] = Math.max(0, Math.min(MERC_LV, ((d.lv || {})[id]) | 0));
+      if ((d.r || {})[id] > 0) band.rest[id] = Math.min(MERC_REST, d.r[id]);
+      if ((d.hp || {})[id] > 0) band.hp[id] = Math.min(1, d.hp[id]);
+    }
+  } catch (e) {}
+}
+// Once a frame, before the beds are given out (one that comes while you nap needs one)
+const rakes = []; // the walrus's swipe marks: { b, a, d, t0 }
+const mercOff = [], quills = [], mends = []; // walking off, only drawn: { ..., t, hurt }; a porcupine's quills in the air; a sloth's healing: { a, b, t0 }
+function updateMercs(dt) {
+  if (NOSAVE) return;
+  for (const id in band.rest) if ((band.rest[id] -= dt) <= 0) { delete band.rest[id]; delete band.hp[id]; if (band.on === id) band.come = true; }
+  if (band.on && !(band.rest[band.on] > 0) && !mercBody()) {
+    const was = palIn; palIn = band.come; const at = newcomer(0); palIn = was; band.come = false;
+    const b = newKit(band.on, ...at); b.hp = Math.max(1, maxHpOf(b) * (band.hp[b.job] || 1)); delete band.hp[b.job];
+  }
+  for (let i = mercOff.length - 1; i >= 0; i--) {
+    const b = mercOff[i]; b.t += dt; const a = Math.atan2(b.y - player.y, b.x - player.x);
+    kitWalk(b, b.x + Math.cos(a) * 200, b.y + Math.sin(a) * 200, b.hurt ? 80 : MED_SP, dt);
+    if (b.t > (b.hurt ? LIMP_T : BYE)) mercOff.splice(i, 1);
+  }
+  for (const q of MERCS) {
+    if (!q.x || band.have.includes(q.id)) continue;
+    const d = Math.hypot(player.x - q.x, player.y - q.y - 40), foes = d < 260 && foesNear(player.x, player.y, RAVEN_FOES).length;
+    if (d > 240) q.armed = true;
+    if (hireAt === q) { if (d > 200 || foes) { setHire(null); if (foes) q.armed = true; } else refreshHire(); }
+    else if (d < 125 && q.armed && !hireAt && !offerR && !panelOpen() && !foes) setHire(q);
+  }
+  for (let i = rakes.length - 1; i >= 0; i--) if (now - rakes[i].t0 > RAKE_FADE) rakes.splice(i, 1);
+  for (let i = mends.length - 1; i >= 0; i--) if (now - mends[i].t0 > 0.9) mends.splice(i, 1);
+  updateQuills(dt);
+}
+function mercDown(b) { // beaten: it never dies, it limps off and is back MERC_REST later (its room stays taken)
+  buddies.splice(buddies.indexOf(b), 1); mercOff.push({ ...b, t: 0, hurt: true, moving: true }); band.rest[b.job] = MERC_REST;
+  floatText(b.x, b.y - 44, `${mercQ(b.job).nm} back in ${fmtT(MERC_REST)}`, '#ffd98a', 16); save();
+}
+
+// ITS PLACE: beside your own beaver in every stance (the owner's), on whichever side and as near straight beside as
+// leaves the most room from everyone's place in the formation; kept as [angle from the heading, px] and eased
+const mercAt = { a: 1.75, r: 50, ta: 1.75, tr: 50, t: 0 };
+function mercSpot(b) {
+  const ha = heading();
+  if (now > mercAt.t || now < mercAt.t - 1) {
+    mercAt.t = now + 0.25;
+    const pts = theFan ? theFan.pts.map(p => [p.x, p.y]) : [];
+    for (const [x, y] of herdDemo.values()) pts.push([x, y]);
+    for (const o of buddies) if (o !== b && isFighter(o) && o.following && !o.down && !o.mount) { const s = escortSpot(o); pts.push([s[0], s[1]]); }
+    let best = -1e9;
+    for (const sg of [1, -1]) for (const off of [0, 0.2, -0.2, 0.4, -0.4, 0.6, 0.8]) for (const r of [46, 54, 62, 72, 84]) {
+      const a = sg * (Math.PI / 2 + off), x = player.x + Math.cos(ha + a) * r, y = player.y + Math.sin(ha + a) * r;
+      let near = 48; for (const [u, v] of pts) near = Math.min(near, Math.hypot(u - x, v - y));
+      const sc = near - Math.abs(off) * 8 - (r - 46) * 0.2 + (Math.sign(mercAt.ta) === sg ? 6 : 0) + (mercAt.ta === a && mercAt.tr === r ? 4 : 0);
+      if (sc > best) { best = sc; mercAt.na = a; mercAt.nr = r; }
+    }
+    mercAt.ta = mercAt.na; mercAt.tr = mercAt.nr;
+  }
+  return [player.x + Math.cos(ha + mercAt.ta) * mercAt.tr, player.y + Math.sin(ha + mercAt.ta) * mercAt.tr, ha];
+}
+// WHAT THEY DO, every MERC_CD seconds
+function mercFoe(b) { // the raccoon's: the one with the most health in reach of a fighter, kept until it falls or gets away
+  let best = null;
+  foeScan(b, (f, kind) => { const v = f === b.lastFoe ? Infinity : f.hp || 0; if (!best || v > best.v) best = { f, kind, v }; });
+  if (best) { b.foe = best.f; b.foeKind = best.kind; }
+}
+function mercHit(b, foe) {
+  const hit = [foe], dmg = mercDmg(b.job), a = Math.atan2(foe.y - b.y, foe.x - b.x);
+  if (b.job === 'walrus') { // a rake from one side to the other: what the swipe mark covers is what it hits
+    b.rake = { b, a, d: b.rake ? -b.rake.d : 1, t0: now }; rakes.push(b.rake);
+    hit.push(...foesNear(b.x, b.y, 400).filter(f => f !== foe && Math.hypot(f.x - b.x, f.y - b.y) < MELEE + WALRUS_R + bigOf(f) && Math.abs(angTo(a, Math.atan2(f.y - b.y, f.x - b.x))) < RAKE_ARC).sort((p, q) => Math.hypot(p.x - b.x, p.y - b.y) - Math.hypot(q.x - b.x, q.y - b.y)).slice(0, mercN('walrus') - 1));
+  }
+  for (const f of hit) if (foeAlive(f)) { bloodSpray(f, b); hitFoe(f, dmg, b); }
+}
+function shootQuill(b, foe) {
+  b.jabCd = MERC_CD; b.jab = 1;
+  const x = b.x, y = b.y - 8, a = Math.atan2(foe.y - (foe.alt || 0) * 70 - y, foe.x - x);
+  quills.push({ x, y, a, left: QUILL_R, dmg: mercDmg('porcupine'), n: mercN('porcupine'), by: b, hit: new Set() });
+}
+function updateQuills(dt) {
+  for (let i = quills.length - 1; i >= 0; i--) {
+    const s = quills[i], step = Math.min(s.left, QUILL_SPEED * dt), c = Math.cos(s.a), n = Math.sin(s.a);
+    const met = [];
+    for (const f of [...foesUp(), ...wasps]) {
+      if (s.hit.has(f)) continue;
+      const dx = f.x - s.x, dy = f.y - (f.alt || 0) * 70 - s.y, al = Math.max(0, Math.min(step, dx * c + dy * n));
+      if (Math.hypot(dx - c * al, dy - n * al) < QUILL_W + bigOf(f)) met.push([al, f]);
+    }
+    met.sort((p, q) => p[0] - q[0]);
+    for (const [, f] of met) if (s.hit.size < s.n) { s.hit.add(f); hitFoe(f, s.dmg, s.by, true); }
+    if (s.hit.size >= s.n) { quills.splice(i, 1); continue; } // it sticks in the last it can go through
+    s.x += c * step; s.y += n * step; if ((s.left -= step) <= 0) quills.splice(i, 1);
+  }
+}
+function slothAI(b, dt) {
+  const fromP = Math.hypot(b.x - player.x, b.y - player.y);
+  b.following = true; holdRank(b, dt, fromP > 350 ? 1.6 : 1);
+  if (b.jabCd <= 0) {
+    const share = o => o.hp / (o === player ? maxHp() : maxHpOf(o));
+    const hurt = [player, ...buddies].filter(o => share(o) < 0.95 && Math.hypot(o.x - b.x, o.y - b.y) < SLOTH_R).sort((p, q) => share(p) - share(q)).slice(0, mercN('sloth')); // (not for a scratch)
+    for (const o of hurt) {
+      const m = o === player ? maxHp() : maxHpOf(o); o.hp = Math.min(m, o.hp + m * SLOTH_X); if (o === player) state.hp = player.hp;
+      mends.push({ a: b, b: o, t0: now });
+    }
+    if (hurt.length) { b.jabCd = SLOTH_CD; b.jab = 1; b.mendT = now; }
+  }
+  if (fromP > 800) rejoin(b);
+}
+
+// THE LOOKS: from above like every fighter, facing +x, each with a red neckerchief; the heads (face on) are for the menus
+const MC = { red: '#d8412f', dred: '#8f2418', ink: '#2a1c12' };
+const mercE = (c, a, b, d, e, r = 0) => { c.beginPath(); c.ellipse(a, b, d, e, r, 0, 7); c.fill(); };
+function scarf(x, w) { ctx.fillStyle = MC.dred; blob(x, 0, 5, w + 1.5); ctx.fillStyle = MC.red; blob(x + 0.8, 0, 3.6, w); ctx.beginPath(); ctx.moveTo(x - 2, -3); ctx.lineTo(x - 13, -7 + Math.sin(now * 5)); ctx.lineTo(x - 11, 1); ctx.closePath(); ctx.fill(); }
+// the walrus's rake: RAKE_T secs, its head swung back, across to the other side and home (d: which side first)
+const RAKE_T = 0.55, RAKE_FADE = 0.95, RAKE_R = 93; // RAKE_R: MELEE + WALRUS_R, what it reaches
+const rakeAng = b => { const u = b.rake ? (now - b.rake.t0) / RAKE_T : 1; return u < 0 || u >= 1 ? 0 : b.rake.d * (u < 0.15 ? -smooth(u / 0.15) : u < 0.6 ? -1 + 2 * smooth((u - 0.15) / 0.45) : 1 - smooth((u - 0.6) / 0.4)); };
+function drawRake(r) { // the swipe: a broad crescent over the whole reach, drawn out behind the tusks, then fading
+  const t = now - r.t0, p = smooth((t / RAKE_T - 0.12) / 0.45), f = 1 - smooth((t - 0.35) / (RAKE_FADE - 0.35)); if (p <= 0.02 || f <= 0) return;
+  const a0 = r.a - r.d * RAKE_ARC, N = 30, arc = (R, w) => { ctx.beginPath(); for (let i = 0; i <= N; i++) { const u = i / N * p, a = a0 + r.d * 2 * RAKE_ARC * u; ctx.lineTo(Math.cos(a) * R, Math.sin(a) * R); } for (let i = N; i >= 0; i--) { const u = i / N * p, a = a0 + r.d * 2 * RAKE_ARC * u, q = R - w * Math.sin(Math.PI * Math.min(1, u * 0.92 + 0.04)); ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q); } ctx.closePath(); };
+  ctx.save(); ctx.translate(r.b.x, r.b.y - 4); ctx.lineJoin = 'round';
+  ctx.globalAlpha = 0.34 * f; ctx.fillStyle = '#fffbe8'; arc(RAKE_R, 46); ctx.fill();
+  for (const [R, w] of [[RAKE_R, 9], [RAKE_R - 17, 7]]) { ctx.globalAlpha = 0.95 * f; arc(R, w); ctx.fillStyle = '#fffdf2'; ctx.fill(); ctx.globalAlpha = 0.6 * f; ctx.strokeStyle = '#7a5a40'; ctx.lineWidth = 1.6; ctx.stroke(); } // one line a tusk, edged so it shows on snow
+  ctx.restore();
+}
+// the sloth's staff: where its tip is, in its own drawing and in the world (the healing comes from there)
+const STAFF = [47, 15];
+function staffTip(b) { const k = MERC_SC.sloth, c = Math.cos(b.a), n = Math.sin(b.a); return [b.x + (STAFF[0] * c - STAFF[1] * n) * k, b.y - 4 + (STAFF[0] * n + STAFF[1] * c) * k]; }
+const MERC_DRAW = {
+  walrus(st, sw, b) {
+    const rk = rakeAng(b); ctx.rotate(rk * 0.3); // (the body turns with the head)
+    ctx.fillStyle = '#5e4334'; ctx.beginPath(); ctx.moveTo(-28, 0); ctx.lineTo(-45, -12 + st); ctx.quadraticCurveTo(-42, -2, -37, 0); ctx.quadraticCurveTo(-42, 2, -45, 12 + st); ctx.closePath(); ctx.fill(); // tail flippers
+    for (const q of [-1, 1]) { ctx.save(); ctx.translate(4, q * 17); ctx.rotate(q * (0.95 - sw * 0.7) + st * 0.05); ctx.fillStyle = '#5e4334'; blob(0, q * 6, 6, 12); ctx.restore(); }
+    ctx.fillStyle = MC.ink; blob(-7, 0, 28.5, 20.5); ctx.fillStyle = '#8a6650'; blob(-7, 0, 27, 19); ctx.fillStyle = '#a17c63'; blob(-9, -2, 21, 12);
+    ctx.strokeStyle = '#74533f'; ctx.lineWidth = 1.6; for (const x of [-22, -14, -6]) { ctx.beginPath(); ctx.arc(x + 26, 0, 27, Math.PI - 0.5, Math.PI + 0.5); ctx.stroke(); }
+    scarf(13, 14); ctx.save(); ctx.translate(11, 0); ctx.rotate(rk * 0.85); ctx.translate(Math.abs(rk) * 5 - 11, 0);
+    for (const q of [-1, 1]) mkLimb('#c9b894', 6.5, [30, q * 6], [38, q * 8.5], [47, q * 6]); for (const q of [-1, 1]) mkLimb('#fffbe8', 4.4, [30, q * 6], [38, q * 8.5], [47, q * 6]); // tusks
+    ctx.fillStyle = MC.ink; blob(22, 0, 13, 12.5); ctx.fillStyle = '#8a6650'; blob(22, 0, 11.8, 11.3); ctx.fillStyle = '#c9a58a'; blob(30, -5, 7, 6.2); blob(30, 5, 7, 6.2);
+    ctx.fillStyle = MC.ink; blob(33.5, 0, 2.8, 3.4); for (const q of [-1, 1]) { blob(22, q * 6.4, 1.8, 1.8); for (const k of [0, 1, 2]) mkLimb('#fff3dc', 1, [31, q * (5 + k * 1.6)], [35 - k * 3, q * (10 + k * 2.4)]); } ctx.restore();
+  },
+  porcupine(st, sw) {
+    const paw = (x, y) => { ctx.fillStyle = '#2b2019'; blob(x, y, 5.5, 4); }; paw(-10 + st, -12); paw(-10 - st, 12); paw(11 - st, -10); paw(11 + st, 10);
+    const up = 1 + sw * 0.28; // the quills lift as it shoots
+    for (const [n, L, x0, w] of [[21, 34, -4, 3], [17, 27, -1, 2.8], [13, 20, 3, 2.6]]) for (let i = 0; i < n; i++) {
+      const a = Math.PI + (i / (n - 1) - 0.5) * 3.5 * up, l = L * (0.88 + 0.12 * Math.sin(i * 2.7)), c = Math.cos(a), s = Math.sin(a), y0 = s * 9;
+      mkLimb('#1d1510', w, [x0 + c * 5, y0], [x0 + c * l, y0 + s * l * 0.72]); mkLimb('#f6ead0', w * 0.62, [x0 + c * l * 0.45, y0 + s * l * 0.32], [x0 + c * l * 0.66, y0 + s * l * 0.475]); mkLimb('#fffbe8', w * 0.62, [x0 + c * l * 0.86, y0 + s * l * 0.62], [x0 + c * l, y0 + s * l * 0.72]);
+    }
+    ctx.fillStyle = '#4a372a'; blob(3, 0, 12, 10.5); scarf(12, 8.5);
+    ctx.fillStyle = MC.ink; blob(19, 0, 10, 8.6); ctx.fillStyle = '#6d5342'; blob(19, 0, 8.9, 7.5); ctx.fillStyle = '#b89478'; blob(26, 0, 5.4, 4.8); ctx.fillStyle = '#1d1510'; blob(30.4, 0, 2.3, 2.6);
+    for (const q of [-1, 1]) { ctx.fillStyle = '#4a372a'; blob(14, q * 7.4, 3, 2.8); ctx.fillStyle = '#fff'; blob(21.5, q * 4.6, 2, 2); ctx.fillStyle = '#111'; blob(22.2, q * 4.6, 1.2, 1.2); }
+  },
+  raccoon(st, sw) {
+    const wg = Math.sin(now * 4) * 4; for (let i = 0; i < 6; i++) { ctx.fillStyle = i % 2 ? '#2c2c33' : '#9a9ca6'; blob(-17 - i * 5.2, Math.sin(i * 0.5) * wg, 5.6, 7.4 - Math.abs(i - 2) * 0.7); } // the ringed tail
+    ctx.fillStyle = '#25252b'; blob(-9 + st, -10, 5.4, 3.8); blob(-9 - st, 10, 5.4, 3.8); blob(10 - st, -9, 4.6, 3.4);
+    ctx.fillStyle = MC.ink; blob(-3, 0, 17.6, 12.4); ctx.fillStyle = '#7e808b'; blob(-3, 0, 16.4, 11.2);
+    ctx.fillStyle = '#34344a'; ctx.beginPath(); ctx.moveTo(11, -10); ctx.quadraticCurveTo(-8, -16, -22, -10 + Math.sin(now * 6) * 1.5); ctx.lineTo(-18, 0); ctx.lineTo(-22, 10 + Math.sin(now * 6 + 1) * 1.5); ctx.quadraticCurveTo(-8, 16, 11, 10); ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#1b1b28'; ctx.lineWidth = 1.4; ctx.stroke(); // a cape
+    scarf(9, 9);
+    ctx.save(); ctx.translate(12 + sw * 14, 11 - sw * 7); ctx.rotate(0.25 - sw * 0.45); mkLimb('#25252b', 5, [-5, 0], [0, 0]); ctx.fillStyle = '#e9eef5'; ctx.strokeStyle = MC.ink; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(4, -2.8); ctx.lineTo(18, -1); ctx.lineTo(22, 0.6); ctx.lineTo(4, 2.8); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#ffd98a'; ctx.fillRect(2, -4.4, 2.6, 8.8); ctx.restore(); // the dagger
+    for (const q of [-1, 1]) { ctx.fillStyle = '#25252b'; blob(12, q * 8, 3.8, 3.6); ctx.fillStyle = '#e9eef5'; blob(12.6, q * 8, 2, 1.9); }
+    ctx.fillStyle = MC.ink; blob(18, 0, 10.6, 9.8); ctx.fillStyle = '#9a9ca6'; blob(18, 0, 9.5, 8.7); ctx.fillStyle = '#f0f2f6'; blob(21, 0, 7.4, 7.4); ctx.fillStyle = '#212128'; blob(20.6, -4.6, 4.6, 3.2, -0.35); blob(20.6, 4.6, 4.6, 3.2, 0.35); ctx.fillStyle = '#9a9ca6'; ctx.fillRect(12, -1.4, 10, 2.8);
+    ctx.fillStyle = '#f0f2f6'; blob(26, 0, 4.4, 3.8); ctx.fillStyle = '#111'; blob(29.6, 0, 2, 2.2); ctx.fillStyle = '#fff'; blob(22.4, -4.4, 1.5, 1.5); blob(22.4, 4.4, 1.5, 1.5);
+  },
+  sloth(st, sw, b) {
+    for (const q of [-1, 1]) { // long shaggy arms and legs with claws
+      const r = 13 + (q > 0 ? st : -st) * 0.8 + sw * 8; mkLimb('#6e5636', 8, [4, q * 9], [13, q * 18], [r + 8, q * 16]); for (const d of [-2.6, 0, 2.6]) mkLimb('#f3ead2', 1.9, [r + 10, q * 16 + d], [r + 17, q * 15 + d]);
+      mkLimb('#6e5636', 7.5, [-13, q * 9], [-21, q * 14 + st * 0.4 * q]); for (const d of [-2, 2]) mkLimb('#f3ead2', 1.7, [-24, q * 14 + d], [-29, q * 14.5 + d]);
+    }
+    ctx.fillStyle = MC.ink; blob(-4, 0, 20, 15); ctx.fillStyle = '#8f7349'; blob(-4, 0, 18.8, 13.8); for (let i = 0; i < 15; i++) { const y = -10 + (i * 7) % 21, x = -20 + i * 2; mkLimb(i % 3 ? '#a98a5b' : '#7d9150', 1.7, [x + 4, y], [x - 3, y * 1.08]); } // moss in its coat
+    scarf(11, 9.5);
+    ctx.fillStyle = MC.ink; blob(18, 0, 11.4, 10.8); ctx.fillStyle = '#8f7349'; blob(18, 0, 10.2, 9.6); ctx.fillStyle = '#ecd9ae'; blob(20.6, 0, 8, 8);
+    ctx.fillStyle = '#5b442a'; blob(20.4, -4.4, 4.6, 2.4, 0.42); blob(20.4, 4.4, 4.6, 2.4, -0.42); ctx.fillStyle = '#111'; blob(22, -4, 1.5, 1.5); blob(22, 4, 1.5, 1.5); ctx.fillStyle = '#3a2a1c'; blob(27, 0, 2.5, 3);
+    for (let i = 0; i < 7; i++) { const a = Math.PI + (i - 3) * 0.42; ctx.fillStyle = i % 2 ? '#5fae4a' : '#3f8a3a'; blob(17 + Math.cos(a) * 9.5, Math.sin(a) * 10, 4.2, 2.3, a + 1.57); } // a wreath of leaves
+    const [tx, ty] = STAFF, gl = Math.max(0, 1 - (now - (b.mendT ?? -9)) / 0.9), on = 0.25 + 0.08 * Math.sin(now * 3) + gl * 0.6; // the staff, in its right paw: a crook round a golden stone that flares as it heals
+    mkLimb(MC.ink, 6.4, [-20, 20], [12, 18.5], [tx - 7, ty + 1]); mkLimb('#8a5a2e', 4, [-20, 20], [12, 18.5], [tx - 7, ty + 1]);
+    for (const [col, w] of [[MC.ink, 6], ['#8a5a2e', 3.6]]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(tx, ty, 8, Math.PI * 0.95, Math.PI * 2.45); ctx.stroke(); }
+    ctx.fillStyle = `rgba(255,205,90,${on * 0.55})`; blob(tx, ty, 14 + gl * 9, 14 + gl * 9); ctx.fillStyle = '#e39a1c'; blob(tx, ty, 5.4, 5.4); ctx.fillStyle = '#ffe08a'; blob(tx + 0.8, ty - 0.8, 3.8, 3.8); ctx.fillStyle = '#fffbe8'; blob(tx + 1.6, ty - 1.6, 1.5, 1.5);
+    for (const d of [-2.6, 0, 2.6]) mkLimb('#f3ead2', 1.9, [19 + d, 14.5], [19.5 + d, 21.5]); // claws round it
+  },
+};
+const MERC_SC = { walrus: 1.19, porcupine: 1.08, raccoon: 1.05, sloth: 1.12 }; // (10% up all round, the owner's)
+function drawMerc(b) {
+  const st = b.moving ? Math.sin(b.walk * 0.8) * 3.5 : 0, sc = MERC_SC[b.job];
+  shadow(b.x, b.y + 6, 27 * sc, 15 * sc, 0.26);
+  ctx.save(); ctx.translate(b.x, b.y - 4); ctx.rotate(b.a); ctx.scale(sc, sc); MERC_DRAW[b.job](st, Math.max(0, b.jab || 0), b);
+  if ((b.hitT > 0 || b.fightT > 0) && Math.floor(now * 6) % 2 === 0) { ctx.fillStyle = 'rgba(255,42,26,.75)'; blob(b.job === 'walrus' ? -40 : b.job === 'raccoon' ? -32 : -26, 0, 7, 6); } // (its tail blinks as a beaver's does)
+  ctx.restore(); ctx.lineCap = 'butt';
+}
+const MERC_HEAD = { // face on, in a box 30 across round (0, 0)
+  walrus(c) { c.fillStyle = '#6f503d'; mercE(c, 0, -1, 12, 11.4); c.fillStyle = '#8a6650'; mercE(c, 0, -2, 11, 10); c.fillStyle = '#fffbe8'; c.strokeStyle = MC.ink; c.lineWidth = 0.8; for (const q of [-1, 1]) { c.beginPath(); c.moveTo(q * 1.6, 5); c.lineTo(q * 6, 5); c.quadraticCurveTo(q * 5.4, 11, q * 3.2, 14.5); c.quadraticCurveTo(q * 2, 10, q * 1.6, 5); c.fill(); c.stroke(); } c.fillStyle = '#c9a58a'; mercE(c, -4, 3.4, 5.4, 4.4); mercE(c, 4, 3.4, 5.4, 4.4); c.fillStyle = '#111'; mercE(c, 0, -0.4, 2.5, 1.8); mercE(c, -5.4, -4.4, 1.5, 1.6); mercE(c, 5.4, -4.4, 1.5, 1.6); for (const q of [-1, 1]) for (const [x, y] of [[3, 3], [5, 4.6], [6.4, 2.6]]) mercE(c, q * x, y, 0.5, 0.5); },
+  porcupine(c) { c.lineCap = 'round'; for (const [w, col, k0, k1] of [[2.4, '#1d1510', 0.3, 1], [1.5, '#f6ead0', 0.55, 0.72], [1.5, '#fffbe8', 0.9, 1]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); for (let i = 0; i < 15; i++) { const a = -Math.PI / 2 + (i - 7) * 0.235; c.moveTo(Math.cos(a) * 14 * k0, 3 + Math.sin(a) * 16.5 * k0); c.lineTo(Math.cos(a) * 14 * k1, 3 + Math.sin(a) * 16.5 * k1); } c.stroke(); } c.fillStyle = '#4a372a'; mercE(c, -6.6, -1, 2.4, 2.6); mercE(c, 6.6, -1, 2.4, 2.6); c.fillStyle = '#6d5342'; mercE(c, 0, 4, 8.4, 8); c.fillStyle = '#b89478'; mercE(c, 0, 7.4, 5, 4); c.fillStyle = '#111'; mercE(c, 0, 5.4, 2.2, 1.7); c.fillStyle = '#fff'; mercE(c, -3.6, 2, 2, 2.2); mercE(c, 3.6, 2, 2, 2.2); c.fillStyle = '#111'; mercE(c, -3.2, 2.2, 1.2, 1.4); mercE(c, 3.2, 2.2, 1.2, 1.4); },
+  raccoon(c) { for (const q of [-1, 1]) { c.fillStyle = '#25252b'; mercE(c, q * 8, -8, 4.2, 4.6); c.fillStyle = '#e9eef5'; mercE(c, q * 8, -7.6, 2.2, 2.6); } c.fillStyle = '#7e808b'; mercE(c, 0, 0, 12.4, 10.6); c.fillStyle = '#f0f2f6'; mercE(c, -5, 1.4, 6.6, 6.6); mercE(c, 5, 1.4, 6.6, 6.6); c.fillStyle = '#212128'; mercE(c, -5.4, 0.8, 5.6, 3.7, -0.4); mercE(c, 5.4, 0.8, 5.6, 3.7, 0.4); c.fillStyle = '#7e808b'; c.fillRect(-1.6, -8, 3.2, 10); c.fillStyle = '#f0f2f6'; mercE(c, 0, 6, 4.4, 3.8); c.fillStyle = '#111'; mercE(c, 0, 4.2, 2.2, 1.7); c.fillStyle = '#ffe45c'; mercE(c, -4.6, 0.4, 1.7, 1.9); mercE(c, 4.6, 0.4, 1.7, 1.9); c.fillStyle = '#111'; mercE(c, -4.4, 0.5, 0.8, 1.4); mercE(c, 4.4, 0.5, 0.8, 1.4); },
+  sloth(c) { c.fillStyle = '#8f7349'; mercE(c, 0, 0, 12.4, 11.6); c.fillStyle = '#ecd9ae'; mercE(c, 0, 1.2, 9.8, 9.2); c.fillStyle = '#5b442a'; mercE(c, -5.2, 1, 4.8, 2.6, -0.45); mercE(c, 5.2, 1, 4.8, 2.6, 0.45); c.fillStyle = '#111'; mercE(c, -4.2, 0.2, 1.6, 1.6); mercE(c, 4.2, 0.2, 1.6, 1.6); c.fillStyle = '#fff'; mercE(c, -3.8, -0.4, 0.5, 0.5); mercE(c, 4.6, -0.4, 0.5, 0.5); c.fillStyle = '#3a2a1c'; mercE(c, 0, 3.4, 2.8, 2); c.strokeStyle = '#3a2a1c'; c.lineWidth = 1.2; c.lineCap = 'round'; c.beginPath(); c.moveTo(-4.4, 5.8); c.quadraticCurveTo(0, 9, 4.4, 5.8); c.stroke(); for (let i = 0; i < 7; i++) { const a = -Math.PI / 2 + (i - 3) * 0.36; c.fillStyle = i % 2 ? '#5fae4a' : '#3f8a3a'; mercE(c, Math.cos(a) * 11, Math.sin(a) * 10.5, 3.6, 1.9, a + 1.2); } },
+};
+const CAMP_COL = { N: ['#dbe7f2', '#7fa3c4'], E: ['#e6c98a', '#b98535'], W: ['#c96f3a', '#7f3c1e'], S: ['#7fae5a', '#47703a'] };
+function drawMercCamp(q) { // a round-topped tent with a flag, a fire in front
+  const { x, y } = q, [c1, c2] = CAMP_COL[q.bi]; ctx.save(); ctx.translate(x, y); ctx.lineJoin = 'round';
+  shadow(4, 12, 66, 19, 0.25); ctx.strokeStyle = MC.ink; ctx.lineWidth = 2.5;
+  ctx.fillStyle = c1; ctx.beginPath(); ctx.moveTo(-58, 12); ctx.lineTo(0, -82); ctx.lineTo(58, 12); ctx.quadraticCurveTo(0, 26, -58, 12); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = c2; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(0, -82); ctx.lineTo(s * 43, 16); ctx.lineTo(s * 28, 18.5); ctx.closePath(); ctx.fill(); }
+  ctx.fillStyle = '#241810'; ctx.beginPath(); ctx.moveTo(0, -48); ctx.lineTo(18, 19.5); ctx.lineTo(-18, 19.5); ctx.closePath(); ctx.fill(); ctx.stroke();
+  mkLimb('#5e3a1a', 4, [0, -80], [0, -112]); const w = Math.sin(now * 3 + q.i) * 3; ctx.fillStyle = MC.red; ctx.beginPath(); ctx.moveTo(2, -112); ctx.quadraticCurveTo(18, -116 + w, 34, -108 + w); ctx.lineTo(30, -94 + w); ctx.quadraticCurveTo(16, -99 + w, 2, -94); ctx.closePath(); ctx.fill(); ctx.lineWidth = 1.8; ctx.stroke();
+  ctx.font = '13px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText('⚔️', 16, -99 + w * 0.7);
+  ctx.restore(); ctx.lineCap = 'butt';
+}
+function mercMark(c, x, y, s, done) { // on the map and minimap, the same for all (the owner's); a tick once hired
+  c.save(); c.translate(x, y); c.scale(s, s); c.beginPath(); c.arc(0, 0, 14, 0, 7); c.fillStyle = MC.red; c.fill(); c.strokeStyle = '#3b2412'; c.lineWidth = 2.6; c.stroke();
+  c.lineCap = 'round'; for (const q of [-1, 1]) { c.strokeStyle = '#3b2412'; c.lineWidth = 5; c.beginPath(); c.moveTo(q * -6.4, -7); c.lineTo(q * 6, 6.4); c.stroke(); c.strokeStyle = '#fffbe8'; c.lineWidth = 2.8; c.beginPath(); c.moveTo(q * -6.4, -7); c.lineTo(q * 3.4, 3.6); c.stroke(); c.strokeStyle = '#ffd98a'; c.beginPath(); c.moveTo(q * 1, 6.4); c.lineTo(q * 6.2, 1.6); c.moveTo(q * 3.6, 4); c.lineTo(q * 6.4, 7); c.stroke(); }
+  if (done) { c.fillStyle = '#3f8f35'; c.strokeStyle = '#3b2412'; c.lineWidth = 2; c.beginPath(); c.arc(10, -10, 7, 0, 7); c.fill(); c.stroke(); c.strokeStyle = '#fff'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(6.8, -10); c.lineTo(9.4, -7.4); c.lineTo(13.4, -12.6); c.stroke(); }
+  c.restore();
+}
+function mercGround() { for (const q of MERCS) if (q.x && onScreen(q.x, q.y, 200)) { ctx.fillStyle = 'rgba(122,84,46,.5)'; blob(q.x, q.y + 38, 100, 56); } }
+function mercSprites(sprites) {
+  for (const q of MERCS) if (q.x && onScreen(q.x, q.y, 220)) {
+    sprites.push({ y: q.y + 12, f: () => drawMercCamp(q) });
+    sprites.push({ y: q.y + 44, f: () => { const x = q.x - 58, y = q.y + 44; mkLimb('#5e3a1a', 6, [x - 11, y + 2], [x + 11, y - 3]); mkLimb('#7a4b25', 6, [x - 11, y - 3], [x + 11, y + 2]); ctx.lineCap = 'butt'; flame(x, y, 1.1, q.i); } });
+    if (band.on !== q.id && !mercOff.some(b => b.job === q.id)) { // at home (one resting sleeps)
+      const rest = band.rest[q.id] > 0, b = { job: q.id, x: q.x + 22, y: q.y + 52, a: Math.PI / 2 + Math.sin(now * 0.6 + q.i) * 0.12, moving: false, jab: 0 };
+      sprites.push({ y: b.y, f: () => { drawMerc(b); if (rest) { ctx.font = '900 13px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#c9d6ff'; ctx.fillText('z z z', b.x, b.y - 30 - Math.sin(now * 3) * 3); } } });
+    }
+  }
+  for (const b of mercOff) if (onScreen(b.x, b.y, 60)) sprites.push({ y: b.y, f: () => { ctx.save(); ctx.globalAlpha = Math.max(0, Math.min(1, ((b.hurt ? LIMP_T : BYE) - b.t) / 1.2)); drawMerc(b); if (b.hurt) { ctx.font = '900 13px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText('🩹', b.x, b.y - 30); } ctx.restore(); } });
+}
+function mercOver() {
+  for (const s of quills) { const c = Math.cos(s.a), n = Math.sin(s.a), t = Math.min(60, QUILL_R - s.left), g = ctx.createLinearGradient(s.x, s.y, s.x - c * t, s.y - n * t); g.addColorStop(0, 'rgba(255,250,225,.9)'); g.addColorStop(1, 'rgba(255,250,225,0)'); if (t > 4) { ctx.strokeStyle = g; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - c * t, s.y - n * t); ctx.stroke(); }
+    for (const [w, col, k] of [[6, '#1d1510', 26], [3.4, '#fffbe8', 24], [3.4, '#3a2a1c', 15], [3.4, '#fffbe8', 8]]) mkLimb(col, w, [s.x, s.y], [s.x - c * k, s.y - n * k]); ctx.lineCap = 'butt'; }
+  for (const r of rakes) drawRake(r);
+  for (const m of mends) { // a warm golden ray from the staff to each one it heals, and a ring and sparks round them
+    const k = (now - m.t0) / 0.9, f = 1 - smooth((k - 0.35) / 0.65), [x0, y0] = staffTip(m.a), g = smooth(k / 0.18), x1 = x0 + (m.b.x - x0) * g, y1 = y0 + (m.b.y - 6 - y0) * g; if (k < 0 || f <= 0) continue;
+    if (m.a !== m.b) for (const [w, col, al] of [[13, '#ffb52e', 0.28], [6.5, '#ffcf5c', 0.6], [2.4, '#fff6d6', 0.95]]) { ctx.globalAlpha = al * f; mkLimb(col, w * (0.7 + 0.3 * f), [x0, y0], [x1, y1]); }
+    if (g >= 1) { ctx.globalAlpha = 0.3 * f; ctx.fillStyle = '#ffc64a'; blob(m.b.x, m.b.y - 2, 25, 18); ctx.globalAlpha = 0.9 * f; ctx.strokeStyle = '#ffd98a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(m.b.x, m.b.y + 3, 14 + 15 * k, 9 + 10 * k, 0, 0, 7); ctx.stroke();
+      for (let i = 0; i < 5; i++) { const a = i * 1.26 + m.b.x, q = 15 + (i % 2) * 6; ctx.fillStyle = i % 2 ? '#fff1c0' : '#ffc64a'; blob(m.b.x + Math.cos(a) * q, m.b.y - 4 + Math.sin(a) * q * 0.6 - k * (18 + i * 4), 2.4, 2.4); } }
+    ctx.globalAlpha = 1; ctx.lineCap = 'butt';
+  }
+}
+
 // ---------- loop ----------
 let last = performance.now(), miniLast = 0;
 function frame(t) {
@@ -10818,7 +11196,7 @@ function frame(t) {
 // exists: opening it asks canalSpot() -> treeAt() -> campClearing(), which reads constants declared far below the
 // build section, and run from there it threw before the first frame whenever a tree cell was in reach of the player
 // (a green screen on every load until the cookie was cleared).
-loadHunt(); loadFriends(); huntSetup(); refreshBag(); // (before anything asks for a tree near one)
+loadHunt(); loadFriends(); loadBand(); huntSetup(); refreshBag(); // (before anything asks for a tree near one)
 setBuild(getCookie('db3_build_open') === '1');
 loadEvent(); // (an event that was running when the game was last saved)
 for (const d of allDams()) clearDamGround(d); // (dams built before ponds needed clear ground: no block over the water)
@@ -10836,6 +11214,8 @@ refreshStance();
 // ---------- debug hook ----------
 // Tests drive the game from the console through window.__beaver (see CLAUDE.md, Running and testing locally).
 window.__beaver = {
+  // the mercenaries
+  band, MERCS, MERC_ROOM, MERC_LV, hire, hireNo, setHire, get hireAt() { return hireAt; }, bringMerc, mercNo, buyMerc, mercCost, mercHp, mercDmg, mercN, mercCd, mercStat, mercBody, isMerc, mercSpot, setBag, famRoom, quills, rakes, mends,
   // the game itself
   state, player, buddies, field, update, save, SPEED, KIT_SPEED, FIGHTER_SPEED, SLOW_SP, MED_SP, FAST_SP, HAUL_SPEED, VW, VH,
   // run the game fast for `secs` seconds of game time (balance tests)
