@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798334066;
+const BUILD = 1798334584;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -7858,7 +7858,7 @@ function drawZombie(z) {
 // One of the family (the i-th of `buddies`) in its age's size and coat, with what floats over it: the nap's
 // z z z, or a health bar once it is hurt.
 function drawKit(b, i) {
-  const age = b.age || 0, sc = isMerc(b) ? 1.05 : b.job === 'badger' ? 0.85 : kitScale(b);
+  const age = b.age || 0, sc = isMerc(b) ? 1.15 : b.job === 'badger' ? 0.85 : kitScale(b);
   if (isMerc(b)) drawMerc(b); else if (b.job === 'badger') drawBadger(b); else drawBeaver(b, sc, b.down ? FUR_DOWN : (AGE_FUR[b.job] || AGE_FUR.worker)[age]);
   if (b.down || (b.job !== 'idle' && napDam && !b.moving)) {
     ctx.font = '900 13px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#c9d6ff';
@@ -10833,22 +10833,22 @@ const MERCS = [
   { id: 'walrus', bi: 'N', nm: 'Walrus', role: 'Melee', hp: 800, dmg: 30, tx: 'Hits up to 5 enemies at once. They go for it before your warriors.' },
   { id: 'porcupine', bi: 'E', nm: 'Porcupine', role: 'Ranged', hp: 400, dmg: 70, tx: 'Its quills go through every enemy in the line.' },
   { id: 'raccoon', bi: 'W', nm: 'Raccoon', role: 'Assassin', hp: 200, dmg: 100, tx: 'Goes for the enemy with the most health. Its hits pull none onto it.' },
-  { id: 'sloth', bi: 'S', nm: 'Sloth', role: 'Healer', hp: 400, dmg: 0, tx: 'Heals whoever near you is hurt most, day and night.' },
+  { id: 'sloth', bi: 'S', nm: 'Sloth', role: 'Healer', hp: 400, dmg: 0, tx: 'Heals the 5 most hurt beavers near you, day and night.' },
 ].map((q, i) => ({ ...q, i, th: 2, merc: true, rad: 34, x: 0, y: 0, cx: 0, cy: 0, armed: true }));
 const mercQ = id => MERCS.find(q => q.id === id);
 const HIRE_MEAT = 40, HIRE_GEMS = 30;    // once each, for good
 const MERC_LV = 10, MERC_X = 0.5;        // levels; each adds this much of the first health and damage (so 6x at the top, as Worker Health)
 const mercCost = l => COAT_COST + COAT_STEP * l; // wood: Worker Health's prices
-const MERC_CD = 2, WALRUS_N = 5, WALRUS_R = 34;  // secs between attacks; how many it hits; px past a melee's reach
+const MERC_CD = 2, WALRUS_N = 5, WALRUS_R = 34, RAKE_ARC = 1.9;  // secs between attacks; how many it hits; px past a melee's reach; rad to each side of the one it goes for
 const QUILL_R = 300, QUILL_SPEED = 620, QUILL_W = 17;
-const SLOTH_CD = 5, SLOTH_X = 0.25, SLOTH_LV = 0.025, SLOTH_R = 230; // secs; share of the hurt one's top health, and what a level adds to it; px
+const SLOTH_CD = 3, SLOTH_N = 5, SLOTH_X = 0.1, SLOTH_LV = 0.01, SLOTH_R = 230; // secs; how many it heals at once; share of each one's top health, and what a level adds to it; px
 const MERC_REST = 300;                   // secs before a beaten one is back
 const CAMP_M = [270, 340];               // m from the start (threat 2 begins at 200)
 const mercLv = id => band.lv[id] || 0;
 const mercHp = (id, l = mercLv(id)) => mercQ(id).hp * (1 + MERC_X * l);
 const mercDmg = (id, l = mercLv(id)) => mercQ(id).dmg * (1 + MERC_X * l);
 const slothX = (l = mercLv('sloth')) => SLOTH_X + SLOTH_LV * l;
-const mercStat = (id, l) => `${fmtP(mercHp(id, l))} HP · ` + (id === 'sloth' ? `heals ${+(slothX(l) * 100).toFixed(1)}% every ${SLOTH_CD}s` : `${fmtP(mercDmg(id, l))} damage every ${MERC_CD}s`);
+const mercStat = (id, l) => `${fmtP(mercHp(id, l))} HP · ` + (id === 'sloth' ? `heals ${SLOTH_N} by ${+(slothX(l) * 100).toFixed(1)}% every ${SLOTH_CD}s` : `${fmtP(mercDmg(id, l))} damage every ${MERC_CD}s`);
 const mercBody = () => buddies.find(isMerc) || null;
 const fightSp = b => b.job === 'walrus' ? SLOW_SP : b.job === 'raccoon' ? FAST_SP : FIGHTER_SPEED;
 
@@ -10942,6 +10942,7 @@ function loadBand() { // (on the script's last lines, before huntSetup)
   } catch (e) {}
 }
 // Once a frame, before the beds are given out (one that comes while you nap needs one)
+const rakes = []; // the walrus's swipe marks: { b, a, d, t0 }
 const mercOff = [], quills = [], mends = []; // walking off, only drawn: { ..., t, hurt }; a porcupine's quills in the air; a sloth's healing: { a, b, t0 }
 function updateMercs(dt) {
   if (NOSAVE) return;
@@ -10962,6 +10963,7 @@ function updateMercs(dt) {
     if (hireAt === q) { if (d > 200 || foes) { setHire(null); if (foes) q.armed = true; } else refreshHire(); }
     else if (d < 125 && q.armed && !hireAt && !offerR && !panelOpen() && !foes) setHire(q);
   }
+  for (let i = rakes.length - 1; i >= 0; i--) if (now - rakes[i].t0 > RAKE_FADE) rakes.splice(i, 1);
   for (let i = mends.length - 1; i >= 0; i--) if (now - mends[i].t0 > 0.9) mends.splice(i, 1);
   updateQuills(dt);
 }
@@ -10998,8 +11000,11 @@ function mercFoe(b) { // the raccoon's: the one with the most health in reach of
   if (best) { b.foe = best.f; b.foeKind = best.kind; }
 }
 function mercHit(b, foe) {
-  const hit = [foe], dmg = mercDmg(b.job);
-  if (b.job === 'walrus') hit.push(...foesNear(b.x, b.y, 400).filter(f => f !== foe && Math.hypot(f.x - b.x, f.y - b.y) < MELEE + WALRUS_R + bigOf(f)).sort((p, q) => Math.hypot(p.x - b.x, p.y - b.y) - Math.hypot(q.x - b.x, q.y - b.y)).slice(0, WALRUS_N - 1));
+  const hit = [foe], dmg = mercDmg(b.job), a = Math.atan2(foe.y - b.y, foe.x - b.x);
+  if (b.job === 'walrus') { // a rake from one side to the other: what the swipe mark covers is what it hits
+    b.rake = { b, a, d: b.rake ? -b.rake.d : 1, t0: now }; rakes.push(b.rake);
+    hit.push(...foesNear(b.x, b.y, 400).filter(f => f !== foe && Math.hypot(f.x - b.x, f.y - b.y) < MELEE + WALRUS_R + bigOf(f) && Math.abs(angTo(a, Math.atan2(f.y - b.y, f.x - b.x))) < RAKE_ARC).sort((p, q) => Math.hypot(p.x - b.x, p.y - b.y) - Math.hypot(q.x - b.x, q.y - b.y)).slice(0, WALRUS_N - 1));
+  }
   for (const f of hit) if (foeAlive(f)) { bloodSpray(f, b); hitFoe(f, dmg, b); }
 }
 function shootQuill(b, foe) {
@@ -11022,13 +11027,13 @@ function slothAI(b, dt) {
   const fromP = Math.hypot(b.x - player.x, b.y - player.y);
   b.following = true; holdRank(b, dt, fromP > 350 ? 1.6 : 1);
   if (b.jabCd <= 0) {
-    let best = null, bf = 0.95; // (not for a scratch)
-    for (const o of [player, ...buddies]) { const f = o.hp / (o === player ? maxHp() : maxHpOf(o)); if (f < bf && Math.hypot(o.x - b.x, o.y - b.y) < SLOTH_R) { bf = f; best = o; } }
-    if (best) {
-      const m = best === player ? maxHp() : maxHpOf(best), up = Math.min(m - best.hp, m * slothX());
-      best.hp += up; if (best === player) state.hp = player.hp; b.jabCd = SLOTH_CD; b.jab = 1; mends.push({ a: b, b: best, t0: now });
-      floatText(best.x, best.y - 40, '+' + Math.round(up) + ' ❤️', '#9bffb0', 15);
+    const share = o => o.hp / (o === player ? maxHp() : maxHpOf(o));
+    const hurt = [player, ...buddies].filter(o => share(o) < 0.95 && Math.hypot(o.x - b.x, o.y - b.y) < SLOTH_R).sort((p, q) => share(p) - share(q)).slice(0, SLOTH_N); // (not for a scratch)
+    for (const o of hurt) {
+      const m = o === player ? maxHp() : maxHpOf(o); o.hp = Math.min(m, o.hp + m * slothX()); if (o === player) state.hp = player.hp;
+      mends.push({ a: b, b: o, t0: now });
     }
+    if (hurt.length) { b.jabCd = SLOTH_CD; b.jab = 1; b.mendT = now; }
   }
   if (fromP > 800) rejoin(b);
 }
@@ -11037,13 +11042,28 @@ function slothAI(b, dt) {
 const MC = { red: '#d8412f', dred: '#8f2418', ink: '#2a1c12' };
 const mercE = (c, a, b, d, e, r = 0) => { c.beginPath(); c.ellipse(a, b, d, e, r, 0, 7); c.fill(); };
 function scarf(x, w) { ctx.fillStyle = MC.dred; blob(x, 0, 5, w + 1.5); ctx.fillStyle = MC.red; blob(x + 0.8, 0, 3.6, w); ctx.beginPath(); ctx.moveTo(x - 2, -3); ctx.lineTo(x - 13, -7 + Math.sin(now * 5)); ctx.lineTo(x - 11, 1); ctx.closePath(); ctx.fill(); }
+// the walrus's rake: RAKE_T secs, its head swung back, across to the other side and home (d: which side first)
+const RAKE_T = 0.55, RAKE_FADE = 0.95, RAKE_R = 93; // RAKE_R: MELEE + WALRUS_R, what it reaches
+const rakeAng = b => { const u = b.rake ? (now - b.rake.t0) / RAKE_T : 1; return u < 0 || u >= 1 ? 0 : b.rake.d * (u < 0.15 ? -smooth(u / 0.15) : u < 0.6 ? -1 + 2 * smooth((u - 0.15) / 0.45) : 1 - smooth((u - 0.6) / 0.4)); };
+function drawRake(r) { // the swipe: a broad crescent over the whole reach, drawn out behind the tusks, then fading
+  const t = now - r.t0, p = smooth((t / RAKE_T - 0.12) / 0.45), f = 1 - smooth((t - 0.35) / (RAKE_FADE - 0.35)); if (p <= 0.02 || f <= 0) return;
+  const a0 = r.a - r.d * RAKE_ARC, N = 30, arc = (R, w) => { ctx.beginPath(); for (let i = 0; i <= N; i++) { const u = i / N * p, a = a0 + r.d * 2 * RAKE_ARC * u; ctx.lineTo(Math.cos(a) * R, Math.sin(a) * R); } for (let i = N; i >= 0; i--) { const u = i / N * p, a = a0 + r.d * 2 * RAKE_ARC * u, q = R - w * Math.sin(Math.PI * Math.min(1, u * 0.92 + 0.04)); ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q); } ctx.closePath(); };
+  ctx.save(); ctx.translate(r.b.x, r.b.y - 4); ctx.lineJoin = 'round';
+  ctx.globalAlpha = 0.34 * f; ctx.fillStyle = '#fffbe8'; arc(RAKE_R, 46); ctx.fill();
+  for (const [R, w] of [[RAKE_R, 9], [RAKE_R - 17, 7]]) { ctx.globalAlpha = 0.95 * f; arc(R, w); ctx.fillStyle = '#fffdf2'; ctx.fill(); ctx.globalAlpha = 0.6 * f; ctx.strokeStyle = '#7a5a40'; ctx.lineWidth = 1.6; ctx.stroke(); } // one line a tusk, edged so it shows on snow
+  ctx.restore();
+}
+// the sloth's staff: where its tip is, in its own drawing and in the world (the healing comes from there)
+const STAFF = [47, 15];
+function staffTip(b) { const k = MERC_SC.sloth, c = Math.cos(b.a), n = Math.sin(b.a); return [b.x + (STAFF[0] * c - STAFF[1] * n) * k, b.y - 4 + (STAFF[0] * n + STAFF[1] * c) * k]; }
 const MERC_DRAW = {
-  walrus(st, sw, E) {
+  walrus(st, sw, b) {
+    const rk = rakeAng(b); ctx.rotate(rk * 0.3); // (the body turns with the head)
     ctx.fillStyle = '#5e4334'; ctx.beginPath(); ctx.moveTo(-28, 0); ctx.lineTo(-45, -12 + st); ctx.quadraticCurveTo(-42, -2, -37, 0); ctx.quadraticCurveTo(-42, 2, -45, 12 + st); ctx.closePath(); ctx.fill(); // tail flippers
     for (const q of [-1, 1]) { ctx.save(); ctx.translate(4, q * 17); ctx.rotate(q * (0.95 - sw * 0.7) + st * 0.05); ctx.fillStyle = '#5e4334'; blob(0, q * 6, 6, 12); ctx.restore(); }
     ctx.fillStyle = MC.ink; blob(-7, 0, 28.5, 20.5); ctx.fillStyle = '#8a6650'; blob(-7, 0, 27, 19); ctx.fillStyle = '#a17c63'; blob(-9, -2, 21, 12);
     ctx.strokeStyle = '#74533f'; ctx.lineWidth = 1.6; for (const x of [-22, -14, -6]) { ctx.beginPath(); ctx.arc(x + 26, 0, 27, Math.PI - 0.5, Math.PI + 0.5); ctx.stroke(); }
-    scarf(13, 14); ctx.save(); ctx.translate(sw * 9, 0);
+    scarf(13, 14); ctx.save(); ctx.translate(11, 0); ctx.rotate(rk * 0.85); ctx.translate(Math.abs(rk) * 5 - 11, 0);
     for (const q of [-1, 1]) mkLimb('#c9b894', 6.5, [30, q * 6], [38, q * 8.5], [47, q * 6]); for (const q of [-1, 1]) mkLimb('#fffbe8', 4.4, [30, q * 6], [38, q * 8.5], [47, q * 6]); // tusks
     ctx.fillStyle = MC.ink; blob(22, 0, 13, 12.5); ctx.fillStyle = '#8a6650'; blob(22, 0, 11.8, 11.3); ctx.fillStyle = '#c9a58a'; blob(30, -5, 7, 6.2); blob(30, 5, 7, 6.2);
     ctx.fillStyle = MC.ink; blob(33.5, 0, 2.8, 3.4); for (const q of [-1, 1]) { blob(22, q * 6.4, 1.8, 1.8); for (const k of [0, 1, 2]) mkLimb('#fff3dc', 1, [31, q * (5 + k * 1.6)], [35 - k * 3, q * (10 + k * 2.4)]); } ctx.restore();
@@ -11070,7 +11090,7 @@ const MERC_DRAW = {
     ctx.fillStyle = MC.ink; blob(18, 0, 10.6, 9.8); ctx.fillStyle = '#9a9ca6'; blob(18, 0, 9.5, 8.7); ctx.fillStyle = '#f0f2f6'; blob(21, 0, 7.4, 7.4); ctx.fillStyle = '#212128'; blob(20.6, -4.6, 4.6, 3.2, -0.35); blob(20.6, 4.6, 4.6, 3.2, 0.35); ctx.fillStyle = '#9a9ca6'; ctx.fillRect(12, -1.4, 10, 2.8);
     ctx.fillStyle = '#f0f2f6'; blob(26, 0, 4.4, 3.8); ctx.fillStyle = '#111'; blob(29.6, 0, 2, 2.2); ctx.fillStyle = '#fff'; blob(22.4, -4.4, 1.5, 1.5); blob(22.4, 4.4, 1.5, 1.5);
   },
-  sloth(st, sw) {
+  sloth(st, sw, b) {
     for (const q of [-1, 1]) { // long shaggy arms and legs with claws
       const r = 13 + (q > 0 ? st : -st) * 0.8 + sw * 8; mkLimb('#6e5636', 8, [4, q * 9], [13, q * 18], [r + 8, q * 16]); for (const d of [-2.6, 0, 2.6]) mkLimb('#f3ead2', 1.9, [r + 10, q * 16 + d], [r + 17, q * 15 + d]);
       mkLimb('#6e5636', 7.5, [-13, q * 9], [-21, q * 14 + st * 0.4 * q]); for (const d of [-2, 2]) mkLimb('#f3ead2', 1.7, [-24, q * 14 + d], [-29, q * 14.5 + d]);
@@ -11080,14 +11100,18 @@ const MERC_DRAW = {
     ctx.fillStyle = MC.ink; blob(18, 0, 11.4, 10.8); ctx.fillStyle = '#8f7349'; blob(18, 0, 10.2, 9.6); ctx.fillStyle = '#ecd9ae'; blob(20.6, 0, 8, 8);
     ctx.fillStyle = '#5b442a'; blob(20.4, -4.4, 4.6, 2.4, 0.42); blob(20.4, 4.4, 4.6, 2.4, -0.42); ctx.fillStyle = '#111'; blob(22, -4, 1.5, 1.5); blob(22, 4, 1.5, 1.5); ctx.fillStyle = '#3a2a1c'; blob(27, 0, 2.5, 3);
     for (let i = 0; i < 7; i++) { const a = Math.PI + (i - 3) * 0.42; ctx.fillStyle = i % 2 ? '#5fae4a' : '#3f8a3a'; blob(17 + Math.cos(a) * 9.5, Math.sin(a) * 10, 4.2, 2.3, a + 1.57); } // a wreath of leaves
-    if (sw > 0) { ctx.fillStyle = `rgba(130,255,150,${sw * 0.35})`; blob(12, 0, 34, 28); }
+    const [tx, ty] = STAFF, gl = Math.max(0, 1 - (now - (b.mendT ?? -9)) / 0.9), on = 0.25 + 0.08 * Math.sin(now * 3) + gl * 0.6; // the staff, in its right paw: a crook round a golden stone that flares as it heals
+    mkLimb(MC.ink, 6.4, [-20, 20], [12, 18.5], [tx - 7, ty + 1]); mkLimb('#8a5a2e', 4, [-20, 20], [12, 18.5], [tx - 7, ty + 1]);
+    for (const [col, w] of [[MC.ink, 6], ['#8a5a2e', 3.6]]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(tx, ty, 8, Math.PI * 0.95, Math.PI * 2.45); ctx.stroke(); }
+    ctx.fillStyle = `rgba(255,205,90,${on * 0.55})`; blob(tx, ty, 14 + gl * 9, 14 + gl * 9); ctx.fillStyle = '#e39a1c'; blob(tx, ty, 5.4, 5.4); ctx.fillStyle = '#ffe08a'; blob(tx + 0.8, ty - 0.8, 3.8, 3.8); ctx.fillStyle = '#fffbe8'; blob(tx + 1.6, ty - 1.6, 1.5, 1.5);
+    for (const d of [-2.6, 0, 2.6]) mkLimb('#f3ead2', 1.9, [19 + d, 14.5], [19.5 + d, 21.5]); // claws round it
   },
 };
-const MERC_SC = { walrus: 1.08, porcupine: 0.98, raccoon: 0.95, sloth: 1.02 };
+const MERC_SC = { walrus: 1.19, porcupine: 1.08, raccoon: 1.05, sloth: 1.12 }; // (10% up all round, the owner's)
 function drawMerc(b) {
   const st = b.moving ? Math.sin(b.walk * 0.8) * 3.5 : 0, sc = MERC_SC[b.job];
   shadow(b.x, b.y + 6, 27 * sc, 15 * sc, 0.26);
-  ctx.save(); ctx.translate(b.x, b.y - 4); ctx.rotate(b.a); ctx.scale(sc, sc); MERC_DRAW[b.job](st, Math.max(0, b.jab || 0));
+  ctx.save(); ctx.translate(b.x, b.y - 4); ctx.rotate(b.a); ctx.scale(sc, sc); MERC_DRAW[b.job](st, Math.max(0, b.jab || 0), b);
   if ((b.hitT > 0 || b.fightT > 0) && Math.floor(now * 6) % 2 === 0) { ctx.fillStyle = 'rgba(255,42,26,.75)'; blob(b.job === 'walrus' ? -40 : b.job === 'raccoon' ? -32 : -26, 0, 7, 6); } // (its tail blinks as a beaver's does)
   ctx.restore(); ctx.lineCap = 'butt';
 }
@@ -11129,7 +11153,14 @@ function mercSprites(sprites) {
 function mercOver() {
   for (const s of quills) { const c = Math.cos(s.a), n = Math.sin(s.a), t = Math.min(60, QUILL_R - s.left), g = ctx.createLinearGradient(s.x, s.y, s.x - c * t, s.y - n * t); g.addColorStop(0, 'rgba(255,250,225,.9)'); g.addColorStop(1, 'rgba(255,250,225,0)'); if (t > 4) { ctx.strokeStyle = g; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - c * t, s.y - n * t); ctx.stroke(); }
     for (const [w, col, k] of [[6, '#1d1510', 26], [3.4, '#fffbe8', 24], [3.4, '#3a2a1c', 15], [3.4, '#fffbe8', 8]]) mkLimb(col, w, [s.x, s.y], [s.x - c * k, s.y - n * k]); ctx.lineCap = 'butt'; }
-  for (const m of mends) { const k = (now - m.t0) / 0.9; for (let i = 0; i < 6; i++) { const u = Math.min(1, Math.max(0, k * 1.6 - i * 0.09)); ctx.fillStyle = i % 2 ? `rgba(120,240,140,${1 - k})` : `rgba(80,170,80,${1 - k})`; blob(m.a.x + (m.b.x - m.a.x) * u, m.a.y - 10 + (m.b.y - m.a.y) * u - Math.sin(u * Math.PI) * 26, 5 - i * 0.4, 3, i + now * 5); } ctx.strokeStyle = `rgba(140,255,160,${0.8 * (1 - k)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(m.b.x, m.b.y + 3, 12 + 16 * k, 8 + 11 * k, 0, 0, 7); ctx.stroke(); }
+  for (const r of rakes) drawRake(r);
+  for (const m of mends) { // a warm golden ray from the staff to each one it heals, and a ring and sparks round them
+    const k = (now - m.t0) / 0.9, f = 1 - smooth((k - 0.35) / 0.65), [x0, y0] = staffTip(m.a), g = smooth(k / 0.18), x1 = x0 + (m.b.x - x0) * g, y1 = y0 + (m.b.y - 6 - y0) * g; if (k < 0 || f <= 0) continue;
+    if (m.a !== m.b) for (const [w, col, al] of [[13, '#ffb52e', 0.28], [6.5, '#ffcf5c', 0.6], [2.4, '#fff6d6', 0.95]]) { ctx.globalAlpha = al * f; mkLimb(col, w * (0.7 + 0.3 * f), [x0, y0], [x1, y1]); }
+    if (g >= 1) { ctx.globalAlpha = 0.3 * f; ctx.fillStyle = '#ffc64a'; blob(m.b.x, m.b.y - 2, 25, 18); ctx.globalAlpha = 0.9 * f; ctx.strokeStyle = '#ffd98a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(m.b.x, m.b.y + 3, 14 + 15 * k, 9 + 10 * k, 0, 0, 7); ctx.stroke();
+      for (let i = 0; i < 5; i++) { const a = i * 1.26 + m.b.x, q = 15 + (i % 2) * 6; ctx.fillStyle = i % 2 ? '#fff1c0' : '#ffc64a'; blob(m.b.x + Math.cos(a) * q, m.b.y - 4 + Math.sin(a) * q * 0.6 - k * (18 + i * 4), 2.4, 2.4); } }
+    ctx.globalAlpha = 1; ctx.lineCap = 'butt';
+  }
 }
 
 // ---------- loop ----------
@@ -11176,7 +11207,7 @@ refreshStance();
 // Tests drive the game from the console through window.__beaver (see CLAUDE.md, Running and testing locally).
 window.__beaver = {
   // the mercenaries
-  band, MERCS, MERC_ROOM, MERC_LV, hire, hireNo, setHire, get hireAt() { return hireAt; }, bringMerc, mercNo, buyMerc, mercCost, mercHp, mercDmg, slothX, mercBody, isMerc, mercSpot, setBag, famRoom, quills,
+  band, MERCS, MERC_ROOM, MERC_LV, hire, hireNo, setHire, get hireAt() { return hireAt; }, bringMerc, mercNo, buyMerc, mercCost, mercHp, mercDmg, slothX, mercBody, isMerc, mercSpot, setBag, famRoom, quills, rakes, mends,
   // the game itself
   state, player, buddies, field, update, save, SPEED, KIT_SPEED, FIGHTER_SPEED, SLOW_SP, MED_SP, FAST_SP, HAUL_SPEED, VW, VH,
   // run the game fast for `secs` seconds of game time (balance tests)
