@@ -59,6 +59,12 @@ Level 1 health / damage: wolf 325 / 30 (was 300 / 25), fox 200 / 45 (150 / 40), 
 - Mine: `famSize()` no longer counts the 6, so kits can be born up to the full cap (they come free); a beaver growing up isn't following, and steps out free if its place was given away; animal friends don't count; a beaten mercenary still holds its places; it needs a cap of 6.
 - Checked: a full family of 19 refused until 6 rested, then 13 following and + refused; swapping; a beaver grown with its place kept and given away; a reload; the Family and 🎒 screens at 375x812. Not checked: a real phone, real play.
 
+## THE SLOTH REDRAWN (2026-12-27, the owner's: "looks really bad"). Where the entry below gives the sloth's look or size, this wins.
+
+- **The owner's:** nothing green on it (no wreath, no moss), smaller, short nails, not "laying flat on the ground", a walking animation as the beavers' tails have. **Mine:** the rest: a round body over small paws like a beaver's, about a grown beaver's size (`MERC_SC.sloth` 0.95, was 1.12 on a bigger drawing), a stub of a tail that swings, a body that rolls and bobs as it walks, a shorter staff (`STAFF`; the healing ray still starts at its tip). Its portrait lost the wreath too.
+- **Limbs spread out from the body read as a rug from above: keep paws tucked under it.** `mercenaries-preview.html` still has the old drawing.
+- Checked beside kits, teens and adults, walking four ways and healing, by day on desktop. Not checked: a real phone, night.
+
 ## MERCENARIES: FOUR TO HIRE, ONE AT A TIME (2026-12-26, the owner's; built on the branch `mercenaries`, merged to `main` the same day; `// ---------- the mercenaries`)
 
 - **The owner's:** one a biome, hired for meat and gems at its camp, the same map icon for all; walrus N, porcupine E, raccoon W, sloth S; brought along from the 🎒 menu, one at a time, 6 room (`MERC_ROOM`; see the entry above); beside your own beaver in formations; the last one goes back to its camp; **no big abilities for now**; a ladder each, 10 levels, no tiers. **Stats at level 0:** walrus 800 health, 30 to 3 enemies (5 at first); porcupine 400, 70 to 3 enemies in the line (all of them at first); raccoon 200, 100 to one; all every 2s; sloth 400, heals the 5 most hurt by 10% of their health every 3s (one by 25% every 5s at first). (They replaced goblin traders, built on the local branch `goblin-traders` and scrapped before going live.)

@@ -11082,7 +11082,7 @@ function drawRake(r) { // the swipe: a broad crescent over the whole reach, draw
   ctx.restore();
 }
 // the sloth's staff: where its tip is, in its own drawing and in the world (the healing comes from there)
-const STAFF = [47, 15];
+const STAFF = [32, 15];
 function staffTip(b) { const k = MERC_SC.sloth, c = Math.cos(b.a), n = Math.sin(b.a); return [b.x + (STAFF[0] * c - STAFF[1] * n) * k, b.y - 4 + (STAFF[0] * n + STAFF[1] * c) * k]; }
 const MERC_DRAW = {
   walrus(st, sw, b) {
@@ -11118,36 +11118,42 @@ const MERC_DRAW = {
     ctx.fillStyle = MC.ink; blob(18, 0, 10.6, 9.8); ctx.fillStyle = '#9a9ca6'; blob(18, 0, 9.5, 8.7); ctx.fillStyle = '#f0f2f6'; blob(21, 0, 7.4, 7.4); ctx.fillStyle = '#212128'; blob(20.6, -4.6, 4.6, 3.2, -0.35); blob(20.6, 4.6, 4.6, 3.2, 0.35); ctx.fillStyle = '#9a9ca6'; ctx.fillRect(12, -1.4, 10, 2.8);
     ctx.fillStyle = '#f0f2f6'; blob(26, 0, 4.4, 3.8); ctx.fillStyle = '#111'; blob(29.6, 0, 2, 2.2); ctx.fillStyle = '#fff'; blob(22.4, -4.4, 1.5, 1.5); blob(22.4, 4.4, 1.5, 1.5);
   },
-  sloth(st, sw, b) {
-    for (const q of [-1, 1]) { // long shaggy arms and legs with claws
-      const r = 13 + (q > 0 ? st : -st) * 0.8 + sw * 8; mkLimb('#6e5636', 8, [4, q * 9], [13, q * 18], [r + 8, q * 16]); for (const d of [-2.6, 0, 2.6]) mkLimb('#f3ead2', 1.9, [r + 10, q * 16 + d], [r + 17, q * 15 + d]);
-      mkLimb('#6e5636', 7.5, [-13, q * 9], [-21, q * 14 + st * 0.4 * q]); for (const d of [-2, 2]) mkLimb('#f3ead2', 1.7, [-24, q * 14 + d], [-29, q * 14.5 + d]);
-    }
-    ctx.fillStyle = MC.ink; blob(-4, 0, 20, 15); ctx.fillStyle = '#8f7349'; blob(-4, 0, 18.8, 13.8); for (let i = 0; i < 15; i++) { const y = -10 + (i * 7) % 21, x = -20 + i * 2; mkLimb(i % 3 ? '#a98a5b' : '#7d9150', 1.7, [x + 4, y], [x - 3, y * 1.08]); } // moss in its coat
-    scarf(11, 9.5);
-    ctx.fillStyle = MC.ink; blob(18, 0, 11.4, 10.8); ctx.fillStyle = '#8f7349'; blob(18, 0, 10.2, 9.6); ctx.fillStyle = '#ecd9ae'; blob(20.6, 0, 8, 8);
-    ctx.fillStyle = '#5b442a'; blob(20.4, -4.4, 4.6, 2.4, 0.42); blob(20.4, 4.4, 4.6, 2.4, -0.42); ctx.fillStyle = '#111'; blob(22, -4, 1.5, 1.5); blob(22, 4, 1.5, 1.5); ctx.fillStyle = '#3a2a1c'; blob(27, 0, 2.5, 3);
-    for (let i = 0; i < 7; i++) { const a = Math.PI + (i - 3) * 0.42; ctx.fillStyle = i % 2 ? '#5fae4a' : '#3f8a3a'; blob(17 + Math.cos(a) * 9.5, Math.sin(a) * 10, 4.2, 2.3, a + 1.57); } // a wreath of leaves
-    const [tx, ty] = STAFF, gl = Math.max(0, 1 - (now - (b.mendT ?? -9)) / 0.9), on = 0.25 + 0.08 * Math.sin(now * 3) + gl * 0.6; // the staff, in its right paw: a crook round a golden stone that flares as it heals
-    mkLimb(MC.ink, 6.4, [-20, 20], [12, 18.5], [tx - 7, ty + 1]); mkLimb('#8a5a2e', 4, [-20, 20], [12, 18.5], [tx - 7, ty + 1]);
-    for (const [col, w] of [[MC.ink, 6], ['#8a5a2e', 3.6]]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(tx, ty, 8, Math.PI * 0.95, Math.PI * 2.45); ctx.stroke(); }
-    ctx.fillStyle = `rgba(255,205,90,${on * 0.55})`; blob(tx, ty, 14 + gl * 9, 14 + gl * 9); ctx.fillStyle = '#e39a1c'; blob(tx, ty, 5.4, 5.4); ctx.fillStyle = '#ffe08a'; blob(tx + 0.8, ty - 0.8, 3.8, 3.8); ctx.fillStyle = '#fffbe8'; blob(tx + 1.6, ty - 1.6, 1.5, 1.5);
-    for (const d of [-2.6, 0, 2.6]) mkLimb('#f3ead2', 1.9, [19 + d, 14.5], [19.5 + d, 21.5]); // claws round it
+  sloth(st, sw, b) { // built as a beaver is: a round body over small paws, not limbs spread out (the owner: it looked laid flat on the ground)
+    const w = b.moving ? b.walk * 0.7 : 0, sway = b.moving ? Math.sin(w) : 0, step = sway * 4.5; // a slow waddle: paws step, the body rolls and the tail swings the other way
+    const hit = (b.hitT > 0 || b.fightT > 0) && Math.floor(now * 6) % 2 === 0, [tx, ty] = STAFF;
+    const claws = (x, y) => { for (const d of [-2, 0, 2]) mkLimb('#f3ead2', 1.3, [x + 3, y + d], [x + 5.6, y + d]); };
+    ctx.save(); ctx.translate(-13, 0); ctx.rotate(-sway * 0.45); ctx.fillStyle = MC.ink; blob(-8, 0, 8.4, 6); ctx.fillStyle = hit ? '#ff2a1a' : '#6e5636'; blob(-8, 0, 7.2, 4.8); ctx.restore(); // a stub of a tail
+    for (const [x, y] of [[-9 + step, -11], [-9 - step, 11], [9 - step, -11]]) { ctx.fillStyle = '#4f3c25'; blob(x, y, 5.2, 4); claws(x, y); }
+    ctx.save(); ctx.rotate(sway * 0.09);
+    ctx.fillStyle = MC.ink; blob(-3, 0, 17.2, 13.7); ctx.fillStyle = '#8f7349'; blob(-3, 0, 16, 12.5); ctx.fillStyle = '#a4875a'; blob(-4, -1, 11.5, 8); // its back, lighter on top
+    for (const [x, y] of [[-12, -5], [-12, 4], [-7, 0], [-5, -7], [-5, 7], [0, -3], [0, 4]]) mkLimb('#bfa373', 1.4, [x + 2, y], [x - 2.5, y * 1.08]); // shaggy
+    scarf(8, 9);
+    ctx.rotate(-sway * 0.05); // (the head stays steadier than the body)
+    ctx.fillStyle = MC.ink; blob(14, 0, 10.4, 10); ctx.fillStyle = '#8f7349'; blob(14, 0, 9.3, 8.9); ctx.fillStyle = '#ecd9ae'; blob(17.4, 0, 6.6, 7.2);
+    for (const q of [-1, 1]) { ctx.fillStyle = '#5b442a'; blob(16.6, q * 4.4, 4.2, 2.1, q * -0.42); ctx.fillStyle = '#111'; blob(18, q * 4, 1.5, 1.5); ctx.fillStyle = '#fff'; blob(18.5, q * 4 - 0.5, 0.5, 0.5); }
+    ctx.fillStyle = '#3a2a1c'; blob(23, 0, 2.2, 2.6);
+    ctx.restore();
+    const gl = Math.max(0, 1 - (now - (b.mendT ?? -9)) / 0.9), on = 0.25 + 0.08 * Math.sin(now * 3) + gl * 0.6; // the staff, in its right paw: a crook round a golden stone that flares as it heals
+    mkLimb(MC.ink, 5, [-12, 16], [tx - 5, ty + 0.5]); mkLimb('#8a5a2e', 3, [-12, 16], [tx - 5, ty + 0.5]);
+    for (const [col, lw] of [[MC.ink, 4.8], ['#8a5a2e', 2.8]]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(tx, ty, 6, Math.PI * 0.95, Math.PI * 2.45); ctx.stroke(); }
+    ctx.fillStyle = `rgba(255,205,90,${on * 0.55})`; blob(tx, ty, 10 + gl * 8, 10 + gl * 8); ctx.fillStyle = '#e39a1c'; blob(tx, ty, 4.1, 4.1); ctx.fillStyle = '#ffe08a'; blob(tx + 0.6, ty - 0.6, 2.8, 2.8); ctx.fillStyle = '#fffbe8'; blob(tx + 1.2, ty - 1.2, 1.1, 1.1);
+    ctx.fillStyle = '#4f3c25'; blob(10, 14.5, 4.6, 4); for (const d of [-2, 0, 2]) mkLimb('#f3ead2', 1.3, [10 + d, 15.5], [10 + d, 18]); // the paw round it
   },
 };
-const MERC_SC = { walrus: 1.19, porcupine: 1.08, raccoon: 1.05, sloth: 1.12 }; // (10% up all round, the owner's)
+const MERC_SC = { walrus: 1.19, porcupine: 1.08, raccoon: 1.05, sloth: 0.95 }; // (10% up all round, the owner's; the sloth then cut to a grown beaver's size, the owner's too)
 function drawMerc(b) {
   const st = b.moving ? Math.sin(b.walk * 0.8) * 3.5 : 0, sc = MERC_SC[b.job];
-  shadow(b.x, b.y + 6, 27 * sc, 15 * sc, 0.26);
-  ctx.save(); ctx.translate(b.x, b.y - 4); ctx.rotate(b.a); ctx.scale(sc, sc); MERC_DRAW[b.job](st, Math.max(0, b.jab || 0), b);
-  if ((b.hitT > 0 || b.fightT > 0) && Math.floor(now * 6) % 2 === 0) { ctx.fillStyle = 'rgba(255,42,26,.75)'; blob(b.job === 'walrus' ? -40 : b.job === 'raccoon' ? -32 : -26, 0, 7, 6); } // (its tail blinks as a beaver's does)
+  const slo = b.job === 'sloth', bob = slo && b.moving ? Math.sin(b.walk * 1.4) * 1.5 : 0;
+  shadow(b.x, b.y + 6, (slo ? 21 : 27) * sc, (slo ? 11 : 15) * sc, 0.26);
+  ctx.save(); ctx.translate(b.x, b.y - 4 + bob); ctx.rotate(b.a); ctx.scale(sc, sc); MERC_DRAW[b.job](st, Math.max(0, b.jab || 0), b);
+  if (!slo && (b.hitT > 0 || b.fightT > 0) && Math.floor(now * 6) % 2 === 0) { ctx.fillStyle = 'rgba(255,42,26,.75)'; blob(b.job === 'walrus' ? -40 : b.job === 'raccoon' ? -32 : -26, 0, 7, 6); } // (its tail blinks as a beaver's does)
   ctx.restore(); ctx.lineCap = 'butt';
 }
 const MERC_HEAD = { // face on, in a box 30 across round (0, 0)
   walrus(c) { c.fillStyle = '#6f503d'; mercE(c, 0, -1, 12, 11.4); c.fillStyle = '#8a6650'; mercE(c, 0, -2, 11, 10); c.fillStyle = '#fffbe8'; c.strokeStyle = MC.ink; c.lineWidth = 0.8; for (const q of [-1, 1]) { c.beginPath(); c.moveTo(q * 1.6, 5); c.lineTo(q * 6, 5); c.quadraticCurveTo(q * 5.4, 11, q * 3.2, 14.5); c.quadraticCurveTo(q * 2, 10, q * 1.6, 5); c.fill(); c.stroke(); } c.fillStyle = '#c9a58a'; mercE(c, -4, 3.4, 5.4, 4.4); mercE(c, 4, 3.4, 5.4, 4.4); c.fillStyle = '#111'; mercE(c, 0, -0.4, 2.5, 1.8); mercE(c, -5.4, -4.4, 1.5, 1.6); mercE(c, 5.4, -4.4, 1.5, 1.6); for (const q of [-1, 1]) for (const [x, y] of [[3, 3], [5, 4.6], [6.4, 2.6]]) mercE(c, q * x, y, 0.5, 0.5); },
   porcupine(c) { c.lineCap = 'round'; for (const [w, col, k0, k1] of [[2.4, '#1d1510', 0.3, 1], [1.5, '#f6ead0', 0.55, 0.72], [1.5, '#fffbe8', 0.9, 1]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); for (let i = 0; i < 15; i++) { const a = -Math.PI / 2 + (i - 7) * 0.235; c.moveTo(Math.cos(a) * 14 * k0, 3 + Math.sin(a) * 16.5 * k0); c.lineTo(Math.cos(a) * 14 * k1, 3 + Math.sin(a) * 16.5 * k1); } c.stroke(); } c.fillStyle = '#4a372a'; mercE(c, -6.6, -1, 2.4, 2.6); mercE(c, 6.6, -1, 2.4, 2.6); c.fillStyle = '#6d5342'; mercE(c, 0, 4, 8.4, 8); c.fillStyle = '#b89478'; mercE(c, 0, 7.4, 5, 4); c.fillStyle = '#111'; mercE(c, 0, 5.4, 2.2, 1.7); c.fillStyle = '#fff'; mercE(c, -3.6, 2, 2, 2.2); mercE(c, 3.6, 2, 2, 2.2); c.fillStyle = '#111'; mercE(c, -3.2, 2.2, 1.2, 1.4); mercE(c, 3.2, 2.2, 1.2, 1.4); },
   raccoon(c) { for (const q of [-1, 1]) { c.fillStyle = '#25252b'; mercE(c, q * 8, -8, 4.2, 4.6); c.fillStyle = '#e9eef5'; mercE(c, q * 8, -7.6, 2.2, 2.6); } c.fillStyle = '#7e808b'; mercE(c, 0, 0, 12.4, 10.6); c.fillStyle = '#f0f2f6'; mercE(c, -5, 1.4, 6.6, 6.6); mercE(c, 5, 1.4, 6.6, 6.6); c.fillStyle = '#212128'; mercE(c, -5.4, 0.8, 5.6, 3.7, -0.4); mercE(c, 5.4, 0.8, 5.6, 3.7, 0.4); c.fillStyle = '#7e808b'; c.fillRect(-1.6, -8, 3.2, 10); c.fillStyle = '#f0f2f6'; mercE(c, 0, 6, 4.4, 3.8); c.fillStyle = '#111'; mercE(c, 0, 4.2, 2.2, 1.7); c.fillStyle = '#ffe45c'; mercE(c, -4.6, 0.4, 1.7, 1.9); mercE(c, 4.6, 0.4, 1.7, 1.9); c.fillStyle = '#111'; mercE(c, -4.4, 0.5, 0.8, 1.4); mercE(c, 4.4, 0.5, 0.8, 1.4); },
-  sloth(c) { c.fillStyle = '#8f7349'; mercE(c, 0, 0, 12.4, 11.6); c.fillStyle = '#ecd9ae'; mercE(c, 0, 1.2, 9.8, 9.2); c.fillStyle = '#5b442a'; mercE(c, -5.2, 1, 4.8, 2.6, -0.45); mercE(c, 5.2, 1, 4.8, 2.6, 0.45); c.fillStyle = '#111'; mercE(c, -4.2, 0.2, 1.6, 1.6); mercE(c, 4.2, 0.2, 1.6, 1.6); c.fillStyle = '#fff'; mercE(c, -3.8, -0.4, 0.5, 0.5); mercE(c, 4.6, -0.4, 0.5, 0.5); c.fillStyle = '#3a2a1c'; mercE(c, 0, 3.4, 2.8, 2); c.strokeStyle = '#3a2a1c'; c.lineWidth = 1.2; c.lineCap = 'round'; c.beginPath(); c.moveTo(-4.4, 5.8); c.quadraticCurveTo(0, 9, 4.4, 5.8); c.stroke(); for (let i = 0; i < 7; i++) { const a = -Math.PI / 2 + (i - 3) * 0.36; c.fillStyle = i % 2 ? '#5fae4a' : '#3f8a3a'; mercE(c, Math.cos(a) * 11, Math.sin(a) * 10.5, 3.6, 1.9, a + 1.2); } },
+  sloth(c) { c.fillStyle = '#8f7349'; mercE(c, 0, 0, 12.4, 11.6); c.fillStyle = '#ecd9ae'; mercE(c, 0, 1.2, 9.8, 9.2); c.fillStyle = '#5b442a'; mercE(c, -5.2, 1, 4.8, 2.6, -0.45); mercE(c, 5.2, 1, 4.8, 2.6, 0.45); c.fillStyle = '#111'; mercE(c, -4.2, 0.2, 1.6, 1.6); mercE(c, 4.2, 0.2, 1.6, 1.6); c.fillStyle = '#fff'; mercE(c, -3.8, -0.4, 0.5, 0.5); mercE(c, 4.6, -0.4, 0.5, 0.5); c.fillStyle = '#3a2a1c'; mercE(c, 0, 3.4, 2.8, 2); c.strokeStyle = '#3a2a1c'; c.lineWidth = 1.2; c.lineCap = 'round'; c.beginPath(); c.moveTo(-4.4, 5.8); c.quadraticCurveTo(0, 9, 4.4, 5.8); c.stroke(); },
 };
 const CAMP_COL = { N: ['#dbe7f2', '#7fa3c4'], E: ['#e6c98a', '#b98535'], W: ['#c96f3a', '#7f3c1e'], S: ['#7fae5a', '#47703a'] };
 function drawMercCamp(q) { // a round-topped tent with a flag, a fire in front
