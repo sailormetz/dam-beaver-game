@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798334595;
+const BUILD = 1798336327;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -5458,7 +5458,7 @@ function warriorAI(b, dt) {
     if (!wasp) kitApart(b, dt, WAR_GAP, o => isWar(o) && o.foe, true); // fighting warriors never stand inside each other
     if (b.jabCd <= 0 && Math.hypot(foe.x - b.x, foe.y - b.y) < (wasp ? 32 : MELEE + bigOf(foe)) && (kind !== 'eagle' || foe.alt < 0.5) // eagles: only when they swoop low
         && (wasp || isMerc(b) || !(foe.guardT > now))) { // no gang-jabbing: one jab per FOE_GUARD per foe
-      b.jabCd = isMerc(b) ? MERC_CD : JAB_CD / ageSpd(b); b.jab = 1;
+      b.jabCd = isMerc(b) ? mercCd(b.job) : JAB_CD / ageSpd(b); b.jab = 1;
       if (wasp) splat(foe);
       else if (isMerc(b)) mercHit(b, foe);
       else { foe.guardT = now + FOE_GUARD; bloodSpray(foe, b); hitFoe(foe, jabDmg() * ageX(b), b); }
@@ -10830,25 +10830,28 @@ function godStep(dt) {
 // One that is with you is a beaver with its own job in `buddies` (as a badger is), never in state.fam: whatever picks,
 // hits, spaces, heals or naps beavers works on it. The walrus and the raccoon run warriorAI, the porcupine archerAI.
 const MERCS = [
-  { id: 'walrus', bi: 'N', nm: 'Walrus', role: 'Melee', hp: 800, dmg: 30, tx: 'Hits up to 5 enemies at once. They go for it before your warriors.' },
-  { id: 'porcupine', bi: 'E', nm: 'Porcupine', role: 'Ranged', hp: 400, dmg: 70, tx: 'Its quills go through every enemy in the line.' },
+  { id: 'walrus', bi: 'N', nm: 'Walrus', role: 'Melee', hp: 800, dmg: 30, tx: 'Rakes its tusks through several enemies at once. They go for it before your warriors.' },
+  { id: 'porcupine', bi: 'E', nm: 'Porcupine', role: 'Ranged', hp: 400, dmg: 70, tx: 'Its quills go through several enemies in a line.' },
   { id: 'raccoon', bi: 'W', nm: 'Raccoon', role: 'Assassin', hp: 200, dmg: 100, tx: 'Goes for the enemy with the most health. Its hits pull none onto it.' },
-  { id: 'sloth', bi: 'S', nm: 'Sloth', role: 'Healer', hp: 400, dmg: 0, tx: 'Heals the 5 most hurt beavers near you, day and night.' },
+  { id: 'sloth', bi: 'S', nm: 'Sloth', role: 'Healer', hp: 400, dmg: 0, tx: 'Its staff heals the most hurt beavers near you, day and night.' },
 ].map((q, i) => ({ ...q, i, th: 2, merc: true, rad: 34, x: 0, y: 0, cx: 0, cy: 0, armed: true }));
 const mercQ = id => MERCS.find(q => q.id === id);
 const HIRE_MEAT = 40, HIRE_GEMS = 30;    // once each, for good
-const MERC_LV = 10, MERC_X = 0.5;        // levels; each adds this much of the first health and damage (so 6x at the top, as Worker Health)
-const mercCost = l => COAT_COST + COAT_STEP * l; // wood: Worker Health's prices
-const MERC_CD = 2, WALRUS_N = 5, WALRUS_R = 34, RAKE_ARC = 1.9;  // secs between attacks; how many it hits; px past a melee's reach; rad to each side of the one it goes for
+const MERC_LV = 10, MERC_HP_X = 0.5, MERC_DMG_X = 0.4; // levels; what each adds, as a share of the first health and damage (6x and 5x at the top)
+const mercCost = l => ({ gems: 20 + 15 * l, meat: 30 + 20 * l }); // the first level's price is the owner's; 875 gems and 1,200 meat a ladder
+const MERC_CD = 2, WALRUS_R = 34, RAKE_ARC = 1.9;  // secs between attacks; px past a melee's reach; rad to each side of the one it goes for
+// what else a level gives, each its own (the owner's): one more enemy raked, one more pierced, a quicker stab (2s to 0.5s), one more healed
+const mercN = (id, l = mercLv(id)) => (id === 'sloth' ? 5 : 3) + l;
+const mercCd = (id, l = mercLv(id)) => id === 'sloth' ? SLOTH_CD : id === 'raccoon' ? MERC_CD - 0.15 * l : MERC_CD;
 const QUILL_R = 300, QUILL_SPEED = 620, QUILL_W = 17;
-const SLOTH_CD = 3, SLOTH_N = 5, SLOTH_X = 0.1, SLOTH_LV = 0.01, SLOTH_R = 230; // secs; how many it heals at once; share of each one's top health, and what a level adds to it; px
+const SLOTH_CD = 3, SLOTH_X = 0.1, SLOTH_R = 230; // secs; share of each one's top health (the same at every level); px
 const MERC_REST = 300;                   // secs before a beaten one is back
 const CAMP_M = [270, 340];               // m from the start (threat 2 begins at 200)
 const mercLv = id => band.lv[id] || 0;
-const mercHp = (id, l = mercLv(id)) => mercQ(id).hp * (1 + MERC_X * l);
-const mercDmg = (id, l = mercLv(id)) => mercQ(id).dmg * (1 + MERC_X * l);
-const slothX = (l = mercLv('sloth')) => SLOTH_X + SLOTH_LV * l;
-const mercStat = (id, l) => `${fmtP(mercHp(id, l))} HP · ` + (id === 'sloth' ? `heals ${SLOTH_N} by ${+(slothX(l) * 100).toFixed(1)}% every ${SLOTH_CD}s` : `${fmtP(mercDmg(id, l))} damage every ${MERC_CD}s`);
+const mercHp = (id, l = mercLv(id)) => mercQ(id).hp * (1 + MERC_HP_X * l);
+const mercDmg = (id, l = mercLv(id)) => mercQ(id).dmg * (1 + MERC_DMG_X * l);
+const fullCd = (id, l) => +mercCd(id, l).toFixed(2) + 's';
+const mercStat = (id, l) => `${fmtP(mercHp(id, l))} HP · ` + (id === 'sloth' ? `heals ${mercN(id, l)} by ${SLOTH_X * 100}%` : id === 'raccoon' ? `${fmtP(mercDmg(id, l))} damage` : `${id === 'walrus' ? 'hits' : 'pierces'} ${mercN(id, l)} for ${fmtP(mercDmg(id, l))}`) + ` every ${fullCd(id, l)}`;
 const mercBody = () => buddies.find(isMerc) || null;
 const fightSp = b => b.job === 'walrus' ? SLOW_SP : b.job === 'raccoon' ? FAST_SP : FIGHTER_SPEED;
 
@@ -10891,7 +10894,7 @@ $hireGo.onclick = () => { if (hireAt) hire(hireAt.id); };
 $('hireNo').onclick = () => setHire(null);
 
 // IN THE 🎒 MENU, only at a dam: bring one along (it needs the room; the one before it goes back to its camp), send it
-// back, or buy it a level
+// back, or buy it a level (gems and meat)
 let bandPick = '';
 function mercNo(id) { // why it can't come ('' when it can)
   return !band.have.includes(id) ? 'Not hired' : !band.on && famRoom() < MERC_ROOM ? `Needs ${MERC_ROOM} free room` : '';
@@ -10904,11 +10907,12 @@ function bringMerc(id) { // '' sends the present one back
   refreshBag(); refreshUI(); save();
   return true;
 }
+const poorFor = c => state.meat < c.meat ? 'Not enough meat' : state.gems < c.gems ? 'Not enough gems' : '';
 function buyMerc(id) {
   const l = mercLv(id), c = mercCost(l);
-  if (!band.have.includes(id) || l >= MERC_LV || state.wood < c || !inSafeZone(player.x, player.y)) return false;
+  if (!band.have.includes(id) || l >= MERC_LV || poorFor(c) || !inSafeZone(player.x, player.y)) return false;
   const b = mercBody(), h = b && b.job === id ? maxHpOf(b) : 0;
-  state.wood -= c; band.lv[id] = l + 1; if (h) b.hp += maxHpOf(b) - h;
+  state.gems -= c.gems; state.meat -= c.meat; band.lv[id] = l + 1; if (h) b.hp += maxHpOf(b) - h;
   refreshBag(); refreshUI(); save();
   return true;
 }
@@ -10916,9 +10920,9 @@ function bandHtml() {
   if (!band.have.length) return ''; // only the hired ones are listed (the owner's)
   if (!band.have.includes(bandPick)) bandPick = band.on || band.have[0];
   const tabs = `<p class="lab">Mercenaries</p><div id="band">${MERCS.filter(m => band.have.includes(m.id)).map(m => `<button class="pal${m.id === bandPick ? ' on' : ''}" data-merc="${m.id}"><canvas data-s="52"></canvas><b>${m.nm}<small>${band.on === m.id ? 'With you' : 'At camp'}</small></b></button>`).join('')}</div>`;
-  const id = bandPick, q = mercQ(id), l = mercLv(id), on = band.on === id, no = on ? '' : mercNo(id), top = l >= MERC_LV, poor = state.wood < mercCost(l), rest = band.rest[id];
-  return `${tabs}<div class="pick mercBox"><b>${q.nm}</b><small>Level ${l}/${MERC_LV}</small><p>${q.tx}<br>${mercStat(id, l)}</p>${rest > 0 ? `<p class="rest">Beaten: resting ${fmtT(rest)}</p>` : ''}<div class="pips">${Array.from({ length: MERC_LV }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</div>
-    <div class="mBtns"><button id="mercUp" class="${top || poor ? 'no' : ''}"><span>${top ? 'Maxed' : `<i class="em">🪵</i>${fmtP(mercCost(l))}`}</span><small>${top ? '' : poor ? 'Not enough wood' : 'to ' + mercStat(id, l + 1).replace('every ' + (id === 'sloth' ? SLOTH_CD : MERC_CD) + 's', '')}</small></button>
+  const id = bandPick, q = mercQ(id), l = mercLv(id), on = band.on === id, no = on ? '' : mercNo(id), top = l >= MERC_LV, cost = mercCost(l), poor = top ? '' : poorFor(cost), rest = band.rest[id];
+  return `${tabs}<div class="pick mercBox"><b>${q.nm}</b><small>Level ${l}/${MERC_LV}</small><p>${q.tx}</p><p class="mSt">${mercStat(id, l)}${top ? '' : `<br><b>Next:</b> ${mercStat(id, l + 1)}`}</p>${rest > 0 ? `<p class="rest">Beaten: resting ${fmtT(rest)}</p>` : ''}<div class="pips">${Array.from({ length: MERC_LV }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</div>
+    <div class="mBtns"><button id="mercUp" class="${top || poor ? 'no' : ''}"><span>${top ? 'Maxed' : `<i class="em">💎</i>${cost.gems} <i class="em">🥩</i>${cost.meat}`}</span><small>${top ? '' : poor || 'Level ' + (l + 1)}</small></button>
     <button id="mercOn" class="${no ? 'no' : on ? 'take' : ''}"><span>${on ? 'Send back' : 'Bring along'}</span><small>${no || `${on ? 'Frees' : 'Takes'} ${MERC_ROOM} room`}</small></button></div></div>`;
 }
 function wireBand() {
@@ -11003,23 +11007,27 @@ function mercHit(b, foe) {
   const hit = [foe], dmg = mercDmg(b.job), a = Math.atan2(foe.y - b.y, foe.x - b.x);
   if (b.job === 'walrus') { // a rake from one side to the other: what the swipe mark covers is what it hits
     b.rake = { b, a, d: b.rake ? -b.rake.d : 1, t0: now }; rakes.push(b.rake);
-    hit.push(...foesNear(b.x, b.y, 400).filter(f => f !== foe && Math.hypot(f.x - b.x, f.y - b.y) < MELEE + WALRUS_R + bigOf(f) && Math.abs(angTo(a, Math.atan2(f.y - b.y, f.x - b.x))) < RAKE_ARC).sort((p, q) => Math.hypot(p.x - b.x, p.y - b.y) - Math.hypot(q.x - b.x, q.y - b.y)).slice(0, WALRUS_N - 1));
+    hit.push(...foesNear(b.x, b.y, 400).filter(f => f !== foe && Math.hypot(f.x - b.x, f.y - b.y) < MELEE + WALRUS_R + bigOf(f) && Math.abs(angTo(a, Math.atan2(f.y - b.y, f.x - b.x))) < RAKE_ARC).sort((p, q) => Math.hypot(p.x - b.x, p.y - b.y) - Math.hypot(q.x - b.x, q.y - b.y)).slice(0, mercN('walrus') - 1));
   }
   for (const f of hit) if (foeAlive(f)) { bloodSpray(f, b); hitFoe(f, dmg, b); }
 }
 function shootQuill(b, foe) {
   b.jabCd = MERC_CD; b.jab = 1;
   const x = b.x, y = b.y - 8, a = Math.atan2(foe.y - (foe.alt || 0) * 70 - y, foe.x - x);
-  quills.push({ x, y, a, left: QUILL_R, dmg: mercDmg('porcupine'), by: b, hit: new Set() });
+  quills.push({ x, y, a, left: QUILL_R, dmg: mercDmg('porcupine'), n: mercN('porcupine'), by: b, hit: new Set() });
 }
 function updateQuills(dt) {
   for (let i = quills.length - 1; i >= 0; i--) {
     const s = quills[i], step = Math.min(s.left, QUILL_SPEED * dt), c = Math.cos(s.a), n = Math.sin(s.a);
+    const met = [];
     for (const f of [...foesUp(), ...wasps]) {
       if (s.hit.has(f)) continue;
       const dx = f.x - s.x, dy = f.y - (f.alt || 0) * 70 - s.y, al = Math.max(0, Math.min(step, dx * c + dy * n));
-      if (Math.hypot(dx - c * al, dy - n * al) < QUILL_W + bigOf(f)) { s.hit.add(f); hitFoe(f, s.dmg, s.by, true); }
+      if (Math.hypot(dx - c * al, dy - n * al) < QUILL_W + bigOf(f)) met.push([al, f]);
     }
+    met.sort((p, q) => p[0] - q[0]);
+    for (const [, f] of met) if (s.hit.size < s.n) { s.hit.add(f); hitFoe(f, s.dmg, s.by, true); }
+    if (s.hit.size >= s.n) { quills.splice(i, 1); continue; } // it sticks in the last it can go through
     s.x += c * step; s.y += n * step; if ((s.left -= step) <= 0) quills.splice(i, 1);
   }
 }
@@ -11028,9 +11036,9 @@ function slothAI(b, dt) {
   b.following = true; holdRank(b, dt, fromP > 350 ? 1.6 : 1);
   if (b.jabCd <= 0) {
     const share = o => o.hp / (o === player ? maxHp() : maxHpOf(o));
-    const hurt = [player, ...buddies].filter(o => share(o) < 0.95 && Math.hypot(o.x - b.x, o.y - b.y) < SLOTH_R).sort((p, q) => share(p) - share(q)).slice(0, SLOTH_N); // (not for a scratch)
+    const hurt = [player, ...buddies].filter(o => share(o) < 0.95 && Math.hypot(o.x - b.x, o.y - b.y) < SLOTH_R).sort((p, q) => share(p) - share(q)).slice(0, mercN('sloth')); // (not for a scratch)
     for (const o of hurt) {
-      const m = o === player ? maxHp() : maxHpOf(o); o.hp = Math.min(m, o.hp + m * slothX()); if (o === player) state.hp = player.hp;
+      const m = o === player ? maxHp() : maxHpOf(o); o.hp = Math.min(m, o.hp + m * SLOTH_X); if (o === player) state.hp = player.hp;
       mends.push({ a: b, b: o, t0: now });
     }
     if (hurt.length) { b.jabCd = SLOTH_CD; b.jab = 1; b.mendT = now; }
@@ -11207,7 +11215,7 @@ refreshStance();
 // Tests drive the game from the console through window.__beaver (see CLAUDE.md, Running and testing locally).
 window.__beaver = {
   // the mercenaries
-  band, MERCS, MERC_ROOM, MERC_LV, hire, hireNo, setHire, get hireAt() { return hireAt; }, bringMerc, mercNo, buyMerc, mercCost, mercHp, mercDmg, slothX, mercBody, isMerc, mercSpot, setBag, famRoom, quills, rakes, mends,
+  band, MERCS, MERC_ROOM, MERC_LV, hire, hireNo, setHire, get hireAt() { return hireAt; }, bringMerc, mercNo, buyMerc, mercCost, mercHp, mercDmg, mercN, mercCd, mercStat, mercBody, isMerc, mercSpot, setBag, famRoom, quills, rakes, mends,
   // the game itself
   state, player, buddies, field, update, save, SPEED, KIT_SPEED, FIGHTER_SPEED, SLOW_SP, MED_SP, FAST_SP, HAUL_SPEED, VW, VH,
   // run the game fast for `secs` seconds of game time (balance tests)
