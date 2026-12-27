@@ -193,6 +193,19 @@ A tap item has its own button between Build and the strategy (or X). Its recharg
 - **They fight with your warriors**: a kit warrior's damage and twice its health, both growing with your Weapon and Armor upgrades. Enemies they hit turn on them, even off a warrior.
 - **They never die.** A beaten badger limps home and is back in 3 minutes. They take no room in the family.
 
+## Mercenaries
+
+One camps in each land, marked on your map with the same ⚔️ icon. Walk up and hire it for 🥩 40 meat and 💎 30 gems, once. Then, at any dam, open 🎒 to bring **one at a time** along; it takes **6 room** in the family and walks beside you. The one before it goes back to its camp.
+
+| Mercenary | Land | Health | What it does |
+|---|---|---|---|
+| **Walrus** (melee) | Snowhere, north | 800 | 30 damage to up to 5 enemies, every 2s; enemies it hits go for it |
+| **Porcupine** (ranged) | Tuskland, east | 400 | 70 damage to every enemy in the line, every 2s |
+| **Raccoon** (assassin) | Rustwood, west | 200 | 100 damage to the enemy with the most health, every 2s |
+| **Sloth** (healer) | The Painforest, south | 400 | heals the most hurt beaver near you (or you) by 25% of its health every 5s, at night too |
+
+Each has 10 levels, bought with wood in the same menu (1,000, then 500 more each): +50% of its first health and damage a level, or +2.5 points of healing for the sloth. A beaten mercenary never dies: it limps off and is back in 5 minutes.
+
 ## Animal friends: the chickadees
 
 - **Three bare trees in Snowhere** (north), in threats 2, 4 and 6, each shelter four chickadees hunted by hawks and eagles: 2 hawks and 1 eagle at the first, 6 and 2 at the second, 10 and 3 at the third.

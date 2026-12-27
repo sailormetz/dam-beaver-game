@@ -311,18 +311,18 @@
   body.touch #help .desk { display: none; }
 
   /* ---------- the edge of the safe zone ---------- */
-  :is(#venture, #wxInfo, #raven, #found) { position: fixed; inset: 0; z-index: 9; pointer-events: none; }
-  :is(#venture, #wxInfo, #raven, #found) .vShade { position: absolute; inset: 0; background: rgba(20,12,6,.35); }
-  :is(#venture, #wxInfo, #raven, #found) .vBox { position: absolute; left: 50%; top: 31.25%; width: 400px; margin-left: -200px; display: flex; flex-direction: column; background: var(--grain), var(--wood); border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 8px 0 var(--deep); overflow: hidden; pointer-events: auto; }
-  :is(#venture, #wxInfo, #raven, #found) .vHead { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 14px; background: var(--woodHd); border-bottom: 3px solid var(--ink); }
-  :is(#venture, #wxInfo, #raven, #found) .vHead .em { font-size: 22px; }
-  :is(#venture, #wxInfo, #raven, #found) h2 { margin: 0; font: 800 18px var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--gold); text-shadow: var(--sh); }
-  :is(#venture, #wxInfo, #raven, #found) .vBody { padding: 16px 18px 20px; display: flex; flex-direction: column; gap: 18px; }
-  :is(#venture, #wxInfo, #raven, #found) p { margin: 0; text-align: center; font: 600 16px/1.4 var(--font); text-shadow: var(--sh); }
-  :is(#venture, #wxInfo, #raven, #found) p em { font-style: normal; color: var(--bad); }
-  :is(#venture, #wxInfo, #raven, #found) .vBtns { display: flex; gap: 10px; }
-  :is(#venture, #wxInfo, #raven, #found) .vBtns button { flex: 1; height: 56px; padding: 1px 6px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 2.5px solid var(--ink); border-radius: 12px; box-shadow: var(--btnSh); font: 800 16px var(--font); text-shadow: var(--sh); white-space: nowrap; }
-  :is(#venture, #wxInfo, #raven, #found) .vBtns .em { font-size: 20px; }
+  :is(#venture, #wxInfo, #raven, #found, #hire) { position: fixed; inset: 0; z-index: 9; pointer-events: none; }
+  :is(#venture, #wxInfo, #raven, #found, #hire) .vShade { position: absolute; inset: 0; background: rgba(20,12,6,.35); }
+  :is(#venture, #wxInfo, #raven, #found, #hire) .vBox { position: absolute; left: 50%; top: 31.25%; width: 400px; margin-left: -200px; display: flex; flex-direction: column; background: var(--grain), var(--wood); border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 8px 0 var(--deep); overflow: hidden; pointer-events: auto; }
+  :is(#venture, #wxInfo, #raven, #found, #hire) .vHead { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 14px; background: var(--woodHd); border-bottom: 3px solid var(--ink); }
+  :is(#venture, #wxInfo, #raven, #found, #hire) .vHead .em { font-size: 22px; }
+  :is(#venture, #wxInfo, #raven, #found, #hire) h2 { margin: 0; font: 800 18px var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--gold); text-shadow: var(--sh); }
+  :is(#venture, #wxInfo, #raven, #found, #hire) .vBody { padding: 16px 18px 20px; display: flex; flex-direction: column; gap: 18px; }
+  :is(#venture, #wxInfo, #raven, #found, #hire) p { margin: 0; text-align: center; font: 600 16px/1.4 var(--font); text-shadow: var(--sh); }
+  :is(#venture, #wxInfo, #raven, #found, #hire) p em { font-style: normal; color: var(--bad); }
+  :is(#venture, #wxInfo, #raven, #found, #hire) .vBtns { display: flex; gap: 10px; }
+  :is(#venture, #wxInfo, #raven, #found, #hire) .vBtns button { flex: 1; height: 56px; padding: 1px 6px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 2.5px solid var(--ink); border-radius: 12px; box-shadow: var(--btnSh); font: 800 16px var(--font); text-shadow: var(--sh); white-space: nowrap; }
+  :is(#venture, #wxInfo, #raven, #found, #hire) .vBtns .em { font-size: 20px; }
   #wxInfo { pointer-events: auto; }
   #wxOk { background: var(--btn); color: var(--cream); }
   #wxInfo .vHead .em { font-size: 26px; }
@@ -330,20 +330,43 @@
   #ventGo { background: var(--red); }
 
   /* ---------- ravens and treasures: the offer (low, so it doesn't cover him), what a chest held, the 🎒 and its menu ---------- */
-  :is(#raven, #found) .vShade { background: rgba(20,12,6,.18); }
-  :is(#raven, #found) .vBox { top: auto; bottom: calc(var(--bot) + 24px); }
+  :is(#raven, #found, #hire) .vShade { background: rgba(20,12,6,.18); }
+  :is(#raven, #found, #hire) .vBox { top: auto; bottom: calc(var(--bot) + 24px); }
   #raven p b { color: var(--gold); white-space: nowrap; }
   #raven #ravenFeed { background: var(--green); flex-direction: column; gap: 1px; }
   #raven #ravenFeed.no { background: var(--off); color: var(--offTx); box-shadow: inset 0 2px 0 rgba(255,255,255,.07), 0 6px 0 var(--deep); text-shadow: none; }
   #ravenFeed.no .em { filter: grayscale(1); opacity: .6; }
   #ravenWhy { font: 700 12px var(--font); color: var(--bad); }
   #ravenWhy:empty { display: none; }
-  #ravenNo, #foundOk { background: var(--btn); color: var(--cream); }
+  #ravenNo, #foundOk, #hireNo { background: var(--btn); color: var(--cream); }
   #found .fRow { display: flex; align-items: center; gap: 14px; }
   #found .fRow canvas { flex: none; border-radius: 12px; background: var(--deep); padding: 4px; }
   #found .fRow p { text-align: left; }
   #found .fRow b { display: block; font: 800 19px var(--font); }
   #foundSub { color: var(--gold); font-weight: 700 !important; font-size: 14px !important; }
+  /* the mercenaries: the offer at a camp, and their part of the 🎒 menu */
+  #hire .fRow { display: flex; align-items: center; gap: 14px; }
+  #hire .fRow canvas { flex: none; border-radius: 12px; background: var(--deep); padding: 4px; }
+  #hire .fRow p { text-align: left; }
+  #hire .fRow b { display: block; font: 800 15px var(--font); color: var(--gold); }
+  #hire #hireSt { display: block; margin-top: 4px; font: 700 14px var(--font); color: var(--gold); }
+  #hire #hireGo { flex: 1.5; background: var(--green); flex-direction: column; gap: 1px; }
+  #hire #hireGo.no { background: var(--off); color: var(--offTx); box-shadow: inset 0 2px 0 rgba(255,255,255,.07), 0 6px 0 var(--deep); text-shadow: none; }
+  #hireWhy { font: 700 12px var(--font); color: var(--bad); }
+  #hireWhy:empty { display: none; }
+  #band { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #band small { display: block; font: 600 12px var(--font); color: var(--gold); }
+  .mercBox .pips { display: flex; gap: 4px; margin-bottom: 14px; }
+  .mercBox .pips i { flex: 1; height: 8px; border-radius: 4px; background: var(--deep); }
+  .mercBox .pips i.on { background: var(--gold); }
+  .mercBox .rest { color: var(--gold); font-weight: 700; }
+  .mBtns { display: flex; gap: 10px; }
+  .mBtns button { flex: 1; min-width: 0; min-height: 58px; padding: 4px 6px; border: 2.5px solid var(--ink); border-radius: 12px; background: var(--green); box-shadow: var(--btnSh); color: var(--cream); text-shadow: var(--sh); }
+  .mBtns button span { display: block; font: 800 16px/1.2 var(--font); }
+  .mBtns button small { float: none; display: block; font: 600 12px/1.2 var(--font); color: var(--cream); }
+  .mBtns button.take { background: var(--btn); }
+  .mBtns button.no { background: var(--off); color: var(--offTx); text-shadow: none; }
+  .mBtns button.no small { color: var(--bad); }
   body:not(.safe) #bagBtn { display: none; } /* the stash is only at a dam (the owner's) */
   #bagBtn { width: 50px; height: 50px; margin-top: 3px; border: 2.5px solid var(--ink); border-radius: 14px; background: var(--uFill); background-clip: padding-box; box-shadow: 0 5px 0 var(--deep); font-size: 24px; display: grid; place-items: center; }
   #bagX { margin-left: auto; }
@@ -377,20 +400,20 @@
   body.panelOpen #hud, body.panelOpen #nav, body.panelOpen #build, body.panelOpen #venture, body.panelOpen #wxInfo,
   body.mapOpen #hud, body.mapOpen #nav, body.mapOpen #build, body.mapOpen #venture, body.mapOpen #wxInfo,
   body.bagOpen #hud, body.bagOpen #nav, body.bagOpen #build, body.bagOpen #venture, body.bagOpen #wxInfo,
-  :is(body.panelOpen, body.mapOpen, body.bagOpen) :is(#raven, #found) { display: none; }
+  :is(body.panelOpen, body.mapOpen, body.bagOpen) :is(#raven, #found, #hire) { display: none; }
   .key { display: none; } /* the design shows no key hints: How to play lists the keys (desktop only) */
   /* phones: the dock runs edge to edge and the menus fill the screen */
   @media (max-width: 520px) {
     #buildMenu, #damRow { width: auto; align-self: stretch; }
     .modal { inset: 6px; width: auto; margin-left: 0; bottom: max(6px, env(safe-area-inset-bottom)); }
-    :is(#venture, #wxInfo, #raven, #found) .vBox { left: 18px; right: 18px; width: auto; margin-left: 0; top: 32%; }
+    :is(#venture, #wxInfo, #raven, #found, #hire) .vBox { left: 18px; right: 18px; width: auto; margin-left: 0; top: 32%; }
     #panel, #panel.famMode { top: 6px; bottom: max(6px, env(safe-area-inset-bottom)); }
     #panel.famMode #ups { padding: 12px 10px 14px; }
     .pane.fam { gap: 11px; }
     .kRows { gap: 7px; }
     .kRow { height: 62px; }
     .kB { height: 46px; }
-    :is(#raven, #found) .vBox { left: 14px; right: 14px; top: auto; }
+    :is(#raven, #found, #hire) .vBox { left: 14px; right: 14px; top: auto; }
     #map, #help { left: 6px; right: 6px; width: auto; margin-left: 0; top: 36px; bottom: max(40px, env(safe-area-inset-bottom)); }
   }
   @media (max-width: 380px) {
@@ -460,6 +483,14 @@
     <div class="vBody"><div class="fRow"><canvas id="foundIc" data-s="72"></canvas><p><b id="foundNm"></b><span id="foundTx"></span></p></div><p id="foundSub"></p><div class="vBtns"><button id="foundOk">OK</button></div></div>
   </section>
 </div>
+<div id="hire" class="hidden" role="dialog" aria-labelledby="hireT">
+  <div class="vShade"></div>
+  <section class="vBox">
+    <div class="vHead"><h2 id="hireT"></h2></div>
+    <div class="vBody"><div class="fRow"><canvas id="hireIc" data-s="72"></canvas><p><b id="hireRole"></b><span id="hireTx"></span><span id="hireSt"></span></p></div>
+      <div class="vBtns"><button id="hireGo"><span>Hire <i class="em">🥩</i>40 <i class="em">💎</i>30</span><span id="hireWhy"></span></button><button id="hireNo">Not now</button></div></div>
+  </section>
+</div>
 <div id="shade"></div>
 <div id="bag" class="modal hidden" role="dialog" aria-labelledby="bagT">
   <div class="mHead"><i class="em">🎒</i><h2 id="bagT">Treasures</h2><button class="xBtn" id="bagX" aria-label="Close">✕</button></div>
@@ -523,7 +554,7 @@
     </ul></section>
     <section><h3><i class="em">🪵</i>Resources</h3><ul>
       <li><i class="em">🥩</i><span><b>Meat</b> drops from animals you kill. Loggers carry it home before it spoils.</span></li>
-      <li><i class="em">💎</i><span><b>Gems</b> glitter in some cliffs: blast those open.</span></li>
+      <li><i class="em">💎</i><span><b>Gems</b> glitter in some cliffs: blast those open. They pay for mercenaries.</span></li>
       <li><i class="em">💕</i><span><b>More kits:</b> follow the faint pink arrows to females and lead them home. Each needs spare room.</span></li>
     </ul></section>
     <section><h3><i class="em">⚠️</i>Dangers</h3><ul>
@@ -541,6 +572,10 @@
       <li><i class="em">🐦‍⬛</i><span>A <b>wise raven</b> sits in a tall dead tree. Feed him 🥩 and he marks a treasure on your map, farther out and in another biome.</span></li>
       <li><i class="em">❓</i><span>A <b>red dragon</b> guards it. Beat him and he flies away, then walk up to the chest. At a dam, open your 🎒 stash and equip <b>one item at a time</b>.</span></li>
     </ul></section>
+    <section><h3><i class="em">⚔️</i>Mercenaries</h3><ul>
+      <li><i class="em">🗺️</i><span>One camps in each land, on your map. Walk up and hire it for 🥩 meat and 💎 gems.</span></li>
+      <li><i class="em">🎒</i><span>At a dam, bring <b>one at a time</b> along or make it stronger with 🪵 wood. It takes <b>6 room</b>.</span></li>
+    </ul></section>
     <section class="desk"><h3><i class="em">⌨️</i>Keys</h3><ul>
       <li><i class="em">🔤</i><span>Q / E / R / T worker / warrior / archer / demolition · 1 / 2 Chop / Haul · 0 workers' Health · 3 Blast · 4 / 5 warriors' Weapon / Armor · 6 dam · 7 / 8 archers' Weapon / Armor · 9 your Health · F strategy · G family · U upgrades · M map · B build · C canal · V dam · Z sleep · I treasures · X use the equipped one</span></li>
     </ul></section>
@@ -554,7 +589,7 @@
 // then keeps that pair for ten minutes and through tab restores. If they differ: reload fresh (a new address, so the
 // phone's cache is skipped), every few seconds, up to MAX times; after that run whatever came (__pageV = 0).
 (function () {
-  var V = 1798312347, KEY = 'db3_vtry', MAX = 8, tries = 0;
+  var V = 1798333029, KEY = 'db3_vtry', MAX = 8, tries = 0;
   try { tries = +sessionStorage.getItem(KEY) || 0; } catch (e) {}
   window.__pageV = tries < MAX ? V : 0;
   function ok() {
