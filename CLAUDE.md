@@ -63,7 +63,8 @@ Level 1 health / damage: wolf 325 / 30 (was 300 / 25), fox 200 / 45 (150 / 40), 
 
 - **The owner's:** nothing green on it (no wreath, no moss), smaller, short nails, not "laying flat on the ground", a walking animation as the beavers' tails have. **Mine:** the rest: a round body over small paws like a beaver's, about a grown beaver's size (`MERC_SC.sloth` 0.95, was 1.12 on a bigger drawing), a stub of a tail that swings, a body that rolls and bobs as it walks, a shorter staff (`STAFF`; the healing ray still starts at its tip). Its portrait lost the wreath too.
 - **Limbs spread out from the body read as a rug from above: keep paws tucked under it.** `mercenaries-preview.html` still has the old drawing.
-- Checked beside kits, teens and adults, walking four ways and healing, by day on desktop. Not checked: a real phone, night.
+- Checked beside kits, teens and adults, walking four ways and healing, by day on desktop. Not checked: a real phone.
+- **The healing rays are subtle, the owner's, the same day** ("more subtle, while still being visible"): about half as wide and about 60% as strong, the rings, glow and sparks round the healed softer too (numbers mine). Checked by day and at night at 375x812, five healed at once.
 
 ## MERCENARIES: FOUR TO HIRE, ONE AT A TIME (2026-12-26, the owner's; built on the branch `mercenaries`, merged to `main` the same day; `// ---------- the mercenaries`)
 

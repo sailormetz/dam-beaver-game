@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798348921;
+const BUILD = 1798349109;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -11190,9 +11190,9 @@ function mercOver() {
   for (const r of rakes) drawRake(r);
   for (const m of mends) { // a warm golden ray from the staff to each one it heals, and a ring and sparks round them
     const k = (now - m.t0) / 0.9, f = 1 - smooth((k - 0.35) / 0.65), [x0, y0] = staffTip(m.a), g = smooth(k / 0.18), x1 = x0 + (m.b.x - x0) * g, y1 = y0 + (m.b.y - 6 - y0) * g; if (k < 0 || f <= 0) continue;
-    if (m.a !== m.b) for (const [w, col, al] of [[13, '#ffb52e', 0.28], [6.5, '#ffcf5c', 0.6], [2.4, '#fff6d6', 0.95]]) { ctx.globalAlpha = al * f; mkLimb(col, w * (0.7 + 0.3 * f), [x0, y0], [x1, y1]); }
-    if (g >= 1) { ctx.globalAlpha = 0.3 * f; ctx.fillStyle = '#ffc64a'; blob(m.b.x, m.b.y - 2, 25, 18); ctx.globalAlpha = 0.9 * f; ctx.strokeStyle = '#ffd98a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(m.b.x, m.b.y + 3, 14 + 15 * k, 9 + 10 * k, 0, 0, 7); ctx.stroke();
-      for (let i = 0; i < 5; i++) { const a = i * 1.26 + m.b.x, q = 15 + (i % 2) * 6; ctx.fillStyle = i % 2 ? '#fff1c0' : '#ffc64a'; blob(m.b.x + Math.cos(a) * q, m.b.y - 4 + Math.sin(a) * q * 0.6 - k * (18 + i * 4), 2.4, 2.4); } }
+    if (m.a !== m.b) for (const [w, col, al] of [[7, '#ffb52e', 0.16], [3, '#ffcf5c', 0.34], [1.2, '#fff6d6', 0.6]]) { ctx.globalAlpha = al * f; mkLimb(col, w * (0.7 + 0.3 * f), [x0, y0], [x1, y1]); }
+    if (g >= 1) { ctx.globalAlpha = 0.16 * f; ctx.fillStyle = '#ffc64a'; blob(m.b.x, m.b.y - 2, 22, 16); ctx.globalAlpha = 0.5 * f; ctx.strokeStyle = '#ffd98a'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.ellipse(m.b.x, m.b.y + 3, 14 + 15 * k, 9 + 10 * k, 0, 0, 7); ctx.stroke();
+      ctx.globalAlpha = 0.7 * f; for (let i = 0; i < 5; i++) { const a = i * 1.26 + m.b.x, q = 15 + (i % 2) * 6; ctx.fillStyle = i % 2 ? '#fff1c0' : '#ffc64a'; blob(m.b.x + Math.cos(a) * q, m.b.y - 4 + Math.sin(a) * q * 0.6 - k * (18 + i * 4), 1.8, 1.8); } }
     ctx.globalAlpha = 1; ctx.lineCap = 'butt';
   }
 }
