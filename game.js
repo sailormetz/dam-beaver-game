@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798337950;
+const BUILD = 1798338466;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -472,7 +472,7 @@ const terrainMemo = new Map(); // cell → 0 open ground, else the cliff block's
 //      thick, 9 to 22 cells long, tapering at the ends, its spine rising first; full in number by threat 3 and no more after
 //   E  mesas: separate flat-topped plateaus on open plain, each one height, and the odd pile of boulders (9 in 100)
 //   S  short rocks, never a wall: no piece longer than 8 cells (5 in 100)
-// A block has one of three heights (CLIFF_HP × 1, 2, 4), and higher ones come in slowly with the threat of the
+// A block has one of three heights (CLIFF_HP × 1, 2, 3), and higher ones come in slowly with the threat of the
 // place (foeThreat, the number on screen and on the rings), each biome's reaching its peak at threat 4 (2026-12-21).
 const CLIFF_FROM = 200 / 3;
 // north: the square a ridge is centred in, the share of squares with one at threat 2 and from threat 4 on, its length,
@@ -1115,13 +1115,13 @@ function drawStack(st, ms) {
 // one crystal for each gem in it, so you see what a block is worth before blasting it. gemsIn is a pure function of
 // the place, so nothing is saved and nothing is rolled when a block breaks.
 //   how many blocks: GEM_SHARE by the land (the owner's, 2026-12-26; N 8, W 6, S 4, E 2% before), and GEM_MORE of that
-//     again for each threat past the first: north 12% at threat 1, 24% at 5, 36% at 9
+//     again for each threat past the first: north 16% at threat 1, 32% at 5, 48% at 9
 //   how many gems in one: 1 at threat 1 and GEM_ADD more a threat on average (the part over a whole number is the
 //     share of blocks holding one more): 1.5 at threat 3, 2 at 5, 3 at 9
 // Both stop growing at threat GEM_TOP. A demolition beaver carries GEM_CAP (whatever its age) and then runs them to a
 // dam. They go to the beaver whose blast opened the block, what it has no room for to the nearest others with room;
 // what nobody has room for the first one takes anyway, over its cap: gems you could see are never lost.
-const GEM_SHARE = { N: 0.12, W: 0.09, S: 0.03, E: 0.06 }, GEM_MORE = 0.25, GEM_ADD = 0.25, GEM_TOP = 9, GEM_CAP = 3, GEM_IC = '💎';
+const GEM_SHARE = { N: 0.16, W: 0.12, S: 0.04, E: 0.08 }, GEM_MORE = 0.25, GEM_ADD = 0.25, GEM_TOP = 9, GEM_CAP = 3, GEM_IC = '💎';
 const gemThreat = (cx, cy) => Math.min(GEM_TOP, Math.floor(foeThreat(cx, cy)));
 function gemShare(cx, cy) { const d = biome(cx, cy).dir; let best = 'N'; for (const k of ['E', 'S', 'W']) if (d[k] > d[best]) best = k; return GEM_SHARE[best] * (1 + GEM_MORE * (gemThreat(cx, cy) - 1)); }
 const GEM_MOST = GEM_SHARE.N * (1 + GEM_MORE * (GEM_TOP - 1)); // no land has a bigger share than this
@@ -1795,11 +1795,12 @@ const kitCap = (l = state.lv.haul) => HAUL + ladAdd(handLv('haul', l), HAUL_LV, 
 // wanted drop-offs and returns fast and equal, for more action).
 const HAUL_SPEED = [300, 350, 430]; // px/s by age, to the dam and back: the kit's 300 is the owner's (2026-12-21, was 260); teen and adult are what the old 2 / 2.5 x a kit's 173 gave
 // Blast: cliff damage one throw does, × the thrower's age: BLAST_DMG (10, the owner's), +1 a level and +5 a tier as
-// Chop (10 -> 105). A low block has CLIFF_HP 1,000.
-// Spill, per tier (the owner's: none, 25%, 50%; 75% and 100% carry the step on): that share of a throw's damage also
-// goes into each cliff block sharing a side with the one it hits. What a throw has left over when its block breaks is lost.
-const BLAST_DMG = 10, BLAST_SPILL = [0, 0.25, 0.5, 0.75, 1, 1, 1];
-const blastSpill = (l = state.lv.blast) => BLAST_SPILL[LOOK_T(Math.floor(handLv('blast', l) / TIER_N))];
+// Chop (10 -> 105). A low block has CLIFF_HP 400.
+// Each tool blasts one more block (the owner's, 2026-12-26; it replaced a spill into the blocks beside): at tier T a
+// throw does its full damage to the block it hits and to the T - 1 nearest to that one within BLAST_NEAR cells. What
+// a throw has left over when a block breaks is lost.
+const BLAST_DMG = 10, BLAST_NEAR = 3;
+const blastBlocks = (l = state.lv.blast) => 1 + Math.floor(handLv('blast', l) / TIER_N);
 const demoDmg = (l = state.lv.blast) => BLAST_DMG + ladAdd(handLv('blast', l), 1, 4);
 const fmtT = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; // seconds as m:ss, rounded down (countdowns)
 // Your own health (the owner's upgrade, the leader's only one; 2026-12-18): HEART_N 10 levels, each adding
@@ -1991,8 +1992,8 @@ function meleeStep(e, dt, C, tx, ty, sp) {
   if (facePrey(e, dt)) { if (v > 25) e.walk += dt * v * C.stride; }
   else if (v > 8) { const a = Math.atan2(e.vy, e.vx); e.a = C.turn ? e.a + angTo(e.a, a) * Math.min(1, dt * C.turn) : a; e.walk += dt * v * C.stride; }
 }
-const CLIFF_HP = 1000;                                       // a low cliff block's HP (only a demolition beaver's dynamite takes it off)
-const cliffHp = (cx, cy) => CLIFF_HP * 2 ** Math.max(0, cliffLv(cx, cy)); // each height level doubles it: 1,000, 2,000, 4,000 (the owner's; 100, 200, 400 before)
+const CLIFF_HP = 400;                                        // a low cliff block's HP (only a demolition beaver's dynamite takes it off)
+const cliffHp = (cx, cy) => CLIFF_HP * (1 + Math.max(0, cliffLv(cx, cy))); // by height: 400, 800, 1,200 (the owner's, 2026-12-26; 1,000, 2,000, 4,000 before)
 const cliffDmg = new Map();                                 // 'cx,cy' → damage taken (saved in db3_build.h, so a half-blasted block keeps its damage over a reload)
 // what the next Grow costs at dam d (an allDams() entry)
 function damGrowCost(d) {
@@ -2938,7 +2939,7 @@ function trackDesc(id, l) {
   if (id === 'arms') return `${numStr(spearDmg(l))} damage a jab`;
   if (id === 'armor') return `${numStr(armorHp(l))} HP each`;
   if (id === 'bow') return `${numStr(bowDmg(l))} damage a${T ? 'n arrow' : ' stone'}`;
-  if (id === 'blast') { const d = demoDmg(l), sp = blastSpill(l); return `${numStr(d)} a throw · ${Math.ceil(CLIFF_HP / d)} to a low block${sp ? ` · ${Math.round(sp * 100)}% spills` : ''}`; }
+  if (id === 'blast') { const d = demoDmg(l), n = blastBlocks(l); return `${numStr(d)} a throw to ${n} block${n > 1 ? 's' : ''}`; }
   return `${numStr(garbHp(l))} HP each`;
 }
 // [what the ladder governs (the grey word by its name), its stat at level l, the stat's unit]: the buy button says
@@ -3016,7 +3017,7 @@ function statRows(job) {
     ['Cliff damage a throw', A3(b => n1(demoDmg() * ageX(b)))],
     ['A throw every', A3(b => sec(DEMO_CD / ageSpd(b)))],
     ['Throws to open a low block', A3(b => Math.ceil(CLIFF_HP / (demoDmg() * ageX(b))))],
-    ['Spill to blocks beside it', A3(() => Math.round(blastSpill() * 100) + '%')],
+    ['Blocks a throw hits', A3(() => blastBlocks())],
     ['Gems carried', A3(() => GEM_CAP)]];
 }
 function refreshStats() { // only the open tab's table is written
@@ -5536,14 +5537,15 @@ function archerAI(b, dt) {
 // seconds (÷ its action speed), and keeps at it until the block is gone or DEMO_LEASH px from you. (It used to pick
 // only ahead of a walking player and drop a block 60px behind them; but these beavers trail 150px and more behind you
 // and are slower than you, so a block you walked past was dropped before anyone got in range: no throw at all.)
-// A stick does demoDmg() × its age; see blastAt for the spill. In Defensive and Retreat they hold their ranks and
+// A stick does demoDmg() × its age; see blastAt for the blocks it hits. In Defensive and Retreat they hold their ranks and
 // blast nothing; in a dam they nap with everyone else. They have a worker's health (BUDDY_HP) and no way to fight.
-const DEMO_RANGE = 187, DEMO_CD = 4, DEMO_SEEK = 280, DEMO_FLY = 0.55; // the owner's: the crew takes a block by itself within DEMO_SEEK 280px (15 m) of you, and throws from DEMO_RANGE 187px (10 m) off the block (120 before)
+const DEMO_RANGE = 187, DEMO_CD = 2, DEMO_SEEK = 280, DEMO_FLY = 0.55; // the owner's: the crew takes a block by itself within DEMO_SEEK 280px (15 m) of you, and throws from DEMO_RANGE 187px (10 m) off the block (120 before)
 const DEMO_LEAVE = 560; // the block being worked is kept until it is this far from you: 30 m (the owner's; 15, 20, then the workers' 24 m, so you can stray without pulling the crew off)
 const DEMO_LEASH = 448; // a block is dropped this far from you: 24 m, the workers' leash (keep it above DEMO_SEEK)
 const dynas = [];            // dynamite in the air
 const blastPend = new Map(); // 'cx,cy' → damage already on its way there, so beavers don't waste sticks on a block that's as good as gone
-const doomed = key => { const [x, y] = key.split(',').map(Number); return (cliffDmg.get(key) || 0) + (blastPend.get(key) || 0) >= cliffHp(x, y); }; // as good as gone: the damage it has taken and what's in the air will open it
+const doomed = key => { const [x, y] = key.split(',').map(Number); const hp = cliffHp(x, y); return Math.min(cliffDmg.get(key) || 0, hp - 1) + (blastPend.get(key) || 0) >= hp; }; // (a save from when blocks had more health can hold more damage than one has now: the next throw opens it)
+// (doomed: as good as gone, the damage it has taken and what's in the air will open it)
 // Every demolition beaver works the same block (the owner's: "concentrate on one block all together so the user can
 // direct them"; each used to pick its own, as workers pick trees). The block is the one nearest the player within
 // DEMO_SEEK that has open ground beside it; the one being worked is kept until another is DEMO_SWAP px nearer, so
@@ -5678,13 +5680,12 @@ function demoAI(b, dt) {
   }
   if (fromP > 800) { rejoin(b); b.rockT = null; }
 }
-// A blast: dmg goes into the block it lands on, and blastSpill() of it into each cliff block sharing a side with
-// that one. Whatever is left over when a block breaks is lost.
+// A blast: dmg goes in full into the block it lands on and the nearest others, blastBlocks() in all
 function blastAt(cx, cy, dmg, who) {
-  const sp = blastSpill(), near = sp > 0 ? NEAR4.map(([dx, dy]) => [cx + dx, cy + dy]).filter(([x, y]) => isCliff(x, y)) : [];
-  const hit = (x, y, d) => { if (isCliff(x, y)) chewCliff(x, y, Math.min(d, cliffHp(x, y) - (cliffDmg.get(x + ',' + y) || 0)), 5, who); };
-  hit(cx, cy, dmg);
-  for (const [x, y] of near) hit(x, y, dmg * sp);
+  const n = blastBlocks(), R = BLAST_NEAR, near = [];
+  for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) { const d = x * x + y * y; if (d <= R * R && isCliff(cx + x, cy + y)) near.push([d, cx + x, cy + y]); }
+  near.sort((a, b) => a[0] - b[0]);
+  for (const [, x, y] of near.slice(0, n)) chewCliff(x, y, Math.min(dmg, cliffHp(x, y) - (cliffDmg.get(x + ',' + y) || 0)), 5, who);
 }
 function updateDynas(dt) {
   for (let i = dynas.length - 1; i >= 0; i--) {
@@ -11238,7 +11239,7 @@ window.__beaver = {
   // fighters
   FIGHT_SZ, MELEE, FIGHT_ROOM, hogPick, foxPick, wolfPick, newWolf, bloods, bloodSpray, jabExt, JAB_REACH, JAB_LUNGE, pickFoe, assignFighters, foeScan, CHASE_OFF, jabDmg, spearDmg, armorHp, bowDmg, garbHp, archerAI, arrows, foesNear, hitFoe,
   // demolition and cliffs
-  demoAI, demoFocus, demoPick, tapBlock, blockAt, demoSlot, demoFan, get demoPin() { return demoPin; }, DEMO_LEAVE_M: 20, BOOM_R, demoDmg, blastSpill, BLAST_DMG, BLAST_SPILL, blastAt, dynas, blastPend, DEMO_RANGE, DEMO_CD, DEMO_SEEK, DEMO_LEAVE, DEMO_LEASH, CLIFF_HP, cliffHp, cliffLv, rawCliff, CLIFF_HIGH, chewCliff, cliffDmg, openCliff, blasted,
+  demoAI, demoFocus, demoPick, tapBlock, blockAt, demoSlot, demoFan, get demoPin() { return demoPin; }, DEMO_LEAVE_M: 20, BOOM_R, demoDmg, blastBlocks, BLAST_DMG, BLAST_NEAR, blastAt, dynas, blastPend, DEMO_RANGE, DEMO_CD, DEMO_SEEK, DEMO_LEAVE, DEMO_LEASH, CLIFF_HP, cliffHp, cliffLv, rawCliff, CLIFF_HIGH, chewCliff, cliffDmg, openCliff, blasted,
   // females and births
   spawnMate, mateFar, MATE_RESPAWN, get mateDebt() { return mateDebt; }, byState, nestRoom, nestHasRoom, LITTER, birth, leavers,
   // dams, canals, water routes
