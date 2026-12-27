@@ -204,7 +204,7 @@ One camps in each land, marked on your map with the same ⚔️ icon. Walk up an
 | **Raccoon** (assassin) | Rustwood, west | 200 | 100 damage to the enemy with the most health, every 2s |
 | **Sloth** (healer) | The Painforest, south | 400 | its staff heals the 5 most hurt near you (you included) by 10% of their health every 3s, at night too |
 
-Each has 10 levels, bought with 💎 gems and 🥩 meat in the same menu (20 and 30 for the first, then 15 and 20 more each). A level adds 50% of its first health and 40% of its first damage, and one thing of its own: the walrus hits 1 more enemy, the porcupine goes through 1 more, the raccoon stabs 0.15s sooner (every 0.5s at level 10) and the sloth heals 1 more beaver. A beaten mercenary never dies: it limps off and is back in 5 minutes.
+Each has 10 levels, bought with 💎 gems and 🥩 meat in the same menu (20 and 30 for the first, then 15 and 20 more each). A level adds 50% of its first health and damage, and one thing of its own: the walrus hits 1 more enemy, the porcupine goes through 1 more, the raccoon stabs 0.15s sooner (every 0.5s at level 10) and the sloth heals 1 more beaver. A beaten mercenary never dies: it limps off and is back in 5 minutes.
 
 ## Animal friends: the chickadees
 

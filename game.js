@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798336327;
+const BUILD = 1798336628;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -10837,7 +10837,7 @@ const MERCS = [
 ].map((q, i) => ({ ...q, i, th: 2, merc: true, rad: 34, x: 0, y: 0, cx: 0, cy: 0, armed: true }));
 const mercQ = id => MERCS.find(q => q.id === id);
 const HIRE_MEAT = 40, HIRE_GEMS = 30;    // once each, for good
-const MERC_LV = 10, MERC_HP_X = 0.5, MERC_DMG_X = 0.4; // levels; what each adds, as a share of the first health and damage (6x and 5x at the top)
+const MERC_LV = 10, MERC_HP_X = 0.5, MERC_DMG_X = 0.5; // levels; what each adds, as a share of the first health and damage (6x at the top)
 const mercCost = l => ({ gems: 20 + 15 * l, meat: 30 + 20 * l }); // the first level's price is the owner's; 875 gems and 1,200 meat a ladder
 const MERC_CD = 2, WALRUS_R = 34, RAKE_ARC = 1.9;  // secs between attacks; px past a melee's reach; rad to each side of the one it goes for
 // what else a level gives, each its own (the owner's): one more enemy raked, one more pierced, a quicker stab (2s to 0.5s), one more healed
