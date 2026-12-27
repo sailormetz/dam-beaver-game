@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798333029;
+const BUILD = 1798333609;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -6685,6 +6685,7 @@ function holdInZone() {
 function ventureForth() {
   setVenture(false); if (state.ventured) return;
   state.ventured = true;
+  refreshBag();
   state.grace = GRACE_T; // threat 1's nuisances wait a day (see graced)
   rollDayWx(); // the first day out has its own roll
   floatText(player.x, player.y - 80, '⚠️ The safe zone is gone. Enemies roam now.', '#ffd0a0', 20);
@@ -8925,7 +8926,7 @@ function drawMap() {
   } }
   for (const t of hunt.found) if (!t.open) { const [x, y] = mapToScreen(t.x, t.y, w, h); treasureMark(mctx, x, y, 0.85); } // marked treasures
   for (const q of cagesSeen()) { const [x, y] = mapToScreen(q.x, q.y, w, h); cageMark(mctx, x, y, 0.85, q); }
-  for (const q of MERCS) if (q.x) { const [x, y] = mapToScreen(q.x, q.y, w, h); mercMark(mctx, x, y, 0.95, band.have.includes(q.id)); }
+  for (const q of MERCS) if (q.x) { const [x, y] = mapToScreen(q.x, q.y, w, h); mercMark(mctx, Math.max(20, Math.min(w - 20, x)), Math.max(76, Math.min(h - 20, y)), x < 0 || y < 0 || x > w || y > h ? 0.75 : 0.95, band.have.includes(q.id)); } // one out of view sits at the map's edge toward it, clear of the buttons
   drawMapBiomes(w, h, rings);
   // you: a pulsing dot with a heading arrow (pinned to the edge if you're off the map view)
   let [px, py] = mapToScreen(player.x, player.y, w, h);
@@ -9302,8 +9303,9 @@ $('ravenNo').onclick = () => setOffer(null);
 // equip (the owner's; the button is hidden elsewhere, body.safe): the slot, the stash and the one you tapped. It
 // pauses the game, as the map does.
 const bagEl = $('bag'); let bagOpen = false, bagPick = '';
+const bagShut = () => !state.ventured && !hunt.have.length && !band.have.length && palsHelped().length < 2; // (once you have ventured it lists the mercenaries, hired or not)
 function setBag(open) {
-  if (open && !hunt.have.length && !band.have.length && palsHelped().length < 2) return;
+  if (open && bagShut()) return;
   if (open && !inSafeZone(player.x, player.y)) return nag('🔒 Must be at a dam');
   if (open) { if (panelOpen()) setPanel(true); if (mapOpen) setMap(false); setOffer(null); setFound(null); bagPick = hunt.have.find(id => id !== hunt.item) || hunt.item; for (const k in keys) keys[k] = false; pointer = null; }
   bagOpen = open; bagEl.classList.toggle('hidden', !open); document.body.classList.toggle('bagOpen', open);
@@ -9316,9 +9318,9 @@ function itemCanvas(cv, id) { // an item's icon, on a canvas of the page
   const c = cv.getContext('2d'); c.setTransform(cv.width / 68, 0, 0, cv.width / 68, cv.width / 2, cv.width / 2); itemArt(c)[id]();
 }
 function refreshBag() {
-  $('bagBtn').classList.toggle('hidden', !hunt.have.length && !band.have.length && palsHelped().length < 2); refreshItemBtn();
+  $('bagBtn').classList.toggle('hidden', bagShut()); refreshItemBtn();
   if (!bagOpen) return;
-  const pals = palsHelped(), pal = pals.find(q => q.id === friends.pal); $('bagT').textContent = pals.length || band.have.length ? 'Treasures & friends' : 'Treasures';
+  const pals = palsHelped(), pal = pals.find(q => q.id === friends.pal); $('bagT').textContent = 'Treasures & friends';
   const w = itemOf(hunt.item), p = itemOf(bagPick), on = bagPick === hunt.item;
   $('bagBody').innerHTML = `${pals.length ? `<p class="lab">Travelling with you</p><div id="pals">${pals.map(q => `<button class="pal${q === pal ? ' on' : ''}" data-pal="${q.id}"><canvas data-s="52"></canvas><b>${q.nm(q.n())}</b></button>`).join('')}</div>${pal ? `<p id="palTx">${pal.tx}</p>` : ''}` : ''}${bandHtml()}<div class="worn${w ? '' : ' none'}">${w ? `<canvas data-ic="${w.id}" data-s="82"></canvas><div><small>Equipped</small><b>${w.nm}</b><p>${w.tx}</p></div>` : '<div><small>Equipped</small><b>Nothing</b><p>Pick a treasure below.</p></div>'}</div>
     <p class="lab">Stash</p><div id="stash">${ITEMS.map(q => hunt.have.includes(q.id) ? `<button class="slot${q.id === bagPick ? ' on' : ''}" data-id="${q.id}"><canvas data-ic="${q.id}" data-s="56"></canvas><b>${q.nm}</b></button>` : '<div class="slot empty"><i>?</i><b>Not found</b></div>').join('')}</div>
@@ -10912,16 +10914,20 @@ function buyMerc(id) {
   return true;
 }
 function bandHtml() {
-  if (!band.have.length) return '';
-  const list = MERCS.filter(q => band.have.includes(q.id)); if (!band.have.includes(bandPick)) bandPick = band.on || list[0].id;
+  if (!mercQ(bandPick)) bandPick = band.on || band.have[0] || MERCS[0].id;
+  const tabs = `<p class="lab">Mercenaries</p><div id="band">${MERCS.map(m => `<button class="pal${m.id === bandPick ? ' on' : ''}${band.have.includes(m.id) ? '' : ' away'}" data-merc="${m.id}"><canvas data-s="52"></canvas><b>${m.nm}<small>${band.on === m.id ? 'With you' : band.have.includes(m.id) ? 'At camp' : 'Not hired'}</small></b></button>`).join('')}</div>`;
+  if (!band.have.includes(bandPick)) { // where to hire it
+    const q = mercQ(bandPick);
+    return `${tabs}<div class="pick mercBox"><b>${q.nm}</b><small>${q.role}</small><p>${q.tx}<br>${mercStat(q.id, 0)}</p><div class="mBtns"><button id="mercMap"><span>🗺️ Show its camp</span><small>Hire it there: 🥩 ${HIRE_MEAT} 💎 ${HIRE_GEMS}</small></button></div></div>`;
+  }
   const id = bandPick, q = mercQ(id), l = mercLv(id), on = band.on === id, no = on ? '' : mercNo(id), top = l >= MERC_LV, poor = state.wood < mercCost(l), rest = band.rest[id];
-  return `<p class="lab">Mercenaries</p><div id="band">${list.map(m => `<button class="pal${m.id === id ? ' on' : ''}" data-merc="${m.id}"><canvas data-s="52"></canvas><b>${m.nm}<small>${band.on === m.id ? 'With you' : 'At camp'}</small></b></button>`).join('')}</div>
-    <div class="pick mercBox"><b>${q.nm}</b><small>Level ${l}/${MERC_LV}</small><p>${q.tx}<br>${mercStat(id, l)}</p>${rest > 0 ? `<p class="rest">Beaten: resting ${fmtT(rest)}</p>` : ''}<div class="pips">${Array.from({ length: MERC_LV }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</div>
+  return `${tabs}<div class="pick mercBox"><b>${q.nm}</b><small>Level ${l}/${MERC_LV}</small><p>${q.tx}<br>${mercStat(id, l)}</p>${rest > 0 ? `<p class="rest">Beaten: resting ${fmtT(rest)}</p>` : ''}<div class="pips">${Array.from({ length: MERC_LV }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</div>
     <div class="mBtns"><button id="mercUp" class="${top || poor ? 'no' : ''}"><span>${top ? 'Maxed' : `<i class="em">🪵</i>${fmtP(mercCost(l))}`}</span><small>${top ? '' : poor ? 'Not enough wood' : 'to ' + mercStat(id, l + 1).replace('every ' + (id === 'sloth' ? SLOTH_CD : MERC_CD) + 's', '')}</small></button>
     <button id="mercOn" class="${no ? 'no' : on ? 'take' : ''}"><span>${on ? 'Send back' : 'Bring along'}</span><small>${no || `${on ? 'Frees' : 'Takes'} ${MERC_ROOM} room`}</small></button></div></div>`;
 }
 function wireBand() {
   for (const b of $('bagBody').querySelectorAll('[data-merc]')) { palIcon(b.firstElementChild, MERC_HEAD[b.dataset.merc]); b.onclick = () => { bandPick = b.dataset.merc; refreshBag(); }; }
+  if ($('mercMap')) $('mercMap').onclick = () => { const q = mercQ(bandPick); setBag(false); setMap(true); mapCx = q.cx; mapCy = q.cy; mapRender(); };
   if ($('mercUp')) { $('mercUp').onclick = () => buyMerc(bandPick); $('mercOn').onclick = () => bringMerc(band.on === bandPick ? '' : bandPick); }
 }
 function saveBand() {
