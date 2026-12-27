@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798342163;
+const BUILD = 1798343036;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -332,9 +332,9 @@ let huntCells = null;
 // dug, seenH: the same for the giraffes' waterholes; at: where each hole is ([cx, cy]); pal: the kind that travels with you
 const friends = { free: new Set(), seen: new Set(), dug: new Set(), seenH: new Set(), at: [], pal: '', sett: new Set(), seenS: new Set(), rest: [], roost: new Set(), seenR: new Set() }; // sett, seenS: the badgers' setts; rest: secs until each beaten badger is back; roost, seenR: the chickadees' trees
 // The mercenaries (see their section): those hired, the one with you, their levels, the secs a beaten one still rests, the
-// share of its health one had when it left. Up here because famSize() reads it.
+// share of its health one had when it left. Up here because crewTop() reads it.
 const band = { have: [], on: '', lv: {}, rest: {}, hp: {}, come: false };
-const MERC_ROOM = 6; // the places one takes in the family (the owner's)
+const MERC_ROOM = 6; // the places one takes among the beavers that follow you (the owner's; see crewTop)
 const MERC_JOBS = ['walrus', 'porcupine', 'raccoon', 'sloth'], isMerc = b => MERC_JOBS.includes(b.job);
 const isArch = b => b.job === 'archer' || b.job === 'porcupine'; // fights from range
 const blasted = new Set();         // 'cx,cy' cliff cells the demolition crew blew up
@@ -2060,7 +2060,12 @@ const WOUNDED = 0.5; // a kit at or below half HP limps home to heal (dormant wh
 // owner asked). It's counted for the whole game, not per dam: a new dam's first females wait like any others.
 const QUICK_KITS = 3; // the starting room (POP_BASE): 4 from the owner's raise from 2 (a whole starting family at once) until room fell to 3, 2026-12-20, and only at the home dam
 const WOLF_HP = 325, /* the owner's, 2026-12-26 (300 before) */ JAB_CD = ATK_CD, GESTATION = 45; // seconds a nesting female is pregnant (the owner cut it from 120 to 80, then to 45)
-const famSize = () => { let n = growing.length * GROW_N + (band.on ? MERC_ROOM : 0); for (const j of JOBS) n += state.fam[j]; return n; }; // beavers growing up in a pond still take their places
+const famSize = () => { let n = growing.length * GROW_N; for (const j of JOBS) n += state.fam[j]; return n; }; // beavers growing up in a pond still take their places
+// Who follows you: every beaver with a job. With a mercenary along, MERC_ROOM fewer of them may (the owner's,
+// 2026-12-27): with room for 25, 19 follow and the rest are free ones resting at a dam. It takes no room in the family.
+const crewSize = () => JOBS.reduce((n, j) => n + (j === 'idle' ? 0 : state.fam[j]), 0);
+const crewTop = () => popCap() - (band.on ? MERC_ROOM : 0);
+const crewFull = () => !!band.on && crewSize() >= crewTop();
 // Growing up: GROW_N kits become one teen, GROW_N teens one adult, for good, freeing GROW_N - 1 places in the
 // population (GROW_N 1 since 2026-12-18, the owner's: one kit is one teen, so no places are freed; it was 4, 3 tried once). b.age: 0 kit, 1 teen, 2 adult.
 // Health is the point of growing up: AGE_HP (x2.5 an age) on health, AGE_X (x1.5 an age) on damage (chop, jab, shot,
@@ -2771,6 +2776,7 @@ let selAge = 0;
 function assign(job, dir, age = selAge) {
   let b;
   if (dir > 0) {
+    if (crewFull()) return nag(`⚔️ Only ${crewTop()} can follow`);
     b = onFoot('idle', age)[0];
     if (!b) return nag(`🍼 No free ${state.fam.idle ? AGES[age][1] : 'kits'}`);
   } else {
@@ -3099,7 +3105,7 @@ function refreshKits(fs, capN) {
     $n.textContent = n;
     row.classList.toggle('zero', !n);
     $minus.disabled = !n;
-    $plus.disabled = !free;
+    $plus.disabled = !free || crewFull();
   }
   // Grow up: GROW_N of the picked age into one of the next
   const have = all[selAge], armed = performance.now() - growArm < 4000;
@@ -3252,7 +3258,7 @@ function refreshUI() {
     }
   }
   if (fol) parts.push(nestRoom() >= 1 ? `💕 Leading ${fol}: bring them to a dam` : `💕 Leading ${fol}: no room for their kits yet`);
-  if (band.on) parts.push(`⚔️ ${mercQ(band.on).nm} takes ${MERC_ROOM} room`);
+  if (band.on) parts.push(`⚔️ ${mercQ(band.on).nm} along: ${crewSize()}/${crewTop()} following`);
   $('famNote').textContent = parts.join(' · ');
   refreshTally();
   // day/night ring drains through the current phase
@@ -3531,8 +3537,9 @@ function updatePonds(dt) {
 }
 // its time in the pond is up: one grown beaver steps out, with the job most of the group had
 function grownUp(g, d) {
-  const c = lilyC(d), b = newKit(g.job, c.x + (Math.random() - .5) * 30, c.y + (Math.random() - .5) * 30, g.age + 1);
-  state.fam[g.job]++; b.carry = Math.min(g.carry || 0, capOf(b));
+  const job = crewFull() ? 'idle' : g.job; // its place was given away and a mercenary holds the rest: it rests
+  const c = lilyC(d), b = newKit(job, c.x + (Math.random() - .5) * 30, c.y + (Math.random() - .5) * 30, g.age + 1);
+  state.fam[job]++; b.carry = Math.min(g.carry || 0, capOf(b));
   const nm = AGES[g.age + 1][0], say = `🌱 ${nm[0].toUpperCase() + nm.slice(1)} grown`;
   floatText(player.x, player.y - 60, say, '#9bffb0', 18);
   if (onScreen(b.x, b.y)) { for (let i = 0; i < 16; i++) chip(b.x + (Math.random() - .5) * 40, b.y - 10, i % 2 ? '#9bffb0' : '#ffe08a'); shake = Math.max(shake, 4); }
@@ -10833,7 +10840,7 @@ function godStep(dt) {
 // The owner's, 2026-12-26 (branch `mercenaries`; they replaced goblin traders, never merged). One a biome, each at a camp
 // on the map with the same icon: a WALRUS (north, melee), a PORCUPINE (east, ranged), a RACCOON (west, assassin) and a
 // SLOTH (south, healer). Hired for meat and gems, then brought along from the 🎒 menu, one at a time; it takes MERC_ROOM
-// places in the family and walks beside your own beaver. Each has a ladder of its own (10 levels, no tiers). They have no
+// places among the beavers that follow you (crewTop) and walks beside your own beaver. Each has a ladder of its own (10 levels, no tiers). They have no
 // tap ability: that was taken out "for now". The stats at level 0 are the owner's; what a level adds, the prices, the
 // places, the rest and who goes for whom are mine.
 // One that is with you is a beaver with its own job in `buddies` (as a badger is), never in state.fam: whatever picks,
@@ -10895,7 +10902,7 @@ function refreshHire() {
 function hire(id) {
   const q = mercQ(id); if (band.have.includes(id) || hireNo()) return false;
   state.meat -= HIRE_MEAT; state.gems -= HIRE_GEMS; band.have.push(id); bandPick = id; setHire(null);
-  showFriend(q.nm + ' hired', q.tx, `Bring it along at a dam: 🎒. It takes ${MERC_ROOM} room.`, MERC_HEAD[id]); $('foundT').textContent = 'New mercenary!';
+  showFriend(q.nm + ' hired', q.tx, `Bring it along at a dam: 🎒. It takes the place of ${MERC_ROOM} beavers.`, MERC_HEAD[id]); $('foundT').textContent = 'New mercenary!';
   refreshUI(); save();
   return true;
 }
@@ -10906,7 +10913,11 @@ $('hireNo').onclick = () => setHire(null);
 // back, or buy it a level (gems and meat)
 let bandPick = '';
 function mercNo(id) { // why it can't come ('' when it can)
-  return !band.have.includes(id) ? 'Not hired' : !band.on && famRoom() < MERC_ROOM ? `Needs ${MERC_ROOM} free room` : '';
+  if (!band.have.includes(id)) return 'Not hired';
+  if (band.on) return ''; // it takes the present one's places
+  if (popCap() < MERC_ROOM) return `Needs room for ${MERC_ROOM}`;
+  const over = crewSize() - (popCap() - MERC_ROOM);
+  return over > 0 ? `Rest ${over} beaver${over > 1 ? 's' : ''} first` : '';
 }
 function bringMerc(id) { // '' sends the present one back
   if (id === band.on || (id && mercNo(id))) return false;
@@ -10932,7 +10943,7 @@ function bandHtml() {
   const id = bandPick, q = mercQ(id), l = mercLv(id), on = band.on === id, no = on ? '' : mercNo(id), top = l >= MERC_LV, cost = mercCost(l), poor = top ? '' : poorFor(cost), rest = band.rest[id];
   return `${tabs}<div class="pick mercBox"><b>${q.nm}</b><small>Level ${l}/${MERC_LV}</small><p>${q.tx}</p><p class="mSt">${mercStat(id, l)}${top ? '' : `<br><b>Next:</b> ${mercStat(id, l + 1)}`}</p>${rest > 0 ? `<p class="rest">Beaten: resting ${fmtT(rest)}</p>` : ''}<div class="pips">${Array.from({ length: MERC_LV }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</div>
     <div class="mBtns"><button id="mercUp" class="${top || poor ? 'no' : ''}"><span>${top ? 'Maxed' : `<i class="em">💎</i>${cost.gems} <i class="em">🥩</i>${cost.meat}`}</span><small>${top ? '' : poor || 'Level ' + (l + 1)}</small></button>
-    <button id="mercOn" class="${no ? 'no' : on ? 'take' : ''}"><span>${on ? 'Send back' : 'Bring along'}</span><small>${no || `${on ? 'Frees' : 'Takes'} ${MERC_ROOM} room`}</small></button></div></div>`;
+    <button id="mercOn" class="${no ? 'no' : on ? 'take' : ''}"><span>${on ? 'Send back' : 'Bring along'}</span><small>${no || `${on ? 'Frees' : 'Takes'} ${MERC_ROOM} places`}</small></button></div></div>`;
 }
 function wireBand() {
   for (const b of $('bagBody').querySelectorAll('[data-merc]')) { palIcon(b.firstElementChild, MERC_HEAD[b.dataset.merc]); b.onclick = () => { bandPick = b.dataset.merc; refreshBag(); }; }
@@ -11237,7 +11248,7 @@ window.__beaver = {
   chopHand, kitCap, kitDmg, capOf, maxHpOf,
   // the family: jobs, growing up, the fan, the nap, strategy
   newKit, addKits(n) { for (let i = 0; i < n; i++) { newKit('idle', player.x + (Math.random() - .5) * 60, player.y + (Math.random() - .5) * 60); state.fam.idle++; } refreshUI(); },
-  assign, restAll, roleN, famSize, popCap, damGrowCost, damFull, damTop, sizeLv, DAM_GROWS, POP_BASE, POP_PER, hurtBeaver, killKit, graves,
+  assign, restAll, roleN, famSize, crewSize, crewTop, popCap, damGrowCost, damFull, damTop, sizeLv, DAM_GROWS, POP_BASE, POP_PER, hurtBeaver, killKit, graves,
   fightsOff, edgePulse, pulses, cries, hurtBeaver, PULSE_WOLF, PULSE_HORDE, growUp, ageN, setAge: a => { selAge = a; refreshUI(); }, ageSpd, AGE_X, AGE_HP, AGE_SPD, GROW_N, GROW_MEAT, GROW_T, meats, MEAT_DROP, MEAT_SPOIL, MEAT_CAP, meatCap, dropMeat, putMeat, updateMeat, growing, grownUp,
   KIT_SZ, YOU_SZ, AGE_SC, kitScale, escortSpot, napSpots, treeRing, workFan, fan: () => ({ a: fanA }), get napDam() { return napDam; }, setStance, cycleStance, STANCES,
   // fighters

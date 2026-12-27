@@ -195,7 +195,7 @@ A tap item has its own button between Build and the strategy (or X). Its recharg
 
 ## Mercenaries
 
-One camps in each land, marked on your map with the same ⚔️ icon. Walk up and hire it for 🥩 40 meat and 💎 30 gems, once. Then, at any dam, open 🎒 to bring **one at a time** along; it takes **6 room** in the family and walks beside you. The one before it goes back to its camp.
+One camps in each land, marked on your map with the same ⚔️ icon. Walk up and hire it for 🥩 40 meat and 💎 30 gems, once. Then, at any dam, open 🎒 to bring **one at a time** along; it walks beside you and takes the place of **6 beavers that follow you**. With room for 25, at most 19 beavers can have a job while it is along; the rest stay free and rest at a dam (tap − in 🦫 Family). It takes no room from the family itself, so kits can still fill all 25. The one before it goes back to its camp.
 
 | Mercenary | Land | Health | What it does |
 |---|---|---|---|
