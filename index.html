@@ -355,7 +355,6 @@
   #hireWhy { font: 700 12px var(--font); color: var(--bad); }
   #hireWhy:empty { display: none; }
   #band { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  #band .away canvas { filter: grayscale(.75); opacity: .75; }
   #band small { display: block; font: 600 12px var(--font); color: var(--gold); }
   .mercBox .pips { display: flex; gap: 4px; margin-bottom: 14px; }
   .mercBox .pips i { flex: 1; height: 8px; border-radius: 4px; background: var(--deep); }
@@ -590,7 +589,7 @@
 // then keeps that pair for ten minutes and through tab restores. If they differ: reload fresh (a new address, so the
 // phone's cache is skipped), every few seconds, up to MAX times; after that run whatever came (__pageV = 0).
 (function () {
-  var V = 1798333609, KEY = 'db3_vtry', MAX = 8, tries = 0;
+  var V = 1798333856, KEY = 'db3_vtry', MAX = 8, tries = 0;
   try { tries = +sessionStorage.getItem(KEY) || 0; } catch (e) {}
   window.__pageV = tries < MAX ? V : 0;
   function ok() {
