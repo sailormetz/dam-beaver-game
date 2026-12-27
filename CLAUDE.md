@@ -32,6 +32,13 @@ The entries further down were written for `dam-beaver` and describe ladders, tre
 
 Level 1 health / damage: wolf 325 / 30 (was 300 / 25), fox 200 / 45 (150 / 40), warthog 750 / 25 (700 / 20), moose 1,800 / 30 (1,500), eagle 500 / 200 (450), dragon 2,000 / 40 (1,600 / 30). Snake, hawk, jaguar, hunter and the small dragons unchanged. Match at level 1, before > after (calculated, single target): 3 wolves 4.7 > 5.4, 5 wolves 7.9 > 9.0, 3 foxes 4.2 > 5.2, 2 warthogs 4.3 > 5.0, moose 3.9 > 4.2, eagle 3.2 > 3.3, dragon with 3 small ones 7.0 > 8.2. The badgers' fox packs and the alpha (5x / 2x a wolf) rose with them. Every fight measured before this entry was against the old numbers. Checked: the stats read back in the game. No fights played.
 
+## NEW TOOLS COST GEMS FROM TIER 3, MORE GEM ROCKS (2026-12-26, the owner's). Where any entry says ladders cost only wood, that nothing but mercenaries costs gems, or gives other `GEM_SHARE`, this wins.
+
+- **`TIER_GEMS` 15 / 25 / 40 / 60 / 85 / 115 / 150 / 190 for tiers 3 to 10** (the owner's 15, the rest proposed and accepted), on top of the wood, on all seven ladders, Blast included: 680 a ladder. Levels inside a tier are wood only. `trackGems(id, l)`; saves keep what they bought.
+- **`GEM_SHARE` N 12 / W 9 / E 6 / S 3%** at threat 1 (was 8 / 6 / 2 / 4), still x3 by threat 9, so 36% of the north's rocks there. South went down, on the owner's number.
+- Measured, share of blocks / gems a rock: threat 2 N 11.4 W 12.5 E 7.6 S 3.7% / 1.1 to 1.3; threat 5 N 23.8 W 16.8 E 11.4 S 6.5% / 2.
+- Checked: every price; refused at 14 gems or 1 wood short, bought at 15; tier 2 needs none; the buttons at 375x812. Not checked: real play, how fast a real crew earns them. **Next, the owner's: rework Blast and lower stone health.**
+
 ## MERCENARIES: FOUR TO HIRE, ONE AT A TIME (2026-12-26, the owner's; built on the branch `mercenaries`, merged to `main` the same day; `// ---------- the mercenaries`)
 
 - **The owner's:** one a biome, hired for meat and gems at its camp, the same map icon for all; walrus N, porcupine E, raccoon W, sloth S; brought along from the 🎒 menu, one at a time, 6 room (`MERC_ROOM`); beside your own beaver in formations; the last one goes back to its camp; **no big abilities for now**; a ladder each, 10 levels, no tiers. **Stats at level 0:** walrus 800 health, 30 to 3 enemies (5 at first); porcupine 400, 70 to 3 enemies in the line (all of them at first); raccoon 200, 100 to one; all every 2s; sloth 400, heals the 5 most hurt by 10% of their health every 3s (one by 25% every 5s at first). (They replaced goblin traders, built on the local branch `goblin-traders` and scrapped before going live.)

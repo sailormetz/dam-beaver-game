@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798336651;
+const BUILD = 1798337950;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1114,14 +1114,14 @@ function drawStack(st, ms) {
 // either holds gems or it doesn't, for good, and it shows: crystals in the rock and a glint now and then (drawGems),
 // one crystal for each gem in it, so you see what a block is worth before blasting it. gemsIn is a pure function of
 // the place, so nothing is saved and nothing is rolled when a block breaks.
-//   how many blocks: GEM_SHARE by the land (the old ore chances, which is what threat 1 has), and GEM_MORE of that
-//     again for each threat past the first: north 8% at threat 1, 16% at 5, 24% at 9
+//   how many blocks: GEM_SHARE by the land (the owner's, 2026-12-26; N 8, W 6, S 4, E 2% before), and GEM_MORE of that
+//     again for each threat past the first: north 12% at threat 1, 24% at 5, 36% at 9
 //   how many gems in one: 1 at threat 1 and GEM_ADD more a threat on average (the part over a whole number is the
 //     share of blocks holding one more): 1.5 at threat 3, 2 at 5, 3 at 9
 // Both stop growing at threat GEM_TOP. A demolition beaver carries GEM_CAP (whatever its age) and then runs them to a
 // dam. They go to the beaver whose blast opened the block, what it has no room for to the nearest others with room;
 // what nobody has room for the first one takes anyway, over its cap: gems you could see are never lost.
-const GEM_SHARE = { N: 0.08, W: 0.06, S: 0.04, E: 0.02 }, GEM_MORE = 0.25, GEM_ADD = 0.25, GEM_TOP = 9, GEM_CAP = 3, GEM_IC = '💎';
+const GEM_SHARE = { N: 0.12, W: 0.09, S: 0.03, E: 0.06 }, GEM_MORE = 0.25, GEM_ADD = 0.25, GEM_TOP = 9, GEM_CAP = 3, GEM_IC = '💎';
 const gemThreat = (cx, cy) => Math.min(GEM_TOP, Math.floor(foeThreat(cx, cy)));
 function gemShare(cx, cy) { const d = biome(cx, cy).dir; let best = 'N'; for (const k of ['E', 'S', 'W']) if (d[k] > d[best]) best = k; return GEM_SHARE[best] * (1 + GEM_MORE * (gemThreat(cx, cy) - 1)); }
 const GEM_MOST = GEM_SHARE.N * (1 + GEM_MORE * (GEM_TOP - 1)); // no land has a bigger share than this
@@ -1767,6 +1767,10 @@ const LAD_STAIR = 35; // the owner's, 2026-12-26 (30 before)
 const levelCost = (id, T, s) => { const R = TR[id], k = T + 1; if (R.st) return R.st + LAD_STAIR * (5 * k * (k - 1) / 2 + k * s); return (R.pb || R.p0) * (T + 1) * (1 + (T > 0 ? LAD_PRICE2 : (R.t1 || LAD_PRICE)) * s); }; // the s-th level (1 to 5) of tier T (0-based)
 const tierUpCost = (id, T) => TIER_X * levelCost(id, T, TIER_L);           // from tier T (0-based) into the next: TIER_X x the level before it
 const trackCost = (id, l = state.lv[id]) => Math.round(isTierUp(id, l) ? tierUpCost(id, tierOf(id, l)) : levelCost(id, tierOf(id, l), stepOf(id, l) + 1));
+// A NEW TOOL COSTS GEMS TOO, FROM TIER 3 ON, on every ladder, on top of its wood (the owner's, 2026-12-26): tiers 3 to
+// 10 cost TIER_GEMS 15, 25, 40, 60, 85, 115, 150, 190 (680 a ladder). The levels inside a tier are wood only.
+const TIER_GEMS = [0, 0, 15, 25, 40, 60, 85, 115, 150, 190]; // by the tier bought into (0-based)
+const trackGems = (id, l = state.lv[id]) => isTierUp(id, l) ? TIER_GEMS[tierOf(id, l) + 1] : 0;
 const UP_X = 1.25; // only load()'s refunds for very old saves read it now
 const handLv = (id, l = state.lv[id]) => Math.min(l, trackMax(id));
 // Workers' health (the owner's, 2026-12-22): not a ladder but COAT_N (10) levels, each adding COAT_ADD (50) health.
@@ -2917,9 +2921,9 @@ function upCard(pane, ic, nPips, ladder) {
 }
 // A buy button: what one more buys, a line under it (why not, or the new tool), and the price. One that can't be
 // bought is striped, not disabled, so it still reads; a tap on it does nothing (buy and buyTrack check the price).
-function setBuy(c, main, why, price, ok, max, tier) {
+function setBuy(c, main, why, price, ok, max, tier, gems = 0) {
   c.$main.textContent = main; c.$why.textContent = why;
-  const cost = max ? '' : `<i class="em">🪵</i>${fmtP(price)}`;
+  const cost = max ? '' : `<i class="em">🪵</i>${fmtP(price)}${gems ? ` <i class="em">${GEM_IC}</i>${gems}` : ''}`;
   if (c.$cost.dataset.h !== cost) { c.$cost.dataset.h = cost; c.$cost.innerHTML = cost; }
   c.$buy.classList.toggle('no', !ok); c.$buy.classList.toggle('max', max); c.$buy.classList.toggle('tier', !!tier && ok);
   c.$buy.setAttribute('aria-disabled', String(!ok));
@@ -3061,10 +3065,10 @@ function buyTrack(id) {
   const tr = TR[id], l = state.lv[id];
   if (l >= trackMax(id)) return;
   if (!inSafeZone(player.x, player.y)) return nag('🔒 Must be at a dam');
-  const c = trackCost(id, l);
-  if (state.wood < c) return;
+  const c = trackCost(id, l), g = trackGems(id, l);
+  if (state.wood < c || state.gems < g) return;
   const up = isTierUp(id, l), hpWas = new Map(buddies.map(b => [b, maxHpOf(b)]));
-  state.wood -= c; state.lv[id]++;
+  state.wood -= c; state.gems -= g; state.lv[id]++;
   const [ic, nm] = tr.tiers[tierOf(id)];
   if (up) { floatText(player.x, player.y - 56, `${ic} NEW TIER: ${nm.toUpperCase()}!`, '#9bffb0', 21); shake = Math.max(shake, 6); }
   for (const b of buddies) b.hp += maxHpOf(b) - hpWas.get(b); // new armor or garb counts right away
@@ -3112,7 +3116,7 @@ function refreshKits(fs, capN) {
 }
 function refreshTracks(safeNow) {
   for (const c of trackCards) {
-    const tr = c.tr, id = tr.id, l = state.lv[id], T = tierOf(id), st = stepOf(id), maxed = l >= trackMax(id), price = trackCost(id, l), up = isTierUp(id, l);
+    const tr = c.tr, id = tr.id, l = state.lv[id], T = tierOf(id), st = stepOf(id), maxed = l >= trackMax(id), price = trackCost(id, l), gems = trackGems(id, l), up = isTierUp(id, l);
     const [ic] = tr.tiers[T], nx = tr.tiers[T + 1]; // nx: the next tier's [icon, name], if there is one
     if (c.$ic.textContent !== ic) c.$ic.textContent = ic;
     c.$now.textContent = trackDesc(id, l);
@@ -3120,10 +3124,10 @@ function refreshTracks(safeNow) {
     const lad = tr.tiers.map((t, k) => `<span class="${k >= woodTiers(id) ? 'lock' : k < T ? 'done' : k === T ? 'cur' : ''}" title="${t[1]}"><i class="em">${k >= woodTiers(id) ? '🔒' : t[0]}</i></span>`).join('');
     if (c.$ladder.dataset.h !== lad) { c.$ladder.dataset.h = lad; c.$ladder.innerHTML = lad; }
     c.pips.forEach((p, k) => p.classList.toggle('on', k < st));
-    const ok = !maxed && state.wood >= price && safeNow;
+    const ok = !maxed && state.wood >= price && state.gems >= gems && safeNow;
     if (maxed) setBuy(c, 'Maxed', nx ? '🔒 Locked' : 'Last tool', 0, false, true);
-    else setBuy(c, trackStep(id, l), up ? `New tool: ${nx[0]} ${nx[1]}` : ok ? '' : 'Not enough wood', price, ok, false, up);
-    if (up && !ok && !maxed) c.$why.textContent = `New tool: ${nx[1]} · need more wood`;
+    else setBuy(c, trackStep(id, l), up ? `New tool: ${nx[0]} ${nx[1]}` : ok ? '' : 'Not enough wood', price, ok, false, up, gems);
+    if (up && !ok && !maxed) c.$why.textContent = state.wood < price ? 'Not enough wood' : state.gems < gems ? 'Not enough gems' : `New tool: ${nx[1]}`;
   }
 }
 // The Family & Upgrades panel only opens inside a dam's safe ring (the Family and Upgrades buttons, or G / U),
@@ -11224,7 +11228,7 @@ window.__beaver = {
   canStand, openSpot, nearYou, yourSide, treePlaces, treeSlot,
   TYPES, TREE_CREW, NIGHT_WOOD, treeAt, treeKind, fell, biome, terrain, isCliff, isWater, findPath, clearLine, hasNest, popNest, nestCell, wasps, DENSITY, DENSITY_KM2, homes, homeSize, homeSite, firstPlace, STACK_M, homeGen, homeResting, homeCleared, HOME_REST, homeRest,
   // upgrades
-  HEART_TIERS, HEART_N, maxHp, heartCost, workerHp, W_HP, COAT_N, coatCost, GEM_SHARE, GEM_CAP, gemShare, gemsIn, dropGems, TRACKS, TR, UPS, TIER_L, TIER_N, LAD_LV, LAD_TIER, LAD_PRICE, TIER_X, ladAdd, LOOK_T, ladX, lvBought, levelCost, WOOD_TIERS, tierOf, stepOf, trackCost, trackMax, tierUpCost, trackDesc, buyTrack, buy,
+  HEART_TIERS, HEART_N, maxHp, heartCost, workerHp, W_HP, COAT_N, coatCost, GEM_SHARE, GEM_CAP, gemShare, gemsIn, dropGems, TRACKS, TR, UPS, TIER_L, TIER_N, LAD_LV, LAD_TIER, LAD_PRICE, TIER_X, ladAdd, LOOK_T, ladX, lvBought, levelCost, WOOD_TIERS, tierOf, stepOf, trackCost, trackGems, TIER_GEMS, trackMax, tierUpCost, trackDesc, buyTrack, buy,
   chopHand, kitCap, kitDmg, capOf, maxHpOf,
   // the family: jobs, growing up, the fan, the nap, strategy
   newKit, addKits(n) { for (let i = 0; i < n; i++) { newKit('idle', player.x + (Math.random() - .5) * 60, player.y + (Math.random() - .5) * 60); state.fam.idle++; } refreshUI(); },

@@ -97,7 +97,7 @@ More ways will come, needing different resources and strategies. The basic ones:
 
 ## Resources
 
-**Wood and gems.** Ore became gems on 2026-12-26 (the owner's): some cliff blocks hold gems and show it, a crystal for each and a glint, so the player picks what to blast. The share of blocks (north 8%, west 6%, south 4%, east 2% at threat 1, as ore was) and the gems in one both rise with threat, to triple at threat 9. Carried 3 at a time to a dam, shown beside wood; meant to be scarce, with upgrades to cost a few hundred to a thousand. Nothing costs gems yet. Until then **wood was the one resource.** Lilies were a second one for a while (picked by foragers at each dam's pond, spent only on growing beavers up); the owner found foraging didn't feel right and removed it, so growing up is bought with wood and time. The lily ponds stay as the place beavers grow up. (Before lilies there were fish and fisheries; "fish" was once also the word for population room, which is just population.)
+**Wood and gems.** Ore became gems on 2026-12-26 (the owner's): some cliff blocks hold gems and show it, a crystal for each and a glint, so the player picks what to blast. The share of blocks (north 12%, west 9%, east 6%, south 3% at threat 1) and the gems in one both rise with threat, to triple at threat 9. Carried 3 at a time to a dam, shown beside wood; meant to be scarce, with upgrades to cost a few hundred to a thousand. They hire and train mercenaries, and since 2026-12-26 every new tool from tier 3 on costs gems on top of its wood (15 at tier 3 up to 190 at tier 10), on all seven ladders. Until then **wood was the one resource.** Lilies were a second one for a while (picked by foragers at each dam's pond, spent only on growing beavers up); the owner found foraging didn't feel right and removed it, so growing up is bought with wood and time. The lily ponds stay as the place beavers grow up. (Before lilies there were fish and fisheries; "fish" was once also the word for population room, which is just population.)
 
 Wood is the primary resource. Loggers harvest it from trees, which come in types and levels that give more wood and take longer to fell. More resources come later (iron and ether, for rarer and stronger upgrades).
 
@@ -323,5 +323,5 @@ Answers get written into the sections above, and the question is deleted.
 
 **Resources and saving**
 
-20. Who gathers iron and ether, and from what? (Gems are settled: demolitionists, from cliff blocks that show them. They hire mercenaries, 2026-12-26; which upgrades cost gems is open.)
+20. Who gathers iron and ether, and from what? (Gems are settled: demolitionists, from cliff blocks that show them. They hire mercenaries, 2026-12-26; new tools from tier 3 on cost them too, the same day.)
 21. Database saves: for playing across devices, or for something more (accounts, shared worlds)? It ends "one HTML file, one JS file, no server".
