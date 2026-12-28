@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798493109;
+const BUILD = 1798493314;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -800,7 +800,7 @@ const noFight = () => state.stance === 'retreat';  // fighters hold formation in
 // RETREAT uses the same arcs (the owner's, from the formation test; it was a square block of rows), with the
 // demolition beavers' fan behind them and then the ranks: archers, then warriors (escortSpot).
 const HERD_R0 = 38 * KIT_SZ, HERD_GAP = 26 * KIT_SZ, HERD_WRAP = 1.22, HERD_WIDE = 6;
-const herdDemo = new Map(); // demolition beaver or healer → [x, y, facing]: its place behind the herded workers (workFan fills it in Defensive and Retreat)
+const herdDemo = new Map(); // demolition beaver → [x, y, facing]: its place behind the herded workers (workFan fills it in Defensive and Retreat)
 let herdBack = 0; // how far behind you the herd's last arc is (0 when nobody is herded): demolition beavers tuck in behind it (escortSpot)
 function setStance(id) {
   const m = STANCES.find(x => x.id === id);
@@ -922,8 +922,8 @@ function workFan(dt) {
   // there, then moved straight back just far enough that no demolition beaver is nearer than a gap to a worker's
   // place. herdBack ends behind them, so the fighters' ranks (escortSpot) start a gap behind the demolition beavers.
   herdDemo.clear();
-  // Healers stand in the same fan, in front of the demolition beavers, so they are the nearest behind you.
-  const ds = buddies.filter(b => b.job === 'healer' && !b.down).concat(buddies.filter(b => b.job === 'demo' && !b.down));
+  // In Natural the healers' rank is nearer you than the fan, which moves straight back to make room for it.
+  const ds = buddies.filter(b => b.job === 'demo' && !b.down);
   if (ds.length) {
     let db = 0; for (const b of ds) db = Math.max(db, b.age || 0);
     const herd = herding(), dz = AGE_SC[db] / AGE_SC[0], g = HERD_GAP * (herd ? Math.max(dz, crew.length ? sz : 0) : dz), r0 = (herd ? HERD_R0 : ESCORT_BACK) * dz;
@@ -934,7 +934,8 @@ function workFan(dt) {
       last = rr;
     }
     const bx = -Math.cos(fanA), by = -Math.sin(fanA), need = g - 0.5; let d = 0;
-    if (herd) while (d < 2000 && pl.some(p => pts.some(w => Math.hypot(p[0] + bx * d - w.x, p[1] + by * d - w.y) < need))) d++;
+    const taken = herd ? pts : healRank().list.map(healSpot).map(([x, y]) => ({ x, y })); // what it must clear: the workers' fan, or in Natural the healers' rank
+    while (d < 2000 && pl.some(p => taken.some(w => Math.hypot(p[0] + bx * d - w.x, p[1] + by * d - w.y) < need))) d++;
     ds.forEach((b, q) => herdDemo.set(b, [pl[q][0] + bx * d, pl[q][1] + by * d, fanA]));
     herdBack = last + d;
   }
@@ -5386,17 +5387,42 @@ const pickFoe = b => [b.foe, b.foeKind];
 // each, kits stand in front, then teens, then adults, and the ranks open up to fit the biggest beaver in them.
 const DEF_ARCH_IN = 6 * KIT_SZ; // Defensive: how many px nearer you the archers' rings are than the fan's own (the owner asked for a few)
 const rankAge = b => b.job === 'badger' ? -1 : b.age || 0; // badgers stand with the warriors, first among them (the owner's: with them)
+// THE HEALERS' RANK (the owner's, 2026-12-28): a straight rank of their own, up to HEAL_WIDE abreast (more start another
+// behind it). Natural: right behind you, nearest of all, then the demolition beavers' fan, archers, warriors. Retreat:
+// in front of the archers' ranks (behind the workers' and demolition beavers' fans). Defensive: a tight rank in front
+// of you, inside the fighters' fan, whose rings all move out (healPush) just enough to clear it.
+const HEAL_WIDE = 8, HEAL_WIDE_DEF = 6;
+function healRank() { // the healers standing in it, how many abreast, and the gap between them (by the biggest)
+  const list = buddies.filter(b => b.job === 'healer' && !b.down), def = state.stance === 'defensive';
+  let big = 0; for (const b of list) big = Math.max(big, b.age || 0);
+  return { list, wide: def ? HEAL_WIDE_DEF : HEAL_WIDE, gap: def ? HERD_GAP * AGE_SC[big] / AGE_SC[0] : ESCORT_GAP * AGE_SC[big] };
+}
+const healDepth = () => { const { list, wide, gap } = healRank(); return Math.ceil(list.length / wide) * gap; }; // how deep its ranks are
+function healPush() { // Defensive: how far out the fighters' rings move, so the nearest clears the rank's corners
+  const { list, wide, gap } = healRank(), n = list.length;
+  if (!n) return 0;
+  const last = Math.ceil(n / wide) - 1, half = r => (Math.min(wide, n - r * wide) - 1) / 2 * gap; // (the last rank may be a short one)
+  const far = Math.max(Math.hypot(ESCORT_BACK + last * gap, half(last)), last ? Math.hypot(ESCORT_BACK + (last - 1) * gap, half(last - 1)) : 0);
+  return Math.max(0, far + gap * 1.35 - (FAN_R0 - DEF_ARCH_IN));
+}
+function healSpot(b) {
+  const { list, wide, gap } = healRank(), i = Math.max(0, list.indexOf(b)), row = Math.floor(i / wide), ha = heading();
+  const side = (i % wide - (Math.min(wide, list.length - row * wide) - 1) / 2) * gap, c = Math.cos(ha), n = Math.sin(ha);
+  const f = state.stance === 'defensive' ? ESCORT_BACK + row * gap : -((state.stance === 'retreat' && herdBack ? herdBack + gap : ESCORT_BACK) + row * gap); // ahead of you, or behind
+  return [player.x + c * f - n * side, player.y + n * f + c * side, ha];
+}
 function escortSpot(b) {
   if (isMerc(b)) return mercSpot(b); // beside you
+  if (b.job === 'healer') return healSpot(b); // a rank of their own
   // one pass over the family, no lists: how many stand in each kind's ranks, the biggest of them, and b's place
   // among its own kind (k: the youngest first, and in family order within an age)
-  const gi = b.job === 'demo' || b.job === 'healer' ? 2 : b.job === 'archer' ? 1 : 0, age = rankAge(b), len = [0, 0, 0];
+  const gi = b.job === 'demo' ? 2 : b.job === 'archer' ? 1 : 0, age = rankAge(b), len = [0, 0, 0];
   const hd = gi === 2 && herdDemo.get(b);
   if (hd) return hd; // herded: in line behind the workers
   const noDemo = herdDemo.size > 0; // (herded demolition beavers aren't in the ranks)
   let big = 0, k = 0, found = false;
   for (const o of buddies) {
-    const g = isMerc(o) ? -1 : isWar(o) ? 0 : o.job === 'archer' ? 1 : o.job === 'demo' || o.job === 'healer' ? (noDemo ? -1 : 2) : -1;
+    const g = isMerc(o) ? -1 : isWar(o) ? 0 : o.job === 'archer' ? 1 : o.job === 'demo' ? (noDemo ? -1 : 2) : -1;
     if (g < 0 || o.down || !o.following) continue;
     const a = rankAge(o);
     len[g]++; if (a < 0) big = 2; else if (a > big) big = a; // (a badger is as broad as an adult)
@@ -5412,8 +5438,9 @@ function escortSpot(b) {
   if (state.stance === 'defensive') {
     const ha = heading(), mid = (i, c) => (i % 2 ? 1 : -1) * (c % 2 ? Math.ceil(i / 2) : Math.floor(i / 2) + 0.5); // the i-th place of c, counted from the middle
     if (gi === 2) { const tg = ESCORT_GAP * AGE_SC[big], r = (herdBack || tg) + tg; return [player.x - Math.cos(ha + mid(k, len[2]) * tg / r) * r, player.y - Math.sin(ha + mid(k, len[2]) * tg / r) * r, ha]; }
+    const push = healPush(); // room for the healers' rank inside
     // the fan's rings m fighters need, from ring k0 out, as [radius, how many it holds]
-    const rings = (m, k0) => { const rs = []; for (let j = k0, left = m; left > 0; j++) { const r = FAN_R0 + j * FAN_RING, cap = Math.max(2, Math.floor(2 * FAN_HALF * r / FAN_GAP)); rs.push([r, cap]); left -= cap; } return rs; };
+    const rings = (m, k0) => { const rs = []; for (let j = k0, left = m; left > 0; j++) { const r = FAN_R0 + push + j * FAN_RING, cap = Math.max(2, Math.floor(2 * FAN_HALF * r / FAN_GAP)); rs.push([r, cap]); left -= cap; } return rs; };
     // archers take the rings nearest you and warriors the rings beyond them, so warriors lead (the owner's). The
     // archers' rings sit DEF_ARCH_IN nearer you than the fan's own, so they don't stand under the warriors' tails.
     // Archers fill the outermost of their rings first; warriors the nearest of theirs.
@@ -5427,10 +5454,11 @@ function escortSpot(b) {
     return [player.x + Math.cos(ha) * FAN_R0, player.y + Math.sin(ha) * FAN_R0, ha];
   }
   const gap = ESCORT_GAP * AGE_SC[big], wide = Math.max(3, Math.min(8, Math.ceil(Math.sqrt((len[0] + len[1] + len[2]) * 1.5))));
+  const healRoom = state.stance === 'retreat' || !herdBack ? healDepth() : 0; // the healers' rank comes first (in Natural herdBack already has it in)
   const r = Math.floor(k / wide);
   let row = r; for (const i of gi === 0 ? [1] : gi === 1 ? [] : [0, 1]) row += Math.ceil(len[i] / wide); // each kind starts a new rank behind the last: archers, then warriors (the owner's order)
   const inRow = Math.min(wide, len[gi] - r * wide), col = k % wide;
-  const ha = heading(), back = (herdBack ? herdBack + gap : ESCORT_BACK) + row * gap, side = (col - (inRow - 1) / 2) * gap;
+  const ha = heading(), back = (herdBack ? herdBack + gap : ESCORT_BACK) + healRoom + row * gap, side = (col - (inRow - 1) / 2) * gap;
   return [player.x - Math.cos(ha) * back - Math.sin(ha) * side, player.y - Math.sin(ha) * back + Math.cos(ha) * side, ha];
 }
 const heading = () => fanA === null ? player.a : fanA; // the way the family faces: the work fan's heading
@@ -11079,7 +11107,7 @@ function mercSpot(b) {
     mercAt.t = now + 0.25;
     const pts = theFan ? theFan.pts.map(p => [p.x, p.y]) : [];
     for (const [x, y] of herdDemo.values()) pts.push([x, y]);
-    for (const o of buddies) if (o !== b && isFighter(o) && o.following && !o.down && !o.mount) { const s = escortSpot(o); pts.push([s[0], s[1]]); }
+    for (const o of buddies) if (o !== b && (isFighter(o) || o.job === 'healer') && o.following && !o.down && !o.mount) { const s = escortSpot(o); pts.push([s[0], s[1]]); }
     let best = -1e9;
     for (const sg of [1, -1]) for (const off of [0, 0.2, -0.2, 0.4, -0.4, 0.6, 0.8]) for (const r of [46, 54, 62, 72, 84]) {
       const a = sg * (Math.PI / 2 + off), x = player.x + Math.cos(ha + a) * r, y = player.y + Math.sin(ha + a) * r;
