@@ -31,8 +31,8 @@ The entries further down were written for `dam-beaver` and describe ladders, tre
 ## FIGHTERS ARE THE ANCHOR, ENEMIES SET AROUND THEM (2026-12-28, the owner's; IN PROGRESS on the branch `unit-stat-anchor`, not on `main`). Where any entry gives other fighter or enemy base stats, fighter ladders or enemy level multipliers, this wins.
 
 - **The owner's:** a new warrior 200 health / 10 damage, a new archer 100 / 20, inverse units. **A level adds 10% of base, a tool 30% (3 levels' worth)**: warriors +20 / +60 health and +1 / +3 damage, archers +10 / +30 and +2 / +6, so a tier is +80% of base and a maxed kit is x8.7 (1,740 / 87 and 870 / 174). Ladder prices unchanged. Tried first the same day: 5% a level, 20% a tool.
-- **Enemies at level 1**, health / damage: the owner's wolf 300 / 30, jaguar 800 / 125, hunter 1,400 / 90, moose 1,600 / 60; mine fox 200 / 70, warthog 800 / 40, eagle 600 / 150, snake 125 / 25, hawk 150 / 60. Dragons untouched. Still being tuned.
-- **Every level adds a flat 25% of base** (`LV_STEP` 0.25, `LV_GROW` 0): x1.75 at level 4, x3.75 at 12, x5.75 at 20. The owner hasn't settled this figure.
+- **Enemies at level 1**, health / damage: all the owner's: wolf 300 / 30, jaguar 800 / 125, hunter 1,400 / 90, moose 1,600 / 60, fox 200 / 70, warthog 1,000 / 50, eagle 650 / 150 (kept low because mostly archers hit it), snake 150 / 30, hawk 200 / 70. Dragons untouched.
+- **Every level adds a flat 40% of base** (`LV_STEP` 0.4, `LV_GROW` 0): x2.2 at level 4, x5.4 at 12, x8.6 at 20. A threat is 2 levels, so +80% of base, just what a fighter's tier adds. Whether big solos get a steeper step of their own is open.
 - **The aim, the owner's:** at least 12 fighters by threat 2, maybe 40+ by threat 4; pushing early is the hard way to play, overbuilding an easier one, and both are fine.
 - A group's worth in new kits is its size x sqrt(health x damage a second x beavers hit / 2,000).
 
