@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798495035;
+const BUILD = 1798495648;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -5583,14 +5583,14 @@ function updateHealers(dt) {
   const hurt = [player, ...buddies].filter(o => o.job !== 'idle' && o.hp > 0 && share(o) < 0.999 && near(o)).sort((p, q) => share(p) - share(q)).slice(0, healN());
   if (!hurt.length) return;
   const sum = healers.reduce((n, b) => n + healHp() * ageX(b), 0);
-  for (const b of healers) { b.prayT = now; b.glowT = now; }
+  for (const b of healers) b.prayT = now;
   for (const o of hurt) {
     o.hp = Math.min(topOf(o), o.hp + sum); if (o === player) state.hp = player.hp;
     o.glowT = now; // (drawHealGlow)
   }
 }
-// The light under a heal (the owner's, in place of beams): one soft pool on the ground under every healer and every
-// beaver healed, all at the same moment, swelling quickly and fading over GLOW_T secs. Drawn under the sprites.
+// The light under a heal (the owner's): one soft pool on the ground under every beaver healed, and only them (healers
+// have their wands' glow instead, drawWandGlow), swelling quickly and fading over GLOW_T secs. Drawn under the sprites.
 const GLOW_T = 1.3;
 function drawHealGlow() {
   for (const b of [player, ...buddies]) {
@@ -7751,11 +7751,22 @@ const SHAKE_T = 0.9;
 const tailShake = b => { const t = now - (b.prayT === undefined ? -9 : b.prayT); return t < 0 || t >= SHAKE_T ? 0 : Math.sin(t * 34) * 0.55 * (1 - t / SHAKE_T); };
 function drawWand(T, k) {
   ctx.save(); ctx.translate(WAND_X + k * 5, 13); ctx.lineCap = 'round';
-  if (k > 0) { ctx.fillStyle = `rgba(255,236,170,${0.55 * k})`; blob(0, 0, 8, 8); }
   ctx.strokeStyle = '#3a2418'; ctx.lineWidth = 3.6; ctx.beginPath(); ctx.moveTo(-12, 0); ctx.lineTo(0, 0); ctx.stroke();
   ctx.strokeStyle = '#a3703c'; ctx.lineWidth = 2; ctx.stroke();
   ctx.fillStyle = WAND_COL[T]; ctx.strokeStyle = '#3a2418'; ctx.lineWidth = 1; blob(0, 0, 3.2, 3.2); ctx.stroke();
   ctx.restore();
+}
+// THE WANDS' GLOW (the owner's, 2026-12-28): every healer's wand tip glows softly all the time, growing and dimming
+// together over MEND_CD secs, brightest as the heal lands. a = its share now: by day it is part of the beaver, by night
+// it is drawn over the dark (draw), and it passes from one to the other with darkness().
+function drawWandGlow(b, scale, a) {
+  if (a <= 0) return;
+  const k = 0.5 + 0.5 * Math.cos((MEND_CD - mendT) / MEND_CD * Math.PI * 2), R = 7.5 + 4 * k, bob = b.moving ? Math.sin(b.walk) * 1.5 : 0;
+  const lx = (WAND_X + prayX(b) * 5) * scale, ly = 13 * scale, c = Math.cos(b.a), n = Math.sin(b.a), x = b.x + lx * c - ly * n, y = b.y + bob - 4 + lx * n + ly * c;
+  ctx.save(); ctx.globalAlpha = (0.5 + 0.4 * k) * a;
+  const g = ctx.createRadialGradient(x, y, 0, x, y, R);
+  g.addColorStop(0, 'rgba(255,255,240,1)'); g.addColorStop(0.35, 'rgba(255,240,165,.8)'); g.addColorStop(1, 'rgba(255,215,90,0)');
+  ctx.fillStyle = g; blob(x, y, R, R); ctx.restore();
 }
 function drawBeaver(b, scale, tint) {
   ctx.save();
@@ -7936,6 +7947,7 @@ function drawBeaver(b, scale, tint) {
     const [ex, ey] = tierOf('bow') ? [-15, -12] : [18 + (b.jab || 0) * 10, 16], c = Math.cos(b.a) * scale, s = Math.sin(b.a) * scale;
     drawEmber(b.x + ex * c - ey * s, b.y + bob - 4 + ex * s + ey * c, scale, b.emb || (b.emb = 1 + Math.random() * 6)); // (its own flicker, the same while it walks)
   }
+  if (b.job === 'healer') drawWandGlow(b, scale, 1 - darkness());
   if (b === player) drawCrown(b.x + Math.cos(b.a) * hx * scale, b.y + bob - 4 + Math.sin(b.a) * hx * scale - 7 * scale, scale);
 }
 // The golden crown on your own beaver's head, so you can pick the leader out of the family at a glance. It's
@@ -8359,6 +8371,7 @@ function draw() {
   drawTwilight();
   drawNight(camX, camY);
   if (event && event.ev.sky) event.ev.sky(); // (over the dark, or it wouldn't show)
+  const wandDk = darkness(); if (wandDk > 0) for (const b of buddies) if (b.job === 'healer' && onScreen(b.x, b.y, 40)) drawWandGlow(b, kitScale(b), wandDk); // the healers' wands too
   if (isNight()) for (let cy = c0y; cy <= c1y; cy++) for (let cx = c0x; cx <= c1x; cx++) if (isCliff(cx, cy)) drawGemGlint(cx, cy, 0.8); // at night the glints shine through the dark
   drawHunterSight();
   drawStormSky();
