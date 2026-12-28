@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798428458;
+const BUILD = 1798477692;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1825,17 +1825,19 @@ const dmgStr = d => d < 100 ? d.toFixed(1) : fmt(d);
 const POP_BASE = 3, POP_DAM = 2, POP_PER = 1; // a Grow gives 1 (the owner's, 2026-12-19; it was 2)
 const popCap = () => POP_BASE + state.lv.dam * POP_PER + outposts.reduce((n, o) => n + POP_DAM + (o.lv - 1) * POP_PER, 0);
 // Fighters. Enemies don't scale with the family. Every fighter stat climbs its ladder in fixed steps (the owner's,
-// 2026-12-18): a level adds 10% of the starting value and a tier-up 40% (4 levels' worth; 50% until the owner's change,
-// 2026-12-20), on every ladder, so health keeps pace with damage (a warrior's health is always 25x its jab, an archer's 7.5x its shot):
-//   warriors are the wall:   a jab 10, +1 a level, +4 a tier (10 -> 96); health WAR_HP 250, +25 / +100 (250 -> 2,400; 300 until the owner's cut, 2026-12-20)
-//   archers are the damage:  a shot twice the jab, +2 / +8 (20 -> 192); health BOW_HP 150, +15 / +60 (150 -> 1,440)
-const F_DMG = 10, WAR_DMG = 1, BOW_DMG = 2, WAR_HP = 250, BOW_HP = 150;
+// 2026-12-18): a level adds 5% of the starting value and a tier-up 20% (4 levels' worth; 10% and 40% until 2026-12-28:
+// low on purpose, more beavers is the natural lever in a fight), on every ladder, so health keeps pace with damage (a warrior's health is always 20x its jab, an archer's 5x its shot).
+// THE ANCHOR (the owner's, 2026-12-28): the two are inverse units, 200 health / 10 damage and 100 / 20, so at the same
+// upgrades and age their health x damage is equal. Enemy stats are to be planned around these, not the other way round:
+//   warriors are the wall:   a jab 10, +0.5 a level, +2 a tier (10 -> 53); health WAR_HP 200, +10 / +40 (200 -> 1,060; 250, +25 / +100 before)
+//   archers are the damage:  a shot twice the jab, +1 / +4 (20 -> 106); health BOW_HP 100, +5 / +20 (100 -> 530; 150, +15 / +60 before)
+const F_DMG = 10, WAR_DMG = 1, BOW_DMG = 2, WAR_HP = 200, BOW_HP = 100;
 const n1 = v => +v.toFixed(1);
-// The weapons are the owner's own steps, as Chop's: +1 damage a level and +4 a tier-up from 10 a jab; a shot is twice a jab
-const spearDmg = (l = state.lv.arms) => WAR_DMG * F_DMG + ladAdd(handLv('arms', l), 1, 4);
-const armorHp = (l = state.lv.armor) => WAR_HP + ladAdd(handLv('armor', l), 25, 100);
-const bowDmg = (l = state.lv.bow) => BOW_DMG * (F_DMG + ladAdd(handLv('bow', l), 1, 4)); // +2 a level, +8 a tier: always twice the warrior's jab at the same upgrades (the owner's)
-const garbHp = (l = state.lv.garb) => BOW_HP + ladAdd(handLv('garb', l), 15, 60);
+// The weapons are the owner's own steps, as Chop's: +0.5 damage a level and +2 a tier-up from 10 a jab; a shot is twice a jab
+const spearDmg = (l = state.lv.arms) => WAR_DMG * F_DMG + ladAdd(handLv('arms', l), 0.5, 2);
+const armorHp = (l = state.lv.armor) => WAR_HP + ladAdd(handLv('armor', l), 10, 40);
+const bowDmg = (l = state.lv.bow) => BOW_DMG * (F_DMG + ladAdd(handLv('bow', l), 0.5, 2)); // +1 a level, +4 a tier: always twice the warrior's jab at the same upgrades (the owner's)
+const garbHp = (l = state.lv.garb) => BOW_HP + ladAdd(handLv('garb', l), 5, 20);
 // Archers stand off and shoot: anything within BOW_RANGE and in a clear line (cliffs block it), one arrow every
 // BOW_CD seconds, flying at ARROW_SPEED. Arrows reach an eagle at any height, and one shot drops a wasp (the owner asked for archers to shoot them; they used to ignore wasps).
 // ONE ATTACK RATE (the owner's rule, to make balance easy to ballpark): every attack in the game lands once a
@@ -2060,7 +2062,7 @@ const WOUNDED = 0.5; // a kit at or below half HP limps home to heal (dormant wh
 // The first QUICK_KITS females of a game give their kit the moment they nest, so a new family starts at once (the
 // owner asked). It's counted for the whole game, not per dam: a new dam's first females wait like any others.
 const QUICK_KITS = 3; // the starting room (POP_BASE): 4 from the owner's raise from 2 (a whole starting family at once) until room fell to 3, 2026-12-20, and only at the home dam
-const WOLF_HP = 325, /* the owner's, 2026-12-26 (300 before) */ JAB_CD = ATK_CD, GESTATION = 45; // seconds a nesting female is pregnant (the owner cut it from 120 to 80, then to 45)
+const WOLF_HP = 300, /* the owner's, 2026-12-28; worth 2.1 new kits: sqrt(health x damage a second / 2,000), measured by the fighters' anchor (see WAR_HP), 2026-12-28; 325 before */ /* the owner's, 2026-12-26 (300 before) */ JAB_CD = ATK_CD, GESTATION = 45; // seconds a nesting female is pregnant (the owner cut it from 120 to 80, then to 45)
 const famSize = () => { let n = growing.length * GROW_N; for (const j of JOBS) n += state.fam[j]; return n; }; // beavers growing up in a pond still take their places
 // Who follows you: every beaver with a job. With a mercenary along, MERC_ROOM fewer of them may (the owner's,
 // 2026-12-27): with room for 25, 19 follow and the rest are free ones resting at a dam. It takes no room in the family.
@@ -2115,7 +2117,7 @@ const jabDmg = () => spearDmg();
 // Night wolves and zombies are the fourth tier: they see anywhere and never give up (only death, a dam's ring or dawn).
 // Everything lets go of prey that reaches a dam's ring. A new placed enemy takes one of these, not numbers of its own.
 const SENSE = { predator: { see: 300, leash: 600 }, territorial: { see: 200, leash: 420 }, grazer: { see: 120, leash: 280 } };
-const EAGLE_HP = 500, /* the owner's, 2026-12-26 (450 before) */ EAGLE_DMG = 200, /* the owner's, 2026-12-21: a fragile beast that one-shots a lot; levels multiply it from its first appearance (700 / 250 before) */ /* the owner's, 2026-12-20 (200 before; 120 before that, 80 before health was doubled) */ /* the owner's: solo, so strong; a dive almost one-shots a kit worker (they were 260 and 25) */ EAGLE_EVERY = 3, /* seconds between dives; 2 until the owner asked for 3 */ EAGLE_AGGRO = SENSE.predator.see, EAGLE_LEASH = SENSE.predator.leash; /* 165 / 520 before the tiers */
+const EAGLE_HP = 600, /* 500 until 2026-12-28 */ /* the owner's, 2026-12-26 (450 before) */ EAGLE_DMG = 150, /* 200 until 2026-12-28: kills an archer kit outright, not a warrior */ /* the owner's, 2026-12-21: a fragile beast that one-shots a lot; levels multiply it from its first appearance (700 / 250 before) */ /* the owner's, 2026-12-20 (200 before; 120 before that, 80 before health was doubled) */ /* the owner's: solo, so strong; a dive almost one-shots a kit worker (they were 260 and 25) */ EAGLE_EVERY = 3, /* seconds between dives; 2 until the owner asked for 3 */ EAGLE_AGGRO = SENSE.predator.see, EAGLE_LEASH = SENSE.predator.leash; /* 165 / 520 before the tiers */
 const eagles = [];
 let nightSpawned = false, warned = false, hordeTwo = false, packCd = 0;
 const isNight = () => state.cycle >= DAY_LEN;
@@ -2423,7 +2425,7 @@ function homesNear(kind, r, f) {
 const homeReady = (kind, t, r) => !homeResting(kind, t.key) && Math.hypot(t.x - player.x, t.y - player.y) < r && !onScreen(t.x, t.y, 160);
 // the share of each level at this threat, weakest first (they add up to 1)
 // ENEMY LEVELS (the owner's, 2026-12-20; this replaced whole-base levels and LV_BLEND's 10 / 30 / 50 / 10 by whole
-// threat). Level 2 adds LV_STEP (25%) of the enemy's base health and damage and each level after LV_GROW (15%) of base more than the last: level 1 x1, 2 x1.25, 3 x1.65, 4 x2.2 ... 20 x31.4 (a flat half a level before: x1.5, x2 ... x10.5),
+// threat). Level 2 adds LV_STEP (25%) of the enemy's base health and damage and each level after LV_GROW (0: flat) of base more than the last: level 1 x1, 2 x1.25, 3 x1.5, 4 x1.75 ... 20 x5.75 (a flat half a level before: x1.5, x2 ... x10.5),
 // so a step up is one beaver tier's five levels' worth, not a doubling. Level k + 1 is stored as e.k = k.
 // Which levels a place sends: level 1 before threat 3 (LV_FROM; some level 2s in threat 2, see LV_EARLY). From there the MAIN level rises one every half
 // threat, 2 at threat 3.0, 3 at 3.5, 4 at 4.0 ... 17 at 10.5 (mainLevel), and a place sends levels around it by its kind
@@ -2444,8 +2446,8 @@ const homeReady = (kind, t, r) => !homeResting(kind, t.key) && Math.hypot(t.x - 
 // threat an enemy starts at: whoever rolls for one that starts in threat 1 passes it.
 const LV_EARLY = 0.3;
 const LV_FROM = 3, LV_PACK_FIRST = [0.5, 0.5];
-const LV_STEP = 0.25, LV_GROW = 0.15, /* the owner's, 2026-12-23: level 2 adds 25% of base, and each level after adds 15% of base more than the last (40%, 55% ...); 5% on 2026-12-21; 30% and 2%, and 40% and 5%, earlier that day, a flat 50% before */ LV_PACK = [[-2, 0.2], [-1, 0.5], [0, 0.3]], LV_SOLO = [[-1, 0.3], [0, 0.6], [1, 0.1]], LV_TOP_FROM = 0.5;
-const lvMul = k => 1 + LV_STEP * k + LV_GROW * k * (k - 1) / 2; // level 1 x1, 2 x1.25, 3 x1.65, 4 x2.2, 5 x2.9, 6 x3.75, 10 x8.65, 20 x31.4
+const LV_STEP = 0.25, LV_GROW = 0, /* flat since 2026-12-28: every level adds 25% of base, so a threat (2 levels) adds 50%, about what a new tool (45%) gives a fighter; 15% more a level before; */ /* the owner's, 2026-12-23: level 2 adds 25% of base, and each level after adds 15% of base more than the last (40%, 55% ...); 5% on 2026-12-21; 30% and 2%, and 40% and 5%, earlier that day, a flat 50% before */ LV_PACK = [[-2, 0.2], [-1, 0.5], [0, 0.3]], LV_SOLO = [[-1, 0.3], [0, 0.6], [1, 0.1]], LV_TOP_FROM = 0.5;
+const lvMul = k => 1 + LV_STEP * k + LV_GROW * k * (k - 1) / 2; // level 1 x1, 2 x1.25, 3 x1.5, 4 x1.75, 5 x2, 6 x2.25, 10 x3.25, 20 x5.75
 const mainLevel = th => th < LV_FROM ? 1 : 2 + Math.floor((th - LV_FROM) * 2);
 function kindShares(th, blend = LV_SOLO, from = 2) {
   if (th < LV_FROM) return th >= 2 && from < 2 ? [1 - LV_EARLY, LV_EARLY] : [1];
@@ -4334,7 +4336,7 @@ function drawFire(s, p) {
 // dive every `every` seconds, perch and climb; a spear reaches them only low, arrows at any height. BIRD holds what
 // differs. A hawk is from threat 1 (once ventured) and stays everywhere; an eagle from threat 2. Hawk numbers: the
 // owner's damage and pace (60 every 2s), the rest mine (health 150, lock-on 130, leash 360, common, meat low).
-const HAWK_HP = 150, /* the owner's, 2026-12-21 (200 before) */ HAWK_DMG = 70, HAWK_EVERY = 2, HAWK_AGGRO = SENSE.predator.see, HAWK_LEASH = SENSE.predator.leash;
+const HAWK_HP = 150, /* the owner's, 2026-12-21 (200 before) */ HAWK_DMG = 60, /* 70 until 2026-12-28 */ HAWK_EVERY = 2, HAWK_AGGRO = SENSE.predator.see, HAWK_LEASH = SENSE.predator.leash;
 const BIRD = {
   eagle: { hp: EAGLE_HP, dmg: EAGLE_DMG, every: EAGLE_EVERY, aggro: EAGLE_AGGRO, leash: EAGLE_LEASH, meat: 'eagle', seed: 73, ring: 150, from: () => THREAT.EAGLE },
   hawk:  { hp: HAWK_HP,  dmg: HAWK_DMG,  every: HAWK_EVERY,  aggro: HAWK_AGGRO,  leash: HAWK_LEASH,  meat: 'hawk',  seed: 77, ring: 110, from: () => THREAT.HAWK },
@@ -4454,7 +4456,7 @@ function hitEagle(e, amt) {
 // any beaver, so you can outrun them), letting go past SNAKE_LEASH from their den. Kill a den's last snake and it
 // rests (homeRest) and then is somewhere else in its home area; a den you leave half-killed fills up
 // again, where it was, once you're far away.
-const SNAKE_HP = 150, /* the owner's, 2026-12-21 (200 before) */ SNAKE_DMG = 25, SNAKE_BITE_CD = ATK_CD, SNAKE_SPEED = SLOW_SP;
+const SNAKE_HP = 125, /* 150 until 2026-12-28 */ /* the owner's, 2026-12-21 (200 before) */ SNAKE_DMG = 25, SNAKE_BITE_CD = ATK_CD, SNAKE_SPEED = SLOW_SP;
 const SNAKE_AGGRO = SENSE.territorial.see, SNAKE_LEASH = SENSE.territorial.leash, /* 170 / 420 before the tiers */
   SNAKE_N = 2; // snakes to a den in threat 1
 const snakeGroup = th => SNAKE_N + packGrow(Math.floor(th) - 1, 1); // 2, 3, 5, 8, 12, 17 ... (packGrow)
@@ -4525,13 +4527,13 @@ function hitSnake(s, amt) {
 const DRAGON_HP = 2000, DRAGON_DMG = 40, /* the owner's, 2026-12-26 (1,600 / 30 before) */ DRAKE_HP = 120, DRAKE_DMG = 15, DRAKE_N = 3; // level 1, before a treasure's threat; DRAKE_N of the small ones in threat 3, then +1, +2, +3 a threat
 const wildKinds = rows => rows.map(([nm, sc, coat, mid, dark, tip, hurt], k) => ({ nm, sc, coat, mid, dark, tip, hurt, hp: kindX(k), dmg: kindX(k) }));
 const WILD = {
-  fox: { biome: 'W', n: 3, hp: 200, dmg: 45, /* the owner's, 2026-12-26 (150 / 40; 60, then 50 before); groups of 3 (175 for a while the same day; 4 of 250 / 40 before) */ speed: MED_SP, aggro: SENSE.predator.see, leash: SENSE.predator.leash, rad: 9, gap: 24, roam: 34, bar: [26, 26], icon: '🦊', nm: 'FOX', draw: drawFox,
+  fox: { biome: 'W', n: 3, hp: 200, dmg: 70, /* damage 45 until 2026-12-28 */ /* the owner's, 2026-12-26 (150 / 40; 60, then 50 before); groups of 3 (175 for a while the same day; 4 of 250 / 40 before) */ speed: MED_SP, aggro: SENSE.predator.see, leash: SENSE.predator.leash, rad: 9, gap: 24, roam: 34, bar: [26, 26], icon: '🦊', nm: 'FOX', draw: drawFox,
     kinds: wildKinds([['Brown fox', 1, '#b8622a', '#96481c', '#3a2418', '#f4ead8', '#f0d8b8'], ['Gray fox', 1.12, '#858a94', '#646974', '#33363d', '#eceef2', '#e8e0d0'], ['White fox', 1.25, '#f3f5f8', '#d3d9e2', '#8f98a8', '#ffffff', '#ffb3a6']]) },
-  hog: { biome: 'E', n: 2, hp: 750, dmg: 25, /* the owner's, 2026-12-26 (700 / 20; 750 / 25, then 750 / 20 before); pairs (800 earlier that day; 4 of 1,200 / 20 before) */ speed: MED_SP, aggro: SENSE.grazer.see, leash: SENSE.grazer.leash, rad: 12, gap: 32, roam: 40, bar: [34, 32], icon: '🐗', nm: 'WARTHOG', draw: drawHog,
+  hog: { biome: 'E', n: 2, hp: 800, dmg: 40, /* 750 / 25 until 2026-12-28 */ /* the owner's, 2026-12-26 (700 / 20; 750 / 25, then 750 / 20 before); pairs (800 earlier that day; 4 of 1,200 / 20 before) */ speed: MED_SP, aggro: SENSE.grazer.see, leash: SENSE.grazer.leash, rad: 12, gap: 32, roam: 40, bar: [34, 32], icon: '🐗', nm: 'WARTHOG', draw: drawHog,
     kinds: wildKinds([['Brown warthog', 1, '#7a5a40', '#4e3524', '#3a281c', '#f3ead2', '#e8d0b0'], ['Gray warthog', 1.12, '#7d7f86', '#4c4e56', '#36383f', '#f3ead2', '#e8e0d0'], ['White warthog', 1.25, '#eceae4', '#b9b6ae', '#8a8780', '#fffdf2', '#ffb3a6']]) },
-  jaguar: { biome: 'S', n: 1, hp: 500, dmg: 100, /* the owner's, 2026-12-22 (600 the day before; 800, then 700 earlier that day; 900 / 120 before) */ speed: FAST_SP, aggro: SENSE.predator.see, leash: SENSE.predator.leash, rad: 12, gap: 30, roam: 30, bar: [38, 34], icon: '🐆', nm: 'JAGUAR', draw: drawJaguar,
+  jaguar: { biome: 'S', n: 1, hp: 800, dmg: 125, /* the owner's, 2026-12-28 (500 / 100 before): one-shots a new archer */ /* the owner's, 2026-12-22 (600 the day before; 800, then 700 earlier that day; 900 / 120 before) */ speed: FAST_SP, aggro: SENSE.predator.see, leash: SENSE.predator.leash, rad: 12, gap: 30, roam: 30, bar: [38, 34], icon: '🐆', nm: 'JAGUAR', draw: drawJaguar,
     kinds: wildKinds([['Brown jaguar', 1, '#c98f3c', '#a8702a', '#2a1c10', '#f6e6c4', '#f4e0b8'], ['Gray jaguar', 1.12, '#8f939c', '#6f737c', '#22242a', '#e4e6ea', '#e8e0d0'], ['White jaguar', 1.25, '#f1f3f6', '#d2d7df', '#5a6170', '#ffffff', '#ffb3a6']]) },
-  moose: { biome: 'N', n: 1, hp: 1800, dmg: 30, /* the owner's, 2026-12-26 (1,500; 1,600 / 40, 1,700, 1,800 before) */ speed: SLOW_SP, aggro: SENSE.grazer.see, leash: SENSE.grazer.leash, rad: 16, gap: 40, roam: 30, bar: [48, 50], icon: '🦌', nm: 'MOOSE', draw: drawMoose,
+  moose: { biome: 'N', n: 1, hp: 1600, dmg: 60, /* the owner's, 2026-12-28 (1,800 / 30 before) */ /* the owner's, 2026-12-26 (1,500; 1,600 / 40, 1,700, 1,800 before) */ speed: SLOW_SP, aggro: SENSE.grazer.see, leash: SENSE.grazer.leash, rad: 16, gap: 40, roam: 30, bar: [48, 50], icon: '🦌', nm: 'MOOSE', draw: drawMoose,
     kinds: wildKinds([['Brown moose', 1, '#6a4a30', '#4a3120', '#2e1e14', '#d9c39a', '#e8d0b0'], ['Gray moose', 1.12, '#767a84', '#555962', '#32353c', '#dcd6c6', '#e8e0d0'], ['White moose', 1.25, '#f0f2f5', '#c9cfd9', '#7c8494', '#e6d9b8', '#ffb3a6']]) },
 };
 // THE ROCK-THROWING RODENTS (2026-12-19, the owner asked for "a new common enemy for each biome that is based on a
@@ -5114,7 +5116,7 @@ const HUNTER_KINDS = [
   { nm: 'Trapper',    coat: '#5d616b', vest: '#c0392b', hat: '#2b2b30', crown: '#c0392b' },
   { nm: 'Marksman',   coat: '#e6eaf0', vest: '#1f1f24', hat: '#cfd5de', crown: '#1f1f24' },
 ].map((h, k) => ({ ...h, hp: kindX(k), dmg: kindX(k) }));
-const HUNTER_HP = 1250, MUSKET_DMG = 80, /* the owner's, 2026-12-21: one a camp, 1,250 / 80 (two a camp, 800 / 70 before) */ /* the owner's, raised from 40 when health was doubled */ HUNTER_SIGHT = SENSE.predator.see, /* 340 before the tiers */ HUNTER_FOV = 0.55; // HP was 420 until the owner's 400
+const HUNTER_HP = 1400, MUSKET_DMG = 90, /* the owner's, 2026-12-28 (1,250 / 80 before) */ /* the owner's, 2026-12-21: one a camp, 1,250 / 80 (two a camp, 800 / 70 before) */ /* the owner's, raised from 40 when health was doubled */ HUNTER_SIGHT = SENSE.predator.see, /* 340 before the tiers */ HUNTER_FOV = 0.55; // HP was 420 until the owner's 400
 // Aiming: a shot every AIM_T seconds; the last LOCK_T of each the aim is frozen, so that's your window to dodge.
 const AIM_T = 2, LOCK_T = 0.5;
 const MUSKET_W = 16, LANE_W = 22; // hit half-width around the shot line; the drawn danger lane is a bit wider, to be fair
