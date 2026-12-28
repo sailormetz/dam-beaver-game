@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798493423;
+const BUILD = 1798493584;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -5546,7 +5546,7 @@ function kitApart(b, dt, gap, ok, foes) {
 // of them: every MEND_CD secs each healer awake within MEND_R of you adds its share, and the total goes to each of the
 // healN() worst hurt within MEND_R: you, any beaver on a job (healers too), a badger or a mercenary. Not free kits (they
 // rest at a dam), and nobody while the family naps. Day and night. mendT runs on whether anyone is hurt or not.
-const MEND_R = 560; // 30 m
+const MEND_R = 336; // 18 m, the owner's (30 for a moment)
 let mendT = MEND_CD;
 const healTotal = (l = state.lv.bless) => buddies.reduce((n, b) => n + (b.job === 'healer' ? healPct(l) * ageX(b) : 0), 0); // % a beat, every healer together
 function healerAI(b, dt) {
