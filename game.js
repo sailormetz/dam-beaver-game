@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798490769;
+const BUILD = 1798494454;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -357,11 +357,11 @@ const outpostCost = () => damBuildCost(outposts.length);
 // prices are flat: they never rise. Meanwhile the beavers are out of the family, in the lily pond of the dam where
 // it was bought, eating a steak on a lily pad with a countdown over them (the `growing` list). Every dam has a lily pond, a cove on
 // its bank; its lilies are scenery now (pondSize of them, always in flower).
-const GROW_MEAT = [25, 50];       // meat to raise a teen (from a kit), an adult (from a teen); the owner's, 2026-12-20, with meat scaled up (10 / 20 before; 25 / 50 at first; 1,500 / 6,000 wood before that)
-const GROW_T = [60, 120];          // seconds in the pond, by the age going in: 1 minute for a teen, 2 for an adult (the owner's, 2026-12-22; 3 for both before)
+const GROW_MEAT = [10, 20];       // meat to raise a teen (from a kit), an adult (from a teen); the owner's, 2026-12-28 (25 / 50 from 2026-12-20; 10 / 20 before; 25 / 50 at first; 1,500 / 6,000 wood before that)
+const GROW_T = [60, 60];           // seconds in the pond, by the age going in: 1 minute for both (the owner's, 2026-12-28; an adult took 2, and 3 for both before that)
 const POND_MAX = 3;                // beavers growing up at once in one dam's pond (the owner's, 2026-12-18)
 const pondBusy = key => growing.reduce((n, g) => n + (g.key === key), 0); // how many are growing up in that dam's pond
-const GROW_TXT = GROW_T.map(t => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0')); // "1:00", "2:00"
+const GROW_TXT = GROW_T.map(t => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0')); // "1:00" for both
 const LILY_WOOD = 300;             // wood an old save gets back for each lily it held
 const pondLv = lv => Math.max(1, lv);                 // the home dam at level 0 grows lilies like a level 1 dam
 const pondSize = lv => 1;                             // lilies the pond holds: one (the owner's, 2026-12-17; it was 2 + the dam's level)
@@ -1731,6 +1731,9 @@ const TRACKS = [
   // their chipping were removed when the owner asked for cliffs to be the demolition beavers' job alone.
   { id: 'blast', job: 'demo', ic: '🧨', nm: 'Blast', p0: 100, st: 100, // Chop's prices (the owner's)
     tiers: [['🧨', 'Small dynamite'], ['🧱', 'TNT'], ['🛢️', 'Powder keg'], ['🧪', 'Nitro barrel'], ['💣', 'Mega bomb'], ['🚀', 'Rocket charge'], ['☄️', 'Mountain breaker'], ['🧨', 'Shaped charge'], ['💥', 'Quake charge'], ['☄️', 'Meteor charge']] },
+  // healers: one track, at the fighters' prices (see healHp and healN)
+  { id: 'bless', job: 'healer', ic: '✨', nm: 'Blessing', p0: 500, st: 200,
+    tiers: [['🌱', 'Twig wand'], ['🌿', 'Herb wand'], ['🕯️', 'Candle wand'], ['🔔', 'Bell wand'], ['🔮', 'Crystal wand'], ['⚜️', 'Golden wand'], ['☀️', 'Sun wand'], ['🌙', 'Moon wand'], ['⭐', 'Star wand'], ['🌈', 'Rainbow wand']] },
 ];
 // number keys: the dam keeps 6, where it has always been; the archers' tracks come after it. 3 was the workers'
 // Rock track; Blast took its place (the key that breaks cliffs), so 9 is unused
@@ -1840,6 +1843,14 @@ const spearDmg = (l = state.lv.arms) => WAR_DMG * F_DMG + ladAdd(handLv('arms', 
 const armorHp = (l = state.lv.armor) => WAR_HP + ladAdd(handLv('armor', l), 20, 60);
 const bowDmg = (l = state.lv.bow) => BOW_DMG * (F_DMG + ladAdd(handLv('bow', l), 1, 3)); // +2 a level, +6 a tier: always twice the warrior's jab at the same upgrades (the owner's)
 const garbHp = (l = state.lv.garb) => BOW_HP + ladAdd(handLv('garb', l), 10, 30);
+// HEALERS (the owner's, 2026-12-28): they heal together. Every MEND_CD (3) seconds all of them flick their
+// wands at once, and the healN() beavers with the least health (as a share of their own top) are each healed by the
+// SUM of what every healer gives, in health: one healer at the start heals 3 beavers by 10, four heal the same 3 by
+// 40. Flat, and the steps are the fighters' own (the owner's, 2026-12-28): 10, +10% of that a level and +30% a tier-up,
+// as spearDmg, so if the fighters' steps change change these too. Each new wand also heals MEND_N_UP more beavers (3 -> 21).
+const MEND_CD = 3, MEND_HP = 10, MEND_N = 3, MEND_N_UP = 2;
+const healHp = (l = state.lv.bless) => MEND_HP + ladAdd(handLv('bless', l), 1, 3);
+const healN = (l = state.lv.bless) => MEND_N + MEND_N_UP * tierOf('bless', handLv('bless', l));
 // Archers stand off and shoot: anything within BOW_RANGE and in a clear line (cliffs block it), one arrow every
 // BOW_CD seconds, flying at ARROW_SPEED. Arrows reach an eagle at any height, and one shot drops a wasp (the owner asked for archers to shoot them; they used to ignore wasps).
 // ONE ATTACK RATE (the owner's rule, to make balance easy to ballpark): every attack in the game lands once a
@@ -1851,10 +1862,10 @@ const ATK_CD = 1;
 const BOW_RANGE = 230, BOW_CD = ATK_CD, ARROW_SPEED = 640, SHOT_TRAIL = 46; // SHOT_TRAIL: px of pale streak drawn behind a shot
 const isWar = b => b.job === 'warrior' || b.job === 'badger' || b.job === 'walrus' || b.job === 'raccoon'; // fights up close (a badger friend fights as a warrior does)
 const isFighter = b => isWar(b) || isArch(b);
-const JOBS = ['idle', 'worker', 'warrior', 'archer', 'demo']; // the order jobs are saved in (new ones go on the end). A sixth row in an old save is its foragers: load() frees them
+const JOBS = ['idle', 'worker', 'warrior', 'archer', 'demo', 'healer']; // the order jobs are saved in (new ones go on the end). In a save before v10 the sixth row is its foragers, not healers: load() frees them
 const JOBS_FIRST = JOBS.slice(1).concat('idle'); // free kits last: the order the family is rebuilt in on load, and how growUp breaks a tie
 const perJob = f => Object.fromEntries(JOBS.map(j => [j, f(j)])); // { idle: f('idle'), worker: f('worker'), ... }
-const JOB_NM = { idle: 'kit', worker: 'worker', warrior: 'warrior', archer: 'archer', demo: 'blaster', badger: 'badger', walrus: 'walrus', porcupine: 'porcupine', raccoon: 'raccoon', sloth: 'sloth' };
+const JOB_NM = { idle: 'kit', worker: 'worker', warrior: 'warrior', archer: 'archer', demo: 'blaster', healer: 'healer', badger: 'badger', walrus: 'walrus', porcupine: 'porcupine', raccoon: 'raccoon', sloth: 'sloth' };
 // Combat is kept plain on purpose (the owner's call: simplify, then build up only what works smoothly). Warriors
 // and melee foes walk straight at each other, stop when in reach and trade blows. MELEE is the one reach for all
 // of them (a warrior's jab, a wolf's or zombie's bite, a hunter's club), and everyone stops MELEE_STOP short of its
@@ -2011,7 +2022,7 @@ const cost = u => u.id === 'dam' ? damGrowCost(curDam()) : u.id === 'coat' ? coa
 
 const state = {
   wood: 0, gems: 0, meat: 0, total: 0, felledCount: 0, hp: 200, cycle: 0, grace: 0,
-  lv: { chop: 0, haul: 0, coat: 0, arms: 0, armor: 0, bow: 0, garb: 0, blast: 0, dam: 0, heart: 0 }, // track levels (TRACKS) plus the home dam and your health's tier
+  lv: { chop: 0, haul: 0, coat: 0, arms: 0, armor: 0, bow: 0, garb: 0, blast: 0, bless: 0, dam: 0, heart: 0 }, // track levels (TRACKS) plus the home dam and your health's tier
   kills: 0, lost: 0,                  // running tallies: enemies killed, beavers lost
   stance: 'natural',                  // the family's strategy: 'natural' | 'defensive' | 'retreat' (see STANCES)
   // Weather is switched off for now (the owner asked: disabled, not deleted). Set WEATHER_ON to true to bring storms
@@ -2585,7 +2596,7 @@ function load() {
         // fisheries are gone (lily ponds replaced them): their wood comes back, once (`f` is never written again)
         (bd.f || []).forEach((_, i) => { fisheryRefund += Math.round(800 * Math.pow(1.6, i)); });
         // (`l`, the lily ponds' stock and foragers, is ignored and never written again)
-        for (const [key, age, ji, t, carry] of bd.g || []) if (age === 0 || age === 1) growing.push({ key, age, job: JOBS[ji] || 'idle', t: Math.max(0, +t || 0), carry: Math.max(0, +carry || 0) });
+        for (const [key, age, ji, t, carry] of bd.g || []) if (age === 0 || age === 1) growing.push({ key, age, job: (ji === 5 && !(bd.dv >= 2) ? '' : JOBS[ji]) || 'idle', /* (an old save's 5 was a forager) */ t: Math.max(0, +t || 0), carry: Math.max(0, +carry || 0) });
         for (const [k, nm] of bd.nm || []) { const c = cleanDamName(nm); if (c) damNames.set(k, c); }
       }
     } catch (e) {}
@@ -2660,7 +2671,7 @@ function load() {
     // fa: a row per job, in JOBS order, of [kits, teens, adults]. A save without it (before growing up) is all
     // kits, and one from before archers, demolition beavers or foragers has no row for them (none of that kind).
     JOBS.forEach((j, i) => {
-      const a = Array.isArray(s.fa) && Array.isArray(s.fa[i]) ? s.fa[i] : [fam[j] | 0, 0, 0];
+      const a = j === 'healer' && v < 10 ? [0, 0, 0] : Array.isArray(s.fa) && Array.isArray(s.fa[i]) ? s.fa[i] : [fam[j] | 0, 0, 0]; // (that row was the foragers then, freed below)
       famAge[j] = [0, 1, 2].map(k => Math.max(0, a[k] | 0));
       state.fam[j] = famAge[j][0] + famAge[j][1] + famAge[j][2];
     });
@@ -2833,7 +2844,7 @@ const panelKey = fam => { if (!panelOpen() || panelEl.classList.contains('famMod
 // what a key does, by its lower-case name (the number keys buy upgrades: HOTKEYS)
 const KEY_DO = {
   u: () => panelKey(false), g: () => panelKey(true), z: sleepNight, b: toggleBuild, c: () => setDigging(!digging), v: placeOutpost,
-  q: () => assign('worker', 1), e: () => assign('warrior', 1), r: () => assign('archer', 1), t: () => assign('demo', 1), f: cycleStance, i: () => setBag(true), x: () => useItem(),
+  q: () => assign('worker', 1), e: () => assign('warrior', 1), r: () => assign('archer', 1), t: () => assign('demo', 1), y: () => assign('healer', 1), f: cycleStance, i: () => setBag(true), x: () => useItem(),
 };
 window.addEventListener('keydown', e => {
   if (e.target && e.target.matches && e.target.matches('input, textarea')) return; // typing a dam's name
@@ -2898,12 +2909,13 @@ const upsEl = $('ups'), pTabsEl = $('pTabs');
 // full-screen list of collapsible sections, with the stats in a section of their own.)
 // The family's colours are the units' own on the field (the owner's): the head bands (workers blue, demolition yellow,
 // warriors red) and the archers' green cloak; free beavers are grey. The design set them to these shades.
-const FAM_BRK = ['worker', 'demo', 'warrior', 'archer']; // the HUD's family bar and the Family page, in the owner's order
-const FAM_COL = { worker: '#5aa6f0', demo: '#ffd84d', warrior: '#ff6a5a', archer: '#7cc84a', idle: '#b7ae9f' };
+const FAM_BRK = ['worker', 'demo', 'warrior', 'archer', 'healer']; // the HUD's family bar and the Family page, in the owner's order
+const FAM_COL = { worker: '#5aa6f0', demo: '#ffd84d', warrior: '#ff6a5a', archer: '#7cc84a', healer: '#ffffff', idle: '#b7ae9f' }; // (healers: white, the owner's)
 const UP_TABS = [ // tab id, the unit whose cards and stats it holds, icon, name, colour strip
   { id: 'work', job: 'worker', ic: '🪓', nm: 'Workers' },
   { id: 'fight', job: 'warrior', ic: '🗡️', nm: 'Warriors' },
   { id: 'arch', job: 'archer', ic: '🏹', nm: 'Archers' },
+  { id: 'heal', job: 'healer', ic: '✨', nm: 'Heal' },
   { id: 'demo', job: 'demo', ic: '🧨', nm: 'Demo' },
   { id: 'you', ic: '👑', nm: 'You', col: '#c9a6ff' },
   { id: 'dam', ic: '🏗️', nm: 'Dam', col: FAM_COL.idle },
@@ -2956,6 +2968,7 @@ function trackDesc(id, l) {
   if (id === 'armor') return `${numStr(armorHp(l))} HP each`;
   if (id === 'bow') return `${numStr(bowDmg(l))} damage a${T ? 'n arrow' : ' stone'}`;
   if (id === 'blast') { const d = demoDmg(l), n = blastBlocks(l); return `${numStr(d)} a throw to ${n} block${n > 1 ? 's' : ''}`; }
+  if (id === 'bless') { const n = roleN('healer'); return `Each heals ${numStr(healHp(l))} HP to the ${healN(l)} most hurt` + (n > 1 ? ` · all ${n}: ${numStr(healTotal(l))}` : ''); }
   return `${numStr(garbHp(l))} HP each`;
 }
 // [what the ladder governs (the grey word by its name), its stat at level l, the stat's unit]: the buy button says
@@ -2968,8 +2981,9 @@ const TRACK_UI = {
   bow: ['shot damage', l => bowDmg(l), ''],
   garb: ['archer health', l => garbHp(l), ' HP'],
   blast: ['cliff breaking', l => demoDmg(l), ''],
+  bless: ['healing every 3s', l => healHp(l), ' HP'],
 };
-const trackStep = (id, l) => { const U = TRACK_UI[id]; return `⬆ ${numStr(U[1](l))} → ${numStr(U[1](l + 1))}${U[2]}`; };
+const trackStep = (id, l) => { const U = TRACK_UI[id]; return `⬆ ${numStr(U[1](l))} → ${numStr(U[1](l + 1))}${U[2]}` + (id === 'bless' && isTierUp(id, l) ? ` · 🦫 ${healN(l + 1)}` : ''); };
 const trackCards = TRACKS.map(tr => {
   const tab = UP_TABS.find(t => t.job === tr.job), c = upCard(panes[tab.id], tr.tiers[0][0], TIER_L, true);
   c.$nm.innerHTML = `${tr.nm} <small>${TRACK_UI[tr.id][0]}</small>`;
@@ -3005,7 +3019,7 @@ const btns = UPS.map(u => {
 // it). Everything is read from the same functions the game uses, so it can't drift from play.
 const statEls = {};
 for (const t of UP_TABS) if (t.job) { const el = document.createElement('div'); el.className = 'dTab'; el.setAttribute('role', 'table'); panes[t.id].appendChild(el); statEls[t.job] = el; }
-const STAT_NM = { worker: 'worker', warrior: 'warrior', archer: 'archer', demo: 'demolition beaver' };
+const STAT_NM = { worker: 'worker', warrior: 'warrior', archer: 'archer', demo: 'demolition beaver', healer: 'healer' };
 function statRows(job) {
   const n1 = v => v >= 100 ? fmt(Math.round(v)) : String(Math.round(v * 10) / 10), sec = v => (Math.round(v * 100) / 100) + 's';
   const A3 = f => [0, 1, 2].map(a => f({ age: a }, a));
@@ -3028,6 +3042,11 @@ function statRows(job) {
     ['A shot every', A3(b => sec(BOW_CD / ageSpd(b)))],
     ['Damage a second', A3(b => n1(bowDmg() * ageX(b) * ageSpd(b) / BOW_CD))],
     ['Range', A3(() => Math.round(BOW_RANGE / CELL * M_PER_CELL) + ' m')]];
+  if (job === 'healer') return [
+    ['Health', A3(b => Math.round(BUDDY_HP * ageHp(b)))],
+    ['Heals by', A3(b => numStr(healHp() * ageX(b)) + ' HP')],
+    ['A heal every', A3(() => sec(MEND_CD))],
+    ['Beavers healed', A3(() => healN())]];
   return [
     ['Health', A3(b => Math.round(BUDDY_HP * ageHp(b)))],
     ['Cliff damage a throw', A3(b => n1(demoDmg() * ageX(b)))],
@@ -3050,6 +3069,7 @@ const KJOBS = [ // the Family page's rows, in the design's order
   { j: 'demo', ic: '🧨', nm: 'Demolition', key: 'T', col: FAM_COL.demo },
   { j: 'warrior', ic: '🗡️', nm: 'Warriors', key: 'E', col: FAM_COL.warrior },
   { j: 'archer', ic: '🏹', nm: 'Archers', key: 'R', col: FAM_COL.archer },
+  { j: 'healer', ic: '✨', nm: 'Healers', key: 'Y', col: FAM_COL.healer },
 ];
 const FCOLS = KJOBS.map(k => [k.j, k.col, `<i class="em">${k.ic}</i>`, k.nm]).concat([['idle', FAM_COL.idle, '<small>FREE</small>', 'Free']]); // the table's columns
 famPane.innerHTML = `<div class="dTab fTab" role="table" aria-label="Family by job and age">
@@ -5384,8 +5404,38 @@ const pickFoe = b => [b.foe, b.foeKind];
 // each, kits stand in front, then teens, then adults, and the ranks open up to fit the biggest beaver in them.
 const DEF_ARCH_IN = 6 * KIT_SZ; // Defensive: how many px nearer you the archers' rings are than the fan's own (the owner asked for a few)
 const rankAge = b => b.job === 'badger' ? -1 : b.age || 0; // badgers stand with the warriors, first among them (the owner's: with them)
+// THE HEALERS' PLACES (the owner's, 2026-12-28). Natural and Retreat: a straight rank of their own, up to HEAL_WIDE
+// abreast (more start another behind it), in front of the archers' and warriors' ranks and behind the demolition
+// beavers' fan. Defensive: a ring of their own inside the archers', in the fan's shape; the archers' and warriors'
+// rings start beyond it.
+const HEAL_WIDE = 8;
+function healRank() { // the healers standing in it, and the gap between them (by the biggest)
+  const list = buddies.filter(b => b.job === 'healer' && !b.down);
+  let big = 0; for (const b of list) big = Math.max(big, b.age || 0);
+  return { list, gap: ESCORT_GAP * AGE_SC[big] };
+}
+const healDepth = () => { const { list, gap } = healRank(); return Math.ceil(list.length / HEAL_WIDE) * gap; }; // how deep its ranks are
+// the fan's rings m beavers need, from ring k0 out, as [radius, how many it holds]
+const fanRings = (m, k0) => { const rs = []; for (let j = k0, left = m; left > 0; j++) { const r = FAN_R0 + j * FAN_RING, cap = Math.max(2, Math.floor(2 * FAN_HALF * r / FAN_GAP)); rs.push([r, cap]); left -= cap; } return rs; };
+// the i-th of m beavers in those rings: each ring filled from its middle outward, alternating sides, everyone facing out
+function fanPlace(rs, m, i, ha) {
+  for (const [r, cap] of rs) {
+    const c = Math.min(cap, m);
+    if (i < c) { const da = (i % 2 ? 1 : -1) * (c % 2 ? Math.ceil(i / 2) : Math.floor(i / 2) + 0.5) * Math.min(2 * FAN_HALF / c, 0.8); return [player.x + Math.cos(ha + da) * r, player.y + Math.sin(ha + da) * r, ha + da]; }
+    i -= c; m -= c;
+  }
+  return [player.x + Math.cos(ha) * FAN_R0, player.y + Math.sin(ha) * FAN_R0, ha];
+}
+function healSpot(b) {
+  const { list, gap } = healRank(), i = Math.max(0, list.indexOf(b)), ha = heading();
+  if (state.stance === 'defensive') return fanPlace(fanRings(list.length, 0).map(([r, cap]) => [r - DEF_ARCH_IN, cap]), list.length, i, ha);
+  const row = Math.floor(i / HEAL_WIDE), side = (i % HEAL_WIDE - (Math.min(HEAL_WIDE, list.length - row * HEAL_WIDE) - 1) / 2) * gap;
+  const back = (herdBack ? herdBack + gap : ESCORT_BACK) + row * gap, c = Math.cos(ha), n = Math.sin(ha);
+  return [player.x - c * back - n * side, player.y - n * back + c * side, ha];
+}
 function escortSpot(b) {
   if (isMerc(b)) return mercSpot(b); // beside you
+  if (b.job === 'healer') return healSpot(b); // a rank of their own
   // one pass over the family, no lists: how many stand in each kind's ranks, the biggest of them, and b's place
   // among its own kind (k: the youngest first, and in family order within an age)
   const gi = b.job === 'demo' ? 2 : b.job === 'archer' ? 1 : 0, age = rankAge(b), len = [0, 0, 0];
@@ -5410,25 +5460,19 @@ function escortSpot(b) {
   if (state.stance === 'defensive') {
     const ha = heading(), mid = (i, c) => (i % 2 ? 1 : -1) * (c % 2 ? Math.ceil(i / 2) : Math.floor(i / 2) + 0.5); // the i-th place of c, counted from the middle
     if (gi === 2) { const tg = ESCORT_GAP * AGE_SC[big], r = (herdBack || tg) + tg; return [player.x - Math.cos(ha + mid(k, len[2]) * tg / r) * r, player.y - Math.sin(ha + mid(k, len[2]) * tg / r) * r, ha]; }
-    // the fan's rings m fighters need, from ring k0 out, as [radius, how many it holds]
-    const rings = (m, k0) => { const rs = []; for (let j = k0, left = m; left > 0; j++) { const r = FAN_R0 + j * FAN_RING, cap = Math.max(2, Math.floor(2 * FAN_HALF * r / FAN_GAP)); rs.push([r, cap]); left -= cap; } return rs; };
     // archers take the rings nearest you and warriors the rings beyond them, so warriors lead (the owner's). The
     // archers' rings sit DEF_ARCH_IN nearer you than the fan's own, so they don't stand under the warriors' tails.
     // Archers fill the outermost of their rings first; warriors the nearest of theirs.
-    const arch = rings(len[1], 0);
-    let rs = gi === 1 ? arch.map(([r, cap]) => [r - DEF_ARCH_IN, cap]).reverse() : rings(len[0], arch.length), m = len[gi], i = k;
-    for (const [r, cap] of rs) {
-      const c = Math.min(cap, m);
-      if (i < c) { const da = mid(i, c) * Math.min(2 * FAN_HALF / c, 0.8); return [player.x + Math.cos(ha + da) * r, player.y + Math.sin(ha + da) * r, ha + da]; }
-      i -= c; m -= c;
-    }
-    return [player.x + Math.cos(ha) * FAN_R0, player.y + Math.sin(ha) * FAN_R0, ha];
+    const k0 = fanRings(healRank().list.length, 0).length, arch = fanRings(len[1], k0); // (the healers' ring is inside them)
+    const rs = gi === 1 ? arch.map(([r, cap]) => [r - DEF_ARCH_IN, cap]).reverse() : fanRings(len[0], k0 + arch.length);
+    return fanPlace(rs, len[gi], k, ha);
   }
   const gap = ESCORT_GAP * AGE_SC[big], wide = Math.max(3, Math.min(8, Math.ceil(Math.sqrt((len[0] + len[1] + len[2]) * 1.5))));
+  const healRoom = healDepth(); // the healers' rank comes first
   const r = Math.floor(k / wide);
   let row = r; for (const i of gi === 0 ? [1] : gi === 1 ? [] : [0, 1]) row += Math.ceil(len[i] / wide); // each kind starts a new rank behind the last: archers, then warriors (the owner's order)
   const inRow = Math.min(wide, len[gi] - r * wide), col = k % wide;
-  const ha = heading(), back = (herdBack ? herdBack + gap : ESCORT_BACK) + row * gap, side = (col - (inRow - 1) / 2) * gap;
+  const ha = heading(), back = (herdBack ? herdBack + gap : ESCORT_BACK) + healRoom + row * gap, side = (col - (inRow - 1) / 2) * gap;
   return [player.x - Math.cos(ha) * back - Math.sin(ha) * side, player.y - Math.sin(ha) * back + Math.cos(ha) * side, ha];
 }
 const heading = () => fanA === null ? player.a : fanA; // the way the family faces: the work fan's heading
@@ -5515,6 +5559,49 @@ function kitApart(b, dt, gap, ok, foes) {
   b.x += st[0]; b.y += st[1];
   cliffPush(b, 12);
   if (!state.ventured) holdKit(b);
+}
+// ---------- healers ----------
+// They hold their place close behind you in every stance (Retreat too), never fight, and have BUDDY_HP. One beat for all
+// of them: every MEND_CD secs each healer awake within MEND_R of you adds its share, and the total goes to each of the
+// healN() worst hurt within MEND_R: you, any beaver on a job (healers too), a badger or a mercenary. Not free kits (they
+// rest at a dam), and nobody while the family naps. Day and night. mendT runs on whether anyone is hurt or not.
+const MEND_R = 336; // 18 m, the owner's (30 for a moment)
+let mendT = MEND_CD;
+const healTotal = (l = state.lv.bless) => buddies.reduce((n, b) => n + (b.job === 'healer' ? healHp(l) * ageX(b) : 0), 0); // health a beat, every healer together
+function healerAI(b, dt) {
+  const fromP = Math.hypot(b.x - player.x, b.y - player.y);
+  b.following = true; holdRank(b, dt, fromP > 350 ? 1.6 : 1);
+  if (fromP > 800) rejoin(b);
+}
+function updateHealers(dt) {
+  if (NOSAVE || (mendT -= dt) > 0) return;
+  mendT += MEND_CD;
+  if (napDam) return;
+  const near = o => Math.hypot(o.x - player.x, o.y - player.y) < MEND_R, topOf = o => o === player ? maxHp() : maxHpOf(o), share = o => o.hp / topOf(o);
+  const healers = buddies.filter(b => b.job === 'healer' && !b.down && !b.exiting && near(b));
+  if (!healers.length) return;
+  const hurt = [player, ...buddies].filter(o => o.job !== 'idle' && o.hp > 0 && share(o) < 0.999 && near(o)).sort((p, q) => share(p) - share(q)).slice(0, healN());
+  if (!hurt.length) return;
+  const sum = healers.reduce((n, b) => n + healHp() * ageX(b), 0);
+  for (const b of healers) { b.prayT = now; b.glowT = now; }
+  for (const o of hurt) {
+    o.hp = Math.min(topOf(o), o.hp + sum); if (o === player) state.hp = player.hp;
+    o.glowT = now; // (drawHealGlow)
+  }
+}
+// The light under a heal (the owner's, in place of beams): one soft pool on the ground under every healer and every
+// beaver healed, all at the same moment, swelling quickly and fading over GLOW_T secs. Drawn under the sprites.
+const GLOW_T = 1.3;
+function drawHealGlow() {
+  for (const b of [player, ...buddies]) {
+    const u = (now - (b.glowT === undefined ? -9 : b.glowT)) / GLOW_T;
+    if (u < 0 || u >= 1 || !onScreen(b.x, b.y, 60)) continue;
+    const up = smooth(u / 0.15), k = up * (1 - smooth((u - 0.35) / 0.65)), R = (b === player || isMerc(b) ? 46 : 30 + 6 * (b.age || 0)) * (0.7 + 0.3 * up);
+    ctx.save(); ctx.translate(b.x, b.y + 3); ctx.scale(1, 0.72); ctx.globalAlpha = k;
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, R);
+    g.addColorStop(0, 'rgba(255,250,205,1)'); g.addColorStop(0.5, 'rgba(255,224,110,.85)'); g.addColorStop(0.8, 'rgba(255,196,60,.4)'); g.addColorStop(1, 'rgba(255,190,50,0)');
+    ctx.fillStyle = g; blob(0, 0, R, R); ctx.restore();
+  }
 }
 const archerApart = (b, dt) => kitApart(b, dt, ARCHER_GAP, o => isArch(o) && o.fighting);
 // one shot. up: how high above the ground it is loosed from (an archer riding a giraffe, who also hits harder)
@@ -6991,11 +7078,13 @@ function update(dt) {
     if (isArch(b)) { archerAI(b, dt); continue; }
     if (b.job === 'sloth') { slothAI(b, dt); continue; }
     if (b.job === 'demo') { demoAI(b, dt); continue; }
+    if (b.job === 'healer') { healerAI(b, dt); continue; }
     workerAI(b, dt, fan);
   }
   if (!state.ventured) for (const b of buddies) holdKit(b); // nobody ends a frame beyond the safe zone (catch-up jumps, paths round cliffs)
   if (!napDam && !FORMTEST) for (const b of buddies) if (!b.down && b.job !== 'idle' && !b.exiting) outOfDams(b, 2); // the dams are shut while you are out
 
+  updateHealers(dt);
   updateFriends(dt);
   updateCycle(dt);
   updateEvents(dt);
@@ -7652,6 +7741,22 @@ function drawCharge(T, ph) {
   ctx.strokeStyle = '#3b2412'; ctx.lineWidth = 1.2; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(fx, 0); ctx.lineTo(fx + 4, -2); ctx.stroke();
   ctx.fillStyle = Math.sin(now * 30 + ph) > 0 ? '#fff3a0' : '#ff9a3c'; ctx.beginPath(); ctx.arc(fx + 4.5, -2.5, 2 + Math.min(T, 4) * 0.25, 0, 7); ctx.fill();
 }
+// A healer's wand: a short stick in its paw with a small bright tip, whose colour is the Blessing tier's. It is flicked
+// forward and glows as it heals (k 0 to 1).
+const PRAY_T = 0.8, WAND_X = 22; // secs a flick takes; where the tip is
+const WAND_COL = ['#a5d86a', '#4fae4a', '#ff9a3c', '#ffd23f', '#a78bff', '#5fd0ff', '#ff7ab8'];
+const prayX = b => { const u = (now - (b.prayT === undefined ? -9 : b.prayT)) / PRAY_T; return u < 0 || u >= 1 ? 0 : u < 0.2 ? u / 0.2 : 1 - (u - 0.2) / 0.8; };
+// the tail shakes as it heals: quick wags, dying away over SHAKE_T secs
+const SHAKE_T = 0.9;
+const tailShake = b => { const t = now - (b.prayT === undefined ? -9 : b.prayT); return t < 0 || t >= SHAKE_T ? 0 : Math.sin(t * 34) * 0.55 * (1 - t / SHAKE_T); };
+function drawWand(T, k) {
+  ctx.save(); ctx.translate(WAND_X + k * 5, 13); ctx.lineCap = 'round';
+  if (k > 0) { ctx.fillStyle = `rgba(255,236,170,${0.55 * k})`; blob(0, 0, 8, 8); }
+  ctx.strokeStyle = '#3a2418'; ctx.lineWidth = 3.6; ctx.beginPath(); ctx.moveTo(-12, 0); ctx.lineTo(0, 0); ctx.stroke();
+  ctx.strokeStyle = '#a3703c'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = WAND_COL[T]; ctx.strokeStyle = '#3a2418'; ctx.lineWidth = 1; blob(0, 0, 3.2, 3.2); ctx.stroke();
+  ctx.restore();
+}
 function drawBeaver(b, scale, tint) {
   ctx.save();
   ctx.translate(b.x, b.y);
@@ -7664,7 +7769,7 @@ function drawBeaver(b, scale, tint) {
   if (b.job === 'warrior' && b.jab > 0) ctx.translate(jabExt(b) * JAB_LUNGE, 0); // the jab: it lunges in behind the spear
   const body = tint || '#8b5a2b', dark = '#5e3a1a';
   // tail
-  const tailWag = b.moving ? Math.sin(b.walk * 0.7) * 0.25 : 0;
+  const tailWag = (b.moving ? Math.sin(b.walk * 0.7) * 0.25 : 0) + (b.job === 'healer' ? tailShake(b) : 0);
   ctx.save(); ctx.rotate(tailWag);
   const hitBlink = (b.hitT > 0 || b.fightT > 0) && Math.floor(now * 6) % 2 === 0; // just hit, or a fighter in a fight: the tail blinks red, 3 times a second
   ctx.fillStyle = hitBlink ? '#ff2a1a' : '#4a3020';
@@ -7813,6 +7918,12 @@ function drawBeaver(b, scale, tint) {
     ctx.beginPath(); ctx.moveTo(hx - 10, 0); ctx.lineTo(hx - 2, 0); ctx.stroke();         // the ridge
     band('#ffe14d'); ctx.strokeStyle = '#b8860b'; ctx.lineWidth = 1; ctx.strokeRect(hx - 5.5, -10, BAND_W, 20); // the yellow band, edged so it shows on the yellow hat
     if (!(b.jab > 0.35)) { ctx.save(); ctx.translate(14, 14); drawCharge(T, b.x); ctx.restore(); } // in hand (it has just left the hand right after a throw)
+  }
+  if (b.job === 'healer') { // plain white, their colour (the owner's): a vest, the head band and a little wand
+    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#8d8478'; ctx.lineWidth = 1; // (edged, so the white shows on snow)
+    ctx.beginPath(); ctx.roundRect(-14, -9.5, 17, 19, 6); ctx.fill(); ctx.stroke();
+    band('#ffffff'); ctx.strokeRect(hx - 5.5, -10, BAND_W, 20);
+    drawWand(LOOK_T(tierOf('bless')), prayX(b));
   }
   if (b.bow) {
     ctx.fillStyle = '#ff6fb0';
@@ -8090,6 +8201,7 @@ function draw() {
   drawThreatRings();
   drawEagleMarks();
   drawBloodStains();
+  drawHealGlow();
   if (event && event.ev.ground) event.ev.ground();
   itemGround(); mercGround();
   // y-sorted sprites
@@ -8581,7 +8693,7 @@ function exitSpot(d, b) {
 // across the upper half of the circle in NAP_ORDER. A huddle is a round pack (a sunflower spiral, NAP_C px a beaver,
 // wider for teens and adults), the biggest beavers in the middle; when the family is too big for the water the
 // huddles all tighten together. Free kits (which rest at the dam nearest them) are the last huddle.
-const NAP_ORDER = ['worker', 'warrior', 'badger', 'archer', 'demo', ...MERC_JOBS, 'idle'], NAP_C = 20 * KIT_SZ, NAP_GAP = 40 * KIT_SZ;
+const NAP_ORDER = ['worker', 'warrior', 'badger', 'archer', 'healer', 'demo', ...MERC_JOBS, 'idle'], NAP_C = 20 * KIT_SZ, NAP_GAP = 40 * KIT_SZ;
 const napHome = b => b.down || b.job === 'idle' || !napDam ? nearestDam(b.x, b.y) : napDam;
 function napSpots() {
   const beds = new Map(), byDam = new Map();
@@ -9940,7 +10052,7 @@ let herdPlanT = 0;
 function planHerd(herd) {
   const ha = heading(), c = Math.cos(ha), s = Math.sin(ha), spots = [[player.x, player.y]], out = [];
   let back = 0, n = 0;
-  for (const b of buddies) if (b.following && !b.down && !b.mount && (b.job === 'archer' || b.job === 'warrior' || b.job === 'demo' || isMerc(b))) {
+  for (const b of buddies) if (b.following && !b.down && !b.mount && (b.job === 'archer' || b.job === 'warrior' || b.job === 'demo' || b.job === 'healer' || isMerc(b))) {
     const [x, y] = escortSpot(b); spots.push([x, y]);
     if (b.job === 'archer') { back -= (x - player.x) * c + (y - player.y) * s; n++; }
   }
@@ -11013,7 +11125,7 @@ function mercSpot(b) {
     mercAt.t = now + 0.25;
     const pts = theFan ? theFan.pts.map(p => [p.x, p.y]) : [];
     for (const [x, y] of herdDemo.values()) pts.push([x, y]);
-    for (const o of buddies) if (o !== b && isFighter(o) && o.following && !o.down && !o.mount) { const s = escortSpot(o); pts.push([s[0], s[1]]); }
+    for (const o of buddies) if (o !== b && (isFighter(o) || o.job === 'healer') && o.following && !o.down && !o.mount) { const s = escortSpot(o); pts.push([s[0], s[1]]); }
     let best = -1e9;
     for (const sg of [1, -1]) for (const off of [0, 0.2, -0.2, 0.4, -0.4, 0.6, 0.8]) for (const r of [46, 54, 62, 72, 84]) {
       const a = sg * (Math.PI / 2 + off), x = player.x + Math.cos(ha + a) * r, y = player.y + Math.sin(ha + a) * r;
@@ -11264,6 +11376,7 @@ window.__beaver = {
   chopHand, kitCap, kitDmg, capOf, maxHpOf,
   // the family: jobs, growing up, the fan, the nap, strategy
   newKit, addKits(n) { for (let i = 0; i < n; i++) { newKit('idle', player.x + (Math.random() - .5) * 60, player.y + (Math.random() - .5) * 60); state.fam.idle++; } refreshUI(); },
+  healHp, healN, healTotal, updateHealers, MEND_CD, MEND_R,
   assign, restAll, roleN, famSize, crewSize, crewTop, popCap, damGrowCost, damFull, damTop, sizeLv, DAM_GROWS, POP_BASE, POP_PER, hurtBeaver, killKit, graves,
   fightsOff, edgePulse, pulses, cries, hurtBeaver, PULSE_WOLF, PULSE_HORDE, growUp, ageN, setAge: a => { selAge = a; refreshUI(); }, ageSpd, AGE_X, AGE_HP, AGE_SPD, GROW_N, GROW_MEAT, GROW_T, meats, MEAT_DROP, MEAT_SPOIL, MEAT_CAP, meatCap, dropMeat, putMeat, updateMeat, growing, grownUp,
   KIT_SZ, YOU_SZ, AGE_SC, kitScale, escortSpot, napSpots, treeRing, workFan, fan: () => ({ a: fanA }), get napDam() { return napDam; }, setStance, cycleStance, STANCES,

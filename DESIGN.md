@@ -35,7 +35,7 @@ The player's beaver is a **pure leader**. It doesn't chop, carry or fight, and h
 
 ### Units
 
-Four basic units in two categories, for now:
+Four basic units in two categories, and the healer:
 
 | Category | Unit | Does |
 |---|---|---|
@@ -43,11 +43,11 @@ Four basic units in two categories, for now:
 | Workers | **Demolitionist** | Clears hard landscape (boulders, cliffs and the like). |
 | Fighters | **Warrior** | Melee. Higher health, lower attack. |
 | Fighters | **Archer** | Ranged. Lower health, higher attack. |
+| Support | **Healer** | Heals the most hurt beavers and the player, all healers together on one beat (built 2026-12-28). |
 
 Possible later units:
 
 - **Berserker**: a tank with very high health, an aggro ability and modest damage.
-- **Healer**: heals beaver units and the player.
 
 ### Upgrade ladders
 
@@ -65,9 +65,10 @@ Why steps: a family gets stronger by three levers (how many beavers, their upgra
 | Armor | Fur | Hide vest | Bark plate | Boiled leather | Bronze scale | Iron scale | Steel plate |
 | Weapon (archers) | Sling | Short bow | Hunting bow | Recurve bow | Longbow | Crossbow | Arbalest |
 | Armor (archers) | Leaf cloak | Fur hood | Padded jerkin | Leather jerkin | Studded leather | Brigandine | Feather mantle |
+| Blessing (healers) | Twig wand | Herb wand | Candle wand | Bell wand | Crystal wand | Golden wand | Sun wand |
 | Blast | Small dynamite | TNT | Powder keg | Nitro barrel | Mega bomb | Rocket charge | Mountain breaker |
 
-Tiers 8 to 10 (names not the owner's): Pro chainsaw, Twin chainsaw, Hot saw; Wagon, Big wagon, Freight wagon; Glaive, Steel trident, Great halberd; Full plate, Knight plate, Tower plate; Repeating crossbow, Composite bow, Great arbalest; Ranger cloak, Shadow cloak, Eagle mantle; Shaped charge, Quake charge, Meteor charge. They draw as tier 7 for now.
+Tiers 8 to 10 (names not the owner's): Pro chainsaw, Twin chainsaw, Hot saw; Wagon, Big wagon, Freight wagon; Glaive, Steel trident, Great halberd; Full plate, Knight plate, Tower plate; Repeating crossbow, Composite bow, Great arbalest; Ranger cloak, Shadow cloak, Eagle mantle; Shaped charge, Quake charge, Meteor charge; Moon wand, Star wand, Rainbow wand. They draw as tier 7 for now.
 
 ### Maturity
 
@@ -79,7 +80,7 @@ Three basic maturity tiers, each with its own base stats:
 | **Teen** (adolescent) | mid |
 | **Adult** (mature) | high |
 
-Each trades in for the next at **4:1**: 4 kits make 1 teen, 4 teens make 1 adult (3:1 was tried on 2026-12-17 and the owner went back). The beavers growing up eat a steak on a lily pad in the dam's pond. **Growing up also costs meat and time** (the owner's, 2026-12-17: 25 meat for a teen and 50 for an adult, flat; since 2026-12-22 1 minute for a teen and 2 for an adult, in the dam's lily pond before the grown beaver is ready; it cost 1,500 / 6,000 wood before). **Meat is the reason to fight** (the owner: combat was only an obstacle): since 2026-12-26 each pack animal has a flat chance of 1 whatever its level (packs grow in number instead; a third better from threat 4), and a big solo always drops 2 or 3 and 1 more every 2 levels (also a third more from threat 4), so big packs and hard solos are both worth chasing without late game meat piling up. It spoils on the ground after 60s; loggers collect it (not in Defensive or Retreat) and a dead beaver drops what it carried. Loggers therefore depend on fighters, on purpose ("users must be strategic"): maturity was the cheapest lever in the game, since an adult takes one place and cost nothing. It cost lilies for a while (3 and 12, picked by foragers); the owner didn't like foraging and took lilies and foragers out. Special tiers will come from augmentation (a Berserker Beaver, for example).
+Each trades in for the next at **4:1**: 4 kits make 1 teen, 4 teens make 1 adult (3:1 was tried on 2026-12-17 and the owner went back). The beavers growing up eat a steak on a lily pad in the dam's pond. **Growing up also costs meat and time** (the owner's, since 2026-12-28 10 meat for a teen and 20 for an adult, flat, and 1 minute for either; 25 / 50 and 1 / 2 minutes before, in the dam's lily pond before the grown beaver is ready; it cost 1,500 / 6,000 wood before). **Meat is the reason to fight** (the owner: combat was only an obstacle): since 2026-12-26 each pack animal has a flat chance of 1 whatever its level (packs grow in number instead; a third better from threat 4), and a big solo always drops 2 or 3 and 1 more every 2 levels (also a third more from threat 4), so big packs and hard solos are both worth chasing without late game meat piling up. It spoils on the ground after 60s; loggers collect it (not in Defensive or Retreat) and a dead beaver drops what it carried. Loggers therefore depend on fighters, on purpose ("users must be strategic"): maturity was the cheapest lever in the game, since an adult takes one place and cost nothing. It cost lilies for a while (3 and 12, picked by foragers); the owner didn't like foraging and took lilies and foragers out. Special tiers will come from augmentation (a Berserker Beaver, for example).
 
 Moving the whole family up the maturity tiers is the intended long game: as breeding gets faster, teens and adults get easier to make, and more tiers will be added above adult.
 
