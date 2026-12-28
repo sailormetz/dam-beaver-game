@@ -39,6 +39,10 @@ The entries further down were written for `dam-beaver` and describe ladders, tre
 - **The aim, the owner's:** at least 12 fighters by threat 2, maybe 40+ by threat 4; pushing early is the hard way to play, overbuilding an easier one, and both are fine.
 - A group's worth in new kits is its size x sqrt(health x damage a second x beavers hit / 2,000).
 
+## BADGERS HIT FOR HALF: `BADGER_DMG` 0.5 (2026-12-28, the owner's: "like 5 damage. mostly there for tanking"; on the branch `unit-stat-anchor`). Where any entry gives them a kit warrior's damage, this wins.
+
+5 at first, half a kit warrior's jab at every Weapon level (the growth is my reading); health still x2 (`BADGER_HP`: 400 at first). **It didn't make them weaker, their health does the work**: beavers lost beside them, wolves / warthogs / jaguar, 10 fights each: threat 2 0.6 / 2.2 / 1.5, threat 4 1.4 / 1.5 / 8.6, threat 6 1.8 / 4.3 / 11.0 (before: 1.0 / 2.1 / 2.3, 1.6 / 1.4 / 8.2, 1.3 / 3.4 / 11.0). At x1.5 health: 1.9 / 2.6 / 2.1, 3.9 / 2.2 / 8.8, 1.6 / 5.4 / 10.0. Health is the owner's to decide.
+
 ## BADGERS: A FOX PACK AND AN EAGLE. SECOND CHICKADEE TREE: 7 HAWKS (2026-12-28, the owner's; on the branch `unit-stat-anchor`). Where any entry says two fox packs, or 6 hawks and 2 eagles, this wins.
 
 - Each burrow has one ordinary fox pack (3 / 6 / 13) and one eagle, `e.sett` = the burrow, counted in `q.left`; one waking wakes all. The first and third trees are unchanged (my reading). **The eagle has its level but not the big solo's boost (mine), as at the trees**: with it 24 tier 2 fighters won 0 of 8 at threat 4, and 44 tier 4 ones 3 of 8 at threat 6.

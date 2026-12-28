@@ -189,7 +189,7 @@ A tap item has its own button between Build and the strategy (or X). Its recharg
 
 - **Three pairs of badgers are cornered in Rustwood** (west), in threats 2, 4 and 6, each at their burrow by **a fox pack and an eagle**: 3 foxes at the first, 6 at the second, 13 at the third. When one comes for you, they all do. (This eagle has its level, but not the extra size and health a lone one gains each threat.)
 - **Beat them all** and the pair joins you for good.
-- **They fight with your warriors**: a kit warrior's damage and twice its health, both growing with your Weapon and Armor upgrades. Enemies they hit turn on them, even off a warrior.
+- **They stand with your warriors to take the hits**: twice a kit warrior's health (400 at first) but half its damage (5), both growing with your Weapon and Armor upgrades. Enemies they hit turn on them, even off a warrior.
 - **They never die.** A beaten badger limps home and is back in 3 minutes. They take no room in the family.
 
 ## Mercenaries

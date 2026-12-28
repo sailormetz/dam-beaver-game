@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798490098;
+const BUILD = 1798490491;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -5482,7 +5482,7 @@ function warriorAI(b, dt) {
       b.jabCd = isMerc(b) ? mercCd(b.job) : JAB_CD / ageSpd(b); b.jab = 1;
       if (wasp) splat(foe);
       else if (isMerc(b)) mercHit(b, foe);
-      else { foe.guardT = now + FOE_GUARD; bloodSpray(foe, b); hitFoe(foe, jabDmg() * ageX(b), b); }
+      else { foe.guardT = now + FOE_GUARD; bloodSpray(foe, b); hitFoe(foe, jabDmg() * (b.job === 'badger' ? BADGER_DMG : 1) * ageX(b), b); }
     }
   }
   if (Math.hypot(b.x - player.x, b.y - player.y) > 800) rejoin(b);
@@ -9876,7 +9876,7 @@ function placeHole(q) { // the saved place, while it is still good ground
 const PALS = [
   { id: 'monkey', n: () => friends.free.size * CAGE_N, nm: n => n + ' monkeys', tx: 'They carry your loggers\u2019 wood to the dam.', head: c => monkeyHead(c, 0, 0.5) },
   { id: 'giraffe', n: giraffeN, nm: n => n === 1 ? '1 giraffe' : n + ' giraffes', tx: 'Three archers ride each: 20% more damage dealt, half the damage taken.', head: c => { c.scale(0.86, 0.86); giraffeHead(c, -6, 5); } },
-  { id: 'badger', n: () => badgerN(), nm: n => n + ' badgers' + (friends.rest.length ? ` (${friends.rest.length} resting)` : ''), tx: 'They fight with your warriors and draw the enemies. A beaten one rests for 3 minutes.', head: c => badgerHead(c, 0, 0.5) },
+  { id: 'badger', n: () => badgerN(), nm: n => n + ' badgers' + (friends.rest.length ? ` (${friends.rest.length} resting)` : ''), tx: 'They hit softly but take a lot, and draw the enemies off your warriors. A beaten one rests for 3 minutes.', head: c => badgerHead(c, 0, 0.5) },
   { id: 'chick', n: () => chickN(), nm: n => n + ' chickadees', tx: 'Each four pester a hawk or eagle: it dives 1 second less often and takes damage. They eat wasps too.', head: c => chickHead(c, 0, 0.5) },
 ];
 const palsHelped = () => PALS.filter(p => p.n() > 0);
@@ -10124,9 +10124,9 @@ function holeHint() { // over a thirsty one, once you are near
 // owner's, 2026-12-28; two packs before); when one comes for you they all do. Beat them all and the pair joins for good. The badgers hold the burrow themselves and can't be hurt there, nor do they fight for you.
 // A badger in the family is a beaver with the job 'badger' in `buddies` (never in state.fam: it takes no room, isn't
 // saved with the family and can't be assigned), so whatever picks, hits, spaces, heals or naps beavers works on it, and
-// it fights with warriorAI: a kit warrior's damage, BADGER_HP times its health, both by your Weapon and Armor. Beaten
+// it fights with warriorAI: BADGER_DMG of a kit warrior's damage (the owner's: 5 at first, it is there to tank) and BADGER_HP times its health, both by your Weapon and Armor. Beaten
 // (badgerDown), it limps off home and is back REST_T later, however you spend it (friends.rest, saved).
-const SETT_N = 2, BADGER_HP = 2, BADGER_ROOM = 1.45, REST_T = 180;
+const SETT_N = 2, BADGER_HP = 2, BADGER_DMG = 0.5, BADGER_ROOM = 1.45, REST_T = 180;
 const SETT_OUT = 1.6;              // secs: from the last fox falling until they join you
 const badgersOff = [];             // the ones walking off, only drawn: { ..., t, hurt }
 const badgerN = () => SETTS.filter(q => q.joined).length * SETT_N;
