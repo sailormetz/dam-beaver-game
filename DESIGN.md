@@ -35,7 +35,7 @@ The player's beaver is a **pure leader**. It doesn't chop, carry or fight, and h
 
 ### Units
 
-Four basic units in two categories, for now:
+Four basic units in two categories, and the healer:
 
 | Category | Unit | Does |
 |---|---|---|
@@ -43,11 +43,11 @@ Four basic units in two categories, for now:
 | Workers | **Demolitionist** | Clears hard landscape (boulders, cliffs and the like). |
 | Fighters | **Warrior** | Melee. Higher health, lower attack. |
 | Fighters | **Archer** | Ranged. Lower health, higher attack. |
+| Support | **Healer** | Heals the most hurt beavers and the player, all healers together on one beat (built 2026-12-28). |
 
 Possible later units:
 
 - **Berserker**: a tank with very high health, an aggro ability and modest damage.
-- **Healer**: heals beaver units and the player.
 
 ### Upgrade ladders
 
@@ -65,9 +65,10 @@ Why steps: a family gets stronger by three levers (how many beavers, their upgra
 | Armor | Fur | Hide vest | Bark plate | Boiled leather | Bronze scale | Iron scale | Steel plate |
 | Weapon (archers) | Sling | Short bow | Hunting bow | Recurve bow | Longbow | Crossbow | Arbalest |
 | Armor (archers) | Leaf cloak | Fur hood | Padded jerkin | Leather jerkin | Studded leather | Brigandine | Feather mantle |
+| Blessing (healers) | Twig staff | Herb staff | Candle staff | Bell staff | Crystal staff | Golden staff | Sun staff |
 | Blast | Small dynamite | TNT | Powder keg | Nitro barrel | Mega bomb | Rocket charge | Mountain breaker |
 
-Tiers 8 to 10 (names not the owner's): Pro chainsaw, Twin chainsaw, Hot saw; Wagon, Big wagon, Freight wagon; Glaive, Steel trident, Great halberd; Full plate, Knight plate, Tower plate; Repeating crossbow, Composite bow, Great arbalest; Ranger cloak, Shadow cloak, Eagle mantle; Shaped charge, Quake charge, Meteor charge. They draw as tier 7 for now.
+Tiers 8 to 10 (names not the owner's): Pro chainsaw, Twin chainsaw, Hot saw; Wagon, Big wagon, Freight wagon; Glaive, Steel trident, Great halberd; Full plate, Knight plate, Tower plate; Repeating crossbow, Composite bow, Great arbalest; Ranger cloak, Shadow cloak, Eagle mantle; Shaped charge, Quake charge, Meteor charge; Moon staff, Star staff, Heaven staff. They draw as tier 7 for now.
 
 ### Maturity
 
