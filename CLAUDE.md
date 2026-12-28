@@ -39,9 +39,12 @@ The entries further down were written for `dam-beaver` and describe ladders, tre
 - **The aim, the owner's:** at least 12 fighters by threat 2, maybe 40+ by threat 4; pushing early is the hard way to play, overbuilding an easier one, and both are fine.
 - A group's worth in new kits is its size x sqrt(health x damage a second x beavers hit / 2,000).
 
-## BADGERS HIT FOR HALF: `BADGER_DMG` 0.5 (2026-12-28, the owner's: "like 5 damage. mostly there for tanking"; on the branch `unit-stat-anchor`). Where any entry gives them a kit warrior's damage, this wins.
+## MERCENARIES SWITCHED OFF, BADGERS ARE TANKS (2026-12-28, the owner's; on the branch `unit-stat-anchor`). Where any entry describes mercenaries as in the game, or gives badgers other health or damage, this wins.
 
-5 at first, half a kit warrior's jab at every Weapon level (the growth is my reading); health still x2 (`BADGER_HP`: 400 at first). **It didn't make them weaker, their health does the work**: beavers lost beside them, wolves / warthogs / jaguar, 10 fights each: threat 2 0.6 / 2.2 / 1.5, threat 4 1.4 / 1.5 / 8.6, threat 6 1.8 / 4.3 / 11.0 (before: 1.0 / 2.1 / 2.3, 1.6 / 1.4 / 8.2, 1.3 / 3.4 / 11.0). At x1.5 health: 1.9 / 2.6 / 2.1, 3.9 / 2.2 / 8.8, 1.6 / 5.4 / 10.0. Health is the owner's to decide.
+- **`MERCS_ON` false** (beside `band`), until they are reworked; all their code is kept. Off, the camps get no place, so no camp, map mark, offer, 🎒 section or room taken, and trees and animals stand on their ground. `db3_band` is neither read nor written, so what a save had hired is kept; nothing is refunded. The help card's section is commented out. **Before judging them again: they were last measured in the entry below.** The sloth's buff wasn't taken up.
+- **Badgers: `BADGER_HP` 1.5 x a kit warrior's health (300, +240 an Armor tier), `BADGER_DMG` 5 a hit always**, no Weapon upgrades.
+- Beavers lost, none > with badgers, wolves / warthogs / jaguar, 10 fights each: threat 2 (two badgers) 4.6 > 1.5, 6.2 > 2.4, 4.1 > 1.9; threat 4 (four) 10.6 > 2.1, 8.7 > 2.7, 12.6 > 10.5; threat 6 (six) 5.9 > 2.7, 12.2 > 4.3, 16.5 > 9.8. Checked: health and hits at every tier; a save with a walrus along loads with no mercenary, full room and its record untouched. Not played, nor on a phone.
+- Giraffe riders stay at +20% (the owner's).
 
 ## BADGERS: A FOX PACK AND AN EAGLE. SECOND CHICKADEE TREE: 7 HAWKS (2026-12-28, the owner's; on the branch `unit-stat-anchor`). Where any entry says two fox packs, or 6 hawks and 2 eagles, this wins.
 

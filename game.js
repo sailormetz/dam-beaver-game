@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798490491;
+const BUILD = 1798490769;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -332,6 +332,9 @@ let huntCells = null;
 // Animals you have helped (see animal friends): the monkeys' cages opened, and those seen (they go on the map)
 // dug, seenH: the same for the giraffes' waterholes; at: where each hole is ([cx, cy]); pal: the kind that travels with you
 const friends = { free: new Set(), seen: new Set(), dug: new Set(), seenH: new Set(), at: [], pal: '', sett: new Set(), seenS: new Set(), rest: [], roost: new Set(), seenR: new Set() }; // sett, seenS: the badgers' setts; rest: secs until each beaten badger is back; roost, seenR: the chickadees' trees
+// MERCS_ON false: the mercenaries are switched off until they are reworked (the owner's, 2026-12-28). Their camps get no place
+// (huntSetup), so nothing draws, marks or offers them, and what a save holds (db3_band) is neither read nor written, so it is kept.
+const MERCS_ON = false;
 // The mercenaries (see their section): those hired, the one with you, their levels, the secs a beaten one still rests, the
 // share of its health one had when it left. Up here because crewTop() reads it.
 const band = { have: [], on: '', lv: {}, rest: {}, hp: {}, come: false };
@@ -5482,7 +5485,7 @@ function warriorAI(b, dt) {
       b.jabCd = isMerc(b) ? mercCd(b.job) : JAB_CD / ageSpd(b); b.jab = 1;
       if (wasp) splat(foe);
       else if (isMerc(b)) mercHit(b, foe);
-      else { foe.guardT = now + FOE_GUARD; bloodSpray(foe, b); hitFoe(foe, jabDmg() * (b.job === 'badger' ? BADGER_DMG : 1) * ageX(b), b); }
+      else { foe.guardT = now + FOE_GUARD; bloodSpray(foe, b); hitFoe(foe, (b.job === 'badger' ? BADGER_DMG : jabDmg() * ageX(b)), b); }
     }
   }
   if (Math.hypot(b.x - player.x, b.y - player.y) > 800) rejoin(b);
@@ -9157,7 +9160,7 @@ function huntSetup() {
   for (const q of HOLES) placeHole(q);
   for (const q of SETTS) { const [cx, cy] = huntNear(...settSite(q), q.th, 'W', 4); Object.assign(q, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); }
   for (const q of ROOSTS) { const [cx, cy] = huntNear(...roostSite(q), q.th, 'N', 3); Object.assign(q, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); }
-  for (const q of MERCS) { const [cx, cy] = huntNear(...mercSite(q), q.th, q.bi, 3); Object.assign(q, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); } // (last, so no older place moves)
+  if (MERCS_ON) for (const q of MERCS) { const [cx, cy] = huntNear(...mercSite(q), q.th, q.bi, 3); Object.assign(q, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); } // (last, so no older place moves)
   huntGrounds();
 }
 function huntGrounds() {
@@ -10124,9 +10127,9 @@ function holeHint() { // over a thirsty one, once you are near
 // owner's, 2026-12-28; two packs before); when one comes for you they all do. Beat them all and the pair joins for good. The badgers hold the burrow themselves and can't be hurt there, nor do they fight for you.
 // A badger in the family is a beaver with the job 'badger' in `buddies` (never in state.fam: it takes no room, isn't
 // saved with the family and can't be assigned), so whatever picks, hits, spaces, heals or naps beavers works on it, and
-// it fights with warriorAI: BADGER_DMG of a kit warrior's damage (the owner's: 5 at first, it is there to tank) and BADGER_HP times its health, both by your Weapon and Armor. Beaten
+// it fights with warriorAI: BADGER_DMG a hit whatever your Weapon (the owner's: it is there to tank) and BADGER_HP times a kit warrior's health, by your Armor. Beaten
 // (badgerDown), it limps off home and is back REST_T later, however you spend it (friends.rest, saved).
-const SETT_N = 2, BADGER_HP = 2, BADGER_DMG = 0.5, BADGER_ROOM = 1.45, REST_T = 180;
+const SETT_N = 2, BADGER_HP = 1.5, BADGER_DMG = 5, BADGER_ROOM = 1.45, REST_T = 180;
 const SETT_OUT = 1.6;              // secs: from the last fox falling until they join you
 const badgersOff = [];             // the ones walking off, only drawn: { ..., t, hurt }
 const badgerN = () => SETTS.filter(q => q.joined).length * SETT_N;
@@ -10761,7 +10764,7 @@ function godMarkers() {
     ctx.globalAlpha = 1;
   });
   for (const q of RESCUES) { const [x, y] = godXY(q); cageMark(ctx, x, y, 1.1, q); }
-  for (const q of MERCS) { const [x, y] = godXY(q); mercMark(ctx, x, y, 1.1); }
+  if (MERCS_ON) for (const q of MERCS) { const [x, y] = godXY(q); mercMark(ctx, x, y, 1.1); }
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const r of RAVENS) {
     const [x, y] = godXY(r);
@@ -10954,11 +10957,12 @@ function wireBand() {
   if ($('mercUp')) { $('mercUp').onclick = () => buyMerc(bandPick); $('mercOn').onclick = () => bringMerc(band.on === bandPick ? '' : bandPick); }
 }
 function saveBand() {
+  if (!MERCS_ON) return; // (what was hired stays saved as it was)
   const b = mercBody();
   try { localStorage.setItem('db3_band', JSON.stringify({ h: band.have, on: band.on, lv: band.lv, r: Object.fromEntries(Object.entries(band.rest).map(([k, t]) => [k, Math.ceil(t)])), hp: { ...band.hp, ...(b ? { [b.job]: Math.round(b.hp / maxHpOf(b) * 1000) / 1000 } : {}) } })); } catch (e) {}
 }
 function loadBand() { // (on the script's last lines, before huntSetup)
-  if (NOSAVE || !getCookie('db3_save')) return;
+  if (!MERCS_ON || NOSAVE || !getCookie('db3_save')) return;
   try {
     const d = JSON.parse(localStorage.getItem('db3_band') || 'null'); if (!d) return;
     band.have = (d.h || []).filter(id => mercQ(id)); band.on = band.have.includes(d.on) ? d.on : '';
@@ -11244,6 +11248,7 @@ refreshStance();
 // ---------- debug hook ----------
 // Tests drive the game from the console through window.__beaver (see CLAUDE.md, Running and testing locally).
 window.__beaver = {
+  MERCS_ON,
   updateMercs, giraffeN,
   // the mercenaries
   band, MERCS, MERC_ROOM, MERC_LV, hire, hireNo, setHire, get hireAt() { return hireAt; }, bringMerc, mercNo, buyMerc, mercCost, mercHp, mercDmg, mercN, mercCd, mercStat, mercBody, isMerc, mercSpot, setBag, famRoom, quills, rakes, mends,
