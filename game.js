@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798478683;
+const BUILD = 1798484612;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -4273,19 +4273,18 @@ function killKit(b) {
 // big solos just got swamped). By the threat of its home, on top of its level:
 //   hits    every blow lands on this many beavers: its prey and those nearest its prey within SOLO_AREA px of the
 //           solo's body. 2 in threat 2 and one more a threat, 8 at most (the owner's).
-//   health  grows with the fox pack (packGrow: x1, 1.33, 2, 3, 4.33, 6, 8 at threats 2 to 8). hpShare is how much of
-//           that growth it takes (mine, fitted so 20 fighters geared for threat 6 lose about half their number there,
-//           as they do to its wolf pack; at a full share the jaguar and the eagle wiped them out).
+//   health  SOLO_HP 50% more of its health each threat after 2 (the owner's, 2026-12-28): x1, 1.5, 2, 2.5, 3, 3.5, 4 at
+//           threats 2 to 8, times what its level gives. Health only: damage goes by the level alone.
 //   body    SOLO_SC 30% bigger from the start (the owner's) and SOLO_GROW 4% more a threat to threat 8 (mine). len is
 //           half its length, so its reach and the ring of warriors round it move out with it (e.big, see bigOf).
 // Hawks and hunters are not in it.
-const SOLO_SC = 1.3, SOLO_GROW = 0.04, SOLO_HITS = 2, SOLO_HITS_MAX = 8, SOLO_AREA = 90 * FIGHT_SZ;
-const SOLO = { jaguar: { len: 33, hpShare: 0.5 }, moose: { len: 40, hpShare: 0.5 }, eagle: { len: 24, hpShare: 0.3 },
-  dragon: { len: 46, hpShare: 0.3, base: 30 } }; // the treasures' guardian (the owner's: he scales as a big solo does); base: his reach before any growth, he is long
+const SOLO_SC = 1.3, SOLO_GROW = 0.04, SOLO_HITS = 2, SOLO_HITS_MAX = 8, SOLO_HP = 0.5, SOLO_AREA = 90 * FIGHT_SZ;
+const SOLO = { jaguar: { len: 33 }, moose: { len: 40 }, eagle: { len: 24 },
+  dragon: { len: 46, base: 30 } }; // the treasures' guardian (the owner's: he scales as a big solo does); base: his reach before any growth, he is long
 function soloStats(id, th) {
   const S = SOLO[id]; if (!S) return { sc: 1, big: 0, hits: 1, hpX: 1 };
   const n = Math.max(0, Math.floor(th) - 2), sc = SOLO_SC * (1 + SOLO_GROW * Math.min(n, 6));
-  return { sc, big: Math.round(S.len * (sc - 1)) + (S.base || 0), hits: Math.min(SOLO_HITS_MAX, SOLO_HITS + n), hpX: 1 + S.hpShare * packGrow(n, 1) / 3 };
+  return { sc, big: Math.round(S.len * (sc - 1)) + (S.base || 0), hits: Math.min(SOLO_HITS_MAX, SOLO_HITS + n), hpX: 1 + SOLO_HP * n };
 }
 const swipes = []; // { e, x, y, r, a, t0, id }: the blows being drawn
 const SWIPE_T = 0.35, FIRE_T = 0.55; // (the dragon's fire hangs longer)
