@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798491082;
+const BUILD = 1798493109;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -5541,10 +5541,24 @@ function updateHealers(dt) {
   const hurt = [player, ...buddies].filter(o => o.job !== 'idle' && o.hp > 0 && share(o) < 0.999 && near(o)).sort((p, q) => share(p) - share(q)).slice(0, healN());
   if (!hurt.length) return;
   const pct = healers.reduce((n, b) => n + healPct() * ageX(b), 0) / 100;
-  for (const b of healers) b.prayT = now;
+  for (const b of healers) { b.prayT = now; b.glowT = now; }
   for (const o of hurt) {
     const m = topOf(o); o.hp = Math.min(m, o.hp + m * pct); if (o === player) state.hp = player.hp;
-    mends.push({ a: nearestTarget(healers, o.x, o.y, Infinity), b: o, t0: now, s: 0.6 }); // drawn as one ray, from the healer nearest it
+    o.glowT = now; // (drawHealGlow)
+  }
+}
+// The light under a heal (the owner's, in place of beams): one soft pool on the ground under every healer and every
+// beaver healed, all at the same moment, swelling quickly and fading over GLOW_T secs. Drawn under the sprites.
+const GLOW_T = 1.3;
+function drawHealGlow() {
+  for (const b of [player, ...buddies]) {
+    const u = (now - (b.glowT === undefined ? -9 : b.glowT)) / GLOW_T;
+    if (u < 0 || u >= 1 || !onScreen(b.x, b.y, 60)) continue;
+    const up = smooth(u / 0.15), k = up * (1 - smooth((u - 0.35) / 0.65)), R = (b === player || isMerc(b) ? 46 : 30 + 6 * (b.age || 0)) * (0.7 + 0.3 * up);
+    ctx.save(); ctx.translate(b.x, b.y + 3); ctx.scale(1, 0.72); ctx.globalAlpha = k;
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, R);
+    g.addColorStop(0, 'rgba(255,250,205,1)'); g.addColorStop(0.5, 'rgba(255,224,110,.85)'); g.addColorStop(0.8, 'rgba(255,196,60,.4)'); g.addColorStop(1, 'rgba(255,190,50,0)');
+    ctx.fillStyle = g; blob(0, 0, R, R); ctx.restore();
   }
 }
 const archerApart = (b, dt) => kitApart(b, dt, ARCHER_GAP, o => isArch(o) && o.fighting);
@@ -7690,7 +7704,9 @@ function drawCharge(T, ph) {
 const PRAY_T = 0.8, WAND_X = 22; // secs a flick takes; where the tip is
 const WAND_COL = ['#a5d86a', '#4fae4a', '#ff9a3c', '#ffd23f', '#a78bff', '#5fd0ff', '#ff7ab8'];
 const prayX = b => { const u = (now - (b.prayT === undefined ? -9 : b.prayT)) / PRAY_T; return u < 0 || u >= 1 ? 0 : u < 0.2 ? u / 0.2 : 1 - (u - 0.2) / 0.8; };
-const wandTip = b => { const k = kitScale(b), x = WAND_X + prayX(b) * 5, c = Math.cos(b.a), n = Math.sin(b.a); return [b.x + (x * c - 13 * n) * k, b.y - 4 + (x * n + 13 * c) * k]; };
+// the tail shakes as it heals: quick wags, dying away over SHAKE_T secs
+const SHAKE_T = 0.9;
+const tailShake = b => { const t = now - (b.prayT === undefined ? -9 : b.prayT); return t < 0 || t >= SHAKE_T ? 0 : Math.sin(t * 34) * 0.55 * (1 - t / SHAKE_T); };
 function drawWand(T, k) {
   ctx.save(); ctx.translate(WAND_X + k * 5, 13); ctx.lineCap = 'round';
   if (k > 0) { ctx.fillStyle = `rgba(255,236,170,${0.55 * k})`; blob(0, 0, 8, 8); }
@@ -7711,7 +7727,7 @@ function drawBeaver(b, scale, tint) {
   if (b.job === 'warrior' && b.jab > 0) ctx.translate(jabExt(b) * JAB_LUNGE, 0); // the jab: it lunges in behind the spear
   const body = tint || '#8b5a2b', dark = '#5e3a1a';
   // tail
-  const tailWag = b.moving ? Math.sin(b.walk * 0.7) * 0.25 : 0;
+  const tailWag = (b.moving ? Math.sin(b.walk * 0.7) * 0.25 : 0) + (b.job === 'healer' ? tailShake(b) : 0);
   ctx.save(); ctx.rotate(tailWag);
   const hitBlink = (b.hitT > 0 || b.fightT > 0) && Math.floor(now * 6) % 2 === 0; // just hit, or a fighter in a fight: the tail blinks red, 3 times a second
   ctx.fillStyle = hitBlink ? '#ff2a1a' : '#4a3020';
@@ -8143,6 +8159,7 @@ function draw() {
   drawThreatRings();
   drawEagleMarks();
   drawBloodStains();
+  drawHealGlow();
   if (event && event.ev.ground) event.ev.ground();
   itemGround(); mercGround();
   // y-sorted sprites
@@ -11239,10 +11256,10 @@ function mercOver() {
   for (const s of quills) { const c = Math.cos(s.a), n = Math.sin(s.a), t = Math.min(60, QUILL_R - s.left), g = ctx.createLinearGradient(s.x, s.y, s.x - c * t, s.y - n * t); g.addColorStop(0, 'rgba(255,250,225,.9)'); g.addColorStop(1, 'rgba(255,250,225,0)'); if (t > 4) { ctx.strokeStyle = g; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - c * t, s.y - n * t); ctx.stroke(); }
     for (const [w, col, k] of [[6, '#1d1510', 26], [3.4, '#fffbe8', 24], [3.4, '#3a2a1c', 15], [3.4, '#fffbe8', 8]]) mkLimb(col, w, [s.x, s.y], [s.x - c * k, s.y - n * k]); ctx.lineCap = 'butt'; }
   for (const r of rakes) drawRake(r);
-  for (const m of mends) { // a warm golden ray from the staff to each one it heals, and a ring and sparks round them (a healer's is slighter: m.s)
-    const k = (now - m.t0) / 0.9, f = 1 - smooth((k - 0.35) / 0.65), s = m.s || 1, [x0, y0] = m.a.job === 'healer' ? wandTip(m.a) : staffTip(m.a), g = smooth(k / 0.18), x1 = x0 + (m.b.x - x0) * g, y1 = y0 + (m.b.y - 6 - y0) * g; if (k < 0 || f <= 0) continue;
-    if (m.a !== m.b) for (const [w, col, al] of [[13, '#ffb52e', 0.28], [6.5, '#ffcf5c', 0.6], [2.4, '#fff6d6', 0.95]]) { ctx.globalAlpha = al * f; mkLimb(col, w * s * (0.7 + 0.3 * f), [x0, y0], [x1, y1]); }
-    if (g >= 1) { ctx.globalAlpha = 0.3 * s * f; ctx.fillStyle = '#ffc64a'; blob(m.b.x, m.b.y - 2, 25, 18); ctx.globalAlpha = 0.9 * f; ctx.strokeStyle = '#ffd98a'; ctx.lineWidth = 3 * s; ctx.beginPath(); ctx.ellipse(m.b.x, m.b.y + 3, 14 + 15 * k, 9 + 10 * k, 0, 0, 7); ctx.stroke();
+  for (const m of mends) { // a warm golden ray from the staff to each one it heals, and a ring and sparks round them
+    const k = (now - m.t0) / 0.9, f = 1 - smooth((k - 0.35) / 0.65), [x0, y0] = staffTip(m.a), g = smooth(k / 0.18), x1 = x0 + (m.b.x - x0) * g, y1 = y0 + (m.b.y - 6 - y0) * g; if (k < 0 || f <= 0) continue;
+    if (m.a !== m.b) for (const [w, col, al] of [[13, '#ffb52e', 0.28], [6.5, '#ffcf5c', 0.6], [2.4, '#fff6d6', 0.95]]) { ctx.globalAlpha = al * f; mkLimb(col, w * (0.7 + 0.3 * f), [x0, y0], [x1, y1]); }
+    if (g >= 1) { ctx.globalAlpha = 0.3 * f; ctx.fillStyle = '#ffc64a'; blob(m.b.x, m.b.y - 2, 25, 18); ctx.globalAlpha = 0.9 * f; ctx.strokeStyle = '#ffd98a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(m.b.x, m.b.y + 3, 14 + 15 * k, 9 + 10 * k, 0, 0, 7); ctx.stroke();
       for (let i = 0; i < 5; i++) { const a = i * 1.26 + m.b.x, q = 15 + (i % 2) * 6; ctx.fillStyle = i % 2 ? '#fff1c0' : '#ffc64a'; blob(m.b.x + Math.cos(a) * q, m.b.y - 4 + Math.sin(a) * q * 0.6 - k * (18 + i * 4), 2.4, 2.4); } }
     ctx.globalAlpha = 1; ctx.lineCap = 'butt';
   }
