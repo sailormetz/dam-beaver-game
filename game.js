@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798495850;
+const BUILD = 1798495981;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1843,7 +1843,7 @@ const spearDmg = (l = state.lv.arms) => WAR_DMG * F_DMG + ladAdd(handLv('arms', 
 const armorHp = (l = state.lv.armor) => WAR_HP + ladAdd(handLv('armor', l), 20, 60);
 const bowDmg = (l = state.lv.bow) => BOW_DMG * (F_DMG + ladAdd(handLv('bow', l), 1, 3)); // +2 a level, +6 a tier: always twice the warrior's jab at the same upgrades (the owner's)
 const garbHp = (l = state.lv.garb) => BOW_HP + ladAdd(handLv('garb', l), 10, 30);
-// HEALERS (the owner's, 2026-12-28): they heal together. Every MEND_CD (3) seconds all of them flick their
+// HEALERS (the owner's, 2026-12-28): they heal together. While somebody is hurt, every MEND_CD (3) seconds all of them flick their
 // wands at once, and the healN() beavers with the least health (as a share of their own top) are each healed by the
 // SUM of what every healer gives, in health: one healer at the start heals 3 beavers by 5, four heal the same 3 by
 // 20. Flat, the owner's (2026-12-28): 5, with the warrior's jab's own steps, +1 a level and +3 a tier-up (spearDmg),
@@ -5564,7 +5564,8 @@ function kitApart(b, dt, gap, ok, foes) {
 // They hold their place close behind you in every stance (Retreat too), never fight, and have BUDDY_HP. One beat for all
 // of them: every MEND_CD secs each healer awake within MEND_R of you adds its share, and the total goes to each of the
 // healN() worst hurt within MEND_R: you, any beaver on a job (healers too), a badger or a mercenary. Not free kits (they
-// rest at a dam), and nobody while the family naps. Day and night. mendT runs on whether anyone is hurt or not.
+// rest at a dam), and nobody while the family naps. Day and night. The beat is a
+// charge (the owner's): it starts when there is somebody to heal, and is dropped when there no longer is.
 const MEND_R = 336; // 18 m, the owner's (30 for a moment)
 let mendT = MEND_CD;
 const healTotal = (l = state.lv.bless) => buddies.reduce((n, b) => n + (b.job === 'healer' ? healHp(l) * ageX(b) : 0), 0); // health a beat, every healer together
@@ -5574,14 +5575,16 @@ function healerAI(b, dt) {
   if (fromP > 800) rejoin(b);
 }
 function updateHealers(dt) {
-  if (NOSAVE || (mendT -= dt) > 0) return;
-  mendT += MEND_CD;
-  if (napDam) return;
+  if (NOSAVE) return;
   const near = o => Math.hypot(o.x - player.x, o.y - player.y) < MEND_R, topOf = o => o === player ? maxHp() : maxHpOf(o), share = o => o.hp / topOf(o);
-  const healers = buddies.filter(b => b.job === 'healer' && !b.down && !b.exiting && near(b));
-  if (!healers.length) return;
-  const hurt = [player, ...buddies].filter(o => o.job !== 'idle' && o.hp > 0 && share(o) < 0.999 && near(o)).sort((p, q) => share(p) - share(q)).slice(0, healN());
-  if (!hurt.length) return;
+  const all = buddies.filter(b => b.job === 'healer'), healers = napDam ? [] : all.filter(b => !b.down && !b.exiting && near(b));
+  const hurt = healers.length ? [player, ...buddies].filter(o => o.job !== 'idle' && o.hp > 0 && share(o) < 0.999 && near(o)) : [];
+  mendT = hurt.length ? mendT - dt : MEND_CD;
+  // the wands light up as the heal charges, only on the healers giving it, and go out quickly after it (b.wand, 0 to 1)
+  for (const b of all) { const to = hurt.length && healers.includes(b) ? 1 - Math.max(0, mendT) / MEND_CD : 0; b.wand = (b.wand || 0) + (to - (b.wand || 0)) * Math.min(1, 12 * dt); }
+  if (mendT > 0) return;
+  mendT += MEND_CD;
+  hurt.sort((p, q) => share(p) - share(q)).splice(healN());
   const sum = healers.reduce((n, b) => n + healHp() * ageX(b), 0);
   for (const b of healers) b.prayT = now;
   for (const o of hurt) {
@@ -7777,9 +7780,6 @@ function drawCharge(T, ph) {
 const PRAY_T = 0.8, WAND_X = 22; // secs a flick takes; where the tip is
 const WAND_COL = ['#a5d86a', '#4fae4a', '#ff9a3c', '#ffd23f', '#a78bff', '#5fd0ff', '#ff7ab8'];
 const prayX = b => { const u = (now - (b.prayT === undefined ? -9 : b.prayT)) / PRAY_T; return u < 0 || u >= 1 ? 0 : u < 0.2 ? u / 0.2 : 1 - (u - 0.2) / 0.8; };
-// the tail shakes as it heals: quick wags, dying away over SHAKE_T secs
-const SHAKE_T = 0.9;
-const tailShake = b => { const t = now - (b.prayT === undefined ? -9 : b.prayT); return t < 0 || t >= SHAKE_T ? 0 : Math.sin(t * 34) * 0.55 * (1 - t / SHAKE_T); };
 function drawWand(T, k) {
   ctx.save(); ctx.translate(WAND_X + k * 5, 13); ctx.lineCap = 'round';
   ctx.strokeStyle = '#3a2418'; ctx.lineWidth = 3.6; ctx.beginPath(); ctx.moveTo(-12, 0); ctx.lineTo(0, 0); ctx.stroke();
@@ -7787,14 +7787,14 @@ function drawWand(T, k) {
   ctx.fillStyle = WAND_COL[T]; ctx.strokeStyle = '#3a2418'; ctx.lineWidth = 1; blob(0, 0, 3.2, 3.2); ctx.stroke();
   ctx.restore();
 }
-// THE WANDS' GLOW (the owner's, 2026-12-28): every healer's wand tip glows softly all the time, growing and dimming
-// together over MEND_CD secs, brightest as the heal lands. a = its share now: by day it is part of the beaver, by night
+// THE WANDS' GLOW (the owner's, 2026-12-28): a healer's wand tip glows only while it is healing: dark with
+// nobody hurt in reach, growing over the MEND_CD secs a heal charges, brightest as it lands (b.wand, updateHealers). a = its share now: by day it is part of the beaver, by night
 // it is drawn over the dark (draw), and it passes from one to the other with darkness().
 function drawWandGlow(b, scale, a) {
-  if (a <= 0) return;
-  const k = 0.5 + 0.5 * Math.cos((MEND_CD - mendT) / MEND_CD * Math.PI * 2), R = 7.5 + 4 * k, bob = b.moving ? Math.sin(b.walk) * 1.5 : 0;
+  const k = b.wand || 0; if (a <= 0 || k < 0.02) return;
+  const R = 6 + 7 * k, bob = b.moving ? Math.sin(b.walk) * 1.5 : 0;
   const lx = (WAND_X + prayX(b) * 5) * scale, ly = 13 * scale, c = Math.cos(b.a), n = Math.sin(b.a), x = b.x + lx * c - ly * n, y = b.y + bob - 4 + lx * n + ly * c;
-  ctx.save(); ctx.globalAlpha = (0.5 + 0.4 * k) * a;
+  ctx.save(); ctx.globalAlpha = Math.min(1, k * 5) * (0.4 + 0.6 * k) * a;
   const g = ctx.createRadialGradient(x, y, 0, x, y, R);
   g.addColorStop(0, 'rgba(255,255,240,1)'); g.addColorStop(0.35, 'rgba(255,240,165,.8)'); g.addColorStop(1, 'rgba(255,215,90,0)');
   ctx.fillStyle = g; blob(x, y, R, R); ctx.restore();
@@ -7811,7 +7811,7 @@ function drawBeaver(b, scale, tint) {
   if (b.job === 'warrior' && b.jab > 0) ctx.translate(jabExt(b) * JAB_LUNGE, 0); // the jab: it lunges in behind the spear
   const body = tint || '#8b5a2b', dark = '#5e3a1a';
   // tail
-  const tailWag = (b.moving ? Math.sin(b.walk * 0.7) * 0.25 : 0) + (b.job === 'healer' ? tailShake(b) : 0);
+  const tailWag = b.moving ? Math.sin(b.walk * 0.7) * 0.25 : 0;
   ctx.save(); ctx.rotate(tailWag);
   const hitBlink = (b.hitT > 0 || b.fightT > 0) && Math.floor(now * 6) % 2 === 0; // just hit, or a fighter in a fight: the tail blinks red, 3 times a second
   ctx.fillStyle = hitBlink ? '#ff2a1a' : '#4a3020';
