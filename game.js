@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798490667;
+const BUILD = 1798491082;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1730,7 +1730,7 @@ const TRACKS = [
     tiers: [['🧨', 'Small dynamite'], ['🧱', 'TNT'], ['🛢️', 'Powder keg'], ['🧪', 'Nitro barrel'], ['💣', 'Mega bomb'], ['🚀', 'Rocket charge'], ['☄️', 'Mountain breaker'], ['🧨', 'Shaped charge'], ['💥', 'Quake charge'], ['☄️', 'Meteor charge']] },
   // healers: one track, at the fighters' prices (see healPct and healN)
   { id: 'bless', job: 'healer', ic: '✨', nm: 'Blessing', p0: 500, st: 200,
-    tiers: [['🌱', 'Twig staff'], ['🌿', 'Herb staff'], ['🕯️', 'Candle staff'], ['🔔', 'Bell staff'], ['🔮', 'Crystal staff'], ['⚜️', 'Golden staff'], ['☀️', 'Sun staff'], ['🌙', 'Moon staff'], ['⭐', 'Star staff'], ['😇', 'Heaven staff']] },
+    tiers: [['🌱', 'Twig wand'], ['🌿', 'Herb wand'], ['🕯️', 'Candle wand'], ['🔔', 'Bell wand'], ['🔮', 'Crystal wand'], ['⚜️', 'Golden wand'], ['☀️', 'Sun wand'], ['🌙', 'Moon wand'], ['⭐', 'Star wand'], ['🌈', 'Rainbow wand']] },
 ];
 // number keys: the dam keeps 6, where it has always been; the archers' tracks come after it. 3 was the workers'
 // Rock track; Blast took its place (the key that breaks cliffs), so 9 is unused
@@ -1839,11 +1839,11 @@ const spearDmg = (l = state.lv.arms) => WAR_DMG * F_DMG + ladAdd(handLv('arms', 
 const armorHp = (l = state.lv.armor) => WAR_HP + ladAdd(handLv('armor', l), 25, 100);
 const bowDmg = (l = state.lv.bow) => BOW_DMG * (F_DMG + ladAdd(handLv('bow', l), 1, 4)); // +2 a level, +8 a tier: always twice the warrior's jab at the same upgrades (the owner's)
 const garbHp = (l = state.lv.garb) => BOW_HP + ladAdd(handLv('garb', l), 15, 60);
-// HEALERS (the owner's, 2026-12-28): little priests who heal together. Every MEND_CD (3) seconds all of them raise their
-// staffs at once, and the healN() beavers with the least health (as a share of their own top) are each healed by the
+// HEALERS (the owner's, 2026-12-28): they heal together. Every MEND_CD (3) seconds all of them flick their
+// wands at once, and the healN() beavers with the least health (as a share of their own top) are each healed by the
 // SUM of what every healer gives, in % of that beaver's top health: one healer at the start heals 3 beavers by 0.5%,
 // four heal the same 3 by 2%. healPct climbs as the fighters' damage does (a level adds 10% of the start, a tier-up
-// 40%: 0.5% -> 4.8%); each new staff also heals one more beaver, as each Blast tool hits one more block (3 -> 12).
+// 40%: 0.5% -> 4.8%); each new wand also heals one more beaver, as each Blast tool hits one more block (3 -> 12).
 const MEND_CD = 3, MEND_PCT = 0.5, MEND_N = 3;
 const healPct = (l = state.lv.bless) => MEND_PCT * (1 + ladAdd(handLv('bless', l), 0.1, 0.4));
 const healN = (l = state.lv.bless) => MEND_N + tierOf('bless', handLv('bless', l));
@@ -2895,7 +2895,7 @@ const upsEl = $('ups'), pTabsEl = $('pTabs');
 // The family's colours are the units' own on the field (the owner's): the head bands (workers blue, demolition yellow,
 // warriors red) and the archers' green cloak; free beavers are grey. The design set them to these shades.
 const FAM_BRK = ['worker', 'demo', 'warrior', 'archer', 'healer']; // the HUD's family bar and the Family page, in the owner's order
-const FAM_COL = { worker: '#5aa6f0', demo: '#ffd84d', warrior: '#ff6a5a', archer: '#7cc84a', healer: '#fffaf0', idle: '#b7ae9f' }; // (healers: their white robe)
+const FAM_COL = { worker: '#5aa6f0', demo: '#ffd84d', warrior: '#ff6a5a', archer: '#7cc84a', healer: '#ffffff', idle: '#b7ae9f' }; // (healers: white, the owner's)
 const UP_TABS = [ // tab id, the unit whose cards and stats it holds, icon, name, colour strip
   { id: 'work', job: 'worker', ic: '🪓', nm: 'Workers' },
   { id: 'fight', job: 'warrior', ic: '🗡️', nm: 'Warriors' },
@@ -5536,15 +5536,15 @@ function updateHealers(dt) {
   mendT += MEND_CD;
   if (napDam) return;
   const near = o => Math.hypot(o.x - player.x, o.y - player.y) < MEND_R, topOf = o => o === player ? maxHp() : maxHpOf(o), share = o => o.hp / topOf(o);
-  const priests = buddies.filter(b => b.job === 'healer' && !b.down && !b.exiting && near(b));
-  if (!priests.length) return;
+  const healers = buddies.filter(b => b.job === 'healer' && !b.down && !b.exiting && near(b));
+  if (!healers.length) return;
   const hurt = [player, ...buddies].filter(o => o.job !== 'idle' && o.hp > 0 && share(o) < 0.999 && near(o)).sort((p, q) => share(p) - share(q)).slice(0, healN());
   if (!hurt.length) return;
-  const pct = priests.reduce((n, b) => n + healPct() * ageX(b), 0) / 100;
-  for (const b of priests) b.prayT = now;
+  const pct = healers.reduce((n, b) => n + healPct() * ageX(b), 0) / 100;
+  for (const b of healers) b.prayT = now;
   for (const o of hurt) {
     const m = topOf(o); o.hp = Math.min(m, o.hp + m * pct); if (o === player) state.hp = player.hp;
-    mends.push({ a: nearestTarget(priests, o.x, o.y, Infinity), b: o, t0: now, s: 0.6 }); // drawn as one ray, from the healer nearest it
+    mends.push({ a: nearestTarget(healers, o.x, o.y, Infinity), b: o, t0: now, s: 0.6 }); // drawn as one ray, from the healer nearest it
   }
 }
 const archerApart = (b, dt) => kitApart(b, dt, ARCHER_GAP, o => isArch(o) && o.fighting);
@@ -7685,23 +7685,18 @@ function drawCharge(T, ph) {
   ctx.strokeStyle = '#3b2412'; ctx.lineWidth = 1.2; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(fx, 0); ctx.lineTo(fx + 4, -2); ctx.stroke();
   ctx.fillStyle = Math.sin(now * 30 + ph) > 0 ? '#fff3a0' : '#ff9a3c'; ctx.beginPath(); ctx.arc(fx + 4.5, -2.5, 2 + Math.min(T, 4) * 0.25, 0, 7); ctx.fill();
 }
-// A healer's staff, held at its side along y = 15, pushed forward and glowing as it heals (k 0 to 1). By Blessing tier:
-// a twig with a leaf, herbs, a candle, a bell, a crystal, a gold cross, then a sun.
-const PRAY_T = 0.8, STAFF_X = 33; // secs the raised staff takes to come back; where its head is
+// A healer's wand: a short stick in its paw with a small bright tip, whose colour is the Blessing tier's. It is flicked
+// forward and glows as it heals (k 0 to 1).
+const PRAY_T = 0.8, WAND_X = 22; // secs a flick takes; where the tip is
+const WAND_COL = ['#a5d86a', '#4fae4a', '#ff9a3c', '#ffd23f', '#a78bff', '#5fd0ff', '#ff7ab8'];
 const prayX = b => { const u = (now - (b.prayT === undefined ? -9 : b.prayT)) / PRAY_T; return u < 0 || u >= 1 ? 0 : u < 0.2 ? u / 0.2 : 1 - (u - 0.2) / 0.8; };
-const priestTip = b => { const k = kitScale(b), x = STAFF_X + prayX(b) * 8, c = Math.cos(b.a), n = Math.sin(b.a); return [b.x + (x * c - 15 * n) * k, b.y - 4 + (x * n + 15 * c) * k]; };
-function drawStaff(T, k) {
-  ctx.save(); ctx.translate(k * 8, 15); ctx.lineCap = 'round';
-  if (k > 0) { ctx.fillStyle = `rgba(255,214,102,${0.45 * k})`; blob(STAFF_X, 0, 13, 13); }
-  ctx.strokeStyle = '#3a2418'; ctx.lineWidth = 4.6; ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(STAFF_X - 4, 0); ctx.stroke();
-  ctx.strokeStyle = T >= 5 ? '#f0b93a' : '#a3703c'; ctx.lineWidth = 2.8; ctx.stroke();
-  ctx.translate(STAFF_X, 0); ctx.strokeStyle = '#3a2418'; ctx.lineWidth = 1.2;
-  if (T <= 1) { ctx.fillStyle = T ? '#4f9a3a' : '#7cc84a'; for (const a of T ? [-0.9, 0, 0.9] : [0.5]) { ctx.beginPath(); ctx.ellipse(-3 + Math.cos(a) * 6, Math.sin(a) * 6, 6, 3, a, 0, 7); ctx.fill(); ctx.stroke(); } }
-  else if (T === 2) { ctx.fillStyle = '#fff6dc'; ctx.beginPath(); ctx.roundRect(-5, -3, 9, 6, 1.5); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#ff9a3c'; blob(8, 0, 4.5 + Math.sin(now * 13) * 0.6, 2.8); ctx.fillStyle = '#fff3a0'; blob(7, 0, 2.2, 1.4); }
-  else if (T === 3) { ctx.fillStyle = '#f0b93a'; ctx.beginPath(); ctx.moveTo(-5, -2); ctx.quadraticCurveTo(2, -4, 6, -7); ctx.lineTo(6, 7); ctx.quadraticCurveTo(2, 4, -5, 2); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#8a5a1c'; blob(7.5, 0, 2.2, 2.2); }
-  else if (T === 4) { ctx.fillStyle = '#a78bff'; ctx.beginPath(); ctx.moveTo(-5, 0); ctx.lineTo(1, -5.5); ctx.lineTo(10, 0); ctx.lineTo(1, 5.5); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#e6dcff'; blob(1.5, -1.8, 2.4, 1.2); }
-  else if (T === 5) { for (const [w, c] of [[6, '#3a2418'], [3.8, '#ffd95a']]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(-5, 0); ctx.lineTo(9, 0); ctx.moveTo(2, -6); ctx.lineTo(2, 6); ctx.stroke(); } }
-  else { ctx.strokeStyle = '#f0a020'; ctx.lineWidth = 2.4; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + now * 0.6; ctx.beginPath(); ctx.moveTo(2 + Math.cos(a) * 6, Math.sin(a) * 6); ctx.lineTo(2 + Math.cos(a) * 10, Math.sin(a) * 10); ctx.stroke(); } ctx.fillStyle = '#ffd95a'; blob(2, 0, 5.4, 5.4); ctx.strokeStyle = '#a8741c'; ctx.lineWidth = 1.2; ctx.stroke(); }
+const wandTip = b => { const k = kitScale(b), x = WAND_X + prayX(b) * 5, c = Math.cos(b.a), n = Math.sin(b.a); return [b.x + (x * c - 13 * n) * k, b.y - 4 + (x * n + 13 * c) * k]; };
+function drawWand(T, k) {
+  ctx.save(); ctx.translate(WAND_X + k * 5, 13); ctx.lineCap = 'round';
+  if (k > 0) { ctx.fillStyle = `rgba(255,236,170,${0.55 * k})`; blob(0, 0, 8, 8); }
+  ctx.strokeStyle = '#3a2418'; ctx.lineWidth = 3.6; ctx.beginPath(); ctx.moveTo(-12, 0); ctx.lineTo(0, 0); ctx.stroke();
+  ctx.strokeStyle = '#a3703c'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = WAND_COL[T]; ctx.strokeStyle = '#3a2418'; ctx.lineWidth = 1; blob(0, 0, 3.2, 3.2); ctx.stroke();
   ctx.restore();
 }
 function drawBeaver(b, scale, tint) {
@@ -7866,14 +7861,11 @@ function drawBeaver(b, scale, tint) {
     band('#ffe14d'); ctx.strokeStyle = '#b8860b'; ctx.lineWidth = 1; ctx.strokeRect(hx - 5.5, -10, BAND_W, 20); // the yellow band, edged so it shows on the yellow hat
     if (!(b.jab > 0.35)) { ctx.save(); ctx.translate(14, 14); drawCharge(T, b.x); ctx.restore(); } // in hand (it has just left the hand right after a throw)
   }
-  if (b.job === 'healer') { // a little priest: a white robe with a gold hem and cross, a white cap, and a staff (by Blessing tier)
-    ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = '#b98a2e'; ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.moveTo(6, -10); ctx.quadraticCurveTo(-8, -15, -21, -14); ctx.quadraticCurveTo(-17, 0, -21, 14); ctx.quadraticCurveTo(-8, 15, 6, 10); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = '#f0b93a'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(-19, -12.5); ctx.quadraticCurveTo(-15.4, 0, -19, 12.5); ctx.stroke();
-    ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-12, 0); ctx.lineTo(3, 0); ctx.moveTo(-2, -5); ctx.lineTo(-2, 5); ctx.stroke();
-    ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = '#b98a2e'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(hx - 3, 0, 6.6, 0, 7); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#f0b93a'; ctx.beginPath(); ctx.arc(hx - 3, 0, 1.8, 0, 7); ctx.fill();
-    drawStaff(LOOK_T(tierOf('bless')), prayX(b));
+  if (b.job === 'healer') { // plain white, their colour (the owner's): a vest, the head band and a little wand
+    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#8d8478'; ctx.lineWidth = 1; // (edged, so the white shows on snow)
+    ctx.beginPath(); ctx.roundRect(-14, -9.5, 17, 19, 6); ctx.fill(); ctx.stroke();
+    band('#ffffff'); ctx.strokeRect(hx - 5.5, -10, BAND_W, 20);
+    drawWand(LOOK_T(tierOf('bless')), prayX(b));
   }
   if (b.bow) {
     ctx.fillStyle = '#ff6fb0';
@@ -7885,11 +7877,6 @@ function drawBeaver(b, scale, tint) {
   if (b.job === 'archer' && hunt.item === 'fire') { // fire-tipped arrows on: an ember on the quiver (on the stone, with a sling), upright whichever way it faces
     const [ex, ey] = tierOf('bow') ? [-15, -12] : [18 + (b.jab || 0) * 10, 16], c = Math.cos(b.a) * scale, s = Math.sin(b.a) * scale;
     drawEmber(b.x + ex * c - ey * s, b.y + bob - 4 + ex * s + ey * c, scale, b.emb || (b.emb = 1 + Math.random() * 6)); // (its own flicker, the same while it walks)
-  }
-  if (b.job === 'healer') { // its halo, upright whichever way it faces; it flares as it heals
-    const p = prayX(b), x = b.x + Math.cos(b.a) * 12 * scale, y = b.y + bob - 4 + Math.sin(b.a) * 12 * scale - (17 + p * 4) * scale;
-    ctx.strokeStyle = '#a8741c'; ctx.lineWidth = 4 * scale; ctx.beginPath(); ctx.ellipse(x, y, 9 * scale, 3.6 * scale, 0, 0, 7); ctx.stroke();
-    ctx.strokeStyle = p > 0.2 ? '#fff6c8' : '#ffd95a'; ctx.lineWidth = 2.4 * scale; ctx.stroke();
   }
   if (b === player) drawCrown(b.x + Math.cos(b.a) * hx * scale, b.y + bob - 4 + Math.sin(b.a) * hx * scale - 7 * scale, scale);
 }
@@ -11253,7 +11240,7 @@ function mercOver() {
     for (const [w, col, k] of [[6, '#1d1510', 26], [3.4, '#fffbe8', 24], [3.4, '#3a2a1c', 15], [3.4, '#fffbe8', 8]]) mkLimb(col, w, [s.x, s.y], [s.x - c * k, s.y - n * k]); ctx.lineCap = 'butt'; }
   for (const r of rakes) drawRake(r);
   for (const m of mends) { // a warm golden ray from the staff to each one it heals, and a ring and sparks round them (a healer's is slighter: m.s)
-    const k = (now - m.t0) / 0.9, f = 1 - smooth((k - 0.35) / 0.65), s = m.s || 1, [x0, y0] = m.a.job === 'healer' ? priestTip(m.a) : staffTip(m.a), g = smooth(k / 0.18), x1 = x0 + (m.b.x - x0) * g, y1 = y0 + (m.b.y - 6 - y0) * g; if (k < 0 || f <= 0) continue;
+    const k = (now - m.t0) / 0.9, f = 1 - smooth((k - 0.35) / 0.65), s = m.s || 1, [x0, y0] = m.a.job === 'healer' ? wandTip(m.a) : staffTip(m.a), g = smooth(k / 0.18), x1 = x0 + (m.b.x - x0) * g, y1 = y0 + (m.b.y - 6 - y0) * g; if (k < 0 || f <= 0) continue;
     if (m.a !== m.b) for (const [w, col, al] of [[13, '#ffb52e', 0.28], [6.5, '#ffcf5c', 0.6], [2.4, '#fff6d6', 0.95]]) { ctx.globalAlpha = al * f; mkLimb(col, w * s * (0.7 + 0.3 * f), [x0, y0], [x1, y1]); }
     if (g >= 1) { ctx.globalAlpha = 0.3 * s * f; ctx.fillStyle = '#ffc64a'; blob(m.b.x, m.b.y - 2, 25, 18); ctx.globalAlpha = 0.9 * f; ctx.strokeStyle = '#ffd98a'; ctx.lineWidth = 3 * s; ctx.beginPath(); ctx.ellipse(m.b.x, m.b.y + 3, 14 + 15 * k, 9 + 10 * k, 0, 0, 7); ctx.stroke();
       for (let i = 0; i < 5; i++) { const a = i * 1.26 + m.b.x, q = 15 + (i % 2) * 6; ctx.fillStyle = i % 2 ? '#fff1c0' : '#ffc64a'; blob(m.b.x + Math.cos(a) * q, m.b.y - 4 + Math.sin(a) * q * 0.6 - k * (18 + i * 4), 2.4, 2.4); } }
