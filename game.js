@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798477692;
+const BUILD = 1798477859;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1825,19 +1825,18 @@ const dmgStr = d => d < 100 ? d.toFixed(1) : fmt(d);
 const POP_BASE = 3, POP_DAM = 2, POP_PER = 1; // a Grow gives 1 (the owner's, 2026-12-19; it was 2)
 const popCap = () => POP_BASE + state.lv.dam * POP_PER + outposts.reduce((n, o) => n + POP_DAM + (o.lv - 1) * POP_PER, 0);
 // Fighters. Enemies don't scale with the family. Every fighter stat climbs its ladder in fixed steps (the owner's,
-// 2026-12-18): a level adds 5% of the starting value and a tier-up 20% (4 levels' worth; 10% and 40% until 2026-12-28:
-// low on purpose, more beavers is the natural lever in a fight), on every ladder, so health keeps pace with damage (a warrior's health is always 20x its jab, an archer's 5x its shot).
+// 2026-12-18): a level adds 10% of the starting value and a tier-up 30% (3 levels' worth; 4 until 2026-12-28), on every ladder, so health keeps pace with damage (a warrior's health is always 20x its jab, an archer's 5x its shot).
 // THE ANCHOR (the owner's, 2026-12-28): the two are inverse units, 200 health / 10 damage and 100 / 20, so at the same
 // upgrades and age their health x damage is equal. Enemy stats are to be planned around these, not the other way round:
-//   warriors are the wall:   a jab 10, +0.5 a level, +2 a tier (10 -> 53); health WAR_HP 200, +10 / +40 (200 -> 1,060; 250, +25 / +100 before)
-//   archers are the damage:  a shot twice the jab, +1 / +4 (20 -> 106); health BOW_HP 100, +5 / +20 (100 -> 530; 150, +15 / +60 before)
+//   warriors are the wall:   a jab 10, +1 a level, +3 a tier (10 -> 87); health WAR_HP 200, +20 / +60 (200 -> 1,740; 250, +25 / +100 before)
+//   archers are the damage:  a shot twice the jab, +2 / +6 (20 -> 174); health BOW_HP 100, +10 / +30 (100 -> 870; 150, +15 / +60 before)
 const F_DMG = 10, WAR_DMG = 1, BOW_DMG = 2, WAR_HP = 200, BOW_HP = 100;
 const n1 = v => +v.toFixed(1);
-// The weapons are the owner's own steps, as Chop's: +0.5 damage a level and +2 a tier-up from 10 a jab; a shot is twice a jab
-const spearDmg = (l = state.lv.arms) => WAR_DMG * F_DMG + ladAdd(handLv('arms', l), 0.5, 2);
-const armorHp = (l = state.lv.armor) => WAR_HP + ladAdd(handLv('armor', l), 10, 40);
-const bowDmg = (l = state.lv.bow) => BOW_DMG * (F_DMG + ladAdd(handLv('bow', l), 0.5, 2)); // +1 a level, +4 a tier: always twice the warrior's jab at the same upgrades (the owner's)
-const garbHp = (l = state.lv.garb) => BOW_HP + ladAdd(handLv('garb', l), 5, 20);
+// The weapons are the owner's own steps, as Chop's: +1 damage a level and +3 a tier-up from 10 a jab; a shot is twice a jab
+const spearDmg = (l = state.lv.arms) => WAR_DMG * F_DMG + ladAdd(handLv('arms', l), 1, 3);
+const armorHp = (l = state.lv.armor) => WAR_HP + ladAdd(handLv('armor', l), 20, 60);
+const bowDmg = (l = state.lv.bow) => BOW_DMG * (F_DMG + ladAdd(handLv('bow', l), 1, 3)); // +2 a level, +6 a tier: always twice the warrior's jab at the same upgrades (the owner's)
+const garbHp = (l = state.lv.garb) => BOW_HP + ladAdd(handLv('garb', l), 10, 30);
 // Archers stand off and shoot: anything within BOW_RANGE and in a clear line (cliffs block it), one arrow every
 // BOW_CD seconds, flying at ARROW_SPEED. Arrows reach an eagle at any height, and one shot drops a wasp (the owner asked for archers to shoot them; they used to ignore wasps).
 // ONE ATTACK RATE (the owner's rule, to make balance easy to ballpark): every attack in the game lands once a
