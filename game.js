@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798488829;
+const BUILD = 1798489136;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1742,8 +1742,8 @@ const isTierUp = (id, l = state.lv[id]) => l % TIER_N === TIER_L && l < trackMax
 // THE LINEAR LADDERS (the owner's, 2026-12-18).
 //   benefit: on most ladders a level adds LAD_LV (20%) of the ladder's base and a tier-up adds LAD_TIER (50%) of it,
 //            so at tier T (0-based), level s it is base x ladX = base x (1 + 0.2 x (5T + s) + 0.5T). Chop and the
-//            fighters' weapons are the owner's own steps instead: +1 damage a level and +5 a tier-up (ladAdd), so
-//            Chop (base 10) goes 10, 11 ... 15, then 20 ... 25, then 30 ... up to 100 ... 105 at tier 10.
+//            fighters' weapons are the owner's own steps instead: +1 damage a level, and a tier-up +4 for Chop and +3 for the fighters (ladAdd), so
+//            Chop (base 10) goes 10, 11 ... 15, then 19 ... 24, then 28 ... up to 91 ... 96 at tier 10.
 //   price:   tier T (1-based) has a base price of p0 x T; its levels cost that plus 10% of it each (LAD_PRICE), so
 //            1.1, 1.2 ... 1.5 x it, and the tier-up costs TIER_X (5 then, 4 now) times the level before it. Chop (p0 100): 110,
 //            120, 130, 140, 150, tier 2 750, 220, 240 ... 300, tier 3 1,500, 330 ... 450, tier 4 2,250 ...
@@ -3738,7 +3738,7 @@ function popNest(t) {
 function hurtPlayer(amt) {
   if (now < invulnUntil || inSafeZone(player.x, player.y)) return;
   player.hp -= amt; hurtT = now;
-  floatText(player.x + (Math.random() - .5) * 20, player.y - 34, '-' + amt, '#ff5a4a', 18);
+  floatText(player.x + (Math.random() - .5) * 20, player.y - 34, '-' + numStr(amt), '#ff5a4a', 18);
   shake = Math.max(shake, 5);
   if (player.hp <= 0) faint();
 }
@@ -3958,6 +3958,8 @@ function rescueCamp(x, y) {
   rescue = { x, y, kits: [] };
   for (let i = 0; i < RESCUE_KITS; i++) { const a = i / RESCUE_KITS * Math.PI * 2; rescue.kits.push({ job: 'idle', age: 0, x: x + Math.cos(a) * 15, y: y + Math.sin(a) * 15, a: a + Math.PI, walk: 0, moving: false, chomp: 0, jab: 0, carry: 0, logs: 0, down: false }); }
 }
+// a foe as a save left it: never above its top health (which a balance change may have lowered since)
+function savedHp(w, hp) { w.hp = Math.min(hp, w.mhp); }
 function rescueStart() {
   if (rescue) return false;
   const sp = eventSpot(RESCUE_M); if (!sp) return false;
@@ -3987,7 +3989,7 @@ const rescueSave = () => ({ x: rescue.x, y: rescue.y, w: wolves.filter(w => w.gu
 function rescueRestore(d) {
   if (!d || !d.w || !d.w.length) return false;
   rescueCamp(d.x, d.y);
-  for (const [k, hp] of d.w) { const a = Math.random() * 7; newWolf(k, d.x + Math.cos(a) * 70, d.y + Math.sin(a) * 70, a, rescue); wolves[wolves.length - 1].hp = hp; }
+  for (const [k, hp] of d.w) { const a = Math.random() * 7; newWolf(k, d.x + Math.cos(a) * 70, d.y + Math.sin(a) * 70, a, rescue); savedHp(wolves[wolves.length - 1], hp); }
   return true;
 }
 const rescueMark = () => rescue && { x: rescue.x, y: rescue.y, ic: '🆘', label: '🆘 HELP', r: 150 };
@@ -4012,7 +4014,7 @@ function groveStart() {
 function groveWolf(k, hp) {
   const a = Math.random() * 7;
   newWolf(k, grove.x + Math.cos(a) * 90, grove.y + Math.sin(a) * 90, a, grove);
-  if (hp) wolves[wolves.length - 1].hp = hp;
+  if (hp) savedHp(wolves[wolves.length - 1], hp);
 }
 function groveEnd() { const g = grove; for (const w of wolves) if (w.guard === g) { w.guard = null; w.leaving = true; } grove = null; }
 function groveGround() {
@@ -4114,7 +4116,7 @@ function lostCamp(x, y) {
 }
 function lostSnake(k, hp, i) {
   const D = lostF.den, a = i * 2.4, r = snakeRing(i), top = Math.round(SNAKE_HP * lvMul(k));
-  snakes.push({ k, den: D, r, x: D.x + Math.cos(a) * 26 * r, y: D.y + Math.sin(a) * 20 * r, a, vx: 0, vy: 0, walk: Math.random() * 7, hp: hp || top, mhp: top, hurt: 0, biteCd: 0, bite: 0, target: null, ph: a });
+  snakes.push({ k, den: D, r, x: D.x + Math.cos(a) * 26 * r, y: D.y + Math.sin(a) * 20 * r, a, vx: 0, vy: 0, walk: Math.random() * 7, hp: Math.min(hp || top, top), mhp: top, hurt: 0, biteCd: 0, bite: 0, target: null, ph: a });
 }
 function lostStart() {
   const sp = eventSpot(LOSTF_M); if (!sp) return false;
@@ -4163,12 +4165,12 @@ let alphaEv = null; // { x, y } (the guards' camp)
 function alphaWolf(k, hp) {
   const a = Math.random() * 7, top = Math.round(WOLF_HP * lvMul(k) * ALPHA_HP);
   newWolf(k, alphaEv.x + Math.cos(a) * 40, alphaEv.y + Math.sin(a) * 40, a, alphaEv);
-  const w = wolves[wolves.length - 1]; w.alpha = true; w.mhp = top; w.hp = hp || top;
+  const w = wolves[wolves.length - 1]; w.alpha = true; w.mhp = top; w.hp = Math.min(hp || top, top);
 }
 function alphaPack(k, hp) {
   const a = Math.random() * 7;
   newWolf(k, alphaEv.x + Math.cos(a) * 80, alphaEv.y + Math.sin(a) * 80, a, alphaEv);
-  if (hp) wolves[wolves.length - 1].hp = hp;
+  if (hp) savedHp(wolves[wolves.length - 1], hp);
 }
 function alphaStart() {
   const sp = eventSpot(ALPHA_M); if (!sp) return false;
@@ -4335,7 +4337,7 @@ function drawFire(s, p) {
 // dive every `every` seconds, perch and climb; a spear reaches them only low, arrows at any height. BIRD holds what
 // differs. A hawk is from threat 1 (once ventured) and stays everywhere; an eagle from threat 2. Hawk numbers: the
 // owner's damage and pace (60 every 2s), the rest mine (health 150, lock-on 130, leash 360, common, meat low).
-const HAWK_HP = 200, /* the owner's, 2026-12-21 (200 before) */ HAWK_DMG = 70, HAWK_EVERY = 2, HAWK_AGGRO = SENSE.predator.see, HAWK_LEASH = SENSE.predator.leash;
+const HAWK_HP = 200, /* the owner's, 2026-12-28 (150 before) */ HAWK_DMG = 70, HAWK_EVERY = 2, HAWK_AGGRO = SENSE.predator.see, HAWK_LEASH = SENSE.predator.leash;
 const BIRD = {
   eagle: { hp: EAGLE_HP, dmg: EAGLE_DMG, every: EAGLE_EVERY, aggro: EAGLE_AGGRO, leash: EAGLE_LEASH, meat: 'eagle', seed: 73, ring: 150, from: () => THREAT.EAGLE },
   hawk:  { hp: HAWK_HP,  dmg: HAWK_DMG,  every: HAWK_EVERY,  aggro: HAWK_AGGRO,  leash: HAWK_LEASH,  meat: 'hawk',  seed: 77, ring: 110, from: () => THREAT.HAWK },
@@ -4444,7 +4446,7 @@ function hitEagle(e, amt) {
 }
 
 // ---------- snakes ----------
-// The owner's: between wasps and eagles in strength. A snake has SNAKE_HP 100 and bites for SNAKE_DMG 10 once a second
+// The owner's: between wasps and eagles in strength. A snake has SNAKE_HP health and bites for SNAKE_DMG once a second
 // (ATK_CD), out day and night, once you have ventured forth. They live in dens, groups of 2 in threat 1,
 // then +1, +2, +3 ... a threat (snakeGroup: 2, 3, 5, 8, 12, 17), on the same three levels as
 // every enemy: green, blue, red, each KIND_X (1.5×) the last in health and damage (green 100 / 10, blue 150 / 15,
@@ -9204,7 +9206,7 @@ function dragonComes(t) {
   if (!t.g) { const ks = []; wolfMix(drakesAt(th), th).forEach((n, k) => { for (let j = 0; j < n; j++) ks.push([k, 0]); }); t.g = [kindRoll(th, hash(t.i, 0, 421)), 0, ks]; }
   const home = { kind: 'dragon', key: 'dragon' + t.i, kx: t.i, ky: 0, cx: t.cx, cy: t.cy, x: t.x, y: t.y, t }, [dk, dhp, ks] = t.g, a = Math.atan2(t.y - player.y, t.x - player.x);
   const send = (sp, k, hp, i, b, r, wait) => {
-    const w = newWild(sp, k, home, i, packRoom(ks.length || 1, 3)); [w.x, w.y] = dragonSpot(t, b, r); w.a = Math.atan2(player.y - w.y, player.x - w.x); if (hp) w.hp = hp;
+    const w = newWild(sp, k, home, i, packRoom(ks.length || 1, 3)); [w.x, w.y] = dragonSpot(t, b, r); w.a = Math.atan2(player.y - w.y, player.x - w.x); if (hp) savedHp(w, hp);
     flights.push({ w, t, up: false, t0: now + wait, dur: DRAGON_DOWN, dx: (i % 2 ? -1 : 1) * (140 + 60 * hash(i, 1, 423)) });
   };
   t.out = true; t.told = false;

@@ -39,6 +39,18 @@ The entries further down were written for `dam-beaver` and describe ladders, tre
 - **The aim, the owner's:** at least 12 fighters by threat 2, maybe 40+ by threat 4; pushing early is the hard way to play, overbuilding an easier one, and both are fine.
 - A group's worth in new kits is its size x sqrt(health x damage a second x beavers hit / 2,000).
 
+## AUDIT AFTER THE FIGHTER AND ENEMY REWORK (2026-12-28; on the branch `unit-stat-anchor`)
+
+- Fixed: damage on you was written unrounded (`-475.00000000000006`); a foe restored from a save (event wolves and snakes, the alpha, a treasure's dragons) could stand above its new top health (`savedHp`). **Restore a saved foe's health through `savedHp`.**
+- Checked: live saves with all jobs and ages, upgrades, badgers, the walrus and each night event but the vein open on the branch with everything kept; every upgrade's text and price.
+- **Open, for the owner. Not changed.** 8 runs each, equal warriors and archers, live game > branch:
+  - Badger burrows are too hard: threat 2 (6 foxes), 12 kits won 8 > 0, 16 won 8 > 8 but losing 1.9 > 10.4; threat 4 (12), 24 tier 2 won 8 > 2; threat 6 (26), 44 tier 4 won 8 > 3. With 4 / 8 / 18 foxes all won, losing 5.6 (12 kits) / 11.6 / 18.8.
+  - The threat 4 chickadee tree (6 hawks, 2 eagles): won 8 > 3. With 5 hawks and 1 eagle 8, losing 8.3; 4 and 2 won 6, losing 20.
+  - `eventWood` doubles a threat while a tree's wood is linear now: a blood moon pack pays about 120 / 480 / 1,840 / 8,600 / 33,000 / 113,000 / 356,000 / 1.06M at threats 1 to 8 (the threat 6 Chop tool costs 15,100), the alpha 1,000 to 128,000.
+- Monkey cages, the rescue and the lost female are fine; the alpha is about as before (won 5 of 8 with 16 kits at threat 2).
+- Haul, wood a minute with a dam close by, tier 1 > 2 > 4: 131 > 148 > 155 (8 workers, threat 2), 420 > 442 > 468 (16, threat 4). Small trees make a full load slow, so Haul adds little there.
+- Not checked: a real phone, real play, mercenaries and giraffes in fights with the new numbers.
+
 ## HALF OF EVERY PACK IS LEVEL 2 IN THREAT 2 (2026-12-28, the owner's; on the branch `unit-stat-anchor`). Where any entry says threat 2's packs are level 1 or roll level 2 30% of the time, this wins.
 
 - Wolves, snakes, foxes and warthogs, each member for itself: `LV_PACK_FIRST` 50 / 50 now runs from threat 2 to 3.5, so packs change level mix only at 3.5. Hawks keep `LV_EARLY` 30%; threat 2's new solos stay level 1. Foxes and warthogs are in by my reading of "packs"; the first badger rescue's foxes and event packs follow, and the alpha there is nearly always level 2.
