@@ -187,8 +187,8 @@ A tap item has its own button between Build and the strategy (or X). Its recharg
 
 ## Animal friends: the badgers
 
-- **Three pairs of badgers are cornered in Rustwood** (west), in threats 2, 4 and 6, each at their burrow by **two fox packs at once**: 6 foxes at the first, 12 at the second, 26 at the third. When one fox comes for you, they all do.
-- **Beat every fox** and the pair joins you for good.
+- **Three pairs of badgers are cornered in Rustwood** (west), in threats 2, 4 and 6, each at their burrow by **a fox pack and an eagle**: 3 foxes at the first, 6 at the second, 13 at the third. When one comes for you, they all do. (This eagle has its level, but not the extra size and health a lone one gains each threat.)
+- **Beat them all** and the pair joins you for good.
 - **They fight with your warriors**: a kit warrior's damage and twice its health, both growing with your Weapon and Armor upgrades. Enemies they hit turn on them, even off a warrior.
 - **They never die.** A beaten badger limps home and is back in 3 minutes. They take no room in the family.
 
@@ -207,7 +207,7 @@ Each has 10 levels, bought with 💎 gems and 🥩 meat in the same menu (20 and
 
 ## Animal friends: the chickadees
 
-- **Three bare trees in Snowhere** (north), in threats 2, 4 and 6, each shelter four chickadees hunted by hawks and eagles: 2 hawks and 1 eagle at the first, 6 and 2 at the second, 10 and 3 at the third.
+- **Three bare trees in Snowhere** (north), in threats 2, 4 and 6, each shelter four chickadees hunted by hawks and eagles: 2 hawks and 1 eagle at the first, 7 hawks at the second, 10 hawks and 3 eagles at the third.
 - **Shoot down every one** and the four join you for good.
 - **They fly round your own beaver** and mob enemy birds. Each four take on one hawk or eagle: it waits 1 second longer between dives and loses 4 health a second. When there are more fours than birds, they double up.
 - **They eat wasps.** Nothing hurts them, and they take no room in the family.

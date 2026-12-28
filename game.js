@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798489136;
+const BUILD = 1798490098;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -4392,7 +4392,7 @@ function updateEagles(dt) {
       e.ang += dt * 0.55;
       gx = e.hx + Math.cos(e.ang) * B.ring; gy = e.hy + Math.sin(e.ang) * B.ring;
       e.alt = Math.min(1, e.alt + dt);
-      e.target = nearestTarget(targets, e.x, e.y, B.aggro * shadeX()); // (a circling eagle has no target)
+      e.target = nearestTarget(targets, e.x, e.y, (e.sett && e.sett.mad ? B.leash : B.aggro) * shadeX()); // (a circling eagle has no target)
       if (e.target) { e.st = 'hunt'; e.cd = Math.max(e.cd, 0.7); e.lockT = now; }
     } else if (e.st === 'hunt') {
       // hover around the prey, then dive
@@ -4440,6 +4440,7 @@ function hitEagle(e, amt) {
   const B = BIRD[e.bird || 'eagle'];
   eagles.splice(eagles.indexOf(e), 1); tally(); dropMeat(B.meat, e.x, e.y, e.k);
   if (e.roost) { if (--e.roost.left <= 0) freeRoost(e.roost); }
+  else if (e.sett) { if (--e.sett.left <= 0) freeSett(e.sett); }
   else homeCleared(e.bird || 'eagle', e.key); // its home rests, then it is back at another place in it
   for (let i = 0; i < 18; i++) chip(e.x + (Math.random() - .5) * 40, e.y - Math.random() * 20, i % 3 ? '#5a3b1f' : '#f2eee0');
   shake = Math.max(shake, 6);
@@ -4761,7 +4762,7 @@ function updateWilds(dt) {
   }
   if (!wilds.length) return;
   const targets = beaverTargets();
-  for (const q of SETTS) q.mad = wilds.some(w => w.home.set === q && w.target); // both packs come at once
+  for (const q of SETTS) q.mad = wilds.some(w => w.home.set === q && w.target) || eagles.some(e => e.sett === q && e.target); // the pack and the eagle come at once
   for (const w of wilds) {
     const S = WILD[w.sp], H = w.home;
     w.biteCd -= dt * frenzy(w); w.bite = Math.max(0, w.bite - dt * 4); w.hurt = Math.max(0, w.hurt - dt);
@@ -10119,9 +10120,8 @@ function holeHint() { // over a thirsty one, once you are near
 
 // ---------- animal friends: the badgers ----------
 // Rustwood's friends (the owner's, branch `badgers`): fighters who draw the enemies more than warriors do. Three setts in
-// the west, in threats 2, 4 and 6. Two fox packs at once have a pair cornered at each (the owner's: "2 packs at once, big
-// challenge"), each pack as big as any fox pack there; when one fox comes for you they all do. Beat them all and the
-// pair joins for good. The badgers hold the burrow themselves and can't be hurt there, nor do they fight for you.
+// the west, in threats 2, 4 and 6. A fox pack, as big as any there, and one eagle have a pair cornered at each (the
+// owner's, 2026-12-28; two packs before); when one comes for you they all do. Beat them all and the pair joins for good. The badgers hold the burrow themselves and can't be hurt there, nor do they fight for you.
 // A badger in the family is a beaver with the job 'badger' in `buddies` (never in state.fam: it takes no room, isn't
 // saved with the family and can't be assigned), so whatever picks, hits, spaces, heals or naps beavers works on it, and
 // it fights with warriorAI: a kit warrior's damage, BADGER_HP times its health, both by your Weapon and Armor. Beaten
@@ -10153,20 +10153,20 @@ function updateBadgers(dt) {
       }
       continue;
     }
-    const d = Math.hypot(q.x - player.x, q.y - player.y), here = wilds.some(w => w.home.set === q);
-    if (here && d > HOME_OUT) { for (let i = wilds.length - 1; i >= 0; i--) if (wilds[i].home.set === q) wilds.splice(i, 1); } // (left behind: they are all back next time)
+    const d = Math.hypot(q.x - player.x, q.y - player.y), here = wilds.some(w => w.home.set === q) || eagles.some(e => e.sett === q);
+    if (here && d > HOME_OUT) { for (let i = wilds.length - 1; i >= 0; i--) if (wilds[i].home.set === q) wilds.splice(i, 1); for (let i = eagles.length - 1; i >= 0; i--) if (eagles[i].sett === q) eagles.splice(i, 1); } // (left behind: they are all back next time)
     else if (!here && d < HOME_IN && state.ventured) {
-      q.left = 0;
-      for (const side of [0, 1]) {
-        const h = { kind: 'sett', key: 'sett' + q.i + side, kx: q.cx, ky: q.cy + side, cx: q.cx, cy: q.cy, x: q.x, y: q.y, sp: 'fox', set: q, side }, mix = wildMix(WILD.fox.n, foeThreat(q.cx, q.cy)), n = mix.reduce((a, b) => a + b, 0);
-        let j = 0;
-        mix.forEach((m, k) => { for (let e = 0; e < m; e++, j++) {
-          const w = newWild('fox', k, h, j), row = Math.floor(j / 5), c = Math.min(5, n - row * 5); // five to a row, a pack to each side
-          w.ringA = (side ? Math.PI : 0) + (j % 5 - (c - 1) / 2) * 0.52 + (row % 2) * 0.2; w.ringR = 88 + row * 34; w.ph = j * 1.7 + side;
-          [w.x, w.y] = settRing(w); w.a = Math.atan2(q.y - w.y, q.x - w.x);
-          wilds.push(w); q.left++;
-        } });
-      }
+      const th = foeThreat(q.cx, q.cy), h = { kind: 'sett', key: 'sett' + q.i, kx: q.cx, ky: q.cy, cx: q.cx, cy: q.cy, x: q.x, y: q.y, sp: 'fox', set: q }, mix = wildMix(WILD.fox.n, th), n = mix.reduce((a, b) => a + b, 0);
+      let j = 0;
+      mix.forEach((m, k) => { for (let e = 0; e < m; e++, j++) {
+        const w = newWild('fox', k, h, j), row = Math.floor(j / 8), c = Math.min(8, n - row * 8); // all round it, eight to a row
+        w.ringA = j % 8 / c * Math.PI * 2 + row * 0.35; w.ringR = 88 + row * 34; w.ph = j * 1.7;
+        [w.x, w.y] = settRing(w); w.a = Math.atan2(q.y - w.y, q.x - w.x);
+        wilds.push(w);
+      } });
+      const B = BIRD.eagle, k = kindRoll(th, hash(q.cx, q.cy, 474), LV_SOLO, B.from()), { hpX, ...solo } = soloStats('eagle', 2), hp = Math.round(B.hp * lvMul(k) * hpX); // (its level, but not what a lone one gains each threat, as at the roosts: with it 24 fighters never won at threat 4)
+      eagles.push({ ...solo, bird: 'eagle', k, key: 'sett' + q.i, sett: q, hx: q.x, hy: q.y, x: q.x + B.ring, y: q.y, ang: 0, a: 0, alt: 1, st: 'circle', target: null, cd: 0, hp, mhp: hp, hurt: 0, t: 0, vx: 0, vy: 0, flap: 0 });
+      q.left = n + 1;
     }
     if (!friends.seenS.has(q.i) && onScreen(q.x, q.y, 0)) { friends.seenS.add(q.i); save(); }
   }
@@ -10253,7 +10253,7 @@ function badgerSprites(sprites) {
 function settHint() { // over a besieged burrow, once you are near
   for (const q of SETTS) if (q.x && !friends.sett.has(q.i) && Math.hypot(q.x - player.x, q.y - player.y) < 480) {
     ctx.font = '800 17px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#3b2412'; ctx.lineJoin = 'round';
-    outText('Cornered by two fox packs', q.x, q.y + 156, '#fff3dc'); outText('🗡️ Beat them all', q.x, q.y + 180, '#ffd98a'); // (below: above, a phone's HUD covers it as you come from the south)
+    outText('Cornered by foxes and an eagle', q.x, q.y + 156, '#fff3dc'); outText('🗡️ Beat them all', q.x, q.y + 180, '#ffd98a'); // (below: above, a phone's HUD covers it as you come from the south)
   }
 }
 
@@ -10265,7 +10265,7 @@ function settHint() { // over a besieged burrow, once you are near
 // second (both the owner's). With more flocks than birds they double up. With no bird about they eat wasps. Nothing
 // hurts them. `chicks` holds them all; flockOf[g] is what the g-th four are at: { e: the bird, on: they have reached it, t }.
 const FLOCK = 4, PESTER = 1, CHICK_DMG = 4;
-const ROOST_BIRDS = [[2, 1], [6, 2], [10, 3]]; // hawks and eagles at each tree (eagles the owner's: one, then more)
+const ROOST_BIRDS = [[2, 1], [7, 0], [10, 3]]; // hawks and eagles at each tree (the second is all hawks, the owner's, 2026-12-28)
 const ROOST_OUT = 1.2;             // secs from the last bird's fall until they fly to you
 const CHICK_SEE = 520, CHICK_LEAVE = 760; // px from you: birds they go for, and where they let one go
 const WASP_SEE = 320, CHICK_SPEED = 330;
@@ -10421,7 +10421,7 @@ function chicksOver() { // on the wing, over everything
 function roostHint() {
   for (const q of ROOSTS) if (q.x && !friends.roost.has(q.i) && Math.hypot(q.x - player.x, q.y - player.y) < 480) {
     ctx.font = '800 17px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#3b2412'; ctx.lineJoin = 'round';
-    outText(ROOST_BIRDS[q.i][1] > 1 ? 'Hunted by hawks and eagles' : 'Hunted by hawks and an eagle', q.x, q.y + 40, '#fff3dc'); outText('🏹 Shoot them down', q.x, q.y + 64, '#ffd98a');
+    outText(!ROOST_BIRDS[q.i][1] ? 'Hunted by hawks' : ROOST_BIRDS[q.i][1] > 1 ? 'Hunted by hawks and eagles' : 'Hunted by hawks and an eagle', q.x, q.y + 40, '#fff3dc'); outText('🏹 Shoot them down', q.x, q.y + 64, '#ffd98a');
   }
 }
 
@@ -11244,6 +11244,7 @@ refreshStance();
 // ---------- debug hook ----------
 // Tests drive the game from the console through window.__beaver (see CLAUDE.md, Running and testing locally).
 window.__beaver = {
+  updateMercs, giraffeN,
   // the mercenaries
   band, MERCS, MERC_ROOM, MERC_LV, hire, hireNo, setHire, get hireAt() { return hireAt; }, bringMerc, mercNo, buyMerc, mercCost, mercHp, mercDmg, mercN, mercCd, mercStat, mercBody, isMerc, mercSpot, setBag, famRoom, quills, rakes, mends,
   // the game itself

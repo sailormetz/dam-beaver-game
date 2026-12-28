@@ -39,11 +39,18 @@ The entries further down were written for `dam-beaver` and describe ladders, tre
 - **The aim, the owner's:** at least 12 fighters by threat 2, maybe 40+ by threat 4; pushing early is the hard way to play, overbuilding an easier one, and both are fine.
 - A group's worth in new kits is its size x sqrt(health x damage a second x beavers hit / 2,000).
 
+## BADGERS: A FOX PACK AND AN EAGLE. SECOND CHICKADEE TREE: 7 HAWKS (2026-12-28, the owner's; on the branch `unit-stat-anchor`). Where any entry says two fox packs, or 6 hawks and 2 eagles, this wins.
+
+- Each burrow has one ordinary fox pack (3 / 6 / 13) and one eagle, `e.sett` = the burrow, counted in `q.left`; one waking wakes all. The first and third trees are unchanged (my reading). **The eagle has its level but not the big solo's boost (mine), as at the trees**: with it 24 tier 2 fighters won 0 of 8 at threat 4, and 44 tier 4 ones 3 of 8 at threat 6.
+- Won, equal warriors and archers, 8 fights a run (lost in the last run): threat 2, 12 kits 3 of 8 (10.9), 16 7 (7.6); threat 4 tier 2, 24 4 and 6 in two runs (20.5), 32 8 (11.4); threat 6, 44 tier 4 8 (14.5). The tree, 24 tier 2: 8 of 8, losing 4.3. Checked: left and come back with the eagle or all foxes dead, all are back; the badgers join.
+- **Event wood is left as it is: the owner is going to redo events.**
+- **Friends and mercenaries measured, nothing changed yet** (beavers lost, wolves / warthogs / jaguar, 10 fights each; mercenary level 0 / 3 / 6, one, two and three rescues at threats 2 / 4 / 6): threat 4, 24 tier 2 fighters alone 11.6 / 8.3 / 12.0, with 6 more kits 4.7 / 6.9 / 9.0, walrus 5.2 / 3.2 / 8.5, porcupine 6.8 / 6.8 / 9.6, raccoon 5.3 / 6.2 / 9.0, sloth 9.7 / 7.7 / 13.2, badgers 1.6 / 1.4 / 8.2, giraffes 8.7 / 8.2 / 11.5. Threats 2, 6 and 8 rank them alike. Chickadees against an eagle 2.9 > 1.3, 7.4 > 2.0, 7.5 > 4.7. Two wolf packs 40s apart: the sloth won none at threats 2 and 4, 6 kits 10 and 9 of 10. Tried: badgers at a warrior's health (`BADGER_HP` 1) 4.2 / 3.3 / 7.1; sloth 20% every 2s 7.5 / 6.8 / 11.0; giraffe riders +50% 6.7 / 7.1 / 9.4.
+
 ## AUDIT AFTER THE FIGHTER AND ENEMY REWORK (2026-12-28; on the branch `unit-stat-anchor`)
 
 - Fixed: damage on you was written unrounded (`-475.00000000000006`); a foe restored from a save (event wolves and snakes, the alpha, a treasure's dragons) could stand above its new top health (`savedHp`). **Restore a saved foe's health through `savedHp`.**
 - Checked: live saves with all jobs and ages, upgrades, badgers, the walrus and each night event but the vein open on the branch with everything kept; every upgrade's text and price.
-- **Open, for the owner. Not changed.** 8 runs each, equal warriors and archers, live game > branch:
+- **Found, 8 runs each; the first two are settled in the entry above, event wood waits for the events rework.** Runs, equal warriors and archers, live game > branch:
   - Badger burrows are too hard: threat 2 (6 foxes), 12 kits won 8 > 0, 16 won 8 > 8 but losing 1.9 > 10.4; threat 4 (12), 24 tier 2 won 8 > 2; threat 6 (26), 44 tier 4 won 8 > 3. With 4 / 8 / 18 foxes all won, losing 5.6 (12 kits) / 11.6 / 18.8.
   - The threat 4 chickadee tree (6 hawks, 2 eagles): won 8 > 3. With 5 hawks and 1 eagle 8, losing 8.3; 4 and 2 won 6, losing 20.
   - `eventWood` doubles a threat while a tree's wood is linear now: a blood moon pack pays about 120 / 480 / 1,840 / 8,600 / 33,000 / 113,000 / 356,000 / 1.06M at threats 1 to 8 (the threat 6 Chop tool costs 15,100), the alpha 1,000 to 128,000.
