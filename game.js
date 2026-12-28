@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798495648;
+const BUILD = 1798495850;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -6573,6 +6573,41 @@ function nestHasRoom(m) {
   const ahead = byState('nest').indexOf(m);
   return famRoom() - LITTER * Math.max(0, ahead) >= LITTER;
 }
+// WHERE THE ONES YOU LEAD WALK (the owner's, 2026-12-28; they trailed behind you, through the ranks): to your right and
+// left, taking sides in turn, each on the nearest place to you there that is clear of every place in the formation (its
+// places, not its beavers, so nobody shuffles when fighters or workers step out), of the giraffes and of each other.
+// m.goal = [px ahead of you, px to your right] along heading(). Planned every 0.2s; one that is still clear is kept
+// unless another is MATE_KEEP nearer.
+const MATE_IN = 34, MATE_CLEAR = 27, MATE_ROOM = 40, MATE_KEEP = 20;
+let matePlanT = 0;
+function planMates(dt) {
+  const led = byState('follow'); if (!led.length || napDam) return;
+  if ((matePlanT -= dt) > 0 && led.every(m => m.goal)) return;
+  matePlanT = 0.2;
+  const ha = heading(), c = Math.cos(ha), n = Math.sin(ha), spots = [];
+  const put = (x, y) => { x -= player.x; y -= player.y; spots.push([x * c + y * n, y * c - x * n]); }; // as [ahead, right]
+  if (theFan) for (const p of theFan.pts) put(p.x, p.y);
+  for (const b of buddies) if (b.following && !b.down && !b.mount && b.job !== 'worker' && b.job !== 'idle') { const [x, y] = escortSpot(b); put(x, y); }
+  const tall = giraffes.filter(g => g.goal).map(g => [player.x - c * g.goal[0] - n * g.goal[1], player.y - n * g.goal[0] + c * g.goal[1]]);
+  const clear = (f, w) => { // px to the nearest place in the formation (MATE_ROOM at most), 0 = no room here
+    let near = MATE_ROOM; for (const [a, b] of spots) near = Math.min(near, Math.hypot(a - f, b - w));
+    if (near < MATE_CLEAR) return 0;
+    const x = player.x + c * f - n * w, y = player.y + n * f + c * w;
+    return tall.some(([gx, gy]) => Math.abs(gx - x) < 58 && y > gy - 108 && y < gy + 22) ? 0 : near;
+  };
+  const base = (f, w) => Math.abs(w) + Math.abs(f) * 0.8, cost = (f, w) => { const q = clear(f, w); return q ? base(f, w) + (MATE_ROOM - q) * 6 : 1e9; }; // (a tight place counts as farther)
+  for (const m of led) {
+    if (!m.side) m.side = led.reduce((t, o) => t + (o.side || 0), 0) > 0 ? -1 : 1; // the side with fewer
+    let best = null, bs = m.goal && m.goal[1] * m.side > 0 ? cost(m.goal[0], m.goal[1]) - MATE_KEEP : 1e9;
+    if (bs < 1e8) best = m.goal; else bs = 1e9;
+    for (let w = MATE_IN; w < 460 && w < bs; w += 8) for (const f of [0, 8, -8, 16, -16, 24, 32, 40]) {
+      if (base(f, w) >= bs) continue;
+      const v = cost(f, w * m.side); if (v < bs) { bs = v; best = [f, w * m.side]; }
+    }
+    m.goal = best || [0, 460 * m.side];
+    spots.push(m.goal);
+  }
+}
 function updateMate(dt) {
   // a wild one you've left far behind is taken away (the loop below puts her back near you), unless you can see her
   const lim = (mateFar() + MATE_DROP) * CELL;
@@ -6580,7 +6615,7 @@ function updateMate(dt) {
   for (let i = mateDebt.length - 1; i >= 0; i--) if ((mateDebt[i] -= dt) <= 0) mateDebt.splice(i, 1);
   let wild = byState('wild').length + mateDebt.length; // a place whose timer is running stays empty
   while (wild++ < WILD_N) spawnMate();
-  let lead = player, k = 0;
+  planMates(dt);
   for (const m of state.females.slice()) {
     m.a = m.a || 0; m.walk = m.walk || 0; m.chomp = 0; m.moving = false; m.bow = true;
     m.heart = Math.max(0, (m.heart || 0) - dt);
@@ -6595,18 +6630,14 @@ function updateMate(dt) {
         refreshUI(); save();
       }
     } else if (m.st === 'follow') {
-      // a little line behind you, each following the one ahead
-      if (pd > 700) { m.x = player.x - Math.cos(player.a) * (50 + k * 36); m.y = player.y - Math.sin(player.a) * (50 + k * 36); }
-      const la = lead === player ? player.a : Math.atan2(lead.y - m.y, lead.x - m.x);
-      const gap = lead === player ? 36 : 34 * KIT_SZ;
-      const { x: tx, y: ty } = holdKit({ x: lead.x - Math.cos(la) * gap, y: lead.y - Math.sin(la) * gap }); // (inside the safe zone while it stands)
-      const dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy);
-      if (d > 10) {
-        const sp = Math.min(d / dt, MATE_SPEED * (d > 120 ? 1.3 : 1) * swim(m.x, m.y));
-        m.a = Math.atan2(dy, dx); moveCollide(m, m.x + dx / d * sp * dt, m.y + dy / d * sp * dt, 12);
-        m.moving = true; m.walk += dt * sp * 0.08; holdKit(m);
-      }
-      lead = m; k++;
+      // beside you (planMates); once you are in a dam she goes on in to its middle, however far out her place was
+      const ha = heading(), c = Math.cos(ha), n = Math.sin(ha), [f, w] = m.goal || [0, 34];
+      const at = holdKit({ x: player.x + c * f - n * w, y: player.y + n * f + c * w }); // (inside the safe zone while it stands)
+      const [tx, ty] = napDam ? [napDam.x, napDam.y] : placeAt(at.x, at.y), lag = Math.min(1, Math.hypot(tx - m.x, ty - m.y) / 100);
+      if (pd > 700) { m.x = tx; m.y = ty; m.nav = null; }
+      followTo(m, tx, ty, MATE_SPEED * (pd > 350 ? 1.6 : 1) * (1 + 0.7 * lag), dt);
+      if (!m.moving) m.a += angTo(m.a, ha) * Math.min(1, 6 * dt);
+      holdKit(m);
       const home = damAt(m.x, m.y);
       if (home && Math.hypot(m.x - home.x, m.y - home.y) < home.r - 10) {
         if (nestRoom() + NEST_OVER * LITTER < LITTER) {

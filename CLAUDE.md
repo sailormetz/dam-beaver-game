@@ -32,6 +32,11 @@ The entries further down were written for `dam-beaver` and describe ladders, tre
 
 `GROW_MEAT` [10, 20] (was 25 / 50), `GROW_T` [60, 60] (an adult took 120). So an adult is 30 meat and 2 minutes from a kit (was 75 and 3). `POND_MAX` 3 and meat drops unchanged. An adult already past 60s in a save's pond comes out on load. Checked in the game: prices, refused 1 meat short, both out at 60s. Not played.
 
+## FEMALES YOU LEAD WALK BESIDE YOU (2026-12-28, the owner's: left and right, "so they don't overlap with trailing beavers in formation"; `planMates`). Where any entry says they trail in a line, this wins.
+
+- They take sides in turn, each on the nearest place there clear of every place in the formation, the giraffes and each other, so with several some stand farther out (up to 176px, five in Defensive with 33 kits). Details and numbers mine: `MATE_IN` 34px from you, `MATE_CLEAR` 27 the least room, `MATE_ROOM` 40 wanted. They walk with `followTo`, round cliffs. Once you are in a dam they go to its middle, or one far out would never nest.
+- Measured, 33 to 52 beavers, 2 to 5 females, three stances: nobody nearer than 26px at rest or 20 walking straight, no stops. On sharp turns they still cross others for a moment (Defensive, turning every 1.2s: under 16px on half the frames), clear again within 2s. Checked before the last spacing tweak: cliffs, the safe zone's edge. Not checked: giraffes, mercenaries, a built dam, a phone.
+
 ## HEALERS, A FIFTH JOB (2026-12-28, the owner's; built on the branch `healers`, merged to `main` the same day; `// ---------- healers`). Where any entry says there are four jobs, four units, seven ladders or no Healer, this wins.
 
 - **The owner's:** a little priest; every 3s (`MEND_CD`) all healers heal at once for their combined power: the `healN()` beavers with the least health get the SUM of what every healer gives, in flat health (one heals 3 by 5 each, four heal the same 3 by 20 each); a ladder with the fighters' damage steps that raises the heal and the number healed.
