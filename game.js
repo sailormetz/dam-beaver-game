@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798493837;
+const BUILD = 1798493910;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -353,11 +353,11 @@ const outpostCost = () => damBuildCost(outposts.length);
 // prices are flat: they never rise. Meanwhile the beavers are out of the family, in the lily pond of the dam where
 // it was bought, eating a steak on a lily pad with a countdown over them (the `growing` list). Every dam has a lily pond, a cove on
 // its bank; its lilies are scenery now (pondSize of them, always in flower).
-const GROW_MEAT = [25, 50];       // meat to raise a teen (from a kit), an adult (from a teen); the owner's, 2026-12-20, with meat scaled up (10 / 20 before; 25 / 50 at first; 1,500 / 6,000 wood before that)
-const GROW_T = [60, 120];          // seconds in the pond, by the age going in: 1 minute for a teen, 2 for an adult (the owner's, 2026-12-22; 3 for both before)
+const GROW_MEAT = [10, 20];       // meat to raise a teen (from a kit), an adult (from a teen); the owner's, 2026-12-28 (25 / 50 from 2026-12-20; 10 / 20 before; 25 / 50 at first; 1,500 / 6,000 wood before that)
+const GROW_T = [60, 60];           // seconds in the pond, by the age going in: 1 minute for both (the owner's, 2026-12-28; an adult took 2, and 3 for both before that)
 const POND_MAX = 3;                // beavers growing up at once in one dam's pond (the owner's, 2026-12-18)
 const pondBusy = key => growing.reduce((n, g) => n + (g.key === key), 0); // how many are growing up in that dam's pond
-const GROW_TXT = GROW_T.map(t => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0')); // "1:00", "2:00"
+const GROW_TXT = GROW_T.map(t => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0')); // "1:00" for both
 const LILY_WOOD = 300;             // wood an old save gets back for each lily it held
 const pondLv = lv => Math.max(1, lv);                 // the home dam at level 0 grows lilies like a level 1 dam
 const pondSize = lv => 1;                             // lilies the pond holds: one (the owner's, 2026-12-17; it was 2 + the dam's level)
