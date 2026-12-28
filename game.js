@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798494454;
+const BUILD = 1798495035;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1845,10 +1845,10 @@ const bowDmg = (l = state.lv.bow) => BOW_DMG * (F_DMG + ladAdd(handLv('bow', l),
 const garbHp = (l = state.lv.garb) => BOW_HP + ladAdd(handLv('garb', l), 10, 30);
 // HEALERS (the owner's, 2026-12-28): they heal together. Every MEND_CD (3) seconds all of them flick their
 // wands at once, and the healN() beavers with the least health (as a share of their own top) are each healed by the
-// SUM of what every healer gives, in health: one healer at the start heals 3 beavers by 10, four heal the same 3 by
-// 40. Flat, and the steps are the fighters' own (the owner's, 2026-12-28): 10, +10% of that a level and +30% a tier-up,
-// as spearDmg, so if the fighters' steps change change these too. Each new wand also heals MEND_N_UP more beavers (3 -> 21).
-const MEND_CD = 3, MEND_HP = 10, MEND_N = 3, MEND_N_UP = 2;
+// SUM of what every healer gives, in health: one healer at the start heals 3 beavers by 5, four heal the same 3 by
+// 20. Flat, the owner's (2026-12-28): 5, with the warrior's jab's own steps, +1 a level and +3 a tier-up (spearDmg),
+// so always 5 under a jab at the same upgrades. Each new wand also heals MEND_N_UP more beavers (3 -> 21).
+const MEND_CD = 3, MEND_HP = 5, MEND_N = 3, MEND_N_UP = 2;
 const healHp = (l = state.lv.bless) => MEND_HP + ladAdd(handLv('bless', l), 1, 3);
 const healN = (l = state.lv.bless) => MEND_N + MEND_N_UP * tierOf('bless', handLv('bless', l));
 // Archers stand off and shoot: anything within BOW_RANGE and in a clear line (cliffs block it), one arrow every
