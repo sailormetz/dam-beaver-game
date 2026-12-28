@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798493584;
+const BUILD = 1798493837;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1840,11 +1840,12 @@ const bowDmg = (l = state.lv.bow) => BOW_DMG * (F_DMG + ladAdd(handLv('bow', l),
 const garbHp = (l = state.lv.garb) => BOW_HP + ladAdd(handLv('garb', l), 15, 60);
 // HEALERS (the owner's, 2026-12-28): they heal together. Every MEND_CD (3) seconds all of them flick their
 // wands at once, and the healN() beavers with the least health (as a share of their own top) are each healed by the
-// SUM of what every healer gives, in % of that beaver's top health: one healer at the start heals 3 beavers by 0.5%,
-// four heal the same 3 by 2%. healPct climbs as the fighters' damage does (a level adds 10% of the start, a tier-up
-// 40%: 0.5% -> 4.8%); each new wand also heals one more beaver, as each Blast tool hits one more block (3 -> 12).
-const MEND_CD = 3, MEND_PCT = 0.5, MEND_N = 3;
-const healPct = (l = state.lv.bless) => MEND_PCT * (1 + ladAdd(handLv('bless', l), 0.1, 0.4));
+// SUM of what every healer gives, in % of that beaver's top health: one healer at the start heals 3 beavers by 1%,
+// four heal the same 3 by 4%. The steps are the owner's: 1%, +0.5% a level, +1.5% a tier-up, so tiers start at 1, 5,
+// 9 ... 37 and the top is 39.5% (it was 0.5%, +0.05 / +0.2, to 4.8%). Each new wand also heals one more beaver, as
+// each Blast tool hits one more block (3 -> 12).
+const MEND_CD = 3, MEND_PCT = 1, MEND_N = 3;
+const healPct = (l = state.lv.bless) => MEND_PCT + ladAdd(handLv('bless', l), 0.5, 1.5);
 const healN = (l = state.lv.bless) => MEND_N + tierOf('bless', handLv('bless', l));
 // Archers stand off and shoot: anything within BOW_RANGE and in a clear line (cliffs block it), one arrow every
 // BOW_CD seconds, flying at ARROW_SPEED. Arrows reach an eagle at any height, and one shot drops a wasp (the owner asked for archers to shoot them; they used to ignore wasps).
