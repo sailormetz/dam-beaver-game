@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798493910;
+const BUILD = 1798494398;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -76,14 +76,15 @@ function hash(x, y, s) {
 // NOW (the owner's, 2026-12-25): life 20% up from the Birch on (it was 550 / 850 / 1,200 / 1,600 / 2,050;
 // Saplings and Pines are the beginner trees: 100, and 350 for the Pine, the owner's, 2026-12-26; 300 before) and wood 2 / 5 / 10 / 17 / 26 /
 // 37 / 50, each step 2 more than the last (+3, +5, +7 ... +13; it was 2 / 5 / 14 / 26 / 42 / 62 / 86).
+// WOOD IS LINEAR (the owner's, 2026-12-28): 2 / 4 / 6 / 8 / 10 / 12 / 14, 2 more a kind (3 more for a moment the same day). Life unchanged.
 const TYPES = [
   { name: 'Sapling', hp: 100, wood: 2,    r: 13, leaf: '#6dbb4f', dark: '#4f9a3a', shape: 'round' },
-  { name: 'Pine',    hp: 350, wood: 5,    r: 18, leaf: '#2f7d44', dark: '#235f33', shape: 'pine' },
-  { name: 'Birch',   hp: 660, wood: 10,  r: 21, leaf: '#9ccf5e', dark: '#78ad40', shape: 'round', bark: '#e9e4d6' },
-  { name: 'Oak',     hp: 1020, wood: 17,  r: 26, leaf: '#3f8f35', dark: '#2e7128', shape: 'round', plumes: 5 },
-  { name: 'Cedar',   hp: 1440, wood: 26,  r: 29, leaf: '#4c9488', dark: '#34706a', shape: 'pine', bark: '#6e5a48', flare: true },
-  { name: 'Redwood', hp: 1920, wood: 37, r: 33, leaf: '#2b6a3a', dark: '#1f4f2b', shape: 'pine', bark: '#8b3a1e' },
-  { name: 'Ancient', hp: 2460, wood: 50, r: 46, leaf: '#1f5a4a', dark: '#153f34', shape: 'round', bark: '#4a3526' },
+  { name: 'Pine',    hp: 350, wood: 4,    r: 18, leaf: '#2f7d44', dark: '#235f33', shape: 'pine' },
+  { name: 'Birch',   hp: 660, wood: 6,  r: 21, leaf: '#9ccf5e', dark: '#78ad40', shape: 'round', bark: '#e9e4d6' },
+  { name: 'Oak',     hp: 1020, wood: 8,  r: 26, leaf: '#3f8f35', dark: '#2e7128', shape: 'round', plumes: 5 },
+  { name: 'Cedar',   hp: 1440, wood: 10,  r: 29, leaf: '#4c9488', dark: '#34706a', shape: 'pine', bark: '#6e5a48', flare: true },
+  { name: 'Redwood', hp: 1920, wood: 12, r: 33, leaf: '#2b6a3a', dark: '#1f4f2b', shape: 'pine', bark: '#8b3a1e' },
+  { name: 'Ancient', hp: 2460, wood: 14, r: 46, leaf: '#1f5a4a', dark: '#153f34', shape: 'round', bark: '#4a3526' },
 ];
 // Looks only (the owner's, settled on a design sheet): plumes 5 = the Oak's crown is five clumps in three layers, so
 // it doesn't read as a Birch; flare = the Cedar's trunk spreads a little at the foot; the Ancient's r is 46 (15% up
@@ -331,10 +332,13 @@ let huntCells = null;
 // Animals you have helped (see animal friends): the monkeys' cages opened, and those seen (they go on the map)
 // dug, seenH: the same for the giraffes' waterholes; at: where each hole is ([cx, cy]); pal: the kind that travels with you
 const friends = { free: new Set(), seen: new Set(), dug: new Set(), seenH: new Set(), at: [], pal: '', sett: new Set(), seenS: new Set(), rest: [], roost: new Set(), seenR: new Set() }; // sett, seenS: the badgers' setts; rest: secs until each beaten badger is back; roost, seenR: the chickadees' trees
+// MERCS_ON false: the mercenaries are switched off until they are reworked (the owner's, 2026-12-28). Their camps get no place
+// (huntSetup), so nothing draws, marks or offers them, and what a save holds (db3_band) is neither read nor written, so it is kept.
+const MERCS_ON = false;
 // The mercenaries (see their section): those hired, the one with you, their levels, the secs a beaten one still rests, the
-// share of its health one had when it left. Up here because famSize() reads it.
+// share of its health one had when it left. Up here because crewTop() reads it.
 const band = { have: [], on: '', lv: {}, rest: {}, hp: {}, come: false };
-const MERC_ROOM = 6; // the places one takes in the family (the owner's)
+const MERC_ROOM = 6; // the places one takes among the beavers that follow you (the owner's; see crewTop)
 const MERC_JOBS = ['walrus', 'porcupine', 'raccoon', 'sloth'], isMerc = b => MERC_JOBS.includes(b.job);
 const isArch = b => b.job === 'archer' || b.job === 'porcupine'; // fights from range
 const blasted = new Set();         // 'cx,cy' cliff cells the demolition crew blew up
@@ -1727,7 +1731,7 @@ const TRACKS = [
   // their chipping were removed when the owner asked for cliffs to be the demolition beavers' job alone.
   { id: 'blast', job: 'demo', ic: '🧨', nm: 'Blast', p0: 100, st: 100, // Chop's prices (the owner's)
     tiers: [['🧨', 'Small dynamite'], ['🧱', 'TNT'], ['🛢️', 'Powder keg'], ['🧪', 'Nitro barrel'], ['💣', 'Mega bomb'], ['🚀', 'Rocket charge'], ['☄️', 'Mountain breaker'], ['🧨', 'Shaped charge'], ['💥', 'Quake charge'], ['☄️', 'Meteor charge']] },
-  // healers: one track, at the fighters' prices (see healPct and healN)
+  // healers: one track, at the fighters' prices (see healHp and healN)
   { id: 'bless', job: 'healer', ic: '✨', nm: 'Blessing', p0: 500, st: 200,
     tiers: [['🌱', 'Twig wand'], ['🌿', 'Herb wand'], ['🕯️', 'Candle wand'], ['🔔', 'Bell wand'], ['🔮', 'Crystal wand'], ['⚜️', 'Golden wand'], ['☀️', 'Sun wand'], ['🌙', 'Moon wand'], ['⭐', 'Star wand'], ['🌈', 'Rainbow wand']] },
 ];
@@ -1744,8 +1748,8 @@ const isTierUp = (id, l = state.lv[id]) => l % TIER_N === TIER_L && l < trackMax
 // THE LINEAR LADDERS (the owner's, 2026-12-18).
 //   benefit: on most ladders a level adds LAD_LV (20%) of the ladder's base and a tier-up adds LAD_TIER (50%) of it,
 //            so at tier T (0-based), level s it is base x ladX = base x (1 + 0.2 x (5T + s) + 0.5T). Chop and the
-//            fighters' weapons are the owner's own steps instead: +1 damage a level and +5 a tier-up (ladAdd), so
-//            Chop (base 10) goes 10, 11 ... 15, then 20 ... 25, then 30 ... up to 100 ... 105 at tier 10.
+//            fighters' weapons are the owner's own steps instead: +1 damage a level, and a tier-up +4 for Chop and +3 for the fighters (ladAdd), so
+//            Chop (base 10) goes 10, 11 ... 15, then 19 ... 24, then 28 ... up to 91 ... 96 at tier 10.
 //   price:   tier T (1-based) has a base price of p0 x T; its levels cost that plus 10% of it each (LAD_PRICE), so
 //            1.1, 1.2 ... 1.5 x it, and the tier-up costs TIER_X (5 then, 4 now) times the level before it. Chop (p0 100): 110,
 //            120, 130, 140, 150, tier 2 750, 220, 240 ... 300, tier 3 1,500, 330 ... 450, tier 4 2,250 ...
@@ -1827,26 +1831,26 @@ const dmgStr = d => d < 100 ? d.toFixed(1) : fmt(d);
 const POP_BASE = 3, POP_DAM = 2, POP_PER = 1; // a Grow gives 1 (the owner's, 2026-12-19; it was 2)
 const popCap = () => POP_BASE + state.lv.dam * POP_PER + outposts.reduce((n, o) => n + POP_DAM + (o.lv - 1) * POP_PER, 0);
 // Fighters. Enemies don't scale with the family. Every fighter stat climbs its ladder in fixed steps (the owner's,
-// 2026-12-18): a level adds 10% of the starting value and a tier-up 40% (4 levels' worth; 50% until the owner's change,
-// 2026-12-20), on every ladder, so health keeps pace with damage (a warrior's health is always 25x its jab, an archer's 7.5x its shot):
-//   warriors are the wall:   a jab 10, +1 a level, +4 a tier (10 -> 96); health WAR_HP 250, +25 / +100 (250 -> 2,400; 300 until the owner's cut, 2026-12-20)
-//   archers are the damage:  a shot twice the jab, +2 / +8 (20 -> 192); health BOW_HP 150, +15 / +60 (150 -> 1,440)
-const F_DMG = 10, WAR_DMG = 1, BOW_DMG = 2, WAR_HP = 250, BOW_HP = 150;
+// 2026-12-18): a level adds 10% of the starting value and a tier-up 30% (3 levels' worth; 4 until 2026-12-28), on every ladder, so health keeps pace with damage (a warrior's health is always 20x its jab, an archer's 5x its shot).
+// THE ANCHOR (the owner's, 2026-12-28): the two are inverse units, 200 health / 10 damage and 100 / 20, so at the same
+// upgrades and age their health x damage is equal. Enemy stats are to be planned around these, not the other way round:
+//   warriors are the wall:   a jab 10, +1 a level, +3 a tier (10 -> 87); health WAR_HP 200, +20 / +60 (200 -> 1,740; 250, +25 / +100 before)
+//   archers are the damage:  a shot twice the jab, +2 / +6 (20 -> 174); health BOW_HP 100, +10 / +30 (100 -> 870; 150, +15 / +60 before)
+const F_DMG = 10, WAR_DMG = 1, BOW_DMG = 2, WAR_HP = 200, BOW_HP = 100;
 const n1 = v => +v.toFixed(1);
-// The weapons are the owner's own steps, as Chop's: +1 damage a level and +4 a tier-up from 10 a jab; a shot is twice a jab
-const spearDmg = (l = state.lv.arms) => WAR_DMG * F_DMG + ladAdd(handLv('arms', l), 1, 4);
-const armorHp = (l = state.lv.armor) => WAR_HP + ladAdd(handLv('armor', l), 25, 100);
-const bowDmg = (l = state.lv.bow) => BOW_DMG * (F_DMG + ladAdd(handLv('bow', l), 1, 4)); // +2 a level, +8 a tier: always twice the warrior's jab at the same upgrades (the owner's)
-const garbHp = (l = state.lv.garb) => BOW_HP + ladAdd(handLv('garb', l), 15, 60);
+// The weapons are the owner's own steps, as Chop's: +1 damage a level and +3 a tier-up from 10 a jab; a shot is twice a jab
+const spearDmg = (l = state.lv.arms) => WAR_DMG * F_DMG + ladAdd(handLv('arms', l), 1, 3);
+const armorHp = (l = state.lv.armor) => WAR_HP + ladAdd(handLv('armor', l), 20, 60);
+const bowDmg = (l = state.lv.bow) => BOW_DMG * (F_DMG + ladAdd(handLv('bow', l), 1, 3)); // +2 a level, +6 a tier: always twice the warrior's jab at the same upgrades (the owner's)
+const garbHp = (l = state.lv.garb) => BOW_HP + ladAdd(handLv('garb', l), 10, 30);
 // HEALERS (the owner's, 2026-12-28): they heal together. Every MEND_CD (3) seconds all of them flick their
 // wands at once, and the healN() beavers with the least health (as a share of their own top) are each healed by the
-// SUM of what every healer gives, in % of that beaver's top health: one healer at the start heals 3 beavers by 1%,
-// four heal the same 3 by 4%. The steps are the owner's: 1%, +0.5% a level, +1.5% a tier-up, so tiers start at 1, 5,
-// 9 ... 37 and the top is 39.5% (it was 0.5%, +0.05 / +0.2, to 4.8%). Each new wand also heals one more beaver, as
-// each Blast tool hits one more block (3 -> 12).
-const MEND_CD = 3, MEND_PCT = 1, MEND_N = 3;
-const healPct = (l = state.lv.bless) => MEND_PCT + ladAdd(handLv('bless', l), 0.5, 1.5);
-const healN = (l = state.lv.bless) => MEND_N + tierOf('bless', handLv('bless', l));
+// SUM of what every healer gives, in health: one healer at the start heals 3 beavers by 10, four heal the same 3 by
+// 40. Flat, and the steps are the fighters' own (the owner's, 2026-12-28): 10, +10% of that a level and +30% a tier-up,
+// as spearDmg, so if the fighters' steps change change these too. Each new wand also heals MEND_N_UP more beavers (3 -> 21).
+const MEND_CD = 3, MEND_HP = 10, MEND_N = 3, MEND_N_UP = 2;
+const healHp = (l = state.lv.bless) => MEND_HP + ladAdd(handLv('bless', l), 1, 3);
+const healN = (l = state.lv.bless) => MEND_N + MEND_N_UP * tierOf('bless', handLv('bless', l));
 // Archers stand off and shoot: anything within BOW_RANGE and in a clear line (cliffs block it), one arrow every
 // BOW_CD seconds, flying at ARROW_SPEED. Arrows reach an eagle at any height, and one shot drops a wasp (the owner asked for archers to shoot them; they used to ignore wasps).
 // ONE ATTACK RATE (the owner's rule, to make balance easy to ballpark): every attack in the game lands once a
@@ -2071,8 +2075,13 @@ const WOUNDED = 0.5; // a kit at or below half HP limps home to heal (dormant wh
 // The first QUICK_KITS females of a game give their kit the moment they nest, so a new family starts at once (the
 // owner asked). It's counted for the whole game, not per dam: a new dam's first females wait like any others.
 const QUICK_KITS = 3; // the starting room (POP_BASE): 4 from the owner's raise from 2 (a whole starting family at once) until room fell to 3, 2026-12-20, and only at the home dam
-const WOLF_HP = 325, /* the owner's, 2026-12-26 (300 before) */ JAB_CD = ATK_CD, GESTATION = 45; // seconds a nesting female is pregnant (the owner cut it from 120 to 80, then to 45)
-const famSize = () => { let n = growing.length * GROW_N + (band.on ? MERC_ROOM : 0); for (const j of JOBS) n += state.fam[j]; return n; }; // beavers growing up in a pond still take their places
+const WOLF_HP = 300, /* the owner's, 2026-12-28; worth 2.1 new kits: sqrt(health x damage a second / 2,000), measured by the fighters' anchor (see WAR_HP), 2026-12-28; 325 before */ /* the owner's, 2026-12-26 (300 before) */ JAB_CD = ATK_CD, GESTATION = 45; // seconds a nesting female is pregnant (the owner cut it from 120 to 80, then to 45)
+const famSize = () => { let n = growing.length * GROW_N; for (const j of JOBS) n += state.fam[j]; return n; }; // beavers growing up in a pond still take their places
+// Who follows you: every beaver with a job. With a mercenary along, MERC_ROOM fewer of them may (the owner's,
+// 2026-12-27): with room for 25, 19 follow and the rest are free ones resting at a dam. It takes no room in the family.
+const crewSize = () => JOBS.reduce((n, j) => n + (j === 'idle' ? 0 : state.fam[j]), 0);
+const crewTop = () => popCap() - (band.on ? MERC_ROOM : 0);
+const crewFull = () => !!band.on && crewSize() >= crewTop();
 // Growing up: GROW_N kits become one teen, GROW_N teens one adult, for good, freeing GROW_N - 1 places in the
 // population (GROW_N 1 since 2026-12-18, the owner's: one kit is one teen, so no places are freed; it was 4, 3 tried once). b.age: 0 kit, 1 teen, 2 adult.
 // Health is the point of growing up: AGE_HP (x2.5 an age) on health, AGE_X (x1.5 an age) on damage (chop, jab, shot,
@@ -2121,7 +2130,7 @@ const jabDmg = () => spearDmg();
 // Night wolves and zombies are the fourth tier: they see anywhere and never give up (only death, a dam's ring or dawn).
 // Everything lets go of prey that reaches a dam's ring. A new placed enemy takes one of these, not numbers of its own.
 const SENSE = { predator: { see: 300, leash: 600 }, territorial: { see: 200, leash: 420 }, grazer: { see: 120, leash: 280 } };
-const EAGLE_HP = 500, /* the owner's, 2026-12-26 (450 before) */ EAGLE_DMG = 200, /* the owner's, 2026-12-21: a fragile beast that one-shots a lot; levels multiply it from its first appearance (700 / 250 before) */ /* the owner's, 2026-12-20 (200 before; 120 before that, 80 before health was doubled) */ /* the owner's: solo, so strong; a dive almost one-shots a kit worker (they were 260 and 25) */ EAGLE_EVERY = 3, /* seconds between dives; 2 until the owner asked for 3 */ EAGLE_AGGRO = SENSE.predator.see, EAGLE_LEASH = SENSE.predator.leash; /* 165 / 520 before the tiers */
+const EAGLE_HP = 650, /* the owner's, 2026-12-28: not too high, since mostly archers hit it; 500 before */ /* the owner's, 2026-12-26 (450 before) */ EAGLE_DMG = 150, /* 200 until 2026-12-28: kills an archer kit outright, not a warrior */ /* the owner's, 2026-12-21: a fragile beast that one-shots a lot; levels multiply it from its first appearance (700 / 250 before) */ /* the owner's, 2026-12-20 (200 before; 120 before that, 80 before health was doubled) */ /* the owner's: solo, so strong; a dive almost one-shots a kit worker (they were 260 and 25) */ EAGLE_EVERY = 3, /* seconds between dives; 2 until the owner asked for 3 */ EAGLE_AGGRO = SENSE.predator.see, EAGLE_LEASH = SENSE.predator.leash; /* 165 / 520 before the tiers */
 const eagles = [];
 let nightSpawned = false, warned = false, hordeTwo = false, packCd = 0;
 const isNight = () => state.cycle >= DAY_LEN;
@@ -2429,9 +2438,9 @@ function homesNear(kind, r, f) {
 const homeReady = (kind, t, r) => !homeResting(kind, t.key) && Math.hypot(t.x - player.x, t.y - player.y) < r && !onScreen(t.x, t.y, 160);
 // the share of each level at this threat, weakest first (they add up to 1)
 // ENEMY LEVELS (the owner's, 2026-12-20; this replaced whole-base levels and LV_BLEND's 10 / 30 / 50 / 10 by whole
-// threat). Level 2 adds LV_STEP (25%) of the enemy's base health and damage and each level after LV_GROW (15%) of base more than the last: level 1 x1, 2 x1.25, 3 x1.65, 4 x2.2 ... 20 x31.4 (a flat half a level before: x1.5, x2 ... x10.5),
+// threat). Level 2 adds LV_STEP (40%) of the enemy's base health and damage and each level after LV_GROW (0: flat) of base more than the last: level 1 x1, 2 x1.4, 3 x1.8, 4 x2.2 ... 20 x8.6 (a flat half a level before: x1.5, x2 ... x10.5),
 // so a step up is one beaver tier's five levels' worth, not a doubling. Level k + 1 is stored as e.k = k.
-// Which levels a place sends: all level 1 before threat 3 (LV_FROM). From there the MAIN level rises one every half
+// Which levels a place sends: level 1 before threat 3 (LV_FROM; some level 2s in threat 2, see LV_EARLY). From there the MAIN level rises one every half
 // threat, 2 at threat 3.0, 3 at 3.5, 4 at 4.0 ... 17 at 10.5 (mainLevel), and a place sends levels around it by its kind
 // (the owner's, 2026-12-20): PACKS (each member rolls: wolves, snakes, foxes, warthogs) LV_PACK, two below 20%, one
 // below 50%, the main level 30%, never above, since packs grow in number; SOLOS (one roll for a whole home: eagles,
@@ -2445,13 +2454,18 @@ const homeReady = (kind, t, r) => !homeResting(kind, t.key) && Math.hypot(t.x - 
 // which is level 1 / 2 at LV_PACK_FIRST 50 / 50 (it was 70 / 30 there).
 // LEVELING STARTS AT THREAT LV_FROM 3, FOR EVERY ENEMY (the owner's, 2026-12-22; it was threat 2, and for a moment only
 // threat 2's newcomers waited): threats 1 and 2 are all level 1. The curve above already counts from 3. Group sizes don't wait: packs still grow in threat 2.
+// THREAT 2 WARMS UP (the owner's, 2026-12-27): there, enemies already met in threat 1 (wolves, snakes, hawks) roll level 2
+// LV_EARLY 30% of the time. PACKS roll it half the time there, new ones too: LV_PACK_FIRST from threat 2 (the owner's,
+// 2026-12-28), each member for itself. So LV_EARLY is only hawks' now, and threat 2's new solos stay level 1. `from` is the
+// threat an enemy starts at: whoever rolls for one that starts in threat 1 passes it.
+const LV_EARLY = 0.3;
 const LV_FROM = 3, LV_PACK_FIRST = [0.5, 0.5];
-const LV_STEP = 0.25, LV_GROW = 0.15, /* the owner's, 2026-12-23: level 2 adds 25% of base, and each level after adds 15% of base more than the last (40%, 55% ...); 5% on 2026-12-21; 30% and 2%, and 40% and 5%, earlier that day, a flat 50% before */ LV_PACK = [[-2, 0.2], [-1, 0.5], [0, 0.3]], LV_SOLO = [[-1, 0.3], [0, 0.6], [1, 0.1]], LV_TOP_FROM = 0.5;
-const lvMul = k => 1 + LV_STEP * k + LV_GROW * k * (k - 1) / 2; // level 1 x1, 2 x1.25, 3 x1.65, 4 x2.2, 5 x2.9, 6 x3.75, 10 x8.65, 20 x31.4
+const LV_STEP = 0.4, LV_GROW = 0, /* flat since 2026-12-28: every level adds 40% of base, so a threat (2 levels) adds 80%, just what a fighter's tier adds; 15% more a level before; */ /* the owner's, 2026-12-23: level 2 adds 25% of base, and each level after adds 15% of base more than the last (40%, 55% ...); 5% on 2026-12-21; 30% and 2%, and 40% and 5%, earlier that day, a flat 50% before */ LV_PACK = [[-2, 0.2], [-1, 0.5], [0, 0.3]], LV_SOLO = [[-1, 0.3], [0, 0.6], [1, 0.1]], LV_TOP_FROM = 0.5;
+const lvMul = k => 1 + LV_STEP * k + LV_GROW * k * (k - 1) / 2; // level 1 x1, 2 x1.4, 3 x1.8, 4 x2.2, 5 x2.6, 6 x3, 10 x4.6, 20 x8.6
 const mainLevel = th => th < LV_FROM ? 1 : 2 + Math.floor((th - LV_FROM) * 2);
-function kindShares(th, blend = LV_SOLO) {
-  if (th < LV_FROM) return [1];
-  if (blend === LV_PACK && th < LV_FROM + 0.5) return LV_PACK_FIRST.slice();
+function kindShares(th, blend = LV_SOLO, from = 2) {
+  if (blend === LV_PACK && th >= 2 && th < LV_FROM + 0.5) return LV_PACK_FIRST.slice();
+  if (th < LV_FROM) return th >= 2 && from < 2 ? [1 - LV_EARLY, LV_EARLY] : [1];
   const M = mainLevel(th), early = th - Math.floor(th) < LV_TOP_FROM, out = [];
   for (const [d, f] of blend) { const k = Math.max(0, M + Math.min(d, early ? 0 : d) - 1); out[k] = (out[k] || 0) + f; }
   for (let k = 0; k < out.length; k++) out[k] = out[k] || 0;
@@ -2467,11 +2481,11 @@ const WOLF_KINDS = [
 // how many of each kind in a pack of n at this threat: the toughest kind takes its share first
 // one level for a whole home (an eagle's territory, a hunter camp): a fixed roll against the levels'
 // shares at the threat of that place, so it never changes
-function kindRoll(th, roll, blend = LV_SOLO) { const sh = kindShares(th, blend); let c = 0; for (let k = 0; k < sh.length; k++) if (roll < (c += sh[k])) return k; return sh.length - 1; }
+function kindRoll(th, roll, blend = LV_SOLO, from = 2) { const sh = kindShares(th, blend, from); let c = 0; for (let k = 0; k < sh.length; k++) if (roll < (c += sh[k])) return k; return sh.length - 1; }
 // how many of each level in a group of n at this threat: each member rolls its own level
-function wolfMix(n, th) {
-  const sh = kindShares(th, LV_PACK), out = sh.map(() => 0);
-  for (let i = 0; i < n; i++) out[kindRoll(th, Math.random(), LV_PACK)]++;
+function wolfMix(n, th, from = 2) {
+  const sh = kindShares(th, LV_PACK, from), out = sh.map(() => 0);
+  for (let i = 0; i < n; i++) out[kindRoll(th, Math.random(), LV_PACK, from)]++;
   return out;
 }
 // Kinds of eagle, the same three levels: a brown eagle (white head), a gray one and a white one, each bigger. An
@@ -2779,6 +2793,7 @@ let selAge = 0;
 function assign(job, dir, age = selAge) {
   let b;
   if (dir > 0) {
+    if (crewFull()) return nag(`⚔️ Only ${crewTop()} can follow`);
     b = onFoot('idle', age)[0];
     if (!b) return nag(`🍼 No free ${state.fam.idle ? AGES[age][1] : 'kits'}`);
   } else {
@@ -2953,7 +2968,7 @@ function trackDesc(id, l) {
   if (id === 'armor') return `${numStr(armorHp(l))} HP each`;
   if (id === 'bow') return `${numStr(bowDmg(l))} damage a${T ? 'n arrow' : ' stone'}`;
   if (id === 'blast') { const d = demoDmg(l), n = blastBlocks(l); return `${numStr(d)} a throw to ${n} block${n > 1 ? 's' : ''}`; }
-  if (id === 'bless') { const n = roleN('healer'); return `Each heals ${numStr(healPct(l))}% to the ${healN(l)} most hurt` + (n > 1 ? ` · all ${n}: ${numStr(healTotal(l))}%` : ''); }
+  if (id === 'bless') { const n = roleN('healer'); return `Each heals ${numStr(healHp(l))} HP to the ${healN(l)} most hurt` + (n > 1 ? ` · all ${n}: ${numStr(healTotal(l))}` : ''); }
   return `${numStr(garbHp(l))} HP each`;
 }
 // [what the ladder governs (the grey word by its name), its stat at level l, the stat's unit]: the buy button says
@@ -2966,7 +2981,7 @@ const TRACK_UI = {
   bow: ['shot damage', l => bowDmg(l), ''],
   garb: ['archer health', l => garbHp(l), ' HP'],
   blast: ['cliff breaking', l => demoDmg(l), ''],
-  bless: ['healing every 3s', l => healPct(l), '%'],
+  bless: ['healing every 3s', l => healHp(l), ' HP'],
 };
 const trackStep = (id, l) => { const U = TRACK_UI[id]; return `⬆ ${numStr(U[1](l))} → ${numStr(U[1](l + 1))}${U[2]}` + (id === 'bless' && isTierUp(id, l) ? ` · 🦫 ${healN(l + 1)}` : ''); };
 const trackCards = TRACKS.map(tr => {
@@ -3029,7 +3044,7 @@ function statRows(job) {
     ['Range', A3(() => Math.round(BOW_RANGE / CELL * M_PER_CELL) + ' m')]];
   if (job === 'healer') return [
     ['Health', A3(b => Math.round(BUDDY_HP * ageHp(b)))],
-    ['Heals by', A3(b => numStr(healPct() * ageX(b)) + '%')],
+    ['Heals by', A3(b => numStr(healHp() * ageX(b)) + ' HP')],
     ['A heal every', A3(() => sec(MEND_CD))],
     ['Beavers healed', A3(() => healN())]];
   return [
@@ -3116,7 +3131,7 @@ function refreshKits(fs, capN) {
     $n.textContent = n;
     row.classList.toggle('zero', !n);
     $minus.disabled = !n;
-    $plus.disabled = !free;
+    $plus.disabled = !free || crewFull();
   }
   // Grow up: GROW_N of the picked age into one of the next
   const have = all[selAge], armed = performance.now() - growArm < 4000;
@@ -3269,7 +3284,7 @@ function refreshUI() {
     }
   }
   if (fol) parts.push(nestRoom() >= 1 ? `💕 Leading ${fol}: bring them to a dam` : `💕 Leading ${fol}: no room for their kits yet`);
-  if (band.on) parts.push(`⚔️ ${mercQ(band.on).nm} takes ${MERC_ROOM} room`);
+  if (band.on) parts.push(`⚔️ ${mercQ(band.on).nm} along: ${crewSize()}/${crewTop()} following`);
   $('famNote').textContent = parts.join(' · ');
   refreshTally();
   // day/night ring drains through the current phase
@@ -3548,8 +3563,9 @@ function updatePonds(dt) {
 }
 // its time in the pond is up: one grown beaver steps out, with the job most of the group had
 function grownUp(g, d) {
-  const c = lilyC(d), b = newKit(g.job, c.x + (Math.random() - .5) * 30, c.y + (Math.random() - .5) * 30, g.age + 1);
-  state.fam[g.job]++; b.carry = Math.min(g.carry || 0, capOf(b));
+  const job = crewFull() ? 'idle' : g.job; // its place was given away and a mercenary holds the rest: it rests
+  const c = lilyC(d), b = newKit(job, c.x + (Math.random() - .5) * 30, c.y + (Math.random() - .5) * 30, g.age + 1);
+  state.fam[job]++; b.carry = Math.min(g.carry || 0, capOf(b));
   const nm = AGES[g.age + 1][0], say = `🌱 ${nm[0].toUpperCase() + nm.slice(1)} grown`;
   floatText(player.x, player.y - 60, say, '#9bffb0', 18);
   if (onScreen(b.x, b.y)) { for (let i = 0; i < 16; i++) chip(b.x + (Math.random() - .5) * 40, b.y - 10, i % 2 ? '#9bffb0' : '#ffe08a'); shake = Math.max(shake, 4); }
@@ -3745,7 +3761,7 @@ function popNest(t) {
 function hurtPlayer(amt) {
   if (now < invulnUntil || inSafeZone(player.x, player.y)) return;
   player.hp -= amt; hurtT = now;
-  floatText(player.x + (Math.random() - .5) * 20, player.y - 34, '-' + amt, '#ff5a4a', 18);
+  floatText(player.x + (Math.random() - .5) * 20, player.y - 34, '-' + numStr(amt), '#ff5a4a', 18);
   shake = Math.max(shake, 5);
   if (player.hp <= 0) faint();
 }
@@ -3821,7 +3837,7 @@ function spawnPack() {
   const cx = player.x + Math.cos(a) * dist, cy = player.y + Math.sin(a) * dist;
   const th = threatHere();
   const n = packSize(th); // the farther out, the bigger the pack
-  const mix = wolfMix(n, th), wide = 90 * packRoom(n, 7);
+  const mix = wolfMix(n, th, 1), wide = 90 * packRoom(n, 7);
   for (let k = 0; k < mix.length; k++) for (let i = 0; i < mix[k]; i++) {
     newWolf(k, cx + (Math.random() - .5) * wide, cy + (Math.random() - .5) * wide, Math.random() * 7);
   }
@@ -3965,11 +3981,13 @@ function rescueCamp(x, y) {
   rescue = { x, y, kits: [] };
   for (let i = 0; i < RESCUE_KITS; i++) { const a = i / RESCUE_KITS * Math.PI * 2; rescue.kits.push({ job: 'idle', age: 0, x: x + Math.cos(a) * 15, y: y + Math.sin(a) * 15, a: a + Math.PI, walk: 0, moving: false, chomp: 0, jab: 0, carry: 0, logs: 0, down: false }); }
 }
+// a foe as a save left it: never above its top health (which a balance change may have lowered since)
+function savedHp(w, hp) { w.hp = Math.min(hp, w.mhp); }
 function rescueStart() {
   if (rescue) return false;
   const sp = eventSpot(RESCUE_M); if (!sp) return false;
   rescueCamp(sp.x, sp.y);
-  const th = threatAt(sp.x, sp.y), n = packSize(th), mix = wolfMix(n, th);
+  const th = threatAt(sp.x, sp.y), n = packSize(th), mix = wolfMix(n, th, 1);
   for (let k = 0; k < mix.length; k++) for (let i = 0; i < mix[k]; i++) {
     const a = Math.random() * 7;
     newWolf(k, sp.x + Math.cos(a) * 70, sp.y + Math.sin(a) * 70, a, rescue);
@@ -3994,7 +4012,7 @@ const rescueSave = () => ({ x: rescue.x, y: rescue.y, w: wolves.filter(w => w.gu
 function rescueRestore(d) {
   if (!d || !d.w || !d.w.length) return false;
   rescueCamp(d.x, d.y);
-  for (const [k, hp] of d.w) { const a = Math.random() * 7; newWolf(k, d.x + Math.cos(a) * 70, d.y + Math.sin(a) * 70, a, rescue); wolves[wolves.length - 1].hp = hp; }
+  for (const [k, hp] of d.w) { const a = Math.random() * 7; newWolf(k, d.x + Math.cos(a) * 70, d.y + Math.sin(a) * 70, a, rescue); savedHp(wolves[wolves.length - 1], hp); }
   return true;
 }
 const rescueMark = () => rescue && { x: rescue.x, y: rescue.y, ic: '🆘', label: '🆘 HELP', r: 150 };
@@ -4012,14 +4030,14 @@ function groveStart() {
   const wooded = (cx, cy) => { let n = 0; for (let ox = -4; ox <= 4; ox++) for (let oy = -4; oy <= 4; oy++) if (ox * ox + oy * oy <= 16 && treeAt(cx + ox, cy + oy)) n++; return n >= 22; };
   const sp = eventSpot(GROVE_M, wooded); if (!sp) return false;
   grove = { x: sp.x, y: sp.y };
-  const th = threatAt(sp.x, sp.y), mix = wolfMix(packSize(th), th);
+  const th = threatAt(sp.x, sp.y), mix = wolfMix(packSize(th), th, 1);
   for (let k = 0; k < mix.length; k++) for (let i = 0; i < mix[k]; i++) groveWolf(k);
   return true;
 }
 function groveWolf(k, hp) {
   const a = Math.random() * 7;
   newWolf(k, grove.x + Math.cos(a) * 90, grove.y + Math.sin(a) * 90, a, grove);
-  if (hp) wolves[wolves.length - 1].hp = hp;
+  if (hp) savedHp(wolves[wolves.length - 1], hp);
 }
 function groveEnd() { const g = grove; for (const w of wolves) if (w.guard === g) { w.guard = null; w.leaving = true; } grove = null; }
 function groveGround() {
@@ -4121,12 +4139,12 @@ function lostCamp(x, y) {
 }
 function lostSnake(k, hp, i) {
   const D = lostF.den, a = i * 2.4, r = snakeRing(i), top = Math.round(SNAKE_HP * lvMul(k));
-  snakes.push({ k, den: D, r, x: D.x + Math.cos(a) * 26 * r, y: D.y + Math.sin(a) * 20 * r, a, vx: 0, vy: 0, walk: Math.random() * 7, hp: hp || top, mhp: top, hurt: 0, biteCd: 0, bite: 0, target: null, ph: a });
+  snakes.push({ k, den: D, r, x: D.x + Math.cos(a) * 26 * r, y: D.y + Math.sin(a) * 20 * r, a, vx: 0, vy: 0, walk: Math.random() * 7, hp: Math.min(hp || top, top), mhp: top, hurt: 0, biteCd: 0, bite: 0, target: null, ph: a });
 }
 function lostStart() {
   const sp = eventSpot(LOSTF_M); if (!sp) return false;
   lostCamp(sp.x, sp.y);
-  const th = threatAt(sp.x, sp.y), mix = wolfMix(snakeGroup(th), th); let i = 0;
+  const th = threatAt(sp.x, sp.y), mix = wolfMix(snakeGroup(th), th, 1); let i = 0;
   for (let k = 0; k < mix.length; k++) for (let j = 0; j < mix[k]; j++) lostSnake(k, 0, i++);
   return true;
 }
@@ -4170,17 +4188,17 @@ let alphaEv = null; // { x, y } (the guards' camp)
 function alphaWolf(k, hp) {
   const a = Math.random() * 7, top = Math.round(WOLF_HP * lvMul(k) * ALPHA_HP);
   newWolf(k, alphaEv.x + Math.cos(a) * 40, alphaEv.y + Math.sin(a) * 40, a, alphaEv);
-  const w = wolves[wolves.length - 1]; w.alpha = true; w.mhp = top; w.hp = hp || top;
+  const w = wolves[wolves.length - 1]; w.alpha = true; w.mhp = top; w.hp = Math.min(hp || top, top);
 }
 function alphaPack(k, hp) {
   const a = Math.random() * 7;
   newWolf(k, alphaEv.x + Math.cos(a) * 80, alphaEv.y + Math.sin(a) * 80, a, alphaEv);
-  if (hp) wolves[wolves.length - 1].hp = hp;
+  if (hp) savedHp(wolves[wolves.length - 1], hp);
 }
 function alphaStart() {
   const sp = eventSpot(ALPHA_M); if (!sp) return false;
   alphaEv = { x: sp.x, y: sp.y };
-  const th = threatAt(sp.x, sp.y), mix = wolfMix(packSize(th), th); let top = 0;
+  const th = threatAt(sp.x, sp.y), mix = wolfMix(packSize(th), th, 1); let top = 0;
   for (let k = 0; k < mix.length; k++) for (let i = 0; i < mix[k]; i++) { top = k; alphaPack(k); }
   alphaWolf(top);
   shake = Math.max(shake, 6);
@@ -4281,19 +4299,18 @@ function killKit(b) {
 // big solos just got swamped). By the threat of its home, on top of its level:
 //   hits    every blow lands on this many beavers: its prey and those nearest its prey within SOLO_AREA px of the
 //           solo's body. 2 in threat 2 and one more a threat, 8 at most (the owner's).
-//   health  grows with the fox pack (packGrow: x1, 1.33, 2, 3, 4.33, 6, 8 at threats 2 to 8). hpShare is how much of
-//           that growth it takes (mine, fitted so 20 fighters geared for threat 6 lose about half their number there,
-//           as they do to its wolf pack; at a full share the jaguar and the eagle wiped them out).
+//   health  SOLO_HP 50% more of its health each threat after 2 (the owner's, 2026-12-28): x1, 1.5, 2, 2.5, 3, 3.5, 4 at
+//           threats 2 to 8, times what its level gives. Health only: damage goes by the level alone.
 //   body    SOLO_SC 30% bigger from the start (the owner's) and SOLO_GROW 4% more a threat to threat 8 (mine). len is
 //           half its length, so its reach and the ring of warriors round it move out with it (e.big, see bigOf).
 // Hawks and hunters are not in it.
-const SOLO_SC = 1.3, SOLO_GROW = 0.04, SOLO_HITS = 2, SOLO_HITS_MAX = 8, SOLO_AREA = 90 * FIGHT_SZ;
-const SOLO = { jaguar: { len: 33, hpShare: 0.5 }, moose: { len: 40, hpShare: 0.5 }, eagle: { len: 24, hpShare: 0.3 },
-  dragon: { len: 46, hpShare: 0.3, base: 30 } }; // the treasures' guardian (the owner's: he scales as a big solo does); base: his reach before any growth, he is long
+const SOLO_SC = 1.3, SOLO_GROW = 0.04, SOLO_HITS = 2, SOLO_HITS_MAX = 8, SOLO_HP = 0.5, SOLO_AREA = 90 * FIGHT_SZ;
+const SOLO = { jaguar: { len: 33 }, moose: { len: 40 }, eagle: { len: 24 },
+  dragon: { len: 46, base: 30 } }; // the treasures' guardian (the owner's: he scales as a big solo does); base: his reach before any growth, he is long
 function soloStats(id, th) {
   const S = SOLO[id]; if (!S) return { sc: 1, big: 0, hits: 1, hpX: 1 };
   const n = Math.max(0, Math.floor(th) - 2), sc = SOLO_SC * (1 + SOLO_GROW * Math.min(n, 6));
-  return { sc, big: Math.round(S.len * (sc - 1)) + (S.base || 0), hits: Math.min(SOLO_HITS_MAX, SOLO_HITS + n), hpX: 1 + S.hpShare * packGrow(n, 1) / 3 };
+  return { sc, big: Math.round(S.len * (sc - 1)) + (S.base || 0), hits: Math.min(SOLO_HITS_MAX, SOLO_HITS + n), hpX: 1 + SOLO_HP * n };
 }
 const swipes = []; // { e, x, y, r, a, t0, id }: the blows being drawn
 const SWIPE_T = 0.35, FIRE_T = 0.55; // (the dragon's fire hangs longer)
@@ -4343,7 +4360,7 @@ function drawFire(s, p) {
 // dive every `every` seconds, perch and climb; a spear reaches them only low, arrows at any height. BIRD holds what
 // differs. A hawk is from threat 1 (once ventured) and stays everywhere; an eagle from threat 2. Hawk numbers: the
 // owner's damage and pace (60 every 2s), the rest mine (health 150, lock-on 130, leash 360, common, meat low).
-const HAWK_HP = 150, /* the owner's, 2026-12-21 (200 before) */ HAWK_DMG = 70, HAWK_EVERY = 2, HAWK_AGGRO = SENSE.predator.see, HAWK_LEASH = SENSE.predator.leash;
+const HAWK_HP = 200, /* the owner's, 2026-12-28 (150 before) */ HAWK_DMG = 70, HAWK_EVERY = 2, HAWK_AGGRO = SENSE.predator.see, HAWK_LEASH = SENSE.predator.leash;
 const BIRD = {
   eagle: { hp: EAGLE_HP, dmg: EAGLE_DMG, every: EAGLE_EVERY, aggro: EAGLE_AGGRO, leash: EAGLE_LEASH, meat: 'eagle', seed: 73, ring: 150, from: () => THREAT.EAGLE },
   hawk:  { hp: HAWK_HP,  dmg: HAWK_DMG,  every: HAWK_EVERY,  aggro: HAWK_AGGRO,  leash: HAWK_LEASH,  meat: 'hawk',  seed: 77, ring: 110, from: () => THREAT.HAWK },
@@ -4354,7 +4371,7 @@ function birdTerritory(kind, kx, ky) {
   const B = BIRD[kind], t = homeSite(kind, kx, ky);
   if (!t) return null;
   // its level, fixed for this home area: a solo's roll against the levels' shares at the threat here
-  t.k = kindRoll(foeThreat(t.cx, t.cy), hash(kx, ky, B.seed));
+  t.k = kindRoll(foeThreat(t.cx, t.cy), hash(kx, ky, B.seed), LV_SOLO, B.from());
   t.bird = kind;
   return t;
 }
@@ -4398,7 +4415,7 @@ function updateEagles(dt) {
       e.ang += dt * 0.55;
       gx = e.hx + Math.cos(e.ang) * B.ring; gy = e.hy + Math.sin(e.ang) * B.ring;
       e.alt = Math.min(1, e.alt + dt);
-      e.target = nearestTarget(targets, e.x, e.y, B.aggro * shadeX()); // (a circling eagle has no target)
+      e.target = nearestTarget(targets, e.x, e.y, (e.sett && e.sett.mad ? B.leash : B.aggro) * shadeX()); // (a circling eagle has no target)
       if (e.target) { e.st = 'hunt'; e.cd = Math.max(e.cd, 0.7); e.lockT = now; }
     } else if (e.st === 'hunt') {
       // hover around the prey, then dive
@@ -4446,13 +4463,14 @@ function hitEagle(e, amt) {
   const B = BIRD[e.bird || 'eagle'];
   eagles.splice(eagles.indexOf(e), 1); tally(); dropMeat(B.meat, e.x, e.y, e.k);
   if (e.roost) { if (--e.roost.left <= 0) freeRoost(e.roost); }
+  else if (e.sett) { if (--e.sett.left <= 0) freeSett(e.sett); }
   else homeCleared(e.bird || 'eagle', e.key); // its home rests, then it is back at another place in it
   for (let i = 0; i < 18; i++) chip(e.x + (Math.random() - .5) * 40, e.y - Math.random() * 20, i % 3 ? '#5a3b1f' : '#f2eee0');
   shake = Math.max(shake, 6);
 }
 
 // ---------- snakes ----------
-// The owner's: between wasps and eagles in strength. A snake has SNAKE_HP 100 and bites for SNAKE_DMG 10 once a second
+// The owner's: between wasps and eagles in strength. A snake has SNAKE_HP health and bites for SNAKE_DMG once a second
 // (ATK_CD), out day and night, once you have ventured forth. They live in dens, groups of 2 in threat 1,
 // then +1, +2, +3 ... a threat (snakeGroup: 2, 3, 5, 8, 12, 17), on the same three levels as
 // every enemy: green, blue, red, each KIND_X (1.5×) the last in health and damage (green 100 / 10, blue 150 / 15,
@@ -4463,7 +4481,7 @@ function hitEagle(e, amt) {
 // any beaver, so you can outrun them), letting go past SNAKE_LEASH from their den. Kill a den's last snake and it
 // rests (homeRest) and then is somewhere else in its home area; a den you leave half-killed fills up
 // again, where it was, once you're far away.
-const SNAKE_HP = 150, /* the owner's, 2026-12-21 (200 before) */ SNAKE_DMG = 25, SNAKE_BITE_CD = ATK_CD, SNAKE_SPEED = SLOW_SP;
+const SNAKE_HP = 150, /* the owner's, 2026-12-21 (200 before) */ SNAKE_DMG = 30, /* the owner's, 2026-12-28; 25 before */ SNAKE_BITE_CD = ATK_CD, SNAKE_SPEED = SLOW_SP;
 const SNAKE_AGGRO = SENSE.territorial.see, SNAKE_LEASH = SENSE.territorial.leash, /* 170 / 420 before the tiers */
   SNAKE_N = 2; // snakes to a den in threat 1
 const snakeGroup = th => SNAKE_N + packGrow(Math.floor(th) - 1, 1); // 2, 3, 5, 8, 12, 17 ... (packGrow)
@@ -4486,7 +4504,7 @@ function updateSnakes(dt) {
       const den = snakeDen(kx, ky);
       if (!den || nearCamp(den) || snakes.some(s => s.den.key === den.key) || !homeReady('snake', den, HOME_IN) || graced(den.cx, den.cy)) return;
       if (damWithin(den.x, den.y, 260)) return; // never near a dam
-      const th = threatCell(den.cx, den.cy), mix = wolfMix(snakeGroup(th), th);
+      const th = threatCell(den.cx, den.cy), mix = wolfMix(snakeGroup(th), th, 1);
       let i = 0;
       for (let k = 0; k < mix.length; k++) for (let j = 0; j < mix[k]; j++, i++) {
         const a = i * 2.4 + hash(kx, ky, 93) * 7, hp = Math.round(SNAKE_HP * lvMul(k));
@@ -4534,13 +4552,13 @@ function hitSnake(s, amt) {
 const DRAGON_HP = 2000, DRAGON_DMG = 40, /* the owner's, 2026-12-26 (1,600 / 30 before) */ DRAKE_HP = 120, DRAKE_DMG = 15, DRAKE_N = 3; // level 1, before a treasure's threat; DRAKE_N of the small ones in threat 3, then +1, +2, +3 a threat
 const wildKinds = rows => rows.map(([nm, sc, coat, mid, dark, tip, hurt], k) => ({ nm, sc, coat, mid, dark, tip, hurt, hp: kindX(k), dmg: kindX(k) }));
 const WILD = {
-  fox: { biome: 'W', n: 3, hp: 200, dmg: 45, /* the owner's, 2026-12-26 (150 / 40; 60, then 50 before); groups of 3 (175 for a while the same day; 4 of 250 / 40 before) */ speed: MED_SP, aggro: SENSE.predator.see, leash: SENSE.predator.leash, rad: 9, gap: 24, roam: 34, bar: [26, 26], icon: '🦊', nm: 'FOX', draw: drawFox,
+  fox: { biome: 'W', n: 3, hp: 200, dmg: 70, /* damage 45 until 2026-12-28 */ /* the owner's, 2026-12-26 (150 / 40; 60, then 50 before); groups of 3 (175 for a while the same day; 4 of 250 / 40 before) */ speed: MED_SP, aggro: SENSE.predator.see, leash: SENSE.predator.leash, rad: 9, gap: 24, roam: 34, bar: [26, 26], icon: '🦊', nm: 'FOX', draw: drawFox,
     kinds: wildKinds([['Brown fox', 1, '#b8622a', '#96481c', '#3a2418', '#f4ead8', '#f0d8b8'], ['Gray fox', 1.12, '#858a94', '#646974', '#33363d', '#eceef2', '#e8e0d0'], ['White fox', 1.25, '#f3f5f8', '#d3d9e2', '#8f98a8', '#ffffff', '#ffb3a6']]) },
-  hog: { biome: 'E', n: 2, hp: 750, dmg: 25, /* the owner's, 2026-12-26 (700 / 20; 750 / 25, then 750 / 20 before); pairs (800 earlier that day; 4 of 1,200 / 20 before) */ speed: MED_SP, aggro: SENSE.grazer.see, leash: SENSE.grazer.leash, rad: 12, gap: 32, roam: 40, bar: [34, 32], icon: '🐗', nm: 'WARTHOG', draw: drawHog,
+  hog: { biome: 'E', n: 2, hp: 1000, dmg: 50, /* the owner's, 2026-12-28; 750 / 25 before */ /* the owner's, 2026-12-26 (700 / 20; 750 / 25, then 750 / 20 before); pairs (800 earlier that day; 4 of 1,200 / 20 before) */ speed: MED_SP, aggro: SENSE.grazer.see, leash: SENSE.grazer.leash, rad: 12, gap: 32, roam: 40, bar: [34, 32], icon: '🐗', nm: 'WARTHOG', draw: drawHog,
     kinds: wildKinds([['Brown warthog', 1, '#7a5a40', '#4e3524', '#3a281c', '#f3ead2', '#e8d0b0'], ['Gray warthog', 1.12, '#7d7f86', '#4c4e56', '#36383f', '#f3ead2', '#e8e0d0'], ['White warthog', 1.25, '#eceae4', '#b9b6ae', '#8a8780', '#fffdf2', '#ffb3a6']]) },
-  jaguar: { biome: 'S', n: 1, hp: 500, dmg: 100, /* the owner's, 2026-12-22 (600 the day before; 800, then 700 earlier that day; 900 / 120 before) */ speed: FAST_SP, aggro: SENSE.predator.see, leash: SENSE.predator.leash, rad: 12, gap: 30, roam: 30, bar: [38, 34], icon: '🐆', nm: 'JAGUAR', draw: drawJaguar,
+  jaguar: { biome: 'S', n: 1, hp: 800, dmg: 125, /* the owner's, 2026-12-28 (500 / 100 before): one-shots a new archer */ /* the owner's, 2026-12-22 (600 the day before; 800, then 700 earlier that day; 900 / 120 before) */ speed: FAST_SP, aggro: SENSE.predator.see, leash: SENSE.predator.leash, rad: 12, gap: 30, roam: 30, bar: [38, 34], icon: '🐆', nm: 'JAGUAR', draw: drawJaguar,
     kinds: wildKinds([['Brown jaguar', 1, '#c98f3c', '#a8702a', '#2a1c10', '#f6e6c4', '#f4e0b8'], ['Gray jaguar', 1.12, '#8f939c', '#6f737c', '#22242a', '#e4e6ea', '#e8e0d0'], ['White jaguar', 1.25, '#f1f3f6', '#d2d7df', '#5a6170', '#ffffff', '#ffb3a6']]) },
-  moose: { biome: 'N', n: 1, hp: 1800, dmg: 30, /* the owner's, 2026-12-26 (1,500; 1,600 / 40, 1,700, 1,800 before) */ speed: SLOW_SP, aggro: SENSE.grazer.see, leash: SENSE.grazer.leash, rad: 16, gap: 40, roam: 30, bar: [48, 50], icon: '🦌', nm: 'MOOSE', draw: drawMoose,
+  moose: { biome: 'N', n: 1, hp: 1600, dmg: 60, /* the owner's, 2026-12-28 (1,800 / 30 before) */ /* the owner's, 2026-12-26 (1,500; 1,600 / 40, 1,700, 1,800 before) */ speed: SLOW_SP, aggro: SENSE.grazer.see, leash: SENSE.grazer.leash, rad: 16, gap: 40, roam: 30, bar: [48, 50], icon: '🦌', nm: 'MOOSE', draw: drawMoose,
     kinds: wildKinds([['Brown moose', 1, '#6a4a30', '#4a3120', '#2e1e14', '#d9c39a', '#e8d0b0'], ['Gray moose', 1.12, '#767a84', '#555962', '#32353c', '#dcd6c6', '#e8e0d0'], ['White moose', 1.25, '#f0f2f5', '#c9cfd9', '#7c8494', '#e6d9b8', '#ffb3a6']]) },
 };
 // THE ROCK-THROWING RODENTS (2026-12-19, the owner asked for "a new common enemy for each biome that is based on a
@@ -4586,7 +4604,7 @@ function wildHome(kx, ky, kind = 'wild') {
   if (!t) return null;
   t.kind = kind;
   t.sp = (kind === 'rodent' ? RODENT_OF : WILD_OF)[biomeOf(t.cx, t.cy)];
-  t.k = kindRoll(foeThreat(t.cx, t.cy), hash(kx, ky, kind === 'rodent' ? 123 : 113));
+  t.k = kindRoll(foeThreat(t.cx, t.cy), hash(kx, ky, kind === 'rodent' ? 123 : 113), LV_SOLO, kind === 'rodent' ? THREAT.RODENT : THREAT.WILD);
   return t;
 }
 const rodentHome = (kx, ky) => wildHome(kx, ky, 'rodent');
@@ -4767,7 +4785,7 @@ function updateWilds(dt) {
   }
   if (!wilds.length) return;
   const targets = beaverTargets();
-  for (const q of SETTS) q.mad = wilds.some(w => w.home.set === q && w.target); // both packs come at once
+  for (const q of SETTS) q.mad = wilds.some(w => w.home.set === q && w.target) || eagles.some(e => e.sett === q && e.target); // the pack and the eagle come at once
   for (const w of wilds) {
     const S = WILD[w.sp], H = w.home;
     w.biteCd -= dt * frenzy(w); w.bite = Math.max(0, w.bite - dt * 4); w.hurt = Math.max(0, w.hurt - dt);
@@ -5123,7 +5141,7 @@ const HUNTER_KINDS = [
   { nm: 'Trapper',    coat: '#5d616b', vest: '#c0392b', hat: '#2b2b30', crown: '#c0392b' },
   { nm: 'Marksman',   coat: '#e6eaf0', vest: '#1f1f24', hat: '#cfd5de', crown: '#1f1f24' },
 ].map((h, k) => ({ ...h, hp: kindX(k), dmg: kindX(k) }));
-const HUNTER_HP = 1250, MUSKET_DMG = 80, /* the owner's, 2026-12-21: one a camp, 1,250 / 80 (two a camp, 800 / 70 before) */ /* the owner's, raised from 40 when health was doubled */ HUNTER_SIGHT = SENSE.predator.see, /* 340 before the tiers */ HUNTER_FOV = 0.55; // HP was 420 until the owner's 400
+const HUNTER_HP = 1400, MUSKET_DMG = 90, /* the owner's, 2026-12-28 (1,250 / 80 before) */ /* the owner's, 2026-12-21: one a camp, 1,250 / 80 (two a camp, 800 / 70 before) */ /* the owner's, raised from 40 when health was doubled */ HUNTER_SIGHT = SENSE.predator.see, /* 340 before the tiers */ HUNTER_FOV = 0.55; // HP was 420 until the owner's 400
 // Aiming: a shot every AIM_T seconds; the last LOCK_T of each the aim is frozen, so that's your window to dodge.
 const AIM_T = 2, LOCK_T = 0.5;
 const MUSKET_W = 16, LANE_W = 22; // hit half-width around the shot line; the drawn danger lane is a bit wider, to be fair
@@ -5511,7 +5529,7 @@ function warriorAI(b, dt) {
       b.jabCd = isMerc(b) ? mercCd(b.job) : JAB_CD / ageSpd(b); b.jab = 1;
       if (wasp) splat(foe);
       else if (isMerc(b)) mercHit(b, foe);
-      else { foe.guardT = now + FOE_GUARD; bloodSpray(foe, b); hitFoe(foe, jabDmg() * ageX(b), b); }
+      else { foe.guardT = now + FOE_GUARD; bloodSpray(foe, b); hitFoe(foe, (b.job === 'badger' ? BADGER_DMG : jabDmg() * ageX(b)), b); }
     }
   }
   if (Math.hypot(b.x - player.x, b.y - player.y) > 800) rejoin(b);
@@ -5549,7 +5567,7 @@ function kitApart(b, dt, gap, ok, foes) {
 // rest at a dam), and nobody while the family naps. Day and night. mendT runs on whether anyone is hurt or not.
 const MEND_R = 336; // 18 m, the owner's (30 for a moment)
 let mendT = MEND_CD;
-const healTotal = (l = state.lv.bless) => buddies.reduce((n, b) => n + (b.job === 'healer' ? healPct(l) * ageX(b) : 0), 0); // % a beat, every healer together
+const healTotal = (l = state.lv.bless) => buddies.reduce((n, b) => n + (b.job === 'healer' ? healHp(l) * ageX(b) : 0), 0); // health a beat, every healer together
 function healerAI(b, dt) {
   const fromP = Math.hypot(b.x - player.x, b.y - player.y);
   b.following = true; holdRank(b, dt, fromP > 350 ? 1.6 : 1);
@@ -5564,10 +5582,10 @@ function updateHealers(dt) {
   if (!healers.length) return;
   const hurt = [player, ...buddies].filter(o => o.job !== 'idle' && o.hp > 0 && share(o) < 0.999 && near(o)).sort((p, q) => share(p) - share(q)).slice(0, healN());
   if (!hurt.length) return;
-  const pct = healers.reduce((n, b) => n + healPct() * ageX(b), 0) / 100;
+  const sum = healers.reduce((n, b) => n + healHp() * ageX(b), 0);
   for (const b of healers) { b.prayT = now; b.glowT = now; }
   for (const o of hurt) {
-    const m = topOf(o); o.hp = Math.min(m, o.hp + m * pct); if (o === player) state.hp = player.hp;
+    o.hp = Math.min(topOf(o), o.hp + sum); if (o === player) state.hp = player.hp;
     o.glowT = now; // (drawHealGlow)
   }
 }
@@ -9254,7 +9272,7 @@ function huntSetup() {
   for (const q of HOLES) placeHole(q);
   for (const q of SETTS) { const [cx, cy] = huntNear(...settSite(q), q.th, 'W', 4); Object.assign(q, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); }
   for (const q of ROOSTS) { const [cx, cy] = huntNear(...roostSite(q), q.th, 'N', 3); Object.assign(q, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); }
-  for (const q of MERCS) { const [cx, cy] = huntNear(...mercSite(q), q.th, q.bi, 3); Object.assign(q, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); } // (last, so no older place moves)
+  if (MERCS_ON) for (const q of MERCS) { const [cx, cy] = huntNear(...mercSite(q), q.th, q.bi, 3); Object.assign(q, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); } // (last, so no older place moves)
   huntGrounds();
 }
 function huntGrounds() {
@@ -9304,7 +9322,7 @@ function dragonComes(t) {
   if (!t.g) { const ks = []; wolfMix(drakesAt(th), th).forEach((n, k) => { for (let j = 0; j < n; j++) ks.push([k, 0]); }); t.g = [kindRoll(th, hash(t.i, 0, 421)), 0, ks]; }
   const home = { kind: 'dragon', key: 'dragon' + t.i, kx: t.i, ky: 0, cx: t.cx, cy: t.cy, x: t.x, y: t.y, t }, [dk, dhp, ks] = t.g, a = Math.atan2(t.y - player.y, t.x - player.x);
   const send = (sp, k, hp, i, b, r, wait) => {
-    const w = newWild(sp, k, home, i, packRoom(ks.length || 1, 3)); [w.x, w.y] = dragonSpot(t, b, r); w.a = Math.atan2(player.y - w.y, player.x - w.x); if (hp) w.hp = hp;
+    const w = newWild(sp, k, home, i, packRoom(ks.length || 1, 3)); [w.x, w.y] = dragonSpot(t, b, r); w.a = Math.atan2(player.y - w.y, player.x - w.x); if (hp) savedHp(w, hp);
     flights.push({ w, t, up: false, t0: now + wait, dur: DRAGON_DOWN, dx: (i % 2 ? -1 : 1) * (140 + 60 * hash(i, 1, 423)) });
   };
   t.out = true; t.told = false;
@@ -9973,7 +9991,7 @@ function placeHole(q) { // the saved place, while it is still good ground
 const PALS = [
   { id: 'monkey', n: () => friends.free.size * CAGE_N, nm: n => n + ' monkeys', tx: 'They carry your loggers\u2019 wood to the dam.', head: c => monkeyHead(c, 0, 0.5) },
   { id: 'giraffe', n: giraffeN, nm: n => n === 1 ? '1 giraffe' : n + ' giraffes', tx: 'Three archers ride each: 20% more damage dealt, half the damage taken.', head: c => { c.scale(0.86, 0.86); giraffeHead(c, -6, 5); } },
-  { id: 'badger', n: () => badgerN(), nm: n => n + ' badgers' + (friends.rest.length ? ` (${friends.rest.length} resting)` : ''), tx: 'They fight with your warriors and draw the enemies. A beaten one rests for 3 minutes.', head: c => badgerHead(c, 0, 0.5) },
+  { id: 'badger', n: () => badgerN(), nm: n => n + ' badgers' + (friends.rest.length ? ` (${friends.rest.length} resting)` : ''), tx: 'They hit softly but take a lot, and draw the enemies off your warriors. A beaten one rests for 3 minutes.', head: c => badgerHead(c, 0, 0.5) },
   { id: 'chick', n: () => chickN(), nm: n => n + ' chickadees', tx: 'Each four pester a hawk or eagle: it dives 1 second less often and takes damage. They eat wasps too.', head: c => chickHead(c, 0, 0.5) },
 ];
 const palsHelped = () => PALS.filter(p => p.n() > 0);
@@ -10217,14 +10235,13 @@ function holeHint() { // over a thirsty one, once you are near
 
 // ---------- animal friends: the badgers ----------
 // Rustwood's friends (the owner's, branch `badgers`): fighters who draw the enemies more than warriors do. Three setts in
-// the west, in threats 2, 4 and 6. Two fox packs at once have a pair cornered at each (the owner's: "2 packs at once, big
-// challenge"), each pack as big as any fox pack there; when one fox comes for you they all do. Beat them all and the
-// pair joins for good. The badgers hold the burrow themselves and can't be hurt there, nor do they fight for you.
+// the west, in threats 2, 4 and 6. A fox pack, as big as any there, and one eagle have a pair cornered at each (the
+// owner's, 2026-12-28; two packs before); when one comes for you they all do. Beat them all and the pair joins for good. The badgers hold the burrow themselves and can't be hurt there, nor do they fight for you.
 // A badger in the family is a beaver with the job 'badger' in `buddies` (never in state.fam: it takes no room, isn't
 // saved with the family and can't be assigned), so whatever picks, hits, spaces, heals or naps beavers works on it, and
-// it fights with warriorAI: a kit warrior's damage, BADGER_HP times its health, both by your Weapon and Armor. Beaten
+// it fights with warriorAI: BADGER_DMG a hit whatever your Weapon (the owner's: it is there to tank) and BADGER_HP times a kit warrior's health, by your Armor. Beaten
 // (badgerDown), it limps off home and is back REST_T later, however you spend it (friends.rest, saved).
-const SETT_N = 2, BADGER_HP = 2, BADGER_ROOM = 1.45, REST_T = 180;
+const SETT_N = 2, BADGER_HP = 1.5, BADGER_DMG = 5, BADGER_ROOM = 1.45, REST_T = 180;
 const SETT_OUT = 1.6;              // secs: from the last fox falling until they join you
 const badgersOff = [];             // the ones walking off, only drawn: { ..., t, hurt }
 const badgerN = () => SETTS.filter(q => q.joined).length * SETT_N;
@@ -10251,20 +10268,20 @@ function updateBadgers(dt) {
       }
       continue;
     }
-    const d = Math.hypot(q.x - player.x, q.y - player.y), here = wilds.some(w => w.home.set === q);
-    if (here && d > HOME_OUT) { for (let i = wilds.length - 1; i >= 0; i--) if (wilds[i].home.set === q) wilds.splice(i, 1); } // (left behind: they are all back next time)
+    const d = Math.hypot(q.x - player.x, q.y - player.y), here = wilds.some(w => w.home.set === q) || eagles.some(e => e.sett === q);
+    if (here && d > HOME_OUT) { for (let i = wilds.length - 1; i >= 0; i--) if (wilds[i].home.set === q) wilds.splice(i, 1); for (let i = eagles.length - 1; i >= 0; i--) if (eagles[i].sett === q) eagles.splice(i, 1); } // (left behind: they are all back next time)
     else if (!here && d < HOME_IN && state.ventured) {
-      q.left = 0;
-      for (const side of [0, 1]) {
-        const h = { kind: 'sett', key: 'sett' + q.i + side, kx: q.cx, ky: q.cy + side, cx: q.cx, cy: q.cy, x: q.x, y: q.y, sp: 'fox', set: q, side }, mix = wildMix(WILD.fox.n, foeThreat(q.cx, q.cy)), n = mix.reduce((a, b) => a + b, 0);
-        let j = 0;
-        mix.forEach((m, k) => { for (let e = 0; e < m; e++, j++) {
-          const w = newWild('fox', k, h, j), row = Math.floor(j / 5), c = Math.min(5, n - row * 5); // five to a row, a pack to each side
-          w.ringA = (side ? Math.PI : 0) + (j % 5 - (c - 1) / 2) * 0.52 + (row % 2) * 0.2; w.ringR = 88 + row * 34; w.ph = j * 1.7 + side;
-          [w.x, w.y] = settRing(w); w.a = Math.atan2(q.y - w.y, q.x - w.x);
-          wilds.push(w); q.left++;
-        } });
-      }
+      const th = foeThreat(q.cx, q.cy), h = { kind: 'sett', key: 'sett' + q.i, kx: q.cx, ky: q.cy, cx: q.cx, cy: q.cy, x: q.x, y: q.y, sp: 'fox', set: q }, mix = wildMix(WILD.fox.n, th), n = mix.reduce((a, b) => a + b, 0);
+      let j = 0;
+      mix.forEach((m, k) => { for (let e = 0; e < m; e++, j++) {
+        const w = newWild('fox', k, h, j), row = Math.floor(j / 8), c = Math.min(8, n - row * 8); // all round it, eight to a row
+        w.ringA = j % 8 / c * Math.PI * 2 + row * 0.35; w.ringR = 88 + row * 34; w.ph = j * 1.7;
+        [w.x, w.y] = settRing(w); w.a = Math.atan2(q.y - w.y, q.x - w.x);
+        wilds.push(w);
+      } });
+      const B = BIRD.eagle, k = kindRoll(th, hash(q.cx, q.cy, 474), LV_SOLO, B.from()), { hpX, ...solo } = soloStats('eagle', 2), hp = Math.round(B.hp * lvMul(k) * hpX); // (its level, but not what a lone one gains each threat, as at the roosts: with it 24 fighters never won at threat 4)
+      eagles.push({ ...solo, bird: 'eagle', k, key: 'sett' + q.i, sett: q, hx: q.x, hy: q.y, x: q.x + B.ring, y: q.y, ang: 0, a: 0, alt: 1, st: 'circle', target: null, cd: 0, hp, mhp: hp, hurt: 0, t: 0, vx: 0, vy: 0, flap: 0 });
+      q.left = n + 1;
     }
     if (!friends.seenS.has(q.i) && onScreen(q.x, q.y, 0)) { friends.seenS.add(q.i); save(); }
   }
@@ -10351,7 +10368,7 @@ function badgerSprites(sprites) {
 function settHint() { // over a besieged burrow, once you are near
   for (const q of SETTS) if (q.x && !friends.sett.has(q.i) && Math.hypot(q.x - player.x, q.y - player.y) < 480) {
     ctx.font = '800 17px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#3b2412'; ctx.lineJoin = 'round';
-    outText('Cornered by two fox packs', q.x, q.y + 156, '#fff3dc'); outText('🗡️ Beat them all', q.x, q.y + 180, '#ffd98a'); // (below: above, a phone's HUD covers it as you come from the south)
+    outText('Cornered by foxes and an eagle', q.x, q.y + 156, '#fff3dc'); outText('🗡️ Beat them all', q.x, q.y + 180, '#ffd98a'); // (below: above, a phone's HUD covers it as you come from the south)
   }
 }
 
@@ -10363,7 +10380,7 @@ function settHint() { // over a besieged burrow, once you are near
 // second (both the owner's). With more flocks than birds they double up. With no bird about they eat wasps. Nothing
 // hurts them. `chicks` holds them all; flockOf[g] is what the g-th four are at: { e: the bird, on: they have reached it, t }.
 const FLOCK = 4, PESTER = 1, CHICK_DMG = 4;
-const ROOST_BIRDS = [[2, 1], [6, 2], [10, 3]]; // hawks and eagles at each tree (eagles the owner's: one, then more)
+const ROOST_BIRDS = [[2, 1], [7, 0], [10, 3]]; // hawks and eagles at each tree (the second is all hawks, the owner's, 2026-12-28)
 const ROOST_OUT = 1.2;             // secs from the last bird's fall until they fly to you
 const CHICK_SEE = 520, CHICK_LEAVE = 760; // px from you: birds they go for, and where they let one go
 const WASP_SEE = 320, CHICK_SPEED = 330;
@@ -10401,7 +10418,7 @@ function updateChicks(dt) {
     if (d < HOME_IN && state.ventured && !eagles.some(e => e.roost === q)) { // (updateEagles puts them away; left behind, all are back next time)
       const [nh, ne] = ROOST_BIRDS[q.i]; q.left = nh + ne; // (an eagle here has its level but not what a lone one gains to be a match for a family, soloStats past threat 2: with it nobody won at threat 6)
       for (let j = 0; j < q.left; j++) {
-        const kind = j < ne ? 'eagle' : 'hawk', R = BIRD[kind].ring, a = (j < ne ? j / ne : (j - ne) / nh) * Math.PI * 2, k = kindRoll(foeThreat(q.cx, q.cy), hash(q.cx + j, q.cy, 473)), { hpX, ...solo } = soloStats(kind, 2), h = Math.round(BIRD[kind].hp * lvMul(k) * hpX);
+        const kind = j < ne ? 'eagle' : 'hawk', R = BIRD[kind].ring, a = (j < ne ? j / ne : (j - ne) / nh) * Math.PI * 2, k = kindRoll(foeThreat(q.cx, q.cy), hash(q.cx + j, q.cy, 473), LV_SOLO, BIRD[kind].from()), { hpX, ...solo } = soloStats(kind, 2), h = Math.round(BIRD[kind].hp * lvMul(k) * hpX);
         eagles.push({ ...solo, bird: kind, k, key: 'roost' + q.i + '-' + j, roost: q, hx: q.x, hy: q.y - 40, x: q.x + Math.cos(a) * R, y: q.y - 40 + Math.sin(a) * R, ang: a, a: 0, alt: 1,
           st: 'circle', target: null, cd: j * 0.35, hp: h, mhp: h, hurt: 0, t: 0, vx: 0, vy: 0, flap: j * 1.3 });
       }
@@ -10519,7 +10536,7 @@ function chicksOver() { // on the wing, over everything
 function roostHint() {
   for (const q of ROOSTS) if (q.x && !friends.roost.has(q.i) && Math.hypot(q.x - player.x, q.y - player.y) < 480) {
     ctx.font = '800 17px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#3b2412'; ctx.lineJoin = 'round';
-    outText(ROOST_BIRDS[q.i][1] > 1 ? 'Hunted by hawks and eagles' : 'Hunted by hawks and an eagle', q.x, q.y + 40, '#fff3dc'); outText('🏹 Shoot them down', q.x, q.y + 64, '#ffd98a');
+    outText(!ROOST_BIRDS[q.i][1] ? 'Hunted by hawks' : ROOST_BIRDS[q.i][1] > 1 ? 'Hunted by hawks and eagles' : 'Hunted by hawks and an eagle', q.x, q.y + 40, '#fff3dc'); outText('🏹 Shoot them down', q.x, q.y + 64, '#ffd98a');
   }
 }
 
@@ -10859,7 +10876,7 @@ function godMarkers() {
     ctx.globalAlpha = 1;
   });
   for (const q of RESCUES) { const [x, y] = godXY(q); cageMark(ctx, x, y, 1.1, q); }
-  for (const q of MERCS) { const [x, y] = godXY(q); mercMark(ctx, x, y, 1.1); }
+  if (MERCS_ON) for (const q of MERCS) { const [x, y] = godXY(q); mercMark(ctx, x, y, 1.1); }
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const r of RAVENS) {
     const [x, y] = godXY(r);
@@ -10942,7 +10959,7 @@ function godStep(dt) {
 // The owner's, 2026-12-26 (branch `mercenaries`; they replaced goblin traders, never merged). One a biome, each at a camp
 // on the map with the same icon: a WALRUS (north, melee), a PORCUPINE (east, ranged), a RACCOON (west, assassin) and a
 // SLOTH (south, healer). Hired for meat and gems, then brought along from the 🎒 menu, one at a time; it takes MERC_ROOM
-// places in the family and walks beside your own beaver. Each has a ladder of its own (10 levels, no tiers). They have no
+// places among the beavers that follow you (crewTop) and walks beside your own beaver. Each has a ladder of its own (10 levels, no tiers). They have no
 // tap ability: that was taken out "for now". The stats at level 0 are the owner's; what a level adds, the prices, the
 // places, the rest and who goes for whom are mine.
 // One that is with you is a beaver with its own job in `buddies` (as a badger is), never in state.fam: whatever picks,
@@ -11004,7 +11021,7 @@ function refreshHire() {
 function hire(id) {
   const q = mercQ(id); if (band.have.includes(id) || hireNo()) return false;
   state.meat -= HIRE_MEAT; state.gems -= HIRE_GEMS; band.have.push(id); bandPick = id; setHire(null);
-  showFriend(q.nm + ' hired', q.tx, `Bring it along at a dam: 🎒. It takes ${MERC_ROOM} room.`, MERC_HEAD[id]); $('foundT').textContent = 'New mercenary!';
+  showFriend(q.nm + ' hired', q.tx, `Bring it along at a dam: 🎒. It takes the place of ${MERC_ROOM} beavers.`, MERC_HEAD[id]); $('foundT').textContent = 'New mercenary!';
   refreshUI(); save();
   return true;
 }
@@ -11015,7 +11032,11 @@ $('hireNo').onclick = () => setHire(null);
 // back, or buy it a level (gems and meat)
 let bandPick = '';
 function mercNo(id) { // why it can't come ('' when it can)
-  return !band.have.includes(id) ? 'Not hired' : !band.on && famRoom() < MERC_ROOM ? `Needs ${MERC_ROOM} free room` : '';
+  if (!band.have.includes(id)) return 'Not hired';
+  if (band.on) return ''; // it takes the present one's places
+  if (popCap() < MERC_ROOM) return `Needs room for ${MERC_ROOM}`;
+  const over = crewSize() - (popCap() - MERC_ROOM);
+  return over > 0 ? `Rest ${over} beaver${over > 1 ? 's' : ''} first` : '';
 }
 function bringMerc(id) { // '' sends the present one back
   if (id === band.on || (id && mercNo(id))) return false;
@@ -11041,18 +11062,19 @@ function bandHtml() {
   const id = bandPick, q = mercQ(id), l = mercLv(id), on = band.on === id, no = on ? '' : mercNo(id), top = l >= MERC_LV, cost = mercCost(l), poor = top ? '' : poorFor(cost), rest = band.rest[id];
   return `${tabs}<div class="pick mercBox"><b>${q.nm}</b><small>Level ${l}/${MERC_LV}</small><p>${q.tx}</p><p class="mSt">${mercStat(id, l)}${top ? '' : `<br><b>Next:</b> ${mercStat(id, l + 1)}`}</p>${rest > 0 ? `<p class="rest">Beaten: resting ${fmtT(rest)}</p>` : ''}<div class="pips">${Array.from({ length: MERC_LV }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</div>
     <div class="mBtns"><button id="mercUp" class="${top || poor ? 'no' : ''}"><span>${top ? 'Maxed' : `<i class="em">💎</i>${cost.gems} <i class="em">🥩</i>${cost.meat}`}</span><small>${top ? '' : poor || 'Level ' + (l + 1)}</small></button>
-    <button id="mercOn" class="${no ? 'no' : on ? 'take' : ''}"><span>${on ? 'Send back' : 'Bring along'}</span><small>${no || `${on ? 'Frees' : 'Takes'} ${MERC_ROOM} room`}</small></button></div></div>`;
+    <button id="mercOn" class="${no ? 'no' : on ? 'take' : ''}"><span>${on ? 'Send back' : 'Bring along'}</span><small>${no || `${on ? 'Frees' : 'Takes'} ${MERC_ROOM} places`}</small></button></div></div>`;
 }
 function wireBand() {
   for (const b of $('bagBody').querySelectorAll('[data-merc]')) { palIcon(b.firstElementChild, MERC_HEAD[b.dataset.merc]); b.onclick = () => { bandPick = b.dataset.merc; refreshBag(); }; }
   if ($('mercUp')) { $('mercUp').onclick = () => buyMerc(bandPick); $('mercOn').onclick = () => bringMerc(band.on === bandPick ? '' : bandPick); }
 }
 function saveBand() {
+  if (!MERCS_ON) return; // (what was hired stays saved as it was)
   const b = mercBody();
   try { localStorage.setItem('db3_band', JSON.stringify({ h: band.have, on: band.on, lv: band.lv, r: Object.fromEntries(Object.entries(band.rest).map(([k, t]) => [k, Math.ceil(t)])), hp: { ...band.hp, ...(b ? { [b.job]: Math.round(b.hp / maxHpOf(b) * 1000) / 1000 } : {}) } })); } catch (e) {}
 }
 function loadBand() { // (on the script's last lines, before huntSetup)
-  if (NOSAVE || !getCookie('db3_save')) return;
+  if (!MERCS_ON || NOSAVE || !getCookie('db3_save')) return;
   try {
     const d = JSON.parse(localStorage.getItem('db3_band') || 'null'); if (!d) return;
     band.have = (d.h || []).filter(id => mercQ(id)); band.on = band.have.includes(d.on) ? d.on : '';
@@ -11180,7 +11202,7 @@ function drawRake(r) { // the swipe: a broad crescent over the whole reach, draw
   ctx.restore();
 }
 // the sloth's staff: where its tip is, in its own drawing and in the world (the healing comes from there)
-const STAFF = [47, 15];
+const STAFF = [32, 15];
 function staffTip(b) { const k = MERC_SC.sloth, c = Math.cos(b.a), n = Math.sin(b.a); return [b.x + (STAFF[0] * c - STAFF[1] * n) * k, b.y - 4 + (STAFF[0] * n + STAFF[1] * c) * k]; }
 const MERC_DRAW = {
   walrus(st, sw, b) {
@@ -11216,36 +11238,42 @@ const MERC_DRAW = {
     ctx.fillStyle = MC.ink; blob(18, 0, 10.6, 9.8); ctx.fillStyle = '#9a9ca6'; blob(18, 0, 9.5, 8.7); ctx.fillStyle = '#f0f2f6'; blob(21, 0, 7.4, 7.4); ctx.fillStyle = '#212128'; blob(20.6, -4.6, 4.6, 3.2, -0.35); blob(20.6, 4.6, 4.6, 3.2, 0.35); ctx.fillStyle = '#9a9ca6'; ctx.fillRect(12, -1.4, 10, 2.8);
     ctx.fillStyle = '#f0f2f6'; blob(26, 0, 4.4, 3.8); ctx.fillStyle = '#111'; blob(29.6, 0, 2, 2.2); ctx.fillStyle = '#fff'; blob(22.4, -4.4, 1.5, 1.5); blob(22.4, 4.4, 1.5, 1.5);
   },
-  sloth(st, sw, b) {
-    for (const q of [-1, 1]) { // long shaggy arms and legs with claws
-      const r = 13 + (q > 0 ? st : -st) * 0.8 + sw * 8; mkLimb('#6e5636', 8, [4, q * 9], [13, q * 18], [r + 8, q * 16]); for (const d of [-2.6, 0, 2.6]) mkLimb('#f3ead2', 1.9, [r + 10, q * 16 + d], [r + 17, q * 15 + d]);
-      mkLimb('#6e5636', 7.5, [-13, q * 9], [-21, q * 14 + st * 0.4 * q]); for (const d of [-2, 2]) mkLimb('#f3ead2', 1.7, [-24, q * 14 + d], [-29, q * 14.5 + d]);
-    }
-    ctx.fillStyle = MC.ink; blob(-4, 0, 20, 15); ctx.fillStyle = '#8f7349'; blob(-4, 0, 18.8, 13.8); for (let i = 0; i < 15; i++) { const y = -10 + (i * 7) % 21, x = -20 + i * 2; mkLimb(i % 3 ? '#a98a5b' : '#7d9150', 1.7, [x + 4, y], [x - 3, y * 1.08]); } // moss in its coat
-    scarf(11, 9.5);
-    ctx.fillStyle = MC.ink; blob(18, 0, 11.4, 10.8); ctx.fillStyle = '#8f7349'; blob(18, 0, 10.2, 9.6); ctx.fillStyle = '#ecd9ae'; blob(20.6, 0, 8, 8);
-    ctx.fillStyle = '#5b442a'; blob(20.4, -4.4, 4.6, 2.4, 0.42); blob(20.4, 4.4, 4.6, 2.4, -0.42); ctx.fillStyle = '#111'; blob(22, -4, 1.5, 1.5); blob(22, 4, 1.5, 1.5); ctx.fillStyle = '#3a2a1c'; blob(27, 0, 2.5, 3);
-    for (let i = 0; i < 7; i++) { const a = Math.PI + (i - 3) * 0.42; ctx.fillStyle = i % 2 ? '#5fae4a' : '#3f8a3a'; blob(17 + Math.cos(a) * 9.5, Math.sin(a) * 10, 4.2, 2.3, a + 1.57); } // a wreath of leaves
-    const [tx, ty] = STAFF, gl = Math.max(0, 1 - (now - (b.mendT ?? -9)) / 0.9), on = 0.25 + 0.08 * Math.sin(now * 3) + gl * 0.6; // the staff, in its right paw: a crook round a golden stone that flares as it heals
-    mkLimb(MC.ink, 6.4, [-20, 20], [12, 18.5], [tx - 7, ty + 1]); mkLimb('#8a5a2e', 4, [-20, 20], [12, 18.5], [tx - 7, ty + 1]);
-    for (const [col, w] of [[MC.ink, 6], ['#8a5a2e', 3.6]]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(tx, ty, 8, Math.PI * 0.95, Math.PI * 2.45); ctx.stroke(); }
-    ctx.fillStyle = `rgba(255,205,90,${on * 0.55})`; blob(tx, ty, 14 + gl * 9, 14 + gl * 9); ctx.fillStyle = '#e39a1c'; blob(tx, ty, 5.4, 5.4); ctx.fillStyle = '#ffe08a'; blob(tx + 0.8, ty - 0.8, 3.8, 3.8); ctx.fillStyle = '#fffbe8'; blob(tx + 1.6, ty - 1.6, 1.5, 1.5);
-    for (const d of [-2.6, 0, 2.6]) mkLimb('#f3ead2', 1.9, [19 + d, 14.5], [19.5 + d, 21.5]); // claws round it
+  sloth(st, sw, b) { // built as a beaver is: a round body over small paws, not limbs spread out (the owner: it looked laid flat on the ground)
+    const w = b.moving ? b.walk * 0.7 : 0, sway = b.moving ? Math.sin(w) : 0, step = sway * 4.5; // a slow waddle: paws step, the body rolls and the tail swings the other way
+    const hit = (b.hitT > 0 || b.fightT > 0) && Math.floor(now * 6) % 2 === 0, [tx, ty] = STAFF;
+    const claws = (x, y) => { for (const d of [-2, 0, 2]) mkLimb('#f3ead2', 1.3, [x + 3, y + d], [x + 5.6, y + d]); };
+    ctx.save(); ctx.translate(-13, 0); ctx.rotate(-sway * 0.45); ctx.fillStyle = MC.ink; blob(-8, 0, 8.4, 6); ctx.fillStyle = hit ? '#ff2a1a' : '#6e5636'; blob(-8, 0, 7.2, 4.8); ctx.restore(); // a stub of a tail
+    for (const [x, y] of [[-9 + step, -11], [-9 - step, 11], [9 - step, -11]]) { ctx.fillStyle = '#4f3c25'; blob(x, y, 5.2, 4); claws(x, y); }
+    ctx.save(); ctx.rotate(sway * 0.09);
+    ctx.fillStyle = MC.ink; blob(-3, 0, 17.2, 13.7); ctx.fillStyle = '#8f7349'; blob(-3, 0, 16, 12.5); ctx.fillStyle = '#a4875a'; blob(-4, -1, 11.5, 8); // its back, lighter on top
+    for (const [x, y] of [[-12, -5], [-12, 4], [-7, 0], [-5, -7], [-5, 7], [0, -3], [0, 4]]) mkLimb('#bfa373', 1.4, [x + 2, y], [x - 2.5, y * 1.08]); // shaggy
+    scarf(8, 9);
+    ctx.rotate(-sway * 0.05); // (the head stays steadier than the body)
+    ctx.fillStyle = MC.ink; blob(14, 0, 10.4, 10); ctx.fillStyle = '#8f7349'; blob(14, 0, 9.3, 8.9); ctx.fillStyle = '#ecd9ae'; blob(17.4, 0, 6.6, 7.2);
+    for (const q of [-1, 1]) { ctx.fillStyle = '#5b442a'; blob(16.6, q * 4.4, 4.2, 2.1, q * -0.42); ctx.fillStyle = '#111'; blob(18, q * 4, 1.5, 1.5); ctx.fillStyle = '#fff'; blob(18.5, q * 4 - 0.5, 0.5, 0.5); }
+    ctx.fillStyle = '#3a2a1c'; blob(23, 0, 2.2, 2.6);
+    ctx.restore();
+    const gl = Math.max(0, 1 - (now - (b.mendT ?? -9)) / 0.9), on = 0.25 + 0.08 * Math.sin(now * 3) + gl * 0.6; // the staff, in its right paw: a crook round a golden stone that flares as it heals
+    mkLimb(MC.ink, 5, [-12, 16], [tx - 5, ty + 0.5]); mkLimb('#8a5a2e', 3, [-12, 16], [tx - 5, ty + 0.5]);
+    for (const [col, lw] of [[MC.ink, 4.8], ['#8a5a2e', 2.8]]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(tx, ty, 6, Math.PI * 0.95, Math.PI * 2.45); ctx.stroke(); }
+    ctx.fillStyle = `rgba(255,205,90,${on * 0.55})`; blob(tx, ty, 10 + gl * 8, 10 + gl * 8); ctx.fillStyle = '#e39a1c'; blob(tx, ty, 4.1, 4.1); ctx.fillStyle = '#ffe08a'; blob(tx + 0.6, ty - 0.6, 2.8, 2.8); ctx.fillStyle = '#fffbe8'; blob(tx + 1.2, ty - 1.2, 1.1, 1.1);
+    ctx.fillStyle = '#4f3c25'; blob(10, 14.5, 4.6, 4); for (const d of [-2, 0, 2]) mkLimb('#f3ead2', 1.3, [10 + d, 15.5], [10 + d, 18]); // the paw round it
   },
 };
-const MERC_SC = { walrus: 1.19, porcupine: 1.08, raccoon: 1.05, sloth: 1.12 }; // (10% up all round, the owner's)
+const MERC_SC = { walrus: 1.19, porcupine: 1.08, raccoon: 1.05, sloth: 0.95 }; // (10% up all round, the owner's; the sloth then cut to a grown beaver's size, the owner's too)
 function drawMerc(b) {
   const st = b.moving ? Math.sin(b.walk * 0.8) * 3.5 : 0, sc = MERC_SC[b.job];
-  shadow(b.x, b.y + 6, 27 * sc, 15 * sc, 0.26);
-  ctx.save(); ctx.translate(b.x, b.y - 4); ctx.rotate(b.a); ctx.scale(sc, sc); MERC_DRAW[b.job](st, Math.max(0, b.jab || 0), b);
-  if ((b.hitT > 0 || b.fightT > 0) && Math.floor(now * 6) % 2 === 0) { ctx.fillStyle = 'rgba(255,42,26,.75)'; blob(b.job === 'walrus' ? -40 : b.job === 'raccoon' ? -32 : -26, 0, 7, 6); } // (its tail blinks as a beaver's does)
+  const slo = b.job === 'sloth', bob = slo && b.moving ? Math.sin(b.walk * 1.4) * 1.5 : 0;
+  shadow(b.x, b.y + 6, (slo ? 21 : 27) * sc, (slo ? 11 : 15) * sc, 0.26);
+  ctx.save(); ctx.translate(b.x, b.y - 4 + bob); ctx.rotate(b.a); ctx.scale(sc, sc); MERC_DRAW[b.job](st, Math.max(0, b.jab || 0), b);
+  if (!slo && (b.hitT > 0 || b.fightT > 0) && Math.floor(now * 6) % 2 === 0) { ctx.fillStyle = 'rgba(255,42,26,.75)'; blob(b.job === 'walrus' ? -40 : b.job === 'raccoon' ? -32 : -26, 0, 7, 6); } // (its tail blinks as a beaver's does)
   ctx.restore(); ctx.lineCap = 'butt';
 }
 const MERC_HEAD = { // face on, in a box 30 across round (0, 0)
   walrus(c) { c.fillStyle = '#6f503d'; mercE(c, 0, -1, 12, 11.4); c.fillStyle = '#8a6650'; mercE(c, 0, -2, 11, 10); c.fillStyle = '#fffbe8'; c.strokeStyle = MC.ink; c.lineWidth = 0.8; for (const q of [-1, 1]) { c.beginPath(); c.moveTo(q * 1.6, 5); c.lineTo(q * 6, 5); c.quadraticCurveTo(q * 5.4, 11, q * 3.2, 14.5); c.quadraticCurveTo(q * 2, 10, q * 1.6, 5); c.fill(); c.stroke(); } c.fillStyle = '#c9a58a'; mercE(c, -4, 3.4, 5.4, 4.4); mercE(c, 4, 3.4, 5.4, 4.4); c.fillStyle = '#111'; mercE(c, 0, -0.4, 2.5, 1.8); mercE(c, -5.4, -4.4, 1.5, 1.6); mercE(c, 5.4, -4.4, 1.5, 1.6); for (const q of [-1, 1]) for (const [x, y] of [[3, 3], [5, 4.6], [6.4, 2.6]]) mercE(c, q * x, y, 0.5, 0.5); },
   porcupine(c) { c.lineCap = 'round'; for (const [w, col, k0, k1] of [[2.4, '#1d1510', 0.3, 1], [1.5, '#f6ead0', 0.55, 0.72], [1.5, '#fffbe8', 0.9, 1]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); for (let i = 0; i < 15; i++) { const a = -Math.PI / 2 + (i - 7) * 0.235; c.moveTo(Math.cos(a) * 14 * k0, 3 + Math.sin(a) * 16.5 * k0); c.lineTo(Math.cos(a) * 14 * k1, 3 + Math.sin(a) * 16.5 * k1); } c.stroke(); } c.fillStyle = '#4a372a'; mercE(c, -6.6, -1, 2.4, 2.6); mercE(c, 6.6, -1, 2.4, 2.6); c.fillStyle = '#6d5342'; mercE(c, 0, 4, 8.4, 8); c.fillStyle = '#b89478'; mercE(c, 0, 7.4, 5, 4); c.fillStyle = '#111'; mercE(c, 0, 5.4, 2.2, 1.7); c.fillStyle = '#fff'; mercE(c, -3.6, 2, 2, 2.2); mercE(c, 3.6, 2, 2, 2.2); c.fillStyle = '#111'; mercE(c, -3.2, 2.2, 1.2, 1.4); mercE(c, 3.2, 2.2, 1.2, 1.4); },
   raccoon(c) { for (const q of [-1, 1]) { c.fillStyle = '#25252b'; mercE(c, q * 8, -8, 4.2, 4.6); c.fillStyle = '#e9eef5'; mercE(c, q * 8, -7.6, 2.2, 2.6); } c.fillStyle = '#7e808b'; mercE(c, 0, 0, 12.4, 10.6); c.fillStyle = '#f0f2f6'; mercE(c, -5, 1.4, 6.6, 6.6); mercE(c, 5, 1.4, 6.6, 6.6); c.fillStyle = '#212128'; mercE(c, -5.4, 0.8, 5.6, 3.7, -0.4); mercE(c, 5.4, 0.8, 5.6, 3.7, 0.4); c.fillStyle = '#7e808b'; c.fillRect(-1.6, -8, 3.2, 10); c.fillStyle = '#f0f2f6'; mercE(c, 0, 6, 4.4, 3.8); c.fillStyle = '#111'; mercE(c, 0, 4.2, 2.2, 1.7); c.fillStyle = '#ffe45c'; mercE(c, -4.6, 0.4, 1.7, 1.9); mercE(c, 4.6, 0.4, 1.7, 1.9); c.fillStyle = '#111'; mercE(c, -4.4, 0.5, 0.8, 1.4); mercE(c, 4.4, 0.5, 0.8, 1.4); },
-  sloth(c) { c.fillStyle = '#8f7349'; mercE(c, 0, 0, 12.4, 11.6); c.fillStyle = '#ecd9ae'; mercE(c, 0, 1.2, 9.8, 9.2); c.fillStyle = '#5b442a'; mercE(c, -5.2, 1, 4.8, 2.6, -0.45); mercE(c, 5.2, 1, 4.8, 2.6, 0.45); c.fillStyle = '#111'; mercE(c, -4.2, 0.2, 1.6, 1.6); mercE(c, 4.2, 0.2, 1.6, 1.6); c.fillStyle = '#fff'; mercE(c, -3.8, -0.4, 0.5, 0.5); mercE(c, 4.6, -0.4, 0.5, 0.5); c.fillStyle = '#3a2a1c'; mercE(c, 0, 3.4, 2.8, 2); c.strokeStyle = '#3a2a1c'; c.lineWidth = 1.2; c.lineCap = 'round'; c.beginPath(); c.moveTo(-4.4, 5.8); c.quadraticCurveTo(0, 9, 4.4, 5.8); c.stroke(); for (let i = 0; i < 7; i++) { const a = -Math.PI / 2 + (i - 3) * 0.36; c.fillStyle = i % 2 ? '#5fae4a' : '#3f8a3a'; mercE(c, Math.cos(a) * 11, Math.sin(a) * 10.5, 3.6, 1.9, a + 1.2); } },
+  sloth(c) { c.fillStyle = '#8f7349'; mercE(c, 0, 0, 12.4, 11.6); c.fillStyle = '#ecd9ae'; mercE(c, 0, 1.2, 9.8, 9.2); c.fillStyle = '#5b442a'; mercE(c, -5.2, 1, 4.8, 2.6, -0.45); mercE(c, 5.2, 1, 4.8, 2.6, 0.45); c.fillStyle = '#111'; mercE(c, -4.2, 0.2, 1.6, 1.6); mercE(c, 4.2, 0.2, 1.6, 1.6); c.fillStyle = '#fff'; mercE(c, -3.8, -0.4, 0.5, 0.5); mercE(c, 4.6, -0.4, 0.5, 0.5); c.fillStyle = '#3a2a1c'; mercE(c, 0, 3.4, 2.8, 2); c.strokeStyle = '#3a2a1c'; c.lineWidth = 1.2; c.lineCap = 'round'; c.beginPath(); c.moveTo(-4.4, 5.8); c.quadraticCurveTo(0, 9, 4.4, 5.8); c.stroke(); },
 };
 const CAMP_COL = { N: ['#dbe7f2', '#7fa3c4'], E: ['#e6c98a', '#b98535'], W: ['#c96f3a', '#7f3c1e'], S: ['#7fae5a', '#47703a'] };
 function drawMercCamp(q) { // a round-topped tent with a flag, a fire in front
@@ -11282,9 +11310,9 @@ function mercOver() {
   for (const r of rakes) drawRake(r);
   for (const m of mends) { // a warm golden ray from the staff to each one it heals, and a ring and sparks round them
     const k = (now - m.t0) / 0.9, f = 1 - smooth((k - 0.35) / 0.65), [x0, y0] = staffTip(m.a), g = smooth(k / 0.18), x1 = x0 + (m.b.x - x0) * g, y1 = y0 + (m.b.y - 6 - y0) * g; if (k < 0 || f <= 0) continue;
-    if (m.a !== m.b) for (const [w, col, al] of [[13, '#ffb52e', 0.28], [6.5, '#ffcf5c', 0.6], [2.4, '#fff6d6', 0.95]]) { ctx.globalAlpha = al * f; mkLimb(col, w * (0.7 + 0.3 * f), [x0, y0], [x1, y1]); }
-    if (g >= 1) { ctx.globalAlpha = 0.3 * f; ctx.fillStyle = '#ffc64a'; blob(m.b.x, m.b.y - 2, 25, 18); ctx.globalAlpha = 0.9 * f; ctx.strokeStyle = '#ffd98a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(m.b.x, m.b.y + 3, 14 + 15 * k, 9 + 10 * k, 0, 0, 7); ctx.stroke();
-      for (let i = 0; i < 5; i++) { const a = i * 1.26 + m.b.x, q = 15 + (i % 2) * 6; ctx.fillStyle = i % 2 ? '#fff1c0' : '#ffc64a'; blob(m.b.x + Math.cos(a) * q, m.b.y - 4 + Math.sin(a) * q * 0.6 - k * (18 + i * 4), 2.4, 2.4); } }
+    if (m.a !== m.b) for (const [w, col, al] of [[7, '#ffb52e', 0.16], [3, '#ffcf5c', 0.34], [1.2, '#fff6d6', 0.6]]) { ctx.globalAlpha = al * f; mkLimb(col, w * (0.7 + 0.3 * f), [x0, y0], [x1, y1]); }
+    if (g >= 1) { ctx.globalAlpha = 0.16 * f; ctx.fillStyle = '#ffc64a'; blob(m.b.x, m.b.y - 2, 22, 16); ctx.globalAlpha = 0.5 * f; ctx.strokeStyle = '#ffd98a'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.ellipse(m.b.x, m.b.y + 3, 14 + 15 * k, 9 + 10 * k, 0, 0, 7); ctx.stroke();
+      ctx.globalAlpha = 0.7 * f; for (let i = 0; i < 5; i++) { const a = i * 1.26 + m.b.x, q = 15 + (i % 2) * 6; ctx.fillStyle = i % 2 ? '#fff1c0' : '#ffc64a'; blob(m.b.x + Math.cos(a) * q, m.b.y - 4 + Math.sin(a) * q * 0.6 - k * (18 + i * 4), 1.8, 1.8); } }
     ctx.globalAlpha = 1; ctx.lineCap = 'butt';
   }
 }
@@ -11332,6 +11360,8 @@ refreshStance();
 // ---------- debug hook ----------
 // Tests drive the game from the console through window.__beaver (see CLAUDE.md, Running and testing locally).
 window.__beaver = {
+  MERCS_ON,
+  updateMercs, giraffeN,
   // the mercenaries
   band, MERCS, MERC_ROOM, MERC_LV, hire, hireNo, setHire, get hireAt() { return hireAt; }, bringMerc, mercNo, buyMerc, mercCost, mercHp, mercDmg, mercN, mercCd, mercStat, mercBody, isMerc, mercSpot, setBag, famRoom, quills, rakes, mends,
   // the game itself
@@ -11346,8 +11376,8 @@ window.__beaver = {
   chopHand, kitCap, kitDmg, capOf, maxHpOf,
   // the family: jobs, growing up, the fan, the nap, strategy
   newKit, addKits(n) { for (let i = 0; i < n; i++) { newKit('idle', player.x + (Math.random() - .5) * 60, player.y + (Math.random() - .5) * 60); state.fam.idle++; } refreshUI(); },
-  healPct, healN, healTotal, updateHealers, MEND_CD, MEND_R,
-  assign, restAll, roleN, famSize, popCap, damGrowCost, damFull, damTop, sizeLv, DAM_GROWS, POP_BASE, POP_PER, hurtBeaver, killKit, graves,
+  healHp, healN, healTotal, updateHealers, MEND_CD, MEND_R,
+  assign, restAll, roleN, famSize, crewSize, crewTop, popCap, damGrowCost, damFull, damTop, sizeLv, DAM_GROWS, POP_BASE, POP_PER, hurtBeaver, killKit, graves,
   fightsOff, edgePulse, pulses, cries, hurtBeaver, PULSE_WOLF, PULSE_HORDE, growUp, ageN, setAge: a => { selAge = a; refreshUI(); }, ageSpd, AGE_X, AGE_HP, AGE_SPD, GROW_N, GROW_MEAT, GROW_T, meats, MEAT_DROP, MEAT_SPOIL, MEAT_CAP, meatCap, dropMeat, putMeat, updateMeat, growing, grownUp,
   KIT_SZ, YOU_SZ, AGE_SC, kitScale, escortSpot, napSpots, treeRing, workFan, fan: () => ({ a: fanA }), get napDam() { return napDam; }, setStance, cycleStance, STANCES,
   // fighters
@@ -11369,7 +11399,7 @@ window.__beaver = {
   // enemies
   wilds, WILD, wildAt, wildHome, newWild, updateWilds, hitWild, rocks, RODENT_OF, rodentHome, throwRock, updateRocks, RODENT_HP, RODENT_DMG, ROCK_RANGE,
   snakes, SNAKE_KINDS, SNAKE_HP, SNAKE_DMG, snakeDen, snakeGroup, updateSnakes, hitSnake,
-  GRACE_T, graced, dropSpot, atStore, exitSpot, STORE_PAD, get napDamNow() { return napDam; }, wolves, WOLF_KINDS, clearingAt, gladeAt, bareCell, CLEARINGS, packSize, packGrow, soloStats, SOLO, swipes, HUNTER_KINDS, kindRoll, wildMix, popNest, wolfMix, kindShares, KIND_X, lvMul, LV_PACK, LV_SOLO, LV_STEP, LV_GROW, mainLevel, LV_FROM, EAGLE_KINDS, EAGLE_HP, EAGLE_DMG, BIRD, HAWK_HP, HAWK_DMG, birdTerritory, hawkTerritory, spawnPack, zombies, spawnZombie, spawnHorde, eagles, eagleTerritory,
+  GRACE_T, graced, dropSpot, atStore, exitSpot, STORE_PAD, get napDamNow() { return napDam; }, wolves, WOLF_KINDS, clearingAt, gladeAt, bareCell, CLEARINGS, packSize, packGrow, soloStats, SOLO, swipes, HUNTER_KINDS, kindRoll, wildMix, popNest, wolfMix, kindShares, KIND_X, lvMul, LV_PACK, LV_SOLO, LV_STEP, LV_GROW, mainLevel, LV_FROM, LV_EARLY, EAGLE_KINDS, EAGLE_HP, EAGLE_DMG, BIRD, HAWK_HP, HAWK_DMG, birdTerritory, hawkTerritory, spawnPack, zombies, spawnZombie, spawnHorde, eagles, eagleTerritory,
   hunters, camps, shots, huntCamp, campClearing, hitHunter, hitEagle, fireMusket, razeCamp,
   // ravens and treasures
   flights, dragonComes, dragonsLeave, drakesAt, soloStats, RAVENS, ITEMS, hunt, feedRaven, treasureSite, ravenSite, huntSpots, huntBlocks, openChest, equipItem, setBag, setOffer, get offerR() { return offerR; }, updateHunt, saveHunt, useItem, updateItems, guardWasps, burning, eating, feared, lured, frostX, get duck() { return duck; },
