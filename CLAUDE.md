@@ -39,6 +39,11 @@ The entries further down were written for `dam-beaver` and describe ladders, tre
 - **The aim, the owner's:** at least 12 fighters by threat 2, maybe 40+ by threat 4; pushing early is the hard way to play, overbuilding an easier one, and both are fine.
 - A group's worth in new kits is its size x sqrt(health x damage a second x beavers hit / 2,000).
 
+## HALF OF EVERY PACK IS LEVEL 2 IN THREAT 2 (2026-12-28, the owner's; on the branch `unit-stat-anchor`). Where any entry says threat 2's packs are level 1 or roll level 2 30% of the time, this wins.
+
+- Wolves, snakes, foxes and warthogs, each member for itself: `LV_PACK_FIRST` 50 / 50 now runs from threat 2 to 3.5, so packs change level mix only at 3.5. Hawks keep `LV_EARLY` 30%; threat 2's new solos stay level 1. Foxes and warthogs are in by my reading of "packs"; the first badger rescue's foxes and event packs follow, and the alpha there is nearly always level 2.
+- Measured with new kits, warriors + archers, 10 fights each, health left before > after: 5 wolves 6 + 6 41 > 24% (won 9), 8 + 8 63 > 61; 3 foxes 4 + 4 36 > 18 (won 7), 6 + 6 73 > 69; 2 warthogs 6 + 6 44 > 21 (won 6), 8 + 8 70 > 60; snakes about the same. 4 + 4 lose to wolves and warthogs either way. Not played, nor the badger rescue re-measured.
+
 ## WOOD IS LINEAR: 2 / 4 / 6 / 8 / 10 / 12 / 14 (2026-12-28, the owner's). Where any entry gives other tree wood (Pines at 5 included), wood standing, or says wood per point of life is flat or rises with size, this wins.
 
 - +2 a kind (was 2 / 5 / 10 / 17 / 26 / 37 / 50, and +3 a kind, 2 / 5 / 8 ... 20, for a moment the same day). Life, upgrade prices and dam prices unchanged. Wood per 1,000 life now falls with size: 20, 11, 9, 8, 7, 6, 6.
