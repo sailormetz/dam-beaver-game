@@ -36,6 +36,7 @@ The entries further down were written for `dam-beaver` and describe ladders, tre
 
 - They take sides in turn, each on the nearest place there clear of every place in the formation, the giraffes and each other, so with several some stand farther out (up to 176px, five in Defensive with 33 kits). Details and numbers mine: `MATE_IN` 34px from you, `MATE_CLEAR` 27 the least room, `MATE_ROOM` 40 wanted. They walk with `followTo`, round cliffs. Once you are in a dam they go to its middle, or one far out would never nest.
 - Measured, 33 to 52 beavers, 2 to 5 females, three stances: nobody nearer than 26px at rest or 20 walking straight, no stops. On sharp turns they still cross others for a moment (Defensive, turning every 1.2s: under 16px on half the frames), clear again within 2s. Checked before the last spacing tweak: cliffs, the safe zone's edge. Not checked: giraffes, mercenaries, a built dam, a phone.
+- **Stutter fixed (the same day):** `updateMate` cleared `m.moving` before `followTo` read it, so they stopped and set off again all the way (stood 4 to 5% of frames, now 0 to 0.3%). **Whatever calls `followTo` must leave last frame's `moving` in place, and smoothness must be measured at 60 and 120 steps a second**: at 30 a step is longer than `FOLLOW_START`, which hid this.
 
 ## HEALERS, A FIFTH JOB (2026-12-28, the owner's; built on the branch `healers`, merged to `main` the same day; `// ---------- healers`). Where any entry says there are four jobs, four units, seven ladders or no Healer, this wins.
 

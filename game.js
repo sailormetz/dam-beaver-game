@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798495981;
+const BUILD = 1798496066;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -6620,7 +6620,8 @@ function updateMate(dt) {
   while (wild++ < WILD_N) spawnMate();
   planMates(dt);
   for (const m of state.females.slice()) {
-    m.a = m.a || 0; m.walk = m.walk || 0; m.chomp = 0; m.moving = false; m.bow = true;
+    m.a = m.a || 0; m.walk = m.walk || 0; m.chomp = 0; m.bow = true;
+    const walking = m.moving; m.moving = false;
     m.heart = Math.max(0, (m.heart || 0) - dt);
     const pd = Math.hypot(player.x - m.x, player.y - m.y);
     if (m.st === 'wild') {
@@ -6638,6 +6639,7 @@ function updateMate(dt) {
       const at = holdKit({ x: player.x + c * f - n * w, y: player.y + n * f + c * w }); // (inside the safe zone while it stands)
       const [tx, ty] = napDam ? [napDam.x, napDam.y] : placeAt(at.x, at.y), lag = Math.min(1, Math.hypot(tx - m.x, ty - m.y) / 100);
       if (pd > 700) { m.x = tx; m.y = ty; m.nav = null; }
+      m.moving = walking; // (followTo starts and stops at different distances, so it must know she was walking: without this she stood every other frame)
       followTo(m, tx, ty, MATE_SPEED * (pd > 350 ? 1.6 : 1) * (1 + 0.7 * lag), dt);
       if (!m.moving) m.a += angTo(m.a, ha) * Math.min(1, 6 * dt);
       holdKit(m);
