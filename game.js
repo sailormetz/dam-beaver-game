@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798551661;
+const BUILD = 1798554620;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1832,12 +1832,12 @@ const dmgStr = d => d < 100 ? d.toFixed(1) : fmt(d);
 const POP_BASE = 3, POP_DAM = 2, POP_PER = 1; // a Grow gives 1 (the owner's, 2026-12-19; it was 2)
 const popCap = () => POP_BASE + state.lv.dam * POP_PER + outposts.reduce((n, o) => n + POP_DAM + (o.lv - 1) * POP_PER, 0);
 // Fighters. Enemies don't scale with the family. Every fighter stat climbs its ladder in fixed steps (the owner's,
-// 2026-12-18): a level adds 5% of the starting value and a tier-up 25% (the owner's, 2026-12-29; 10% and 30% before), on all four ladders, so health keeps pace with damage (a warrior's health is always 20x its jab, an archer's 5x its shot).
+// 2026-12-18): a level adds 5% of the starting value and a tier-up 20%, 4 levels' worth as on Chop, Haul and Blast (the owner's, 2026-12-29; 10% and 30% before), on all four ladders, so health keeps pace with damage (a warrior's health is always 20x its jab, an archer's 5x its shot).
 // THE ANCHOR (the owner's, 2026-12-28): the two are inverse units, 200 health / 10 damage and 100 / 20, so at the same
 // upgrades and age their health x damage is equal. Enemy stats are to be planned around these, not the other way round:
-//   warriors are the wall:   a jab 10, +0.5 a level, +2.5 a tier (10 -> 57.5); health WAR_HP 200, +10 / +50 (200 -> 1,150)
-//   archers are the damage:  a shot twice the jab, +1 / +5 (20 -> 115); health BOW_HP 100, +5 / +25 (100 -> 575)
-const F_DMG = 10, WAR_DMG = 1, BOW_DMG = 2, WAR_HP = 200, BOW_HP = 100, F_LV = 0.05, F_TIER = 0.25;
+//   warriors are the wall:   a jab 10, +0.5 a level, +2 a tier (10 -> 53); health WAR_HP 200, +10 / +40 (200 -> 1,060)
+//   archers are the damage:  a shot twice the jab, +1 / +4 (20 -> 106); health BOW_HP 100, +5 / +20 (100 -> 530)
+const F_DMG = 10, WAR_DMG = 1, BOW_DMG = 2, WAR_HP = 200, BOW_HP = 100, F_LV = 0.05, F_TIER = 0.2;
 const fAdd = (id, l, base) => base + ladAdd(handLv(id, l), base * F_LV, base * F_TIER); // a fighter's stat at level l of its ladder
 const n1 = v => +v.toFixed(1);
 const spearDmg = (l = state.lv.arms) => fAdd('arms', l, WAR_DMG * F_DMG);
@@ -2470,7 +2470,7 @@ const homeReady = (kind, t, r) => !homeResting(kind, t.key) && Math.hypot(t.x - 
 // enemy starts at: whoever rolls for one that starts in threat 1 passes it.
 const LV_EARLY = 0.5;
 const LV_FROM = 3, LV_PACK_FIRST = [0.5, 0.5];
-const LV_STEP = 0.4, LV_GROW = 0, /* flat since 2026-12-28: every level adds 40% of base, so a threat (2 levels) adds 80% (a fighter's tier added the same until 2026-12-29; it adds 50% now); 15% more a level before; */ /* the owner's, 2026-12-23: level 2 adds 25% of base, and each level after adds 15% of base more than the last (40%, 55% ...); 5% on 2026-12-21; 30% and 2%, and 40% and 5%, earlier that day, a flat 50% before */ LV_PACK = [[-2, 0.2], [-1, 0.5], [0, 0.3]], LV_SOLO = [[-1, 0.3], [0, 0.6], [1, 0.1]], LV_TOP_FROM = 0.5;
+const LV_STEP = 0.4, LV_GROW = 0, /* flat since 2026-12-28: every level adds 40% of base, so a threat (2 levels) adds 80% (a fighter's tier added the same until 2026-12-29; it adds 45% now); 15% more a level before; */ /* the owner's, 2026-12-23: level 2 adds 25% of base, and each level after adds 15% of base more than the last (40%, 55% ...); 5% on 2026-12-21; 30% and 2%, and 40% and 5%, earlier that day, a flat 50% before */ LV_PACK = [[-2, 0.2], [-1, 0.5], [0, 0.3]], LV_SOLO = [[-1, 0.3], [0, 0.6], [1, 0.1]], LV_TOP_FROM = 0.5;
 const lvMul = k => 1 + LV_STEP * k + LV_GROW * k * (k - 1) / 2; // level 1 x1, 2 x1.4, 3 x1.8, 4 x2.2, 5 x2.6, 6 x3, 10 x4.6, 20 x8.6
 const mainLevel = th => th < LV_FROM ? 1 : 2 + Math.floor((th - LV_FROM) * 2);
 function kindShares(th, blend = LV_SOLO, from = 2) {
