@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798575923;
+const BUILD = 1798576463;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -4408,10 +4408,10 @@ const HOME_IN = 2200, HOME_OUT = 2600;
 let eagleScanT = 0;
 // AN EAGLE'S DIVE CAN BE DODGED (the owner's, 2026-12-29: "a split second to react before losing 2 workers"). A dive no
 // longer homes: as it starts, the eagle picks the SPOT its prey stands on (e.spot) and lands there EAGLE_WARN secs later,
-// hitting whoever is still inside the circle its shadow draws (drawBirdShadow). It hovers EAGLE_WIND of that, then swoops.
+// hitting whoever is still within eagleR of it; its shadow shrinks on the spot all the while (drawBirdShadow). It hovers EAGLE_WIND of that, then swoops.
 // Hawks still home in on their one beaver.
-const EAGLE_WARN = 0.9, EAGLE_WIND = 0.5;
-const eagleR = e => SOLO_AREA + bigOf(e); // how far from the spot its landing hits, and the circle drawn
+const EAGLE_WARN = 1.5, /* the owner's (0.9 at first) */ EAGLE_WIND = 1.1;
+const eagleR = e => SOLO_AREA + bigOf(e); // how far from the spot its landing hits
 function eagleLand(e, dmg) {
   const { x, y } = e.spot, R = eagleR(e), D = o => Math.hypot(o.x - x, o.y - y);
   swipes.push({ x, y, r: R, a: 0, t0: now, id: 'eagle' });
@@ -4421,6 +4421,7 @@ function eagleLand(e, dmg) {
 }
 // A bird's shadow on the ground (e.sh) runs after a goal: the prey as it locks on, from the screen's edge when the bird
 // is out of view; the spot or the prey in a dive; else the ground under the bird.
+const SH_BIG = 1.9, SH_LAND = 0.22; // its size sweeping in, and as the bird lands
 function birdShadow(e, dt) {
   const T = e.target;
   if (!e.sh) e.sh = { x: e.x, y: e.y, a: e.a, sweep: 0 };
@@ -4435,6 +4436,8 @@ function birdShadow(e, dt) {
   const to = e.st === 'dive' ? e.spot || T || e : s.sweep > 0 && T ? T : e;
   const k = 1 - Math.exp(-dt * (e.st === 'dive' ? 14 : s.sweep > 0 ? 6 : 9)), dx = to.x - s.x, dy = to.y - s.y;
   s.x += dx * k; s.y += dy * k;
+  const z = e.st === 'dive' && e.spot ? SH_BIG + (SH_LAND - SH_BIG) * Math.min(1, e.t / EAGLE_WARN) : s.sweep > 0 ? SH_BIG : SH_LAND + (1.1 - SH_LAND) * e.alt;
+  s.z = s.z === undefined ? z : s.z + (z - s.z) * (1 - Math.exp(-dt * 16)); // its size
   s.a = to === e || Math.hypot(dx, dy) < 12 ? (to === e ? e.a : s.a) : Math.atan2(dy, dx);
 }
 function updateEagles(dt) {
@@ -4485,8 +4488,8 @@ function updateEagles(dt) {
       if (lu) { e.spot.x = duck.x; e.spot.y = duck.y; }
       e.t -= dt * (1 - Math.min(1, fz)); // (the frost slows the dive too)
       const S = e.spot, d = Math.hypot(S.x - e.x, S.y - e.y);
-      gx = S.x; gy = S.y;
-      sp = e.t < EAGLE_WIND ? 40 : d / Math.max(EAGLE_WARN - e.t, dt); // so it always lands on time
+      if (e.t < EAGLE_WIND) { const ha = Math.atan2(e.y - S.y, e.x - S.x) + dt * 1.2; gx = S.x + Math.cos(ha) * 130; gy = S.y + Math.sin(ha) * 130; sp = 230; } // wheels over it
+      else { gx = S.x; gy = S.y; sp = d / Math.max(EAGLE_WARN - e.t, dt); } // so it always lands on time
       e.alt = Math.min(1, d / 140);
       if (e.t >= EAGLE_WARN) {
         e.x = S.x; e.y = S.y; e.alt = 0; sp = 0;
@@ -8609,21 +8612,14 @@ function cryOut(b) {
 // the beaver it hunts until its dive lands (the owner's, in place of "SKREEE!"). Look and timing are mine.
 const EAGLE_FLASH = 0.5;
 // A bird's shadow (the owner's idea, 2026-12-29; looks mine): wings on the ground, faint while it circles, big and dark as
-// it sweeps to its prey. In an eagle's dive it shrinks and darkens on the spot it will land on, in a circle that is
-// exactly what the landing hits (eagleR). A hawk's is smaller and has no circle: it homes in.
+// it sweeps to its prey. In an eagle's dive it comes to rest on the spot and shrinks without a stop until the
+// eagle lands, very small by then. No ring (the owner's). A hawk's is smaller: it homes in.
 function drawBirdShadow(e) {
   const s = e.sh; if (!s) return;
   const hawk = e.bird === 'hawk', aim = e.st === 'dive' && e.spot, p = aim ? Math.min(1, e.t / EAGLE_WARN) : 0;
-  const base = hawk ? 0.7 : 1.15 * (e.sc || 1), up = aim ? 1.9 - 0.9 * p : e.st === 'hunt' && s.sweep > 0 ? 1.9 : 0.9 + 0.2 * e.alt;
+  const base = hawk ? 0.7 : 1.15 * (e.sc || 1), up = s.z;
   const dark = aim ? 0.38 + 0.27 * p : s.sweep > 0 ? 0.38 : 0.3 - 0.12 * e.alt;
   ctx.save();
-  if (aim) {
-    const R = eagleR(e);
-    ctx.beginPath(); ctx.arc(e.spot.x, e.spot.y, R, 0, 7);
-    ctx.fillStyle = `rgba(0,0,0,${0.1 + 0.12 * p})`; ctx.fill();
-    ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.stroke();
-    ctx.lineWidth = 2.5; ctx.strokeStyle = `rgba(255,205,60,${0.55 + 0.4 * p})`; ctx.stroke();
-  }
   ctx.translate(s.x, s.y); ctx.rotate(s.a); ctx.scale(base * up, base * up);
   ctx.fillStyle = `rgba(0,0,0,${dark})`;
   ctx.beginPath(); // one path, so nothing overlaps darker: head, right wing, tail, left wing
@@ -8635,7 +8631,7 @@ function drawBirdShadow(e) {
 function drawEagleMarks() {
   for (const e of eagles) {
     const T = e.target;
-    if (!T || e.bird !== 'hawk' || (e.st !== 'hunt' && e.st !== 'dive')) continue; // (an eagle has its shadow and circle)
+    if (!T || e.bird !== 'hawk' || (e.st !== 'hunt' && e.st !== 'dive')) continue; // (an eagle has its shadow)
     const sc = T === player ? 1.1 * YOU_SZ : (AGE_SC[T.age || 0] || KIT_SZ), r = 20 * sc + 3 * Math.sin(now * 9);
     const a = e.st === 'dive' ? 0.95 : 0.6 + 0.25 * Math.sin(now * 9);
     ctx.save();
@@ -8939,7 +8935,7 @@ function drawNight(camX, camY) {
   };
   light(player.x, player.y, 210);
   for (const e of eagles) if (e.st !== 'circle') light(e.x, e.y - e.alt * 70, 60);
-  for (const e of eagles) if (e.spot && e.st === 'dive') light(e.spot.x, e.spot.y, eagleR(e) * 1.3); // the warning shows in the dark
+  for (const e of eagles) if (e.spot && e.st === 'dive') light(e.spot.x, e.spot.y, 150); // the warning shows in the dark
   for (const b of buddies) light(b.x, b.y, isFighter(b) ? 110 : 80);
   for (const m of state.females) if (m.st !== 'wild') light(m.x, m.y, 80);
   for (const d of allDams()) light(d.x, d.y, d.r + 60);
