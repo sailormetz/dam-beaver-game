@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798505583;
+const BUILD = 1798505776;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -3804,6 +3804,19 @@ function sleepNight() {
   if (hurt) damHeal.set(damKey(damAt(player.x, player.y)), { heal: false, t0: now });
   save();
 }
+// Morning heals everyone in a dam at once, as Sleep does (the owner's, 2026-12-28: nobody heals at night, so a family that
+// waited out the night in a dam came out hurt). "In a dam" is the daytime healing's rule (home, in the kit loop): you, those
+// napping with you, and free beavers at any dam. Each dam where someone was hurt shows its green Full health.
+function dawnHeal() {
+  const pd = damAt(player.x, player.y), healed = new Set();
+  if (pd && player.hp < maxHp()) { player.hp = state.hp = maxHp(); healed.add(damKey(pd)); }
+  for (const b of buddies) {
+    const d = damAt(b.x, b.y), m = maxHpOf(b);
+    if (!d || b.hp >= m || !(b.down || b.job === 'idle' || (napDam && damKey(napDam) === damKey(d)))) continue;
+    b.hp = m; b.down = false; healed.add(damKey(d));
+  }
+  for (const k of healed) damHeal.set(k, { heal: false, t0: now });
+}
 function updateCycle(dt) {
   const wasNight = isNight();
   state.cycle = (state.cycle + dt) % CYCLE;
@@ -3823,6 +3836,7 @@ function updateCycle(dt) {
   if (wasNight && !isNight()) {
     nightSpawned = false; warned = false; hordeTwo = false;
     state.day++;
+    dawnHeal();
     rollDayWx();
     if (WEATHER_ON && !state.storm && state.day % STORM_EVERY === 0) startStorm();
     if (zombies.some(z => z.night)) floatText(player.x, player.y - 110, '☀️ The zombies crumble in the sun', '#d4f5a8', 18);

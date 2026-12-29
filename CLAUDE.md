@@ -108,6 +108,11 @@ The entries further down were written for `dam-beaver` and describe ladders, tre
 - Haul, wood a minute with a dam close by, tier 1 > 2 > 4: 131 > 148 > 155 (8 workers, threat 2), 420 > 442 > 468 (16, threat 4). Small trees make a full load slow, so Haul adds little there.
 - Not checked: a real phone, real play, mercenaries and giraffes in fights with the new numbers.
 
+## MORNING HEALS EVERYONE IN A DAM (2026-12-28, the owner's: "just like how sleeping till morning does"). Adds to DAMS DON'T HEAL AT NIGHT.
+
+- `dawnHeal()`, called as night turns to day in `updateCycle`: you if you are in a dam, everyone napping with you, and free beavers at any dam go to full at once; the dam's water goes green. Nobody outside a dam is healed (Sleep still heals everyone, wherever they are).
+- Checked in the game: in a dam and out in the open, no healing before dawn, free beavers at home while you are away. Not checked: a built dam, a phone.
+
 ## THREAT 1'S ENEMIES ARE LEVEL 2 HALF THE TIME IN THREAT 2, NEWCOMERS NEVER (2026-12-28, the owner's). Where any entry gives other threat 2 levels, this wins.
 
 - Wolves, snakes and hawks (the dormant rodents too): `LV_EARLY` 50% (was 30%). Foxes, warthogs, eagles, jaguars, moose and hunters are level 1 all through threat 2, the first badger burrow's foxes included. **"Packs" had been stretched to foxes and warthogs by my reading, and the owner didn't want it.** From threat 3 nothing changed.
