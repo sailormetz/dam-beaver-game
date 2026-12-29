@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798504163;
+const BUILD = 1798505320;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -5320,13 +5320,26 @@ const ESCORT_BACK = 60 * KIT_SZ, ESCORT_GAP = 32; // fighters with nothing to fi
 // so they have no such limit.
 const CHASE_OFF = 150;
 // ---------- who fights what ----------
-// Every enemy a fighter b could go for, shown to see(foe, kind, how far).
+// THE FAMILY NEVER STARTS A FIGHT (the owner's, 2026-12-28): a fighter leaves an enemy alone until that enemy has
+// noticed the family and is after somebody (you included), so you can walk round a moose. It goes in the moment the
+// enemy picks its prey, not when the first bite lands; once the enemy gives up, so do the fighters. Night wolves and
+// zombies come for the family, so they always count. One that has just killed its prey and sees nobody else is still in
+// the fight for GRUDGE seconds, and one the whistle sent running counts only if it was after somebody when it blew.
+const GRUDGE = 5;
+function engaged(f) {
+  if (wolves.includes(f) ? !f.guard : zombies.includes(f) || beasts.includes(f)) return true;
+  if (hunters.includes(f) ? shooting(f) || f.st === 'search' : eagles.includes(f) ? f.st !== 'circle' : f.target) { f.prey = f.target; f.preyT = now; return true; }
+  if (feared(f)) return !!f.fearOn;
+  const p = f.prey;
+  return !!p && p !== player && !p.duck && !buddies.includes(p) && now - f.preyT < GRUDGE;
+}
+// Every enemy a fighter b could go for, shown to see(foe, kind, how far). Only ones that are engaged.
 function foeScan(b, see) {
   const war = isWar(b), dist = f => Math.hypot(f.x - b.x, f.y - b.y);
   // a warrior doesn't chase past CHASE_OFF px beyond the edge of the screen: it lets that foe go and comes back
   const cw = VW() / 2 + CHASE_OFF, ch = VH() / 2 + CHASE_OFF, far = f => war && (Math.abs(f.x - player.x) > cw || Math.abs(f.y - player.y) > ch);
   //  - wolves, snakes, zombies and storm foes (a gator only once it surfaces) within 520px, if within 300px of b or 600px of you
-  //  - hunters within 460px, once they're after someone or when they're within 260px
+  //  - hunters within 460px, once they're after someone
   //  - eagles within 380px that have left their circle. A spear can't reach an eagle up high, so a warrior leaves it
   //     alone until it swoops; archers shoot it at any height.
   // AN ARCHER SPOTS FROM RANGE (the owner: they ran at things instead of shooting from where they stood). It shoots
@@ -5335,14 +5348,14 @@ function foeScan(b, see) {
   // and one minding its own business out of range (a coiled snake, a hunter on watch, a guard wolf) it leaves alone.
   const arch = isArch(b);
   const idleFar = (f, d) => arch && d > BOW_RANGE + 12 && !(hunters.includes(f) ? shooting(f) : f.throwing || f.target && Math.hypot(f.target.x - f.x, f.target.y - f.y) < ARCHER_HELP); // (a rodent throwing at someone is in a fight)
-  const ground = (f, kind) => { if (far(f) || idleFar(f, dist(f))) return; const d = dist(f); if (d < 520 && (d < 300 || Math.hypot(f.x - player.x, f.y - player.y) < 600)) see(f, kind, d); };
+  const ground = (f, kind) => { if (!engaged(f) || far(f) || idleFar(f, dist(f))) return; const d = dist(f); if (d < 520 && (d < 300 || Math.hypot(f.x - player.x, f.y - player.y) < 600)) see(f, kind, d); };
   for (const w of wolves) if (!w.leaving) ground(w, 'wolf');
   for (const n of snakes) ground(n, 'snake');
   for (const n of wilds) ground(n, 'wild');
   for (const z of zombies) if (z.rise >= 1) ground(z, 'zombie');
   for (const e of beasts) if (!e.leaving && !lurking(e)) ground(e, 'beast');
-  for (const h of hunters) { if (far(h)) continue; const d = dist(h); if (d < 460 && (shooting(h) || d < 260) && !idleFar(h, d)) see(h, 'hunter', d); }
-  for (const e of eagles) { if (e.st === 'circle' || (war && e.alt >= 0.5) || far(e)) continue; const d = dist(e); if (d < 380) see(e, 'eagle', d); }
+  for (const h of hunters) { if (!engaged(h) || far(h)) continue; const d = dist(h); if (d < 460 && !idleFar(h, d)) see(h, 'hunter', d); }
+  for (const e of eagles) { if (!engaged(e) || (war && e.alt >= 0.5) || far(e)) continue; const d = dist(e); if (d < 380) see(e, 'eagle', d); }
 }
 // ONE PASS HANDS OUT EVERY FIGHTER'S ENEMY, once a frame. It used to be each fighter on its own going for the
 // nearest, with a separate "take the aggro" rule in Defensive only, so twelve warriors could all pick one wolf while
@@ -9579,7 +9592,7 @@ const ITEM_DO = { // what a tap does; false: nothing happened, so nothing is spe
   whistle() {
     const list = [...foesUp(), ...wasps].filter(e => Math.hypot(e.x - player.x, e.y - player.y) < FEAR_R + bigOf(e));
     if (!list.length) { nag('No enemies near'); return false; }
-    for (const e of list) { e.fearT = now + FEAR_T; e.fx = player.x; e.fy = player.y; e.target = null; }
+    for (const e of list) { e.fearOn = !wasps.includes(e) && engaged(e); e.fearT = now + FEAR_T; e.fx = player.x; e.fy = player.y; e.target = null; }
     whistleT = now; whistleAt = [player.x, player.y]; shake = Math.max(shake, 5);
     return true;
   },
@@ -11449,7 +11462,7 @@ window.__beaver = {
   fightsOff, edgePulse, pulses, cries, hurtBeaver, PULSE_WOLF, PULSE_HORDE, growUp, ageN, setAge: a => { selAge = a; refreshUI(); }, ageSpd, AGE_X, AGE_HP, AGE_SPD, GROW_N, GROW_MEAT, GROW_T, meats, MEAT_DROP, MEAT_SPOIL, MEAT_CAP, meatCap, dropMeat, putMeat, updateMeat, growing, grownUp,
   KIT_SZ, YOU_SZ, AGE_SC, kitScale, escortSpot, napSpots, treeRing, workFan, fan: () => ({ a: fanA }), get napDam() { return napDam; }, setStance, cycleStance, STANCES,
   // fighters
-  FIGHT_SZ, MELEE, FIGHT_ROOM, hogPick, foxPick, wolfPick, newWolf, bloods, bloodSpray, jabExt, JAB_REACH, JAB_LUNGE, pickFoe, assignFighters, foeScan, CHASE_OFF, jabDmg, spearDmg, armorHp, bowDmg, garbHp, archerAI, arrows, foesNear, hitFoe,
+  FIGHT_SZ, MELEE, FIGHT_ROOM, hogPick, foxPick, wolfPick, newWolf, bloods, bloodSpray, jabExt, JAB_REACH, JAB_LUNGE, pickFoe, assignFighters, foeScan, engaged, CHASE_OFF, jabDmg, spearDmg, armorHp, bowDmg, garbHp, archerAI, arrows, foesNear, hitFoe,
   // demolition and cliffs
   demoAI, demoFocus, demoPick, tapBlock, blockAt, demoSlot, demoFan, get demoPin() { return demoPin; }, DEMO_LEAVE_M: 20, BOOM_R, demoDmg, blastBlocks, BLAST_DMG, BLAST_NEAR, blastAt, dynas, blastPend, DEMO_RANGE, DEMO_CD, DEMO_SEEK, DEMO_LEAVE, DEMO_LEASH, CLIFF_HP, cliffHp, cliffLv, rawCliff, CLIFF_HIGH, chewCliff, cliffDmg, openCliff, blasted,
   // females and births
