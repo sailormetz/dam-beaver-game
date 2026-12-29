@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798554620;
+const BUILD = 1798575923;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -4354,7 +4354,7 @@ function drawSwipes() {
     const s = swipes[i], p = (now - s.t0) / (s.id === 'dragon' ? FIRE_T : SWIPE_T);
     if (p >= 1 || p < 0) { swipes.splice(i, 1); continue; }
     if (s.id === 'dragon') { drawFire(s, p); continue; }
-    ctx.save(); ctx.translate(s.x, s.y); ctx.scale(1, 0.8); ctx.lineCap = 'round'; ctx.globalAlpha = 0.75 * (1 - p);
+    ctx.save(); ctx.translate(s.x, s.y); ctx.scale(1, s.id === 'eagle' ? 1 : 0.8); ctx.lineCap = 'round'; ctx.globalAlpha = 0.75 * (1 - p);
     if (s.id === 'eagle') {
       ctx.strokeStyle = '#efe2c4'; ctx.lineWidth = 12 * (1 - p) + 2;
       ctx.beginPath(); ctx.arc(0, 0, s.r * (0.3 + 0.7 * Math.sqrt(p)), 0, 7); ctx.stroke();
@@ -4406,6 +4406,37 @@ const hawkTerritory = (kx, ky) => birdTerritory('hawk', kx, ky);
 // placed enemies come out when their place is within HOME_IN px of you (and off screen), and are put away past HOME_OUT
 const HOME_IN = 2200, HOME_OUT = 2600;
 let eagleScanT = 0;
+// AN EAGLE'S DIVE CAN BE DODGED (the owner's, 2026-12-29: "a split second to react before losing 2 workers"). A dive no
+// longer homes: as it starts, the eagle picks the SPOT its prey stands on (e.spot) and lands there EAGLE_WARN secs later,
+// hitting whoever is still inside the circle its shadow draws (drawBirdShadow). It hovers EAGLE_WIND of that, then swoops.
+// Hawks still home in on their one beaver.
+const EAGLE_WARN = 0.9, EAGLE_WIND = 0.5;
+const eagleR = e => SOLO_AREA + bigOf(e); // how far from the spot its landing hits, and the circle drawn
+function eagleLand(e, dmg) {
+  const { x, y } = e.spot, R = eagleR(e), D = o => Math.hypot(o.x - x, o.y - y);
+  swipes.push({ x, y, r: R, a: 0, t0: now, id: 'eagle' });
+  if (e.target && e.target.duck) { hurtBeaver(e.target, dmg); return; } // the duck takes it all
+  const near = beaverTargets().filter(o => D(o) < R).sort((a, b) => (b === e.target) - (a === e.target) || D(a) - D(b)); // its prey first, then the nearest
+  for (const o of near.slice(0, e.hits)) hurtBeaver(o, dmg);
+}
+// A bird's shadow on the ground (e.sh) runs after a goal: the prey as it locks on, from the screen's edge when the bird
+// is out of view; the spot or the prey in a dive; else the ground under the bird.
+function birdShadow(e, dt) {
+  const T = e.target;
+  if (!e.sh) e.sh = { x: e.x, y: e.y, a: e.a, sweep: 0 };
+  const s = e.sh;
+  if (e.st === 'circle') s.on = false;
+  else if (!s.on && T) {
+    s.on = true; s.sweep = 0.7; s.x = e.x; s.y = e.y;
+    const w = VW() / 2, h = VH() / 2, seen = (x, y) => Math.abs(x - player.x) < w && Math.abs(y - player.y) < h;
+    if (seen(T.x, T.y)) for (let k = 0; k < 20 && !seen(s.x, s.y); k++) { s.x += (T.x - e.x) / 20; s.y += (T.y - e.y) / 20; }
+  }
+  s.sweep = Math.max(0, s.sweep - dt);
+  const to = e.st === 'dive' ? e.spot || T || e : s.sweep > 0 && T ? T : e;
+  const k = 1 - Math.exp(-dt * (e.st === 'dive' ? 14 : s.sweep > 0 ? 6 : 9)), dx = to.x - s.x, dy = to.y - s.y;
+  s.x += dx * k; s.y += dy * k;
+  s.a = to === e || Math.hypot(dx, dy) < 12 ? (to === e ? e.a : s.a) : Math.atan2(dy, dx);
+}
 function updateEagles(dt) {
   // keep the eagles of nearby territories alive; forget far ones
   eagleScanT -= dt;
@@ -4435,7 +4466,8 @@ function updateEagles(dt) {
     let gx, gy, sp = 170;
     const lu = !feared(e) && lured(e); // (the duck; the death whistle just below)
     if (lu) { if (e.st === 'circle') { e.st = 'hunt'; e.cd = Math.max(e.cd, 0.7); } e.target = duck; }
-    else if (e.target && (!targets.includes(e.target) || Math.hypot(e.target.x - e.hx, e.target.y - e.hy) > B.leash * shadeX())) { e.target = null; e.st = 'circle'; }
+    else if (e.target && (!targets.includes(e.target) || Math.hypot(e.target.x - e.hx, e.target.y - e.hy) > B.leash * shadeX()) && !(e.st === 'dive' && e.spot)) { // (a dive at a spot goes on though its prey got away)
+      e.target = null; e.st = 'circle'; }
     if (feared(e)) { e.target = null; e.st = 'circle'; e.t = 0; [gx, gy] = fleeFrom(e); sp = 230; e.alt = Math.min(1, e.alt + dt * 1.5); }
     else if (e.st === 'circle') {
       e.ang += dt * 0.55;
@@ -4448,15 +4480,28 @@ function updateEagles(dt) {
       const T = e.target, ha = Math.atan2(e.y - T.y, e.x - T.x) + dt * 1.2;
       gx = T.x + Math.cos(ha) * 130; gy = T.y + Math.sin(ha) * 130; sp = 230;
       e.alt = Math.min(1, e.alt + dt * 1.5);
-      if (e.cd <= 0) { e.st = 'dive'; e.t = 0; e.cd = B.every + pester(e); }
+      if (e.cd <= 0) { e.st = 'dive'; e.t = 0; e.cd = B.every + pester(e); e.spot = e.bird === 'hawk' ? null : { x: T.x, y: T.y }; }
+    } else if (e.st === 'dive' && e.spot) {
+      if (lu) { e.spot.x = duck.x; e.spot.y = duck.y; }
+      e.t -= dt * (1 - Math.min(1, fz)); // (the frost slows the dive too)
+      const S = e.spot, d = Math.hypot(S.x - e.x, S.y - e.y);
+      gx = S.x; gy = S.y;
+      sp = e.t < EAGLE_WIND ? 40 : d / Math.max(EAGLE_WARN - e.t, dt); // so it always lands on time
+      e.alt = Math.min(1, d / 140);
+      if (e.t >= EAGLE_WARN) {
+        e.x = S.x; e.y = S.y; e.alt = 0; sp = 0;
+        eagleLand(e, Math.round(B.dmg * lvMul(e.k || 0)));
+        shake = Math.max(shake, 6);
+        e.st = 'perch'; e.t = 0; e.vx *= 0.1; e.vy *= 0.1; e.spot = null; // on the ground for a moment
+      }
     } else if (e.st === 'dive') {
       const T = e.target, d = Math.hypot(T.x - e.x, T.y - e.y);
       gx = T.x; gy = T.y; sp = 430;
       e.alt = Math.min(1, d / 140);
       if (d < 24) {
         const dmg = Math.round(B.dmg * lvMul(e.k || 0));
-        if (e.hits > 1) soloHit(e, 'eagle', T, dmg); else hurtBeaver(T, dmg);
-        shake = Math.max(shake, e.bird === 'hawk' ? 3 : 6);
+        hurtBeaver(T, dmg);
+        shake = Math.max(shake, 3);
         e.st = 'perch'; e.t = 0; e.vx *= 0.1; e.vy *= 0.1; // lands on its prey for a moment
       } else if (e.t > 1.4) { e.st = 'climb'; e.t = 0; }
     }
@@ -4472,12 +4517,13 @@ function updateEagles(dt) {
     }
     const dx = gx - e.x, dy = gy - e.y, d = Math.hypot(dx, dy) || 1;
     sp *= fz;
-    const turn = e.st === 'dive' ? 9 : 3;
+    const turn = e.st !== 'dive' ? 3 : e.spot && e.t >= EAGLE_WIND ? 60 : 9;
     e.vx += (dx / d * sp - e.vx) * Math.min(1, dt * turn);
     e.vy += (dy / d * sp - e.vy) * Math.min(1, dt * turn);
     e.x += e.vx * dt; e.y += e.vy * dt;
     if (Math.hypot(e.vx, e.vy) > 5) e.a = Math.atan2(e.vy, e.vx);
     pushOutOfZones(e, 20);
+    birdShadow(e, dt);
   }
 }
 function hitEagle(e, amt) {
@@ -8345,16 +8391,13 @@ function draw() {
   for (const z of zombies) if (Math.abs(z.x - player.x) < VW() / 2 + 60 && Math.abs(z.y - player.y) < VH() / 2 + 60) sprites.push({ y: z.y, f: () => drawZombie(z) });
   for (const w of wasps) sprites.push({ y: w.y + 30, f: () => drawWasp(w) });
   for (const e of beasts) if (Math.abs(e.x - player.x) < VW() / 2 + 80 && Math.abs(e.y - player.y) < VH() / 2 + 80) sprites.push({ y: lurking(e) ? e.y - 40 : e.y, f: () => drawBeast(e) });
-  for (const e of eagles) {
-    const sw = 22 + e.alt * 10;
-    shadow(e.x, e.y, sw, sw * 0.35, 0.35 - e.alt * 0.2);
-  }
   const hurtFlash = now - hurtT < 0.15 ? '#d0453a' : null;
   const blink = now < invulnUntil && Math.floor(now * 12) % 2 === 0;
   if (!blink && !GODVIEW) sprites.push({ y: player.y, f: () => drawBeaver(player, YOU_SZ, hurtFlash) });
   sprites.sort((a, b) => a.y - b.y);
   for (const s of sprites) s.f();
 
+  for (const e of eagles) drawBirdShadow(e); // over the trees, or a forest would hide the warning
   for (const e of eagles) drawEagle(e);
   chicksOver();
   drawStormFx();
@@ -8562,13 +8605,37 @@ function cryOut(b) {
 }
 
 // ---------- the eagle's mark
-// An eagle that has picked its prey flashes gold (drawEagle, EAGLE_FLASH) and a gold ring pulses on the ground under
+// A bird that has picked its prey flashes gold (drawEagle, EAGLE_FLASH); under a hawk's prey a gold ring pulses on the ground, under
 // the beaver it hunts until its dive lands (the owner's, in place of "SKREEE!"). Look and timing are mine.
 const EAGLE_FLASH = 0.5;
+// A bird's shadow (the owner's idea, 2026-12-29; looks mine): wings on the ground, faint while it circles, big and dark as
+// it sweeps to its prey. In an eagle's dive it shrinks and darkens on the spot it will land on, in a circle that is
+// exactly what the landing hits (eagleR). A hawk's is smaller and has no circle: it homes in.
+function drawBirdShadow(e) {
+  const s = e.sh; if (!s) return;
+  const hawk = e.bird === 'hawk', aim = e.st === 'dive' && e.spot, p = aim ? Math.min(1, e.t / EAGLE_WARN) : 0;
+  const base = hawk ? 0.7 : 1.15 * (e.sc || 1), up = aim ? 1.9 - 0.9 * p : e.st === 'hunt' && s.sweep > 0 ? 1.9 : 0.9 + 0.2 * e.alt;
+  const dark = aim ? 0.38 + 0.27 * p : s.sweep > 0 ? 0.38 : 0.3 - 0.12 * e.alt;
+  ctx.save();
+  if (aim) {
+    const R = eagleR(e);
+    ctx.beginPath(); ctx.arc(e.spot.x, e.spot.y, R, 0, 7);
+    ctx.fillStyle = `rgba(0,0,0,${0.1 + 0.12 * p})`; ctx.fill();
+    ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.stroke();
+    ctx.lineWidth = 2.5; ctx.strokeStyle = `rgba(255,205,60,${0.55 + 0.4 * p})`; ctx.stroke();
+  }
+  ctx.translate(s.x, s.y); ctx.rotate(s.a); ctx.scale(base * up, base * up);
+  ctx.fillStyle = `rgba(0,0,0,${dark})`;
+  ctx.beginPath(); // one path, so nothing overlaps darker: head, right wing, tail, left wing
+  ctx.moveTo(18, 0); ctx.quadraticCurveTo(14, 6, 7, 6); ctx.quadraticCurveTo(6, 22, -4, 38); ctx.quadraticCurveTo(-13, 26, -9, 6);
+  ctx.lineTo(-24, 8); ctx.lineTo(-24, -8); ctx.lineTo(-9, -6); ctx.quadraticCurveTo(-13, -26, -4, -38); ctx.quadraticCurveTo(6, -22, 7, -6);
+  ctx.quadraticCurveTo(14, -6, 18, 0); ctx.fill();
+  ctx.restore();
+}
 function drawEagleMarks() {
   for (const e of eagles) {
     const T = e.target;
-    if (!T || (e.st !== 'hunt' && e.st !== 'dive')) continue;
+    if (!T || e.bird !== 'hawk' || (e.st !== 'hunt' && e.st !== 'dive')) continue; // (an eagle has its shadow and circle)
     const sc = T === player ? 1.1 * YOU_SZ : (AGE_SC[T.age || 0] || KIT_SZ), r = 20 * sc + 3 * Math.sin(now * 9);
     const a = e.st === 'dive' ? 0.95 : 0.6 + 0.25 * Math.sin(now * 9);
     ctx.save();
@@ -8872,6 +8939,7 @@ function drawNight(camX, camY) {
   };
   light(player.x, player.y, 210);
   for (const e of eagles) if (e.st !== 'circle') light(e.x, e.y - e.alt * 70, 60);
+  for (const e of eagles) if (e.spot && e.st === 'dive') light(e.spot.x, e.spot.y, eagleR(e) * 1.3); // the warning shows in the dark
   for (const b of buddies) light(b.x, b.y, isFighter(b) ? 110 : 80);
   for (const m of state.females) if (m.st !== 'wild') light(m.x, m.y, 80);
   for (const d of allDams()) light(d.x, d.y, d.r + 60);
@@ -11496,7 +11564,7 @@ window.__beaver = {
   // enemies
   wilds, WILD, wildAt, wildHome, newWild, updateWilds, hitWild, rocks, RODENT_OF, rodentHome, throwRock, updateRocks, RODENT_HP, RODENT_DMG, ROCK_RANGE,
   snakes, SNAKE_KINDS, SNAKE_HP, SNAKE_DMG, snakeDen, snakeGroup, updateSnakes, hitSnake,
-  GRACE_T, graced, dropSpot, atStore, exitSpot, STORE_PAD, get napDamNow() { return napDam; }, wolves, WOLF_KINDS, clearingAt, gladeAt, bareCell, CLEARINGS, packSize, packGrow, soloStats, SOLO, swipes, HUNTER_KINDS, kindRoll, wildMix, popNest, wolfMix, kindShares, KIND_X, lvMul, LV_PACK, LV_SOLO, LV_STEP, LV_GROW, mainLevel, LV_FROM, LV_EARLY, EAGLE_KINDS, EAGLE_HP, EAGLE_DMG, BIRD, HAWK_HP, HAWK_DMG, birdTerritory, hawkTerritory, spawnPack, zombies, spawnZombie, spawnHorde, eagles, eagleTerritory,
+  GRACE_T, graced, dropSpot, atStore, exitSpot, STORE_PAD, get napDamNow() { return napDam; }, wolves, WOLF_KINDS, clearingAt, gladeAt, bareCell, CLEARINGS, packSize, packGrow, soloStats, SOLO, swipes, HUNTER_KINDS, kindRoll, wildMix, popNest, wolfMix, kindShares, KIND_X, lvMul, LV_PACK, LV_SOLO, LV_STEP, LV_GROW, mainLevel, LV_FROM, LV_EARLY, EAGLE_KINDS, EAGLE_HP, EAGLE_DMG, BIRD, EAGLE_WARN, eagleR, HAWK_HP, HAWK_DMG, birdTerritory, hawkTerritory, spawnPack, zombies, spawnZombie, spawnHorde, eagles, eagleTerritory,
   hunters, camps, shots, huntCamp, campClearing, hitHunter, hitEagle, fireMusket, razeCamp,
   // ravens and treasures
   flights, dragonComes, dragonsLeave, drakesAt, soloStats, RAVENS, ITEMS, hunt, feedRaven, treasureSite, ravenSite, huntSpots, huntBlocks, openChest, equipItem, setBag, setOffer, get offerR() { return offerR; }, updateHunt, saveHunt, useItem, updateItems, guardWasps, burning, eating, feared, lured, frostX, get duck() { return duck; },
