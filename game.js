@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798502811;
+const BUILD = 1798504163;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -318,6 +318,7 @@ const FORMTEST = /[?&]formtest\b/.test(location.search);
 const GODVIEW = /[?&]godview\b/.test(location.search);
 const NOSAVE = FORMTEST || GODVIEW;
 const WX_FORCE = ((/[?&]weather=([nesw]+)/i.exec(location.search) || [])[1] || '').toUpperCase(); // ?weather=nesw: those biomes have their weather every day, for testing
+let restKey = '';                   // damKey of the dam you were last in, where free beavers and nesting females are ('' = not known yet; see restDam)
 let mateDebt = [];                 // seconds left on each of those waits (declared up here because load() fills it)
 // THE GRACE AFTER VENTURING (the owner's, 2026-12-21: leaving the safe zone used to fill it with nuisances at once).
 // For GRACE_T seconds of game time after Venture forth (one day and night, 6 minutes) nothing that lives in one place
@@ -2168,6 +2169,13 @@ function nearestDam(x, y) {
   for (const d of allDams()) { const dd = Math.hypot(x - d.x, y - d.y); if (dd < bd) { bd = dd; best = d; } }
   return best;
 }
+// THE DAM YOU WERE LAST IN: every free beaver and nesting female is there (the owner's, 2026-12-28; each used to stay at
+// the dam nearest it, so they ended up scattered over dams you had left). updateNap sets restKey as you step in.
+function restDam() {
+  let d = allDams().find(q => damKey(q) === restKey);
+  if (!d) { d = nearestDam(player.x, player.y); restKey = damKey(d); } // (an older save doesn't say: the one nearest you)
+  return d;
+}
 // the dam you're standing in (or the closest one): what "Grow the Dam" upgrades
 const curDam = () => damAt(player.x, player.y) || nearestDam(player.x, player.y);
 const lvOf = u => u.id === 'dam' ? curDam().lv : state.lv[u.id];
@@ -2597,6 +2605,7 @@ function load() {
         (bd.f || []).forEach((_, i) => { fisheryRefund += Math.round(800 * Math.pow(1.6, i)); });
         // (`l`, the lily ponds' stock and foragers, is ignored and never written again)
         for (const [key, age, ji, t, carry] of bd.g || []) if (age === 0 || age === 1) growing.push({ key, age, job: (ji === 5 && !(bd.dv >= 2) ? '' : JOBS[ji]) || 'idle', /* (an old save's 5 was a forager) */ t: Math.max(0, +t || 0), carry: Math.max(0, +carry || 0) });
+        if (typeof bd.rk === 'string') restKey = bd.rk;
         for (const [k, nm] of bd.nm || []) { const c = cleanDamName(nm); if (c) damNames.set(k, c); }
       }
     } catch (e) {}
@@ -2726,7 +2735,7 @@ function save() {
     fem: state.females.map(f => [SAVE_FEM.indexOf(f.st), Math.round(f.x), Math.round(f.y), Math.round(f.t || 0)]), fd: mateDebt.map(t => Math.ceil(t)), px: Math.round(state.px), py: Math.round(state.py),
   })));
   // beavers growing up always tick, so this is written every save
-  try { localStorage.setItem('db3_build', JSON.stringify({ dv: 2, rv: 1, c: [...canals], x: [...blasted], h: [...cliffDmg].map(([k, d]) => [k, Math.round(d * 10) / 10]), d: outposts.map(o => [o.cx, o.cy, o.lv, o.pd[0], o.pd[1]]), nm: [...damNames], g: growing.map(g => [g.key, g.age, JOBS.indexOf(g.job), Math.round(g.t), r(g.carry)]) })); } catch (e) {}
+  try { localStorage.setItem('db3_build', JSON.stringify({ dv: 2, rv: 1, rk: restKey, c: [...canals], x: [...blasted], h: [...cliffDmg].map(([k, d]) => [k, Math.round(d * 10) / 10]), d: outposts.map(o => [o.cx, o.cy, o.lv, o.pd[0], o.pd[1]]), nm: [...damNames], g: growing.map(g => [g.key, g.age, JOBS.indexOf(g.job), Math.round(g.t), r(g.carry)]) })); } catch (e) {}
   saveEvent(); saveHunt(); saveFriends(); saveBand();
   if (homesDirty) { // (a home's timer runs while it is dirty, so this is written until every one has run out)
     const out = {}; let ticking = false;
@@ -2770,11 +2779,12 @@ function newKit(job, x, y, age = 0) {
 // Build the family from the saved job counts.
 // On load every beaver with a job appears round you, where you left it (the owner: after a refresh the workers were
 // gone and took ages to come back; everyone was made at the home dam, and only fighters and demolition beavers jump to
-// you when left 800px behind). Free kits still start at the home dam, where they rest anyway.
+// you when left 800px behind). Free kits start at the dam you were last in (restDam), where they rest anyway.
 function syncBuddies() {
   buddies.length = 0;
+  const rest = restDam();
   for (const job of JOBS_FIRST) for (let age = 0; age < 3; age++) for (let i = 0; i < famAge[job][age]; i++) {
-    let x = DAM_X + (Math.random() - .5) * 80, y = DAM_Y + (Math.random() - .5) * 40;
+    let x = rest.x + (Math.random() - .5) * 80, y = rest.y + (Math.random() - .5) * 40;
     if (job !== 'idle') {
       const a = Math.random() * Math.PI * 2, r = 50 + Math.random() * 70;
       x = player.x + Math.cos(a) * r; y = player.y + Math.sin(a) * r;
@@ -6644,7 +6654,7 @@ function updateMate(dt) {
       if (!m.moving) m.a += angTo(m.a, ha) * Math.min(1, 6 * dt);
       holdKit(m);
       const home = damAt(m.x, m.y);
-      if (home && Math.hypot(m.x - home.x, m.y - home.y) < home.r - 10) {
+      if (home && damKey(home) === damKey(restDam()) && Math.hypot(m.x - home.x, m.y - home.y) < home.r - 10) { // (not in a dam you only walk past)
         if (nestRoom() + NEST_OVER * LITTER < LITTER) {
           // no spare population for her kit and NEST_OVER already waiting: she goes back to the wild (the owner's rule; for a
           // moment they kept following instead). She walks off like a mother after a birth; a new wild one appears.
@@ -6654,16 +6664,19 @@ function updateMate(dt) {
           break; // the list changed: carry on next frame
         }
         // her own nest spot: a row along the top of the dam's logs
-        const taken = byState('nest').filter(o => Math.hypot(o.nx - home.x, o.ny - home.y) < home.r + 60).length;
-        m.st = 'nest'; m.t = 0; [m.nx, m.ny] = nestSpot(home, taken);
+        const taken = byState('nest').length;
+        m.slot = nestSlot(); m.st = 'nest'; m.t = 0;
         const room = nestHasRoom(m), quick = home.main && state.quick < QUICK_KITS && room;
         if (quick) { state.quick++; m.t = GESTATION; }
         floatText(home.x, home.y - 60 - taken * 22, room ? '🪺 nesting' : '🪺 waiting for room', '#ff9ecf', 20);
         refreshUI(); save();
       }
     } else if (m.st === 'nest') {
-      if (m.nx === undefined) { [m.nx, m.ny] = nestSpot(nearestDam(m.x, m.y), byState('nest').indexOf(m)); }
-      const hx = m.nx, hy = m.ny, dx = hx - m.x, dy = hy - m.y, d = Math.hypot(dx, dy);
+      // her place is at the dam you were last in; her time (m.t) runs on when that changes
+      if (m.slot === undefined) m.slot = nestSlot();
+      const rest = restDam(), [hx, hy] = nestSpot(rest, m.slot);
+      if (strayed(m, rest)) { m.x = hx; m.y = hy; }
+      const dx = hx - m.x, dy = hy - m.y, d = Math.hypot(dx, dy);
       if (d > 4) { const sp = Math.min(d / dt, 120); m.a = Math.atan2(dy, dx); m.x += dx / d * sp * dt; m.y += dy / d * sp * dt; m.moving = true; m.walk += dt * 10; }
       if (nestHasRoom(m)) m.t += dt;
       else if (now - (m.nag || -9) > 8 && pd < 400) { m.nag = now; floatText(m.x, m.y - 40, '🦫 No room! Grow the dam', '#7fd3ff', 15); }
@@ -7096,11 +7109,12 @@ function update(dt) {
     if (b.down && b.hp >= MX) { b.down = false; b.target = null; }
     // the nap takes everyone, fighters in a fight included (the owner's rule: in the safe zone everything naps)
     if (b.down || napDam || b.job === 'idle') {
-      // go home to a dam: wounded kits until fully healed, unassigned ones until given work (both to the nearest dam),
+      // go home to a dam: wounded kits until fully healed, unassigned ones until given work (at the dam you were last in),
       // and everyone else while you are inside a dam (to that dam: see the nap). Each has a place in its job's huddle.
       const bed = beds.get(b);
       b.foe = null; b.fighting = false;
       b.target = null;
+      if (!b.down && b.job === 'idle' && strayed(b, restDam())) { b.x = bed.x; b.y = bed.y; b.nav = null; b.moving = false; continue; }
       kitWalk(b, bed.x, bed.y, b.down ? 140 : SPEED, dt);
       continue;
     }
@@ -8717,7 +8731,7 @@ function formTestStart() {
 // ---------- the nap ----------
 // There are no SLEEP / WORK buttons any more (the owner asked for them out): the family sleeps while you are inside
 // a dam's ring and works while you are outside. napDam is the dam you're in; everyone on a job walks to it and
-// dozes (wounded and free kits go to the dam nearest them, as always). Sleep comes before the strategy modes.
+// dozes (the wounded go to the dam nearest them, free kits to the one you were last in: restDam). Sleep comes before the strategy modes.
 // THE DAM IS SHUT UNLESS YOU ARE IN IT (the owner's, 2026-12-21): napDam is set the moment you step into a ring (or
 // its cove) and cleared the moment you step out (there used to be a NAP_OUT 16px lag, which let beavers heal and fight
 // at once). While it is clear no beaver on a job enters any ring: each ends its frame pushed out of every ring and
@@ -8738,9 +8752,9 @@ function exitSpot(d, b) {
 // Where everyone sleeps (the owner's layout): in the water above the dam's logs, one huddle to a job, side by side
 // across the upper half of the circle in NAP_ORDER. A huddle is a round pack (a sunflower spiral, NAP_C px a beaver,
 // wider for teens and adults), the biggest beavers in the middle; when the family is too big for the water the
-// huddles all tighten together. Free kits (which rest at the dam nearest them) are the last huddle.
+// huddles all tighten together. Free kits (which rest at the dam you were last in) are the last huddle.
 const NAP_ORDER = ['worker', 'warrior', 'badger', 'archer', 'healer', 'demo', ...MERC_JOBS, 'idle'], NAP_C = 20 * KIT_SZ, NAP_GAP = 40 * KIT_SZ;
-const napHome = b => b.down || b.job === 'idle' || !napDam ? nearestDam(b.x, b.y) : napDam;
+const napHome = b => b.down ? nearestDam(b.x, b.y) : napDam || restDam(); // (while you are in a dam, restDam is that dam)
 function napSpots() {
   const beds = new Map(), byDam = new Map();
   for (const b of buddies) {
@@ -8772,8 +8786,16 @@ function napSpots() {
 }
 // a nesting female's place: a row along the top of the logs, from the middle outward
 const nestSpot = (d, i) => [d.x + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 36 * KIT_SZ, d.y + damLogTop(d) - 22];
+const nestSlot = () => { const used = byState('nest').map(o => o.slot); let i = 0; while (used.includes(i)) i++; return i; }; // the first free place in that row
+// A free beaver or nesting female that isn't at the dam you were last in (rest) appears there at once: from another dam,
+// or from anywhere you can't see. One in sight on open ground (stranded kits you just freed) walks.
+function strayed(o, rest) {
+  const d = damAt(o.x, o.y);
+  return d ? damKey(d) !== damKey(rest) : !onScreen(o.x, o.y, 40);
+}
 function updateNap() {
   const d = damAt(player.x, player.y), was = !!napDam;
+  if (d) restKey = damKey(d); // the free beavers and nesting females come with you (strayed)
   napDam = d || null; // in the moment you step in, out the moment you step out
   if (was === !!napDam) return;
   for (const b of buddies) { b.target = null; b.pickT = 0; }
@@ -11433,7 +11455,7 @@ window.__beaver = {
   // females and births
   spawnMate, mateFar, MATE_RESPAWN, get mateDebt() { return mateDebt; }, byState, nestRoom, nestHasRoom, LITTER, birth, leavers,
   // dams, canals, water routes
-  allDams, outposts, damAt, damZone, inSafeZone, damGrowCost, damBuildCost, outpostCost, outpostSpot, placeOutpost, damNames, damName, nameDam,
+  allDams, outposts, restDam, damAt, damZone, inSafeZone, damGrowCost, damBuildCost, outpostCost, outpostSpot, placeOutpost, damNames, damName, nameDam,
   canals, canalSpot, digCanal, setDigging, canalArt, DIG_R, CANAL_SEEK, waterDist, haulRoute, backRoute,
 
   // lily ponds (where beavers grow up)
