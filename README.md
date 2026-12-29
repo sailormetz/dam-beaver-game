@@ -41,13 +41,13 @@ Every job has its own ladders, and every ladder is the same shape: **10 tiers of
 | 🪓 **Chop** (workers) | 10 damage a swing | +1 | +4 |
 | 🧺 **Haul** (workers) | 20 wood a worker | +3 | +12 |
 | 🧨 **Blast** (demolition) | 10 cliff damage a throw | +1 | +4 |
-| 🗡️ **Weapon** (warriors) | 10 a jab | +1 | +3 |
-| 🛡️ **Armor** (warriors) | 200 health | +20 | +60 |
-| 🏹 **Weapon** (archers) | 20 a shot (always twice a warrior's jab) | +2 | +6 |
-| 🧣 **Armor** (archers) | 100 health | +10 | +30 |
+| 🗡️ **Weapon** (warriors) | 10 a jab | +0.5 | +2.5 |
+| 🛡️ **Armor** (warriors) | 200 health | +10 | +50 |
+| 🏹 **Weapon** (archers) | 20 a shot (always twice a warrior's jab) | +1 | +5 |
+| 🧣 **Armor** (archers) | 100 health | +5 | +25 |
 | ✨ **Blessing** (healers) | 5 health to each of the 3 most hurt, every 3s | +1 | +3, and 2 more beavers healed |
 
-A new tool is worth 4 levels for workers and demolition beavers and 3 for fighters (a warrior's armor starts at 200, 360, 520 … 1,640, and ends at 1,740). So each new tool starts 9 levels' worth above the last one's start (8 for fighters): Chop's tools start at 10, 19, 28 … 91 at tier 10, Haul's at 20, 47, 74 … 263 (278 at 5/5).
+A new tool is worth 4 levels for workers and demolition beavers and 5 for a fighter's weapon or armor (a warrior's armor starts at 200, 300, 400 … 1,100, and ends at 1,150). So for workers and demolition beavers each new tool starts 9 levels' worth above the last one's start: Chop's tools start at 10, 19, 28 … 91 at tier 10, Haul's at 20, 47, 74 … 263 (278 at 5/5).
 
 **Prices.** A new tool costs **4 times the tier's last level**. **Chop, Haul and Blast** are one staircase: each level costs the one before plus 35 × its tier, so tier 1 is 🪵135, 170, 205, 240, 275 and the second tool 1,100, tier 2 345 … 625 and the third tool 2,500, tier 3 730 … 1,150; 297,350 a ladder. **The fighters' four ladders** take the same steps from 100 higher (235, 270 … 375, tool 1,500; 305,950 a ladder). **From tier 3 on a new tool also costs 💎 gems**, on every ladder: 15, 25, 40, 60, 85, 115, 150 and 190 for tiers 3 to 10 (680 a ladder). The levels inside a tier are wood only.
 

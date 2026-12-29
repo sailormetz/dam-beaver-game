@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798507104;
+const BUILD = 1798548014;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1748,8 +1748,8 @@ const stepOf = (id, l = state.lv[id]) => l % TIER_N;
 const isTierUp = (id, l = state.lv[id]) => l % TIER_N === TIER_L && l < trackMax(id); // the next upgrade is a new tier
 // THE LINEAR LADDERS (the owner's, 2026-12-18).
 //   benefit: on most ladders a level adds LAD_LV (20%) of the ladder's base and a tier-up adds LAD_TIER (50%) of it,
-//            so at tier T (0-based), level s it is base x ladX = base x (1 + 0.2 x (5T + s) + 0.5T). Chop and the
-//            fighters' weapons are the owner's own steps instead: +1 damage a level, and a tier-up +4 for Chop and +3 for the fighters (ladAdd), so
+//            so at tier T (0-based), level s it is base x ladX = base x (1 + 0.2 x (5T + s) + 0.5T). Chop has
+//            the owner's own steps instead, +1 damage a level and +4 a tier-up (the fighters' four have theirs, see THE ANCHOR), so
 //            Chop (base 10) goes 10, 11 ... 15, then 19 ... 24, then 28 ... up to 91 ... 96 at tier 10.
 //   price:   tier T (1-based) has a base price of p0 x T; its levels cost that plus 10% of it each (LAD_PRICE), so
 //            1.1, 1.2 ... 1.5 x it, and the tier-up costs TIER_X (5 then, 4 now) times the level before it. Chop (p0 100): 110,
@@ -1832,23 +1832,23 @@ const dmgStr = d => d < 100 ? d.toFixed(1) : fmt(d);
 const POP_BASE = 3, POP_DAM = 2, POP_PER = 1; // a Grow gives 1 (the owner's, 2026-12-19; it was 2)
 const popCap = () => POP_BASE + state.lv.dam * POP_PER + outposts.reduce((n, o) => n + POP_DAM + (o.lv - 1) * POP_PER, 0);
 // Fighters. Enemies don't scale with the family. Every fighter stat climbs its ladder in fixed steps (the owner's,
-// 2026-12-18): a level adds 10% of the starting value and a tier-up 30% (3 levels' worth; 4 until 2026-12-28), on every ladder, so health keeps pace with damage (a warrior's health is always 20x its jab, an archer's 5x its shot).
+// 2026-12-18): a level adds 5% of the starting value and a tier-up 25% (the owner's, 2026-12-29; 10% and 30% before), on all four ladders, so health keeps pace with damage (a warrior's health is always 20x its jab, an archer's 5x its shot).
 // THE ANCHOR (the owner's, 2026-12-28): the two are inverse units, 200 health / 10 damage and 100 / 20, so at the same
 // upgrades and age their health x damage is equal. Enemy stats are to be planned around these, not the other way round:
-//   warriors are the wall:   a jab 10, +1 a level, +3 a tier (10 -> 87); health WAR_HP 200, +20 / +60 (200 -> 1,740; 250, +25 / +100 before)
-//   archers are the damage:  a shot twice the jab, +2 / +6 (20 -> 174); health BOW_HP 100, +10 / +30 (100 -> 870; 150, +15 / +60 before)
-const F_DMG = 10, WAR_DMG = 1, BOW_DMG = 2, WAR_HP = 200, BOW_HP = 100;
+//   warriors are the wall:   a jab 10, +0.5 a level, +2.5 a tier (10 -> 57.5); health WAR_HP 200, +10 / +50 (200 -> 1,150)
+//   archers are the damage:  a shot twice the jab, +1 / +5 (20 -> 115); health BOW_HP 100, +5 / +25 (100 -> 575)
+const F_DMG = 10, WAR_DMG = 1, BOW_DMG = 2, WAR_HP = 200, BOW_HP = 100, F_LV = 0.05, F_TIER = 0.25;
+const fAdd = (id, l, base) => base + ladAdd(handLv(id, l), base * F_LV, base * F_TIER); // a fighter's stat at level l of its ladder
 const n1 = v => +v.toFixed(1);
-// The weapons are the owner's own steps, as Chop's: +1 damage a level and +3 a tier-up from 10 a jab; a shot is twice a jab
-const spearDmg = (l = state.lv.arms) => WAR_DMG * F_DMG + ladAdd(handLv('arms', l), 1, 3);
-const armorHp = (l = state.lv.armor) => WAR_HP + ladAdd(handLv('armor', l), 20, 60);
-const bowDmg = (l = state.lv.bow) => BOW_DMG * (F_DMG + ladAdd(handLv('bow', l), 1, 3)); // +2 a level, +6 a tier: always twice the warrior's jab at the same upgrades (the owner's)
-const garbHp = (l = state.lv.garb) => BOW_HP + ladAdd(handLv('garb', l), 10, 30);
+const spearDmg = (l = state.lv.arms) => fAdd('arms', l, WAR_DMG * F_DMG);
+const armorHp = (l = state.lv.armor) => fAdd('armor', l, WAR_HP);
+const bowDmg = (l = state.lv.bow) => fAdd('bow', l, BOW_DMG * F_DMG); // always twice the warrior's jab at the same upgrades (the owner's)
+const garbHp = (l = state.lv.garb) => fAdd('garb', l, BOW_HP);
 // HEALERS (the owner's, 2026-12-28): they heal together. While somebody is hurt, every MEND_CD (3) seconds all of them flick their
 // wands at once, and the healN() beavers with the least health (as a share of their own top) are each healed by the
 // SUM of what every healer gives, in health: one healer at the start heals 3 beavers by 5, four heal the same 3 by
-// 20. Flat, the owner's (2026-12-28): 5, with the warrior's jab's own steps, +1 a level and +3 a tier-up (spearDmg),
-// so always 5 under a jab at the same upgrades. Each new wand also heals MEND_N_UP more beavers (3 -> 21).
+// 20. Flat, the owner's (2026-12-28): 5, +1 a level and +3 a tier-up. These were the warrior's jab's steps;
+// the jab's were cut on 2026-12-29 and the owner kept the healer's. Each new wand also heals MEND_N_UP more beavers (3 -> 21).
 const MEND_CD = 3, MEND_HP = 5, MEND_N = 3, MEND_N_UP = 2;
 const healHp = (l = state.lv.bless) => MEND_HP + ladAdd(handLv('bless', l), 1, 3);
 const healN = (l = state.lv.bless) => MEND_N + MEND_N_UP * tierOf('bless', handLv('bless', l));
@@ -2468,7 +2468,7 @@ const homeReady = (kind, t, r) => !homeResting(kind, t.key) && Math.hypot(t.x - 
 // enemy starts at: whoever rolls for one that starts in threat 1 passes it.
 const LV_EARLY = 0.5;
 const LV_FROM = 3, LV_PACK_FIRST = [0.5, 0.5];
-const LV_STEP = 0.4, LV_GROW = 0, /* flat since 2026-12-28: every level adds 40% of base, so a threat (2 levels) adds 80%, just what a fighter's tier adds; 15% more a level before; */ /* the owner's, 2026-12-23: level 2 adds 25% of base, and each level after adds 15% of base more than the last (40%, 55% ...); 5% on 2026-12-21; 30% and 2%, and 40% and 5%, earlier that day, a flat 50% before */ LV_PACK = [[-2, 0.2], [-1, 0.5], [0, 0.3]], LV_SOLO = [[-1, 0.3], [0, 0.6], [1, 0.1]], LV_TOP_FROM = 0.5;
+const LV_STEP = 0.4, LV_GROW = 0, /* flat since 2026-12-28: every level adds 40% of base, so a threat (2 levels) adds 80% (a fighter's tier added the same until 2026-12-29; it adds 50% now); 15% more a level before; */ /* the owner's, 2026-12-23: level 2 adds 25% of base, and each level after adds 15% of base more than the last (40%, 55% ...); 5% on 2026-12-21; 30% and 2%, and 40% and 5%, earlier that day, a flat 50% before */ LV_PACK = [[-2, 0.2], [-1, 0.5], [0, 0.3]], LV_SOLO = [[-1, 0.3], [0, 0.6], [1, 0.1]], LV_TOP_FROM = 0.5;
 const lvMul = k => 1 + LV_STEP * k + LV_GROW * k * (k - 1) / 2; // level 1 x1, 2 x1.4, 3 x1.8, 4 x2.2, 5 x2.6, 6 x3, 10 x4.6, 20 x8.6
 const mainLevel = th => th < LV_FROM ? 1 : 2 + Math.floor((th - LV_FROM) * 2);
 function kindShares(th, blend = LV_SOLO, from = 2) {
