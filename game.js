@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798505320;
+const BUILD = 1798505583;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -2463,17 +2463,17 @@ const homeReady = (kind, t, r) => !homeResting(kind, t.key) && Math.hypot(t.x - 
 // LEVELING STARTS AT THREAT LV_FROM 3, FOR EVERY ENEMY (the owner's, 2026-12-22; it was threat 2, and for a moment only
 // threat 2's newcomers waited): threats 1 and 2 are all level 1. The curve above already counts from 3. Group sizes don't wait: packs still grow in threat 2.
 // THREAT 2 WARMS UP (the owner's, 2026-12-27): there, enemies already met in threat 1 (wolves, snakes, hawks) roll level 2
-// LV_EARLY 30% of the time. PACKS roll it half the time there, new ones too: LV_PACK_FIRST from threat 2 (the owner's,
-// 2026-12-28), each member for itself. So LV_EARLY is only hawks' now, and threat 2's new solos stay level 1. `from` is the
-// threat an enemy starts at: whoever rolls for one that starts in threat 1 passes it.
-const LV_EARLY = 0.3;
+// LV_EARLY half the time (the owner's, 2026-12-28; 30% before), each pack member for itself. Enemies that first appear in
+// threat 2, foxes and warthogs too, stay level 1 there. LV_PACK_FIRST is every pack's from 3 to 3.5. `from` is the threat an
+// enemy starts at: whoever rolls for one that starts in threat 1 passes it.
+const LV_EARLY = 0.5;
 const LV_FROM = 3, LV_PACK_FIRST = [0.5, 0.5];
 const LV_STEP = 0.4, LV_GROW = 0, /* flat since 2026-12-28: every level adds 40% of base, so a threat (2 levels) adds 80%, just what a fighter's tier adds; 15% more a level before; */ /* the owner's, 2026-12-23: level 2 adds 25% of base, and each level after adds 15% of base more than the last (40%, 55% ...); 5% on 2026-12-21; 30% and 2%, and 40% and 5%, earlier that day, a flat 50% before */ LV_PACK = [[-2, 0.2], [-1, 0.5], [0, 0.3]], LV_SOLO = [[-1, 0.3], [0, 0.6], [1, 0.1]], LV_TOP_FROM = 0.5;
 const lvMul = k => 1 + LV_STEP * k + LV_GROW * k * (k - 1) / 2; // level 1 x1, 2 x1.4, 3 x1.8, 4 x2.2, 5 x2.6, 6 x3, 10 x4.6, 20 x8.6
 const mainLevel = th => th < LV_FROM ? 1 : 2 + Math.floor((th - LV_FROM) * 2);
 function kindShares(th, blend = LV_SOLO, from = 2) {
-  if (blend === LV_PACK && th >= 2 && th < LV_FROM + 0.5) return LV_PACK_FIRST.slice();
   if (th < LV_FROM) return th >= 2 && from < 2 ? [1 - LV_EARLY, LV_EARLY] : [1];
+  if (blend === LV_PACK && th < LV_FROM + 0.5) return LV_PACK_FIRST.slice();
   const M = mainLevel(th), early = th - Math.floor(th) < LV_TOP_FROM, out = [];
   for (const [d, f] of blend) { const k = Math.max(0, M + Math.min(d, early ? 0 : d) - 1); out[k] = (out[k] || 0) + f; }
   for (let k = 0; k < out.length; k++) out[k] = out[k] || 0;

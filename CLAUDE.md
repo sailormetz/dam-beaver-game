@@ -108,6 +108,11 @@ The entries further down were written for `dam-beaver` and describe ladders, tre
 - Haul, wood a minute with a dam close by, tier 1 > 2 > 4: 131 > 148 > 155 (8 workers, threat 2), 420 > 442 > 468 (16, threat 4). Small trees make a full load slow, so Haul adds little there.
 - Not checked: a real phone, real play, mercenaries and giraffes in fights with the new numbers.
 
+## THREAT 1'S ENEMIES ARE LEVEL 2 HALF THE TIME IN THREAT 2, NEWCOMERS NEVER (2026-12-28, the owner's). Where any entry gives other threat 2 levels, this wins.
+
+- Wolves, snakes and hawks (the dormant rodents too): `LV_EARLY` 50% (was 30%). Foxes, warthogs, eagles, jaguars, moose and hunters are level 1 all through threat 2, the first badger burrow's foxes included. **"Packs" had been stretched to foxes and warthogs by my reading, and the owner didn't want it.** From threat 3 nothing changed.
+- Checked in the game: shares rolled in threats 1, 2 and 3. No fights played, nor the badger rescue re-measured.
+
 ## HALF OF EVERY PACK IS LEVEL 2 IN THREAT 2 (2026-12-28, the owner's; merged to `main` the same day). Where any entry says threat 2's packs are level 1 or roll level 2 30% of the time, this wins.
 
 - Wolves, snakes, foxes and warthogs, each member for itself: `LV_PACK_FIRST` 50 / 50 now runs from threat 2 to 3.5, so packs change level mix only at 3.5. Hawks keep `LV_EARLY` 30%; threat 2's new solos stay level 1. Foxes and warthogs are in by my reading of "packs"; the first badger rescue's foxes and event packs follow, and the alpha there is nearly always level 2.
