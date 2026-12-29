@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798576463;
+const BUILD = 1798576765;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -4410,7 +4410,7 @@ let eagleScanT = 0;
 // longer homes: as it starts, the eagle picks the SPOT its prey stands on (e.spot) and lands there EAGLE_WARN secs later,
 // hitting whoever is still within eagleR of it; its shadow shrinks on the spot all the while (drawBirdShadow). It hovers EAGLE_WIND of that, then swoops.
 // Hawks still home in on their one beaver.
-const EAGLE_WARN = 1.5, /* the owner's (0.9 at first) */ EAGLE_WIND = 1.1;
+const EAGLE_WARN = 1, /* the owner's (0.9, then 1.5 before) */ EAGLE_WIND = 0.6;
 const eagleR = e => SOLO_AREA + bigOf(e); // how far from the spot its landing hits
 function eagleLand(e, dmg) {
   const { x, y } = e.spot, R = eagleR(e), D = o => Math.hypot(o.x - x, o.y - y);
