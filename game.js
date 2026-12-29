@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798548014;
+const BUILD = 1798551661;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -991,7 +991,7 @@ const MEAT_DROP = { // pack / small: the chance of 1 piece; big: pieces at level
   eagle: { big: 2 }, jaguar: { big: 3 }, moose: { big: 3 }, alpha: { big: 5 },
 };
 const meats = []; // piles on the ground: {x, y, n pieces, t secs left, by: the logger coming for it, no: loggers that can't reach it}
-const meatCap = b => Math.round(MEAT_CAP * ageX(b));
+const meatCap = b => Math.round(MEAT_CAP * ageLoad(b));
 function putMeat(x, y, n) {
   let cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
   if (isCliff(cx, cy)) { // (an eagle can die over a cliff: the meat lands on the open ground beside it)
@@ -2089,7 +2089,9 @@ const crewFull = () => !!band.on && crewSize() >= crewTop();
 // blast) and load. Both were x3 (1, 3, 9); the owner found that far too strong, since lost kits are replaced at once.
 // Cut on 2026-12-17 (the owner's balance pass: players have more beavers sooner than planned): both 1 / 1.25 / 1.5
 // (were 1 / 1.5 / 2 and 1 / 2 / 4).
-const GROW_N = 1, AGE_X = [1, 1.25, 1.5], AGE_HP = [1, 1.25, 1.5];
+// 2026-12-29 (the owner's: teens and adults too strong): 1.15 / 1.3 for health and damage. What isn't health or
+// damage keeps 1.25 / 1.5 in AGE_LOAD: the wood and meat a beaver carries and what a healer gives.
+const GROW_N = 1, AGE_X = [1, 1.15, 1.3], AGE_HP = [1, 1.15, 1.3], AGE_LOAD = [1, 1.25, 1.5];
 // Action speed: how fast a beaver repeats its action (a worker's chop swing, a warrior's jab, an archer's
 // shot, a demolition beaver's throw). Kits 1×, teens 1.25×, adults 1.5×: every cooldown is divided by it. The owner
 // added it to make growing up more worth it; with it, 4 kits → 1 teen keeps 1.5 × 1.25 / 4 = 47% of their output,
@@ -2105,8 +2107,8 @@ const AGE_ROOM = [1, 1.25, 1.556]; // how much room each age takes in a FIGHT (a
 const AGE_FUR = { worker: ['#d6aa72', '#8b5a2b', '#5d524a'], warrior: ['#cb9c64', '#7f5027', '#544a43'], archer: ['#cb9c64', '#7f5027', '#544a43'] };
 const FUR_DOWN = '#a39a92'; // wounded: ashen, paler than any healthy coat
 const AGES = [['kit', 'kits', 'Kits'], ['teen', 'teens', 'Teens'], ['adult', 'adults', 'Adults']];
-const ageX = b => AGE_X[b.age || 0], ageHp = b => AGE_HP[b.age || 0];
-const capOf = b => Math.round(kitCap() * ageX(b));                                        // what one worker carries
+const ageX = b => AGE_X[b.age || 0], ageHp = b => AGE_HP[b.age || 0], ageLoad = b => AGE_LOAD[b.age || 0];
+const capOf = b => Math.round(kitCap() * ageLoad(b));                                        // what one worker carries
 const ageN = (job, age) => { let n = 0; for (const b of buddies) if (b.job === job && (b.age || 0) === age) n++; return n; };
 const wolves = [];
 // Zombies: slow, tanky undead beavers that come in hordes. Lots of HP, weak bites, shamble at well
@@ -3054,7 +3056,7 @@ function statRows(job) {
     ['Range', A3(() => Math.round(BOW_RANGE / CELL * M_PER_CELL) + ' m')]];
   if (job === 'healer') return [
     ['Health', A3(b => Math.round(BUDDY_HP * ageHp(b)))],
-    ['Heals by', A3(b => numStr(healHp() * ageX(b)) + ' HP')],
+    ['Heals by', A3(b => numStr(healHp() * ageLoad(b)) + ' HP')],
     ['A heal every', A3(() => sec(MEND_CD))],
     ['Beavers healed', A3(() => healN())]];
   return [
@@ -5605,7 +5607,7 @@ function kitApart(b, dt, gap, ok, foes) {
 // charge (the owner's): it starts when there is somebody to heal, and is dropped when there no longer is.
 const MEND_R = 336; // 18 m, the owner's (30 for a moment)
 let mendT = MEND_CD;
-const healTotal = (l = state.lv.bless) => buddies.reduce((n, b) => n + (b.job === 'healer' ? healHp(l) * ageX(b) : 0), 0); // health a beat, every healer together
+const healTotal = (l = state.lv.bless) => buddies.reduce((n, b) => n + (b.job === 'healer' ? healHp(l) * ageLoad(b) : 0), 0); // health a beat, every healer together
 function healerAI(b, dt) {
   const fromP = Math.hypot(b.x - player.x, b.y - player.y);
   b.following = true; holdRank(b, dt, fromP > 350 ? 1.6 : 1);
@@ -5622,7 +5624,7 @@ function updateHealers(dt) {
   if (mendT > 0) return;
   mendT += MEND_CD;
   hurt.sort((p, q) => share(p) - share(q)).splice(healN());
-  const sum = healers.reduce((n, b) => n + healHp() * ageX(b), 0);
+  const sum = healers.reduce((n, b) => n + healHp() * ageLoad(b), 0);
   for (const b of healers) b.prayT = now;
   for (const o of hurt) {
     o.hp = Math.min(topOf(o), o.hp + sum); if (o === player) state.hp = player.hp;
@@ -5895,7 +5897,7 @@ const AGGRO_RANK = { badger: 3, walrus: 3, warrior: 2, archer: 1, porcupine: 1 }
 const aggroRank = t => !t || !(t === player || buddies.includes(t)) ? -1 : t === player ? 0 : AGGRO_RANK[t.job] || 0; // -1: on nobody (or someone gone)
 // air: an arrow can hit an eagle at any height
 function hitFoe(f, amt, from, air) {
-  amt = Math.max(1, Math.round(amt));
+  amt = Math.max(1, Math.round(amt * 64) / 64); // not to whole numbers: a Weapon level is half a point (2026-12-29). In 64ths, which add up exactly, so no foe is left on a hair of health
   if (buddies.includes(from) && !inSafeZone(from.x, from.y) && !wasps.includes(f)) {
     if (f.target !== from && aggroRank(from) > aggroRank(f.target)) {
       const gator = beasts.includes(f) && f.kind === 'gator', hunter = hunters.includes(f);
@@ -11473,7 +11475,7 @@ window.__beaver = {
   newKit, addKits(n) { for (let i = 0; i < n; i++) { newKit('idle', player.x + (Math.random() - .5) * 60, player.y + (Math.random() - .5) * 60); state.fam.idle++; } refreshUI(); },
   healHp, healN, healTotal, updateHealers, MEND_CD, MEND_R,
   assign, restAll, roleN, famSize, crewSize, crewTop, popCap, damGrowCost, damFull, damTop, sizeLv, DAM_GROWS, POP_BASE, POP_PER, hurtBeaver, killKit, graves,
-  fightsOff, edgePulse, pulses, cries, hurtBeaver, PULSE_WOLF, PULSE_HORDE, growUp, ageN, setAge: a => { selAge = a; refreshUI(); }, ageSpd, AGE_X, AGE_HP, AGE_SPD, GROW_N, GROW_MEAT, GROW_T, meats, MEAT_DROP, MEAT_SPOIL, MEAT_CAP, meatCap, dropMeat, putMeat, updateMeat, growing, grownUp,
+  fightsOff, edgePulse, pulses, cries, hurtBeaver, PULSE_WOLF, PULSE_HORDE, growUp, ageN, setAge: a => { selAge = a; refreshUI(); }, ageSpd, AGE_X, AGE_HP, AGE_LOAD, AGE_SPD, GROW_N, GROW_MEAT, GROW_T, meats, MEAT_DROP, MEAT_SPOIL, MEAT_CAP, meatCap, dropMeat, putMeat, updateMeat, growing, grownUp,
   KIT_SZ, YOU_SZ, AGE_SC, kitScale, escortSpot, napSpots, treeRing, workFan, fan: () => ({ a: fanA }), get napDam() { return napDam; }, setStance, cycleStance, STANCES,
   // fighters
   FIGHT_SZ, MELEE, FIGHT_ROOM, hogPick, foxPick, wolfPick, newWolf, bloods, bloodSpray, jabExt, JAB_REACH, JAB_LUNGE, pickFoe, assignFighters, foeScan, engaged, CHASE_OFF, jabDmg, spearDmg, armorHp, bowDmg, garbHp, archerAI, arrows, foesNear, hitFoe,
