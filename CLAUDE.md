@@ -108,6 +108,12 @@ The entries further down were written for `dam-beaver` and describe ladders, tre
 - Haul, wood a minute with a dam close by, tier 1 > 2 > 4: 131 > 148 > 155 (8 workers, threat 2), 420 > 442 > 468 (16, threat 4). Small trees make a full load slow, so Haul adds little there.
 - Not checked: a real phone, real play, mercenaries and giraffes in fights with the new numbers.
 
+## FIVE ENEMIES TRIMMED (2026-12-28, the owner's: "too much enemy buffing and scaling"). Where any entry gives other level 1 stats for these, FIGHTERS ARE THE ANCHOR included, this wins.
+
+- Level 1 health / damage: wolf 300 / 25 (was 30), fox 200 / 50 (70), warthog 800 / 35 (1,000 / 50), jaguar 700 / 100 (800 / 125), moose 1,800 / 45 (1,600 / 60). Snake, hawk, eagle, hunter, levels, pack sizes and the solos' growth unchanged. The alpha (5x / 2x a wolf) and the badgers' foxes moved with them.
+- New kits to match a threat 2 group, all level 1 (calculated): 5 wolves 9.7, 3 foxes 6.7, 2 warthogs 7.5, jaguar 8.4, moose 9. Shown to the owner, not changed: threat 4 is a jump (wolves about 20 kits at threat 3.0, 47 at 4.0 with the old stats), since levels and pack size rise together.
+- Checked: the stats read back in the game. No fights played; fights measured before this were against the old numbers.
+
 ## MORNING HEALS EVERYONE IN A DAM (2026-12-28, the owner's: "just like how sleeping till morning does"). Adds to DAMS DON'T HEAL AT NIGHT.
 
 - `dawnHeal()`, called as night turns to day in `updateCycle`: you if you are in a dam, everyone napping with you, and free beavers at any dam go to full at once; the dam's water goes green. Nobody outside a dam is healed (Sleep still heals everyone, wherever they are).
