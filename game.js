@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798665650;
+const BUILD = 1798665688;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -329,6 +329,7 @@ const GRACE_T = 360;
 function graced(cx, cy) { return state.grace > 0 && foeThreat(cx, cy) < 2; }
 // Ravens and treasures (see their section): the ravens fed, the treasures marked on the map, the items owned and the one
 // equipped. Up here because save() and treeAt() read them; huntCells is null until huntSetup() runs on the last lines.
+const BASKET_X = 2; // Giant's basket: a worker's load (up here with what capOf reads)
 const hunt = { fed: new Set(), found: [], have: [], item: '', cd: {} };
 let huntCells = null;
 // Animals you have helped (see animal friends): the monkeys' cages opened, and those seen (they go on the map)
@@ -1279,7 +1280,8 @@ function clearLine(x0, y0, x1, y1, r = 14) {
 const NAV_STUCK = 0.5;
 const NAV_MAX = 6000; // node budget per search (~a 75-cell-wide area)
 // shut: the dams are closed to this beaver, so their ponds and coves (shutCells) are as solid as a cliff
-function findPath(x0, y0, x1, y1, shut) {
+// near: when there is no way there, the way to the open cell nearest it instead (path.part)
+function findPath(x0, y0, x1, y1, shut, near) {
   if (shut) damRim();
   const sx = Math.floor(x0 / CELL), sy = Math.floor(y0 / CELL);
   let gx = Math.floor(x1 / CELL), gy = Math.floor(y1 / CELL);
@@ -1295,9 +1297,10 @@ function findPath(x0, y0, x1, y1, shut) {
   const push = n => { heap.push(n); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p].f <= n.f) break; heap[i] = heap[p]; i = p; } heap[i] = n; };
   const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1].f < heap[c].f) c++; if (heap[c].f >= last.f) break; heap[i] = heap[c]; i = c; } heap[i] = last; } return top; };
   g.set(K(sx, sy), 0); push({ x: sx, y: sy, f: h(sx, sy) });
-  let n = 0, found = false;
-  while (heap.length && n++ < NAV_MAX) {
+  let n = 0, found = false, bx = sx, by = sy, bh = h(sx, sy);
+  while (heap.length && n++ < (near ? FOE_NAV_MAX : NAV_MAX)) {
     const c = pop(), ck = K(c.x, c.y), cg = g.get(ck);
+    if (near && h(c.x, c.y) < bh) { bh = h(c.x, c.y); bx = c.x; by = c.y; }
     if (c.x === gx && c.y === gy) { found = true; break; }
     if (c.f - h(c.x, c.y) > cg + 1e-6) continue; // stale heap entry
     for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
@@ -1309,14 +1312,15 @@ function findPath(x0, y0, x1, y1, shut) {
       if (og === undefined || ng < og) { g.set(nk, ng); from.set(nk, [c.x, c.y]); push({ x: nx, y: ny, f: ng + h(nx, ny) }); }
     }
   }
-  if (!found) return shut ? findPath(x0, y0, x1, y1) : null;
+  if (!found && !near) return shut ? findPath(x0, y0, x1, y1) : null;
+  if (!found) { gx = bx; gy = by; }
   const path = [];
   for (let x = gx, y = gy; x !== sx || y !== sy;) {
     path.push([(x + 0.5) * CELL, (y + 0.5) * CELL]);
     [x, y] = from.get(K(x, y));
   }
   path.reverse();
-  path[path.length - 1] = [x1, y1];
+  if (!found) path.part = true; else if (path.length || !near) path[path.length - 1] = [x1, y1]; else path.push([x1, y1]);
   return path;
 }
 // Where should kit b head next on its way to (tx, ty)? Returns a point; null if unreachable.
@@ -1454,6 +1458,61 @@ function kitWalk(b, tx, ty, sp, dt, stop = 6) {
     nv.ct = now; nv.cx = b.x; nv.cy = b.y;
   }
   return !b.nav.fail;
+}
+
+// ---------- foes find their way round cliffs ----------
+// THE OWNER'S (2026-12-30): enemies "should know cliffs block movement, and walk around them" (they walked straight at
+// their prey and pushed at the rock). meleeStep asks foeWay for the next point on the way to where a foe is going:
+// straight there while nothing blocks it, else along a findPath route that keeps out of the dams too. With no way
+// at all it goes to the nearest open ground it can reach and waits there (null: stand still). Looks every FOE_LOOK s; at most
+// FOE_PLANS searches a frame between them all, so a big pack at a ridge can't hold up the game.
+const FOE_NAV_MAX = 3000, FOE_LOOK = 0.2, FOE_PLANS = 2, FOE_REPLAN = 3, FOE_HELD = 0.5;
+let foePlans = 0, foePlansT = -1;
+function foeWay(e, tx, ty, rad) {
+  if (isCliff(Math.floor(e.x / CELL), Math.floor(e.y / CELL))) [e.x, e.y] = openSpot(e.x, e.y);
+  if (!canStand(tx, ty)) { // going to a spot in a cliff: to the open ground beside it, and no farther
+    [tx, ty] = openSpot(tx, ty);
+    if (!e.target && Math.hypot(tx - e.x, ty - e.y) < rad) return null;
+  }
+  const r = Math.max(14, rad + 2), clear = (x, y) => clearLine(e.x, e.y, x, y, r);
+  const n = e.way || (e.way = { at: now - Math.random() * FOE_LOOK, plan: -9, path: null, gx: tx, gy: ty, st: -9, sx: 0, sy: 0 });
+  if (now - n.at >= FOE_LOOK || now < n.at) {
+    n.at = now;
+    // walking and getting nowhere: wedged between trunks as a rule (beavers walk through them, foes don't), so it
+    // squeezes past them (thru: see moveCollide)
+    const held = now - n.st >= FOE_HELD && now - n.st < 1.5 && Math.hypot(e.x - n.sx, e.y - n.sy) < 10;
+    if (now - n.st >= FOE_HELD) { n.st = now; n.sx = e.x; n.sy = e.y; }
+    if (held && !(e.target && Math.hypot(tx - e.x, ty - e.y) < MELEE + bigOf(e) + 10)) e.thru = now + 0.8;
+    // (its prey may stand against a rock: it need only see its way to within reach)
+    const d = Math.hypot(tx - e.x, ty - e.y) || 1, u = e.target ? Math.max(0, 1 - MELEE_STOP * 0.8 / d) : 1;
+    if (clear(e.x + (tx - e.x) * u, e.y + (ty - e.y) * u)) n.path = null;
+    else {
+      let p = n.path;
+      const moved = Math.hypot(tx - n.gx, ty - n.gy), end = p && p[p.length - 1];
+      const stuck = held && p && !p.part;
+      if (!p || stuck || now - n.plan > FOE_REPLAN || (moved > CELL && (p.part || moved > CELL * 5 || !clearLine(end[0], end[1], tx, ty)))) {
+        if (foePlansT !== now) { foePlansT = now; foePlans = 0; }
+        if (foePlans < FOE_PLANS) {
+          foePlans++; n.plan = now; n.gx = tx; n.gy = ty;
+          p = n.path = findPath(e.x, e.y, tx, ty, true, true);
+          if (stuck) p.unshift([(Math.floor(e.x / CELL) + 0.5) * CELL, (Math.floor(e.y / CELL) + 0.5) * CELL]); // caught on a corner: out to the middle of its cell first
+        } else n.at = -9; // (its turn next frame)
+      } else if (moved > CELL) { p.push([tx, ty]); n.gx = tx; n.gy = ty; } // its prey walked on in sight of the way's end
+      if (p && !stuck) for (let i = Math.min(p.length - 1, 8); i > 0; i--) if (clear(p[i][0], p[i][1])) { p.splice(0, i); break; }
+    }
+  }
+  const p = n.path;
+  if (!p) return [tx, ty];
+  while (p.length > 1 && Math.hypot(p[0][0] - e.x, p[0][1] - e.y) < 18) p.shift();
+  if (p.part) return p.length && Math.hypot(p[0][0] - e.x, p[0][1] - e.y) > 18 ? p[0] : null;
+  return p.length > 1 ? p[0] : [tx, ty];
+}
+// Running away (the whistle, a pack leaving at dawn): the way it was going, turned until no cliff is in it. It keeps the turn
+// it took while that stays open.
+function fleeWay(e, tx, ty, rad) {
+  const a = Math.atan2(ty - e.y, tx - e.x), at = o => [e.x + Math.cos(a + o) * 110, e.y + Math.sin(a + o) * 110];
+  for (const o of [e.fleeO || 0, 0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2]) { const q = at(o); if (clearLine(e.x, e.y, q[0], q[1], Math.max(14, rad + 2))) { e.fleeO = o; return q; } }
+  return [tx, ty];
 }
 
 // ---------- biomes (purely visual) ----------
@@ -2011,6 +2070,11 @@ function meleeStep(e, dt, C, tx, ty, sp) {
     if (d < MELEE + bigOf(e) && e.biteCd <= 0) C.bite(e, t);
     if (e.via && sp) [tx, ty] = e.via; // (a fox slipping round a warrior)
   }
+  if (sp > 0) { // round the cliffs
+    if (e.target && e.via && !clearLine(e.x, e.y, tx, ty)) { tx = e.target.x; ty = e.target.y; }
+    const w = feared(e) || (C.ok && !C.ok(e)) ? fleeWay(e, tx, ty, C.rad) : foeWay(e, tx, ty, C.rad);
+    if (w) [tx, ty] = w; else sp = 0;
+  }
   let nx = 0, ny = 0;
   for (const o of C.list) {
     if (o === e || (C.ok && !C.ok(o))) continue;
@@ -2132,7 +2196,7 @@ const AGE_FUR = { worker: ['#d6aa72', '#8b5a2b', '#5d524a'], warrior: ['#cb9c64'
 const FUR_DOWN = '#a39a92'; // wounded: ashen, paler than any healthy coat
 const AGES = [['kit', 'kits', 'Kits'], ['teen', 'teens', 'Teens'], ['adult', 'adults', 'Adults']];
 const ageX = b => AGE_X[b.age || 0], ageHp = b => AGE_HP[b.age || 0], ageLoad = b => AGE_LOAD[b.age || 0];
-const capOf = b => Math.round(kitCap() * ageLoad(b));                                        // what one worker carries
+const capOf = b => Math.round(kitCap() * ageLoad(b) * (b.job === 'worker' && hunt.item === 'basket' ? BASKET_X : 1));                                        // what one worker carries
 const ageN = (job, age) => { let n = 0; for (const b of buddies) if (b.job === job && (b.age || 0) === age) n++; return n; };
 const wolves = [];
 // Zombies: slow, tanky undead beavers that come in hordes. Lots of HP, weak bites, shamble at well
@@ -3067,7 +3131,7 @@ function statRows(job) {
     ['Chop a swing' + (c.n > 1 ? ` (${c.n} trees)` : ''), A3(b => n1(c.dmg * ageX(b)))],
     ['A swing every', A3(b => sec(c.cd / ageSpd(b)))],
     ['Chop a second', A3(b => n1(c.dmg * ageX(b) * ageSpd(b) / c.cd))],
-    ['Load', A3(b => fmt(capOf(b)))],
+    ['Load', A3(b => fmt(capOf({ ...b, job: 'worker' })))],
     ['Meat carried', A3(b => meatCap(b))],
     ['Haul speed vs you', A3((b, a) => Math.round(HAUL_SPEED[a] / SPEED * 100) + '%')]]; }
   if (job === 'warrior') return [
@@ -4346,6 +4410,7 @@ function killKit(b) {
   const i = buddies.indexOf(b); if (i < 0) return;
   if (b.job === 'badger') { badgerDown(b); return; } // never dies: it limps home
   if (isMerc(b)) { mercDown(b); return; } // (nor does a mercenary)
+  ghostRises(b);
   buddies.splice(i, 1); state.lost++; refreshTally();
   state.fam[b.job] = Math.max(0, state.fam[b.job] - 1);
   graves.push({ x: b.x, y: b.y, t0: now });
@@ -5729,7 +5794,7 @@ function warriorAI(b, dt) {
       b.jabCd = isMerc(b) ? mercCd(b.job) : JAB_CD / ageSpd(b); b.jab = 1;
       if (wasp) splat(foe);
       else if (isMerc(b)) mercHit(b, foe);
-      else { foe.guardT = now + FOE_GUARD; bloodSpray(foe, b); hitFoe(foe, (b.job === 'badger' ? BADGER_DMG : jabDmg() * ageX(b)), b); }
+      else { foe.guardT = now + FOE_GUARD / hornX(b); bloodSpray(foe, b); hitFoe(foe, (b.job === 'badger' ? BADGER_DMG : jabDmg() * ageX(b)), b); }
     }
   }
   if (Math.hypot(b.x - player.x, b.y - player.y) > 800) rejoin(b);
@@ -6068,14 +6133,14 @@ function drawStalker(b, sc) {
 }
 // a stalker as a shadow (the owner's: semi transparent dark purple): the whole beaver as one shape, dyed and then faded, with only its eyes alight
 const shadeCv = document.createElement('canvas'), shadeC = shadeCv.getContext('2d'), SHADE_H = 75, SHADE_Q = 2; shadeCv.width = shadeCv.height = SHADE_H * 2 * SHADE_Q;
-function drawShade(b, sc, k) {
+function drawShade(b, sc, k, fur = '#3a2456', dye = '#45127d', glow = '#a45cff') { // (a ghost is one too, in pale green)
   const main = ctx, X = b.x, Y = b.y, H2 = SHADE_H * 2;
   shadeC.setTransform(1, 0, 0, 1, 0, 0); shadeC.globalCompositeOperation = 'source-over'; shadeC.globalAlpha = 1; shadeC.clearRect(0, 0, shadeCv.width, shadeCv.height);
   shadeC.setTransform(SHADE_Q, 0, 0, SHADE_Q, 0, 0);
   b.x = b.y = SHADE_H; ctx = shadeC;
-  try { drawBeaver(b, sc, '#3a2456'); } finally { ctx = main; b.x = X; b.y = Y; }
-  shadeC.setTransform(SHADE_Q, 0, 0, SHADE_Q, 0, 0); shadeC.globalCompositeOperation = 'source-atop'; shadeC.globalAlpha = 0.78; shadeC.fillStyle = '#45127d'; shadeC.fillRect(0, 0, H2, H2);
-  ctx.save(); ctx.globalAlpha *= 0.66 * k; ctx.shadowColor = '#a45cff'; ctx.shadowBlur = 9; ctx.drawImage(shadeCv, X - SHADE_H, Y - SHADE_H, H2, H2); ctx.restore();
+  try { drawBeaver(b, sc, fur); } finally { ctx = main; b.x = X; b.y = Y; }
+  shadeC.setTransform(SHADE_Q, 0, 0, SHADE_Q, 0, 0); shadeC.globalCompositeOperation = 'source-atop'; shadeC.globalAlpha = 0.78; shadeC.fillStyle = dye; shadeC.fillRect(0, 0, H2, H2);
+  ctx.save(); ctx.globalAlpha *= 0.66 * k; ctx.shadowColor = glow; ctx.shadowBlur = 9; ctx.drawImage(shadeCv, X - SHADE_H, Y - SHADE_H, H2, H2); ctx.restore();
 }
 // under the sprites: a broken purple ring round what they are off to ambush, a light on it for each one in place
 function drawAmbushMarks() { for (const g of ambs) if (!g.dash) drawAmbushMark(g); }
@@ -7230,6 +7295,25 @@ function facePrey(e, dt) {
   return true;
 }
 const WOLF_STEP = { run: WOLF_SPEED, list: wolves, gap: WOLF_GAP, rad: 12, pad: 14, push: 40, acc: 6, wade: WOLF_WADE, turn: 0, stride: 0.07, ok: o => !o.leaving, bite: biteBeaver };
+// Where a wolf circling a shut dam goes next. The circle goes round the pond and its lily cove together, PROWL_OUT px
+// outside both at any size of dam (the owner's, 2026-12-30: it was round the pond alone, and ran through the lilies).
+// Each wolf has its own place on it (w.orbit), and all of them go round at the pace they walk. It runs along the
+// circle toward its place, never straight across, and turns back where a dam next door closes the way. (The places used to go round
+// faster than a wolf walks at a big dam, so the wolves cut the corner and pushed along the edge.)
+const PROWL_OUT = 90, PROWL_SP = 0.6;
+function prowlAt(w, d, dt) {
+  const c = coveOf(d), off = c.r * 0.675; // (the cove reaches 1.35 of its radius past the ring, so the circle round both is centred half that toward it)
+  const X = d.x + Math.cos(c.a) * off, Y = d.y + Math.sin(c.a) * off, R = d.r + off + PROWL_OUT;
+  w.round = w.round || 1; w.orbit += w.round * dt * WOLF_SPEED * PROWL_SP * 0.8 / R;
+  const a = Math.atan2(w.y - Y, w.x - X), most = Math.hypot(w.x - X, w.y - Y) < R - 40 ? 0.12 : 0.5; // (one right at the edge steps out first)
+  const at = o => ({ x: X + Math.cos(o) * R, y: Y + Math.sin(o) * R }), left = angTo(a, w.orbit), way = left < 0 ? -1 : 1;
+  let p = at(a + Math.max(-most, Math.min(most, left)));
+  if (outOfDams(p, 50)) { // the dam next door is in the way: it turns and goes back round the open side
+    const q = at(a - way * 0.5);
+    if (!outOfDams(q, 50)) { p = q; w.round = -way; w.orbit = a - way * 0.6; }
+  }
+  return [p.x, p.y];
+}
 function updateWolves(dt) {
   if (!wolves.length) return;
   const targets = beaverTargets();
@@ -7261,12 +7345,10 @@ function updateWolves(dt) {
         tx = g.x + Math.cos(w.orbit) * 75 * w.wide; ty = g.y + Math.sin(w.orbit) * 75 * w.wide; sp = WOLF_SPEED * 0.45;
       } else {
         // nobody to eat: prowl around the edge of the dam's safe zone
-        w.orbit += dt * 0.35;
         const pd = nearestDam(player.x, player.y);
-        const ox = pd.x + Math.cos(w.orbit) * (pd.r + 90), oy = pd.y + Math.sin(w.orbit) * (pd.r + 90);
         const nearDam = Math.hypot(player.x - pd.x, player.y - pd.y) < pd.r + 600;
-        tx = nearDam ? ox : player.x; ty = nearDam ? oy : player.y;
-        sp = WOLF_SPEED * 0.6;
+        [tx, ty] = nearDam ? prowlAt(w, pd, dt) : [player.x, player.y];
+        sp = WOLF_SPEED * PROWL_SP;
       }
     }
     meleeStep(w, dt, WOLF_STEP, tx, ty, sp);
@@ -7274,8 +7356,8 @@ function updateWolves(dt) {
     if (!w.leaving && !w.guard && Math.hypot(w.x - player.x, w.y - player.y) > 1400) {
       const a = Math.random() * 7; w.x = player.x + Math.cos(a) * 700; w.y = player.y + Math.sin(a) * 700;
     }
-    // A wolf that is after someone but has got nowhere for WOLF_STUCK seconds (wolves walk straight, so a cliff can
-    // hold one for ever) comes round from another side. One stuck wolf used to hold up the whole night: the next
+    // A wolf that is after someone but has got nowhere for WOLF_STUCK seconds (caught somehow, or its prey out of
+    // reach behind cliffs) comes round from another side. One stuck wolf used to hold up the whole night: the next
     // pack only comes once every wolf of this one is dead.
     const after = w.target || (!w.tac && targets.length ? player : null); // (one still on its way to the family counts too)
     if (!w.leaving && !w.guard && after && Math.hypot(after.x - w.x, after.y - w.y) > MELEE + 30) {
@@ -7371,11 +7453,14 @@ function moveCollide(e, nx, ny, rad) {
   e.x = nx; e.y = ny;
   cliffPush(e, rad);
   const near = nearbyTrees(e.x, e.y, rad + 20);
+  let on = false; // (a foe squeezing past trunks, e.thru, does so until it stands clear of them all)
   for (const t of near) {
     const tr = TYPES[t.t].r * 0.4 + rad;
     const dx = e.x - t.x, dy = e.y - t.y, d = Math.hypot(dx, dy);
-    if (d < tr && d > 0.001) { e.x = t.x + dx / d * tr; e.y = t.y + dy / d * tr; }
+    if (e.thru && d < tr) on = true;
+    else if (d < tr && d > 0.001) { e.x = t.x + dx / d * tr; e.y = t.y + dy / d * tr; }
   }
+  if (e.thru && !on && now > e.thru) e.thru = 0;
   for (const q of huntList) { // a raven's trunk, a chest, a cage
     const tr = (q.rad || 12) + rad, dx = e.x - q.x, dy = e.y - q.y, d = Math.hypot(dx, dy);
     if (d < tr && d > 0.001) { e.x = q.x + dx / d * tr; e.y = q.y + dy / d * tr; }
@@ -7615,7 +7700,7 @@ function update(dt) {
     }
     b.logs = !(b.carry > 0) ? 0 : Math.max(1, Math.ceil(Math.min(1, b.carry / capOf(b)) * 4));
     const MX = maxHpOf(b);
-    b.chomp = Math.max(0, b.chomp - dt * 5); b.jab = Math.max(0, b.jab - dt * 4); b.jabCd -= dt;
+    b.chomp = Math.max(0, b.chomp - dt * 5); b.jab = Math.max(0, b.jab - dt * 4); b.jabCd -= dt * hornX(b);
     if (b.hp > MX) b.hp = MX; // (a worker with a Health tier that changes job)
     if (home && !dark) { damIn.add(dd); if (b.hp < MX) hurtIn(dd, b.hp / MX); b.hp = Math.min(MX, b.hp + MX / HEAL_T * floodHeal(b.x, b.y) * dt); }
     if (b.down && b.hp >= MX) { b.down = false; b.target = null; }
@@ -8355,7 +8440,7 @@ function drawBeaver(b, scale, tint) {
   ctx.beginPath(); ctx.ellipse(-6 + st, -12, 5, 3.5, 0, 0, 7); ctx.ellipse(-6 - st, 12, 5, 3.5, 0, 0, 7); ctx.fill();
   ctx.beginPath(); ctx.ellipse(8 - st, -11, 4, 3, 0, 0, 7); ctx.ellipse(8 + st, 11, 4, 3, 0, 0, 7); ctx.fill();
   // body
-  ctx.fillStyle = body;
+  ctx.fillStyle = b.job === 'stalker' ? '#7d58b8' : body;
   ctx.beginPath(); ctx.ellipse(-2, 0, 18, 13, 0, 0, 7); ctx.fill();
   for (let i = 0; i < b.logs; i++) { // a worker's load: up to 4 logs on its back (b.logs)
     const lx = -8 + (i % 2) * 6, ly = -9 + i * 5.5;
@@ -8366,6 +8451,7 @@ function drawBeaver(b, scale, tint) {
   }
   // head
   const hx = 15 + b.chomp * 3;
+  if (b.job === 'stalker') ctx.fillStyle = body; // (its face is an ordinary beaver's)
   ctx.beginPath(); ctx.arc(hx, 0, 10, 0, 7); ctx.fill();
   // ears
   ctx.fillStyle = dark;
@@ -8497,12 +8583,10 @@ function drawBeaver(b, scale, tint) {
     band('#ffffff'); ctx.strokeRect(hx - 5.5, -10, BAND_W, 20);
     drawWand(LOOK_T(tierOf('bless')), prayX(b));
   }
-  if (b.job === 'stalker') { // a purple cloak and hood, the face left bare (the owner's: not too dark, only the outfit purple), and a dagger in each paw
-    const T = LOOK_T(tierOf('stab')), out = b.lash || 0, dk = '#7d58b8';
-    ctx.fillStyle = dk; ctx.strokeStyle = '#432b6b'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(7, -9); ctx.quadraticCurveTo(-6, -15, -22, -12); ctx.lineTo(-17, -5); ctx.lineTo(-23, 0); ctx.lineTo(-17, 5); ctx.lineTo(-22, 12); ctx.quadraticCurveTo(-6, 15, 7, 9); ctx.closePath(); ctx.fill(); ctx.stroke(); // the hem is ragged
-    ctx.beginPath(); ctx.arc(hx - 2, 0, 10.4, Math.PI * 0.42, Math.PI * 1.58); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = '#a583dd'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(hx, -9); ctx.lineTo(hx, 9); ctx.stroke(); // the hood's hem, behind the eyes
+  if (b.job === 'stalker') { // a solid purple body (above) and one deeper purple head band, nothing more (the owner's); a dagger in each paw
+    const T = LOOK_T(tierOf('stab')), out = b.lash || 0;
+    ctx.fillStyle = '#7d58b8'; ctx.beginPath(); ctx.arc(hx, 0, 11, Math.PI * 0.67, Math.PI * 1.33); ctx.closePath(); ctx.fill(); // purple right up to the band: no strip of fur behind it
+    band('#54368a');
     if (b.shade > 0.4) { ctx.fillStyle = '#ffffff'; blob(hx + 3, -4.6, 1.9, 1.5); blob(hx + 3, 4.6, 1.9, 1.5); } // eyes alight in the shadow
     const L = [9, 11, 13, 15, 16, 18, 20][T], col = ['#efe6cf', '#6d6d78', '#d99a4a', '#c9d2dc', '#eaf0f6', '#dfe6ee', '#c79bff'][T];
     for (const sd of [-1, 1]) { ctx.save(); ctx.translate(10 + out * 9, sd * 13); ctx.rotate(-sd * (0.5 - out * 0.85)); // held out to the sides, crossed in front on a stab
@@ -9829,20 +9913,24 @@ function drawMini() {
 }
 
 // ---------- ravens and treasures ----------
-// The owner's, 2026-12-24 (branch `ravens`). Eight wise ravens sit in tall dead trees, two in each of threats 1 to 4 and
-// spread over the biomes. Feed one meat and he marks a hidden treasure on your map: always RAVEN_FAR 2 threats past his own (the owner's) and in
-// another biome, picked at random between the two there. A pack guards each treasure; its chest holds an item.
-//   threat 1: ravens N S      threat 3: ravens N S, treasures E W      threat 5: treasures E W
-//   threat 2: ravens E W      threat 4: ravens E W, treasures N S      threat 6: treasures N S
-// So each raven has two treasures he could show and there is never a dead end. No raven sits within RAVEN_OFF of any
-// treasure (the owner's: a tree beside a treasure he doesn't tell of looks odd; the distance mine).
+// The owner's, 2026-12-24, taken deeper on 2026-12-30. Twelve wise ravens sit in tall dead trees, two in each of threats
+// 1 to 6 and spread over the biomes. Feed one meat and he marks a hidden treasure on your map: always RAVEN_FAR 1 threat
+// past his own (the owner's) and in another biome, picked at random between the two there. A dragon guards each treasure;
+// its chest holds an item.
+//   threats 1, 3, 5: ravens N S, whose treasures lie E W in threats 2, 4, 6
+//   threats 2, 4, 6: ravens E W, whose treasures lie N S in threats 3, 5, 7
+// So each raven has two treasures he could show and there is never a dead end. From threat 2 on a threat's ravens and
+// treasures share its two biomes, so a treasure keeps RAVEN_OFF from every raven (the owner's: a tree beside a treasure
+// he doesn't tell of looks odd; the distance mine).
+// WHERE THE FIRST EIGHT RAVENS, the friends' places and the camps stand still goes by where the treasures were at first
+// (OLD_T), so that none of them moved; then come the deeper ravens, and the treasures last of all, clear of everything.
 // Places are the same for every player: a pure function of the world, then moved to the nearest good ground when a dam
 // or canal of this save is in the way (huntNear). A new dam or canal can't take their ground, so they never move again.
 // NOTHING IS SAID ON SCREEN about where a treasure is but the ? on the map and minimap (the owner's: no edge arrow).
-const RAVENS = [[1, 'N'], [1, 'S'], [2, 'E'], [2, 'W'], [3, 'N'], [3, 'S'], [4, 'E'], [4, 'W']].map(([th, bi], i) => ({ i, th, bi, x: 0, y: 0, cx: 0, cy: 0, armed: true, fly: -1 }));
-const RAVEN_MEAT = [0, 5, 10, 15, 20];   // the price by the raven's threat (it rises with where he sits, the owner's; the numbers mine)
-const RAVEN_FAR = 2;                     // threats from a raven out to what he shows
-const RAVEN_OFF = 300, RAVEN_APART = 220; // m kept from every treasure, and from the ravens before him
+const RAVENS = [[1, 'N'], [1, 'S'], [2, 'E'], [2, 'W'], [3, 'N'], [3, 'S'], [4, 'E'], [4, 'W'], [5, 'N'], [5, 'S'], [6, 'E'], [6, 'W']].map(([th, bi], i) => ({ i, th, bi, x: 0, y: 0, cx: 0, cy: 0, armed: true, fly: -1 }));
+const RAVEN_MEAT = [0, 5, 10, 15, 20, 25, 30];   // the price by the raven's threat (it rises with where he sits, the owner's; the numbers mine)
+const RAVEN_FAR = 1;                     // (the owner's, 2026-12-30; 2 before) threats from a raven out to what he shows
+const RAVEN_OFF = 300, RAVEN_APART = 220, FRIEND_OFF = 120; // m between a raven and every treasure, between two ravens, and from either to an animal friend's place or a mercenary's camp
 const RAVEN_SEE = 40;                    // m: his arrow shows from here ("not too far", the owner's)
 const RAVEN_NEAR = 105, RAVEN_REARM = 230, RAVEN_FOES = 380; // px: he speaks; he may speak again; not with enemies this near
 const HUNT_CLEAR = 460;                  // px kept between any raven's tree or marked treasure and a dam you build (a full one's water reaches about 400)
@@ -9850,14 +9938,18 @@ const CHEST_NEAR = 62;                   // px: opens the chest
 // The items, one to a treasure. cd: seconds to recharge, for the ones you tap. What they do is
 // in the section below (what the items do). tx is written by hand: change it with the numbers.
 const ITEMS = [
-  { id: 'river', th: 3, bi: 'E', cd: 0, nm: 'River charm', tx: 'The family swims at 2.5× walking speed, up from 1.7×.' },
-  { id: 'fire', th: 3, bi: 'W', cd: 0, nm: 'Fire-tipped arrows', tx: 'Each arrow burns for 15% more damage over 3 seconds.' },
-  { id: 'duck', th: 4, bi: 'N', cd: 60, nm: 'Duck decoy', tx: 'Enemies nearby attack a wooden duck for 3 seconds.' },
-  { id: 'termite', th: 4, bi: 'S', cd: 90, nm: 'Jar of termites', tx: 'Trees within 5 m crumble. Your loggers get the wood.' },
-  { id: 'whistle', th: 5, bi: 'E', cd: 60, nm: 'Death whistle', tx: 'Enemies within 10 m flee in fear for 3 seconds.' },
-  { id: 'wasp', th: 5, bi: 'W', cd: 0, nm: "Wasp queen's jar", tx: 'Four wasps circle you and sting whatever attacks the family.' },
-  { id: 'frost', th: 6, bi: 'N', cd: 60, nm: 'Frost orb', tx: 'Enemies within 8 m move and attack 50% slower for 5 seconds.' },
-  { id: 'shadow', th: 6, bi: 'S', cd: 0, nm: 'Shadow lantern', tx: 'Predators notice you from 30% closer and give up 30% sooner.' },
+  { id: 'river', th: 2, bi: 'E', cd: 0, nm: 'River charm', tx: 'The family swims at 2.5× walking speed, up from 1.7×.' },
+  { id: 'fire', th: 2, bi: 'W', cd: 0, nm: 'Fire-tipped arrows', tx: 'Each arrow burns for 15% more damage over 3 seconds.' },
+  { id: 'duck', th: 3, bi: 'N', cd: 60, nm: 'Duck decoy', tx: 'Enemies nearby attack a wooden duck for 3 seconds.' },
+  { id: 'termite', th: 3, bi: 'S', cd: 90, nm: 'Jar of termites', tx: 'Trees within 5 m crumble. Your loggers get the wood.' },
+  { id: 'whistle', th: 4, bi: 'E', cd: 60, nm: 'Death whistle', tx: 'Enemies within 10 m flee in fear for 3 seconds.' },
+  { id: 'wasp', th: 4, bi: 'W', cd: 0, nm: "Wasp queen's jar", tx: 'Four wasps circle you and sting whatever attacks the family.' },
+  { id: 'frost', th: 5, bi: 'N', cd: 60, nm: 'Frost orb', tx: 'Enemies within 8 m move and attack 50% slower for 5 seconds.' },
+  { id: 'shadow', th: 5, bi: 'S', cd: 0, nm: 'Shadow lantern', tx: 'Predators notice you from 30% closer and give up 30% sooner.' },
+  { id: 'basket', th: 6, bi: 'W', cd: 0, nm: "Giant's basket", tx: 'Workers carry twice as much.' },
+  { id: 'horn', th: 6, bi: 'E', cd: 180, nm: 'War horn', tx: 'Fighters attack 50% faster for 8 seconds.' },
+  { id: 'mole', th: 7, bi: 'N', cd: 360, nm: 'Mole tunnel', tx: 'A mole takes the whole family to the nearest dam at once, even mid-fight.' },
+  { id: 'lantern', th: 7, bi: 'S', cd: 0, nm: 'Ghost lantern', tx: 'A beaver that dies fights on as a ghost for 10 seconds.' },
 ];
 const itemOf = id => ITEMS.find(q => q.id === id);
 const BIOME_AT = { E: 0, S: Math.PI / 2, W: Math.PI, N: -Math.PI / 2 };
@@ -9867,24 +9959,42 @@ function huntGround(cx, cy, th, bi, R = 2) {
   for (let y = cy - R; y <= cy + R; y++) for (let x = cx - R; x <= cx + R; x++) if (rawCliff(x, y) >= 0) return false;
   return true;
 }
-// where treasure i lies, before this save's dams and canals: somewhere in its biome's part of its threat's ring
-function treasureSite(i) {
-  const { th, bi } = ITEMS[i], lo = threatR(th) / CELL + 20, hi = threatR(th + 1) / CELL - 20;
-  for (let k = 0; k < 600; k++) {
-    const a = BIOME_AT[bi] + (hash(i, k, 401) - 0.5) * 1.1, r = lo + (hi - lo) * hash(i, k, 402), cx = Math.round(Math.cos(a) * r), cy = Math.round(Math.sin(a) * r);
-    if (huntGround(cx, cy, th, bi)) return [cx, cy];
-  }
-  return [Math.round(Math.cos(BIOME_AT[bi]) * (lo + 20)), Math.round(Math.sin(BIOME_AT[bi]) * (lo + 20))]; // (never seen: the sweep finds one within a few tries)
+const farOff = (list, cx, cy, m) => list.every(([x, y]) => Math.hypot(x - cx, y - cy) * M_PER_CELL >= m);
+// where the first eight treasures lay while a raven's was two threats out: only what is placed around them reads it
+const OLD_T = [[3, 'E'], [3, 'W'], [4, 'N'], [4, 'S'], [5, 'E'], [5, 'W'], [6, 'N'], [6, 'S']], oldSpots = [];
+function oldTreasures() {
+  if (!oldSpots.length) OLD_T.forEach(([th, bi], i) => {
+    const lo = threatR(th) / CELL + 20, hi = threatR(th + 1) / CELL - 20;
+    for (let k = 0; k < 600; k++) {
+      const a = BIOME_AT[bi] + (hash(i, k, 401) - 0.5) * 1.1, r = lo + (hi - lo) * hash(i, k, 402), cx = Math.round(Math.cos(a) * r), cy = Math.round(Math.sin(a) * r);
+      if (huntGround(cx, cy, th, bi)) { oldSpots.push([cx, cy]); return; }
+    }
+    oldSpots.push([Math.round(Math.cos(BIOME_AT[bi]) * (lo + 20)), Math.round(Math.sin(BIOME_AT[bi]) * (lo + 20))]); // (never seen: the sweep finds one within a few tries)
+  });
+  return oldSpots;
 }
-const ravenSites = []; // worked out once, in order: each keeps clear of the treasures and of the ravens before him
+const oldRavens = () => RAVENS.slice(0, 8).map(ravenSite); // the ones the friends' places keep clear of
+const friendSites = () => [...RESCUES.map(r => r.hole ? holeSite(r) : r.sett ? settSite(r) : r.roost ? roostSite(r) : cageSite(r)), ...MERCS.map(mercSite)];
+// where treasure i lies, before this save's dams and canals: somewhere in its biome's part of its threat's ring
+const treasureSites = [];
+function treasureSite(i) {
+  if (treasureSites[i]) return treasureSites[i];
+  const { th, bi } = ITEMS[i], lo = threatR(th) / CELL + 10, hi = threatR(th + 1) / CELL - 10, R = RAVENS.map(ravenSite), F = friendSites();
+  for (const near of [1, 0.9, 0.8, 0.7]) for (let k = 0; k < 6000; k++) { // (threat 2 is crowded: the west one takes a little less room when it must)
+    const a = BIOME_AT[bi] + (hash(i, k, 401) - 0.5) * 1.6, r = lo + (hi - lo) * hash(i, k, 402), cx = Math.round(Math.cos(a) * r), cy = Math.round(Math.sin(a) * r);
+    if (huntGround(cx, cy, th, bi) && farOff(R, cx, cy, RAVEN_OFF * near) && farOff(F, cx, cy, FRIEND_OFF * near)) return treasureSites[i] = [cx, cy];
+  }
+  return treasureSites[i] = [Math.round(Math.cos(BIOME_AT[bi]) * (lo + 20)), Math.round(Math.sin(BIOME_AT[bi]) * (lo + 20))]; // (never seen)
+}
+const ravenSites = []; // worked out once, in order: each keeps clear of the old treasures and of the ravens before him
 function ravenSite(rv) {
   const { i, th, bi } = rv; if (ravenSites[i]) return ravenSites[i];
   // threat 1's are 125 to 185 m from the start (out of sight of the safe zone's wall), the rest anywhere in their ring
   const [lo, hi] = th === 1 ? [125 / M_PER_CELL, 185 / M_PER_CELL] : [threatR(th) / CELL + 12, threatR(th + 1) / CELL - 12];
-  const off = (list, cx, cy, m) => list.every(([x, y]) => Math.hypot(x - cx, y - cy) * M_PER_CELL >= m), T = ITEMS.map((q, k) => treasureSite(k)), R = RAVENS.slice(0, i).map(ravenSite);
+  const T = oldTreasures(), R = RAVENS.slice(0, i).map(ravenSite), F = i < 8 ? [] : friendSites(); // (theirs were placed round the first eight)
   for (let k = 0; k < 900; k++) {
     const a = BIOME_AT[bi] + (hash(i, k, 411) - 0.5) * 1.1, r = lo + (hi - lo) * hash(i, k, 412), cx = Math.round(Math.cos(a) * r), cy = Math.round(Math.sin(a) * r);
-    if (huntGround(cx, cy, th, bi) && off(T, cx, cy, RAVEN_OFF) && off(R, cx, cy, RAVEN_APART)) return ravenSites[i] = [cx, cy];
+    if (huntGround(cx, cy, th, bi) && farOff(T, cx, cy, RAVEN_OFF) && farOff(R, cx, cy, RAVEN_APART) && farOff(F, cx, cy, FRIEND_OFF)) return ravenSites[i] = [cx, cy];
   }
   return ravenSites[i] = [Math.round(Math.cos(BIOME_AT[bi]) * (lo + hi) / 2), Math.round(Math.sin(BIOME_AT[bi]) * (lo + hi) / 2)]; // (never seen)
 }
@@ -9937,7 +10047,7 @@ function feedRaven(r) {
   const price = RAVEN_MEAT[r.th];
   if (ravenGone(r) || state.meat < price) return false;
   const known = ITEMS.map((q, i) => i).filter(i => ITEMS[i].th === r.th + RAVEN_FAR && ITEMS[i].bi !== r.bi && !hunt.found.some(t => t.i === i));
-  if (!known.length) return false; // (never: two ravens and two treasures a threat)
+  if (!known.length) return false; // (never: two ravens and two treasures a pair)
   const i = known[Math.floor(Math.random() * known.length)], q = ITEMS[i], [cx, cy] = huntNear(...treasureSite(i), q.th, q.bi);
   state.meat -= price; hunt.fed.add(r.i); r.fly = now;
   hunt.found.push({ i, cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL, g: null, out: false, done: false, open: false, openT: -9 });
@@ -10059,7 +10169,7 @@ function loadHunt() {
     // one marked before the river snaked, and now in it, moves to the nearest good ground
     for (const t of [...hunt.found]) if (riverD(t.cx, t.cy) < 4) {
       hunt.found.splice(hunt.found.indexOf(t), 1);
-      const [cx, cy] = huntNear(t.cx, t.cy, ITEMS[t.i].th, ITEMS[t.i].bi);
+      const [cx, cy] = huntNear(t.cx, t.cy, Math.floor(foeThreat(t.cx, t.cy)), biomeOf(t.cx, t.cy));
       Object.assign(t, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); hunt.found.push(t);
     }
   } catch (e) {}
@@ -10127,7 +10237,7 @@ $('foundOk').onclick = () => setFound(null);
 
 // ---------- what the items do ----------
 // Step 2 of the ravens (the owner's, 2026-12-24; "these are not supposed to be crazy bonuses"). Only the equipped item
-// works. Four are always on, four are tapped (#itemBtn between Build and the strategy, or X); a recharge runs from the
+// works. Six are always on, six are tapped (#itemBtn between Build and the strategy, or X); a recharge runs from the
 // tap, one clock an item (hunt.cd, saved), so swapping at a dam doesn't reset it. Effects already going finish by themselves.
 //   river    swimX(): the family swims at RIVER_X (every place that used SWIM reads it, the water routes too)
 //   fire     burn(): an arrow leaves BURN_X of its damage on its foe over BURN_T, each arrow by itself
@@ -10136,12 +10246,18 @@ $('foundOk').onclick = () => setFound(null);
 //   duck     lured(e): foes within DUCK_R of the duck go for it (meleeStep, updateEagles, updateHunters)
 //   whistle  feared(e): foes caught by it run from where it was blown and are after nobody
 //   frost    frostX(e): half pace and half attack speed near you, through frenzy() (hunters: their whole clock)
+//   basket   capOf(): a worker's load is BASKET_X times as big (not the monkeys')
+//   horn     hornX(b): warriors, archers and stalkers (friends that fight and ghosts too) are ready again HORN_X as fast
+//   mole     you and everyone following are in the nearest dam that instant; enemies stay where they are
+//   lantern  ghosts: whoever dies rises in `ghosts`, outside the family, and fights whatever is after it (updateGhosts)
 //   termite  eating: trees that crumble, felled by fell(..., true) so the loggers get the wood
 // A NEW FOE that doesn't go through meleeStep must ask feared, lured and frostX itself. Dormant storm beasts don't.
 const RIVER_X = 2.5, BURN_X = 0.15, BURN_T = 3, BURN_TICK = 0.5, SHADE_X = 0.7;                  // the owner's (the tick mine)
 const DUCK_T = 3, DUCK_R = 225, FEAR_T = 3, FEAR_R = 187, FROST_T = 5, FROST_R = 149, FROST_X = 0.5; // the owner's times; 12 m (mine), 10 m, 8 m
 const EAT_T = 5, EAT_R = 93;                                                                    // 5 m
 const GW_N = 4, GW_BACK = 30, GW_STINGS = 5, GW_DMG = 20, GW_REACH = 260, GW_SPEED = 330;       // a wasp is spent after GW_STINGS stings, GW_DMG x the foe's level each (mine)
+const HORN_T = 8, HORN_X = 1.5, HORN_R = 747, GHOST_T = 10, GHOST_SEE = 560, MOLE_T = 2.6; // the times and the 50% as agreed with the owner; HORN_R 40 m: some enemy must be that near (mine); MOLE_T: how long the mole stays up to look at you
+let hornEnd = -9, hornAt = null, moleAt = null; const ghosts = [];
 let duck = null, frostEnd = -9, whistleT = -9, whistleAt = [0, 0], eatAt = null; // {x, y, t0, duck: true, hit}; the rest by the game clock
 const eating = new Map(), burning = new Map(); // tree key -> {t, t0, end}; foe -> {list: [{left, t}], acc, tick, by}
 const guardWasps = Array.from({ length: GW_N }, (_, i) => ({ i, x: 0, y: 0, vx: 0, vy: 0, ph: i, n: GW_STINGS, cd: 0, back: 0, f: null, far: true }));
@@ -10151,6 +10267,7 @@ function swimX() { return hunt.item === 'river' ? RIVER_X : SWIM; }
 // Whatever sees anywhere (night wolves, zombies) or is roused still does. A new enemy's noticing must be x hushX().
 const HUSH = 0.05, HUSH_MAX = 0.2;
 function hushX() { return 1 - Math.min(HUSH_MAX, HUSH * (state.fam.stalker || 0)); }
+function hornX(b) { return now < hornEnd && (isFighter(b) || b.job === 'stalker' || b.ghost) ? HORN_X : 1; }
 function shadeX() { return hunt.item === 'shadow' ? SHADE_X : 1; }
 function frostX(e) { return now < frostEnd && Math.hypot(e.x - player.x, e.y - player.y) < FROST_R + bigOf(e) ? FROST_X : 1; }
 function feared(e) { return e.fearT > now; }
@@ -10175,8 +10292,48 @@ const ITEM_DO = { // what a tap does; false: nothing happened, so nothing is spe
     eatAt = { x: player.x, y: player.y, t0: now };
     return true;
   },
+  horn() {
+    if (!foesUp().some(e => Math.hypot(e.x - player.x, e.y - player.y) < HORN_R)) { nag('No enemies near'); return false; }
+    hornEnd = now + HORN_T; hornAt = [player.x, player.y]; shake = Math.max(shake, 5);
+    return true;
+  },
+  mole() {
+    if (inSafeZone(player.x, player.y)) { nag('Already at a dam'); return false; }
+    const home = nearestDam(player.x, player.y), from = [player.x, player.y];
+    player.x = home.x; player.y = home.y + 20; // (in its water: where fainting puts you at home is outside the ring)
+    wasps.length = 0; player.nav = null; pointer = null;
+    const near = o => { o.x = player.x + (Math.random() - .5) * 90; o.y = player.y + (Math.random() - .5) * 90; o.nav = null; o.target = null; };
+    for (const b of buddies) if (b.job !== 'idle') { near(b); if (b.mount) offGiraffe(b); b.foe = null; b.fighting = false; b.back = false; b.way = b.bWay = null; b.exiting = false; b.moving = false; }
+    for (const m of state.females) if (m.st === 'follow') near(m);
+    for (const m of monkeys) if (m.st !== 'free') { m.x = player.x + (Math.random() - .5) * 90; m.y = player.y + (Math.random() - .5) * 90; }
+    moleAt = { x: player.x + 46, y: player.y + 26, t0: now, from };
+    for (let i = 0; i < 24; i++) chip(player.x + (Math.random() - .5) * 90, player.y + (Math.random() - .5) * 60, i % 2 ? '#7a5231' : '#a8763e');
+    return true;
+  },
 };
-const ITEM_LASTS = { duck: DUCK_T, whistle: FEAR_T, frost: FROST_T, termite: EAT_T };
+// A beaver that died with the Ghost lantern on: out of the family (it takes no room, nothing can hurt or see it, it isn't
+// saved), it goes for the nearest enemy that is after somebody, straight over everything, with its own blow. A worker,
+// healer or demolition beaver has none, so it jabs as a warrior would. Its hits pull no enemy onto it.
+function ghostRises(b) {
+  if (hunt.item === 'lantern') ghosts.push({ ...b, ghost: true, t0: now, end: now + GHOST_T, foe: null, target: null, mount: null, seated: false, amb: null, carry: 0, logs: 0, meat: 0, gems: 0, hitT: 0, fightT: 0, backT: 0, jab: 0, jabCd: 0.5, moving: false });
+}
+function updateGhosts(dt) {
+  for (let i = ghosts.length - 1; i >= 0; i--) {
+    const g = ghosts[i]; if (now >= g.end) { ghosts.splice(i, 1); continue; }
+    const bow = g.job === 'archer', ok = f => foeAlive(f) && FOE_UP(f) && engaged(f) && (bow || !eagles.includes(f) || f.alt < 0.5);
+    g.jab = Math.max(0, g.jab - dt * 4); g.jabCd -= dt * hornX(g); g.moving = false;
+    if (!g.foe || !ok(g.foe) || Math.hypot(g.foe.x - g.x, g.foe.y - g.y) > GHOST_SEE) g.foe = nearestTarget(foesUp(), g.x, g.y, GHOST_SEE, ok);
+    const f = g.foe; if (!f) continue;
+    const d = Math.hypot(f.x - g.x, f.y - g.y) || 1, at = bow ? BOW_RANGE * ARCHER_IN : MELEE_STOP + bigOf(f);
+    g.a = Math.atan2(f.y - g.y, f.x - g.x);
+    if (d > at) { const s = Math.min(d - at, FAST_SP * dt); g.x += (f.x - g.x) / d * s; g.y += (f.y - g.y) / d * s; g.walk += s * 0.08; g.moving = true; }
+    if (g.jabCd > 0 || d > (bow ? BOW_RANGE : MELEE + bigOf(f))) continue;
+    if (bow) { shootBow(g, f); continue; }
+    const stab = g.job === 'stalker'; g.jabCd = stab ? STAB_CD : JAB_CD / ageSpd(g); g.jab = 1;
+    bloodSpray(f, g); hitFoe(f, (stab ? stabDmg() : jabDmg()) * ageX(g), g);
+  }
+}
+const ITEM_LASTS = { horn: HORN_T, mole: MOLE_T, duck: DUCK_T, whistle: FEAR_T, frost: FROST_T, termite: EAT_T };
 function useItem() {
   const q = itemOf(hunt.item);
   if (!q || !q.cd || !state.ventured || hunt.cd[q.id] > 0 || !ITEM_DO[q.id]()) return false;
@@ -10210,7 +10367,7 @@ function updateItems(dt) {
     fell(E.t, 1, false, crew.find(b => capOf(b) > (b.carry || 0)) || crew[0], true);
     for (let i = 0; i < 10; i++) chip(E.t.x + (Math.random() - .5) * 30, E.t.y - Math.random() * 12, i % 2 ? '#f4e3bd' : '#d9b47a');
   }
-  updateGuardWasps(dt);
+  updateGuardWasps(dt); updateGhosts(dt);
 }
 // The queen's four circle you. One darts at a foe that is attacking the family near you, stings it once a second, and
 // after GW_STINGS stings is spent: GW_BACK seconds later it is back.
@@ -10286,6 +10443,11 @@ function wake(x, y, a, s, n) {
 }
 const frostK = () => Math.max(0, Math.min(1, (FROST_T - frostEnd + now) / 0.45, (frostEnd - now) / 0.4)); // 0 to 1, how far the frost has spread
 function itemGround() {
+  if (now < hornEnd) { // a warm light under everyone it drives on
+    const k = Math.min(1, (hornEnd - now) / 0.5, (HORN_T - hornEnd + now) / 0.3);
+    for (const b of buddies) if (hornX(b) > 1 && onScreen(b.x, b.y, 60)) { const R = 25 + 5 * (b.age || 0) + Math.sin(now * 12 + b.x) * 2, g = ctx.createRadialGradient(b.x, b.y + 3, 0, b.x, b.y + 3, R); g.addColorStop(0, `rgba(255,170,50,${0.7 * k})`); g.addColorStop(1, 'rgba(255,90,20,0)'); ctx.fillStyle = g; blob(b.x, b.y + 3, R, R); }
+  }
+  if (moleAt && now - moleAt.t0 < 8) { ctx.globalAlpha = Math.min(1, 8 - now + moleAt.t0); molehill(...moleAt.from); ctx.globalAlpha = 1; } // the hole you all went down
   if (hunt.item === 'river') [player, ...buddies].forEach((b, i) => { if (b.moving && onScreen(b.x, b.y, 100) && inWaterAt(b.x, b.y)) wake(b.x, b.y, b.a, b === player ? 1.25 * YOU_SZ : KIT_SZ * AGE_SC[b.age || 0] / AGE_SC[0], i); });
   const fk = frostK(); if (fk > 0) { ctx.save(); ctx.translate(player.x, player.y); frostField(FROST_R * fk * fk * (3 - 2 * fk)); ctx.restore(); }
   if (eatAt) {
@@ -10307,7 +10469,17 @@ function drawEaten(t, E) {
   ctx.save(); ctx.translate(t.x, t.y); ctx.scale(1 - v * 0.25, 1 - v * 0.85); ctx.translate(-t.x, -t.y); drawTree(t, 1 - Math.max(0, v - 0.6) * 1.8, 9); ctx.restore();
   for (let j = 0; j < 9; j++) { const a = j * 2.4 + now * 2.2 + t.x, r = 7 + (j % 4) * 5, up = (j * 13 + now * 26) % 40 * (1 - v); ctx.fillStyle = j % 2 ? '#f4e3bd' : '#a34a24'; blob(t.x + Math.cos(a) * r, t.y - up + Math.sin(a) * 4, 2.3, 1.7, a); }
 }
+function molehill(x, y) { ctx.fillStyle = '#7a5231'; blob(x, y + 3, 30, 14); ctx.fillStyle = '#9a6b42'; blob(x, y, 26, 11); ctx.fillStyle = '#24160c'; blob(x, y - 1, 17, 7); }
 function itemSprites(sprites) {
+  for (const g of ghosts) if (onScreen(g.x, g.y, 80)) sprites.push({ y: g.y, f: () => { // it floats a little, and thins out in its last second
+    const up = 7 + Math.sin(now * 4 + g.t0) * 3, k = Math.min(1, (now - g.t0) / 0.4, g.end - now); if (k <= 0) return;
+    ctx.globalAlpha = 0.4 * k; ctx.fillStyle = '#1f5a48'; blob(g.x, g.y + 9, 14, 5); ctx.globalAlpha = 1;
+    drawShade({ ...g, y: g.y - up }, kitScale(g), 1.25 * k, '#d8f5e6', '#9ff0cf', '#4dffc0');
+  } });
+  if (moleAt && now - moleAt.t0 < MOLE_T) sprites.push({ y: moleAt.y, f: () => { // he pops up, looks about and is gone
+    const u = now - moleAt.t0, h = Math.min(1, u / 0.25, (MOLE_T - u) / 0.3), { x, y } = moleAt; molehill(x, y);
+    ctx.save(); ctx.beginPath(); ctx.rect(x - 40, y - 80, 80, 80 + 3); ctx.clip(); ctx.translate(x, y + 26 * (1 - h)); ctx.scale(0.8, 0.8); moleHead(ctx, () => {}, Math.sin(u * 5) * 3); ctx.restore();
+  } });
   if (duck) sprites.push({ y: duck.y + 2, f: () => {
     const { x, y } = duck, p = now - duck.t0;
     if (p < DUCK_T) { shadow(x, y + 14, 26, 8, 0.25); ctx.save(); ctx.translate(x, y + 12); ctx.rotate(now - duck.hit < 0.3 ? Math.sin(now * 40) * 0.16 : Math.sin(now * 16) * 0.05); smallItem('duck', 0, -18, 1); ctx.restore(); return; }
@@ -10315,9 +10487,14 @@ function itemSprites(sprites) {
     for (let i = 0; i < 7; i++) { ctx.save(); ctx.translate(x + Math.cos(i * 2.3) * 22, y + 6 + Math.sin(i * 2.3) * 12); ctx.rotate(i); ctx.fillRect(-7, -2, 14, 4); ctx.restore(); }
     ctx.globalAlpha = 1;
   } });
-  if (hunt.item === 'river' || hunt.item === 'shadow' || now < frostEnd) sprites.push({ y: player.y + 0.1, f: () => { // what you carry
+  if (hunt.item === 'river' || hunt.item === 'shadow' || hunt.item === 'basket' || hunt.item === 'lantern' || now < frostEnd) sprites.push({ y: player.y + 0.1, f: () => { // what you carry
     const c = Math.cos(player.a), s = Math.sin(player.a);
     if (hunt.item === 'river') smallItem('river', player.x - c * 18, player.y - s * 18 + 2, 0.3);
+    if (hunt.item === 'basket') smallItem('basket', player.x - c * 18, player.y - s * 18 + 2, 0.36);
+    if (hunt.item === 'lantern') {
+      const x = player.x + c * 30, y = player.y + s * 30 + 4 + Math.sin(now * 3) * 2, g = ctx.createRadialGradient(x, y, 2, x, y, 34); g.addColorStop(0, 'rgba(150,255,210,.5)'); g.addColorStop(1, 'rgba(90,230,180,0)');
+      ctx.fillStyle = g; blob(x, y, 34, 34); smallItem('lantern', x, y, 0.5);
+    }
     if (hunt.item === 'shadow') { // a quiet gloom about you: it is always on
       const gx = player.x - c * 14, gy = player.y - s * 14, g = ctx.createRadialGradient(gx, gy, 10, gx, gy, 112); g.addColorStop(0, 'rgba(34,18,66,.24)'); g.addColorStop(0.55, 'rgba(40,22,78,.17)'); g.addColorStop(1, 'rgba(40,22,78,0)');
       ctx.fillStyle = g; blob(gx, gy, 112, 112); smallItem('shadow', player.x + c * 30, player.y + s * 30 + 4 + Math.sin(now * 3) * 2, 0.62);
@@ -10338,6 +10515,15 @@ function itemOver() {
     ctx.fillStyle = '#fff'; for (let i = 0; i < 16; i++) { const q = (now * 0.35 + i / 16) % 1, a = i * 2.4, r = FROST_R * 0.82 * ((i * 7 % 10) / 10 + 0.1); ctx.globalAlpha = k * (1 - q); blob(player.x + Math.cos(a) * r, player.y + Math.sin(a) * r - 30 + q * 40, 2, 2); } ctx.globalAlpha = 1;
   }
   for (const f of burning.keys()) { const y = f.y - 7 - (f.alt || 0) * 70, s = 1 + bigOf(f) / 30; flame(f.x - 13 * s, y - 2, 0.62 * s, 1); flame(f.x + 1, y + 1, 0.8 * s, 3); flame(f.x + 13 * s, y - 2, 0.55 * s, 5); }
+  const hu = now - hornEnd + HORN_T;
+  if (hornAt && hu < 1.6) { // the blast rolls out, the horn over it
+    const [x, y] = hornAt; ctx.lineWidth = 7;
+    for (let i = 0; i < 3; i++) { const q = hu / 1.1 - i * 0.22; if (q > 0 && q < 1) { ctx.strokeStyle = `rgba(255,176,60,${0.8 * (1 - q)})`; ctx.beginPath(); ctx.arc(x, y, 24 + q * 230, 0, 7); ctx.stroke(); } }
+    ctx.globalAlpha = Math.min(1, 1.6 - hu); smallItem('horn', x, y - 60 - hu * 14, 0.9 + hu * 0.3); ctx.globalAlpha = 1;
+  }
+  if (moleAt && now - moleAt.t0 < 0.55) { // out of the dark of the tunnel
+    const q = (now - moleAt.t0) / 0.55, R = Math.hypot(VW(), VH()) * 0.75, x = viewX(); ctx.fillStyle = '#1a0f07'; ctx.beginPath(); ctx.rect(x - R * 2, player.y - R * 2, R * 4, R * 4); ctx.arc(player.x, player.y, 12 + q * q * R * 1.5, 0, 7, true); ctx.fill('evenodd');
+  }
   const u = now - whistleT;
   if (u < FEAR_T) {
     const [x, y] = whistleAt; ctx.lineWidth = 6;
@@ -10373,7 +10559,7 @@ const cageSites = [];
 function cageSite(q) {
   const { i, th } = q; if (cageSites[i]) return cageSites[i];
   const lo = threatR(th) / CELL + 14, hi = threatR(th + 1) / CELL - 14, far = (list, cx, cy, m) => list.every(([x, y]) => Math.hypot(x - cx, y - cy) * M_PER_CELL >= m);
-  const T = ITEMS.map((_, k) => treasureSite(k)), R = RAVENS.map(ravenSite);
+  const T = oldTreasures(), R = oldRavens();
   for (let k = 0; k < 900; k++) {
     const a = BIOME_AT.S + (hash(i, k, 441) - 0.5) * 1.1, r = lo + (hi - lo) * hash(i, k, 442), cx = Math.round(Math.cos(a) * r), cy = Math.round(Math.sin(a) * r);
     if (huntGround(cx, cy, th, 'S', 3) && far(T, cx, cy, 200) && far(R, cx, cy, 200)) return cageSites[i] = [cx, cy];
@@ -10623,7 +10809,7 @@ const holeSites = [];
 function holeSite(q) { // near the river, with a straight, cliff-free way to it three cells wide
   const { i, th } = q; if (holeSites[i]) return holeSites[i];
   const lo = threatR(th) / CELL + 8, hi = threatR(th + 1) / CELL - 8, far = (list, cx, cy, m) => list.every(([x, y]) => Math.hypot(x - cx, y - cy) * M_PER_CELL >= m);
-  const T = ITEMS.map((_, k) => treasureSite(k)), R = RAVENS.map(ravenSite);
+  const T = oldTreasures(), R = oldRavens();
   for (let k = 0; k < 6000; k++) {
     const a = BIOME_AT.E + (hash(i, k, 451) - 0.5) * 1.5, r = lo + (hi - lo) * hash(i, k, 452), cx = Math.round(Math.cos(a) * r), cy = Math.round(Math.sin(a) * r), d = riverD(cx, cy);
     if (d < HOLE_RIVER[0] || d > HOLE_RIVER[1] || !huntGround(cx, cy, th, 'E', 4) || !far(T, cx, cy, 160) || !far(R, cx, cy, 160)) continue;
@@ -10902,7 +11088,7 @@ const settSites = [];
 function settSite(q) {
   const { i, th } = q; if (settSites[i]) return settSites[i];
   const lo = threatR(th) / CELL + 16, hi = threatR(th + 1) / CELL - 16, far = (list, cx, cy, m) => list.every(([x, y]) => Math.hypot(x - cx, y - cy) * M_PER_CELL >= m);
-  const T = ITEMS.map((_, k) => treasureSite(k)), R = RAVENS.map(ravenSite);
+  const T = oldTreasures(), R = oldRavens();
   for (let k = 0; k < 2000; k++) {
     const a = BIOME_AT.W + (hash(i, k, 461) - 0.5) * 1.1, r = lo + (hi - lo) * hash(i, k, 462), cx = Math.round(Math.cos(a) * r), cy = Math.round(Math.sin(a) * r);
     if (huntGround(cx, cy, th, 'W', 4) && far(T, cx, cy, 200) && far(R, cx, cy, 200)) return settSites[i] = [cx, cy];
@@ -11047,7 +11233,7 @@ const roostSites = [];
 function roostSite(q) {
   const { i, th } = q; if (roostSites[i]) return roostSites[i];
   const lo = threatR(th) / CELL + 16, hi = threatR(th + 1) / CELL - 16, far = (list, cx, cy, m) => list.every(([x, y]) => Math.hypot(x - cx, y - cy) * M_PER_CELL >= m);
-  const T = ITEMS.map((_, k) => treasureSite(k)), R = RAVENS.map(ravenSite);
+  const T = oldTreasures(), R = oldRavens();
   for (let k = 0; k < 2000; k++) {
     const a = BIOME_AT.N + (hash(i, k, 471) - 0.5) * 1.1, r = lo + (hi - lo) * hash(i, k, 472), cx = Math.round(Math.cos(a) * r), cy = Math.round(Math.sin(a) * r);
     if (huntGround(cx, cy, th, 'N', 3) && far(T, cx, cy, 200) && far(R, cx, cy, 200)) return roostSites[i] = [cx, cy];
@@ -11297,6 +11483,15 @@ function drawChest(x, y, s, open, t, glow = 1) {
   ctx.fillStyle = '#1d1848'; ctx.beginPath(); ctx.ellipse(0, -18.5, 2.8, 5.8, 0.5, 0, 7); ctx.fill();
   ctx.restore();
 }
+// the mole, up to his chest out of his hill; look: px his snout turns aside
+function moleHead(ctx, st, look = 0) {
+  const P = (f, d) => { ctx.fillStyle = f; ctx.beginPath(); d(); ctx.fill(); };
+  P('#4b4450', () => { ctx.moveTo(-19, 8); ctx.bezierCurveTo(-22, -28, 22, -28, 19, 8); ctx.closePath(); }); st();
+  P('#f0a8a0', () => ctx.ellipse(-20, 4, 8, 6, -0.4, 0, 7)); st(2); P('#f0a8a0', () => ctx.ellipse(20, 4, 8, 6, 0.4, 0, 7)); st(2);
+  P('#6a6270', () => ctx.ellipse(look * 0.7, -5, 11, 8, 0, 0, 7));
+  P('#ff8f8f', () => ctx.ellipse(look, -7, 5, 4, 0, 0, 7)); st(1.8);
+  P('#15101a', () => { ctx.arc(-9 + look * 0.4, -13, 2.2, 0, 7); ctx.moveTo(11 + look * 0.4, -13); ctx.arc(9 + look * 0.4, -13, 2.2, 0, 7); });
+}
 // The items' icons on a 64 x 64 square, middle at (0, 0), drawn on whatever context they are given (a button's or a
 // menu's own canvas). `flat`: out in the world an item has no outline.
 const itemArt = (ctx, flat = false) => {
@@ -11364,6 +11559,33 @@ const itemArt = (ctx, flat = false) => {
       P('#4e4560', () => { ctx.moveTo(-9, -19); ctx.lineTo(9, -19); ctx.lineTo(17, -8); ctx.lineTo(-17, -8); ctx.closePath(); }); st();
       P('#4e4560', () => ctx.roundRect(-17, 18, 34, 8, 3)); st();
       P('#0000', () => { ctx.moveTo(-13, -8); ctx.lineTo(-13, 18); ctx.moveTo(13, -8); ctx.lineTo(13, 18); }); st(3.4, '#4e4560');
+    },
+    basket() {
+      for (const [x, y] of [[-10, -13], [9, -14], [0, -19]]) { P('#8a5a2e', () => ctx.roundRect(x - 9, y - 8, 18, 22, 5)); st(2); P('#e8c48a', () => ctx.ellipse(x, y - 7, 8.5, 5, 0, 0, 7)); st(2); P('#0000', () => ctx.ellipse(x, y - 7, 4, 2.2, 0, 0, 7)); st(1.5, '#a8763e'); }
+      P('#c98f4a', () => { ctx.moveTo(-27, -5); ctx.lineTo(27, -5); ctx.quadraticCurveTo(25, 26, 15, 27); ctx.lineTo(-15, 27); ctx.quadraticCurveTo(-25, 26, -27, -5); }); st();
+      P('#0000', () => { for (const [y, w] of [[5, 24], [13, 22], [20, 18]]) { ctx.moveTo(-w, y); ctx.lineTo(w, y); } for (const x of [-15, -5, 5, 15]) { ctx.moveTo(x * 1.1, -2); ctx.lineTo(x * 0.85, 25); } }); st(2, '#93602b');
+      P('#e0ac66', () => ctx.roundRect(-30, -10, 60, 9, 4)); st();
+    },
+    horn() {
+      P('#efe0bd', () => { ctx.moveTo(-27, -21); ctx.bezierCurveTo(-34, 12, -6, 30, 13, 9); ctx.quadraticCurveTo(18, 3, 19, -5); ctx.lineTo(5, -13); ctx.bezierCurveTo(1, 5, -17, 4, -20, -22); ctx.closePath(); }); st();
+      P('#8a5a2e', () => ctx.ellipse(13, -11, 16, 8, 0.5, 0, 7)); st(); P('#3b2412', () => ctx.ellipse(13.5, -12, 11, 4.6, 0.5, 0, 7));
+      P('#d9a02e', () => { ctx.moveTo(-23, 7); ctx.lineTo(-13, 0); ctx.lineTo(-9, 5); ctx.lineTo(-18, 14); ctx.closePath(); }); st(2);
+      P('#d9a02e', () => ctx.roundRect(-29, -26, 11, 7, 2)); st(2);
+      if (!flat) { P('#0000', () => { ctx.moveTo(17, -25); ctx.lineTo(19, -31); ctx.moveTo(26, -20); ctx.lineTo(31, -25); ctx.moveTo(30, -9); ctx.lineTo(35 - 3, -9); }); st(3, '#ffb03c'); }
+    },
+    mole() {
+      moleHead(ctx, st);
+      P('#8a5c36', () => { ctx.moveTo(-31, 27); ctx.quadraticCurveTo(-25, 7, -12, 9); ctx.quadraticCurveTo(0, 14, 12, 9); ctx.quadraticCurveTo(25, 7, 31, 27); ctx.closePath(); }); st();
+      P('#b07a48', () => { for (const [x, y, q] of [[-18, 17, 3], [-4, 21, 2.4], [9, 17, 3], [20, 22, 2.4]]) { ctx.moveTo(x + q, y); ctx.arc(x, y, q, 0, 7); } });
+    },
+    lantern() {
+      const g = ctx.createRadialGradient(0, 5, 4, 0, 5, 32); g.addColorStop(0, 'rgba(110,255,195,.8)'); g.addColorStop(1, 'rgba(40,200,140,0)'); P(g, () => ctx.arc(0, 5, 32, 0, 7));
+      P('#0000', () => ctx.arc(0, -19, 8, Math.PI, 0)); st(5.4); st(2.4, '#c9a24a');
+      P('#1d5c4a', () => ctx.roundRect(-14, -9, 28, 28, 7)); st();
+      P('#e6fff4', () => { ctx.moveTo(-9, 17); ctx.lineTo(-9, 3); ctx.bezierCurveTo(-9, -9, 9, -9, 9, 3); ctx.lineTo(9, 17); ctx.lineTo(4.5, 13); ctx.lineTo(0, 17); ctx.lineTo(-4.5, 13); ctx.closePath(); }); // a little ghost
+      P('#123a2f', () => { ctx.ellipse(-3.4, 3, 1.9, 2.6, 0, 0, 7); ctx.moveTo(5.3, 3); ctx.ellipse(3.4, 3, 1.9, 2.6, 0, 0, 7); });
+      P('#c9a24a', () => { ctx.moveTo(-8, -19); ctx.lineTo(8, -19); ctx.lineTo(17, -8); ctx.lineTo(-17, -8); ctx.closePath(); }); st();
+      P('#c9a24a', () => ctx.roundRect(-17, 18, 34, 8, 3)); st();
     },
   };
 };
@@ -11649,7 +11871,7 @@ const mercSites = [];
 function mercSite(q) {
   if (mercSites[q.i]) return mercSites[q.i];
   const site = r => r.hole ? holeSite(r) : r.sett ? settSite(r) : r.roost ? roostSite(r) : cageSite(r), lo = CAMP_M[0] / M_PER_CELL, hi = CAMP_M[1] / M_PER_CELL;
-  const off = [...RAVENS.map(ravenSite), ...RESCUES.filter(r => r.th === 2).map(site)];
+  const off = [...oldRavens(), ...RESCUES.filter(r => r.th === 2).map(site)];
   for (let k = 0; k < 2000; k++) {
     const a = BIOME_AT[q.bi] + (hash(q.i, k, 482) - 0.5) * 1.1, r = lo + (hi - lo) * hash(q.i, k, 483), cx = Math.round(Math.cos(a) * r), cy = Math.round(Math.sin(a) * r);
     if (huntGround(cx, cy, 2, q.bi, 3) && off.every(([x, y]) => Math.hypot(x - cx, y - cy) * M_PER_CELL > 90)) return mercSites[q.i] = [cx, cy];
@@ -12328,7 +12550,7 @@ window.__beaver = {
   GRACE_T, graced, dropSpot, atStore, exitSpot, STORE_PAD, get napDamNow() { return napDam; }, wolves, WOLF_KINDS, clearingAt, gladeAt, bareCell, CLEARINGS, packSize, packGrow, soloStats, SOLO, swipes, HUNTER_KINDS, kindRoll, wildMix, popNest, wolfMix, kindShares, KIND_X, lvMul, LV_PACK, LV_SOLO, LV_STEP, LV_GROW, mainLevel, LV_FROM, LV_EARLY, EAGLE_KINDS, EAGLE_HP, EAGLE_DMG, BIRD, EAGLE_WARN, eagleR, HAWK_HP, HAWK_DMG, birdTerritory, hawkTerritory, spawnPack, zombies, spawnZombie, spawnHorde, eagles, eagleTerritory,
   hunters, camps, shots, huntCamp, campClearing, hitHunter, hitEagle, fireMusket, razeCamp,
   // ravens and treasures
-  flights, dragonComes, dragonsLeave, drakesAt, soloStats, RAVENS, ITEMS, hunt, feedRaven, treasureSite, ravenSite, huntSpots, huntBlocks, openChest, equipItem, setBag, setOffer, get offerR() { return offerR; }, updateHunt, saveHunt, useItem, updateItems, guardWasps, burning, eating, feared, lured, frostX, get duck() { return duck; },
+  flights, dragonComes, dragonsLeave, drakesAt, soloStats, RAVENS, ITEMS, hunt, feedRaven, treasureSite, ravenSite, friendSites, oldTreasures, ghosts, hornX, useItem, huntSpots, huntBlocks, openChest, equipItem, setBag, setOffer, get offerR() { return offerR; }, updateHunt, saveHunt, useItem, updateItems, guardWasps, burning, eating, feared, lured, frostX, get duck() { return duck; },
   // animal friends
   ROOSTS, ROOST_BIRDS, roostSite, chicks, chickN, freeRoost, flockOf, SETTS, settSite, updateBadgers, badgerN, freeSett, HOLES, holeSite, holeCells, giraffes, setPal, palsHelped, PALS, updateGiraffes,
   CAGES, cageSite, cageAt, friends, monkeys, openCage, updateFriends,

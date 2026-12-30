@@ -263,6 +263,50 @@ Agreed as directions by the owner on 2026-12-29; none is built, and every detail
 
 Advised against for now: more ladders, another resource, more travelling helpers.
 
+## Item bank
+
+The owner's, 2026-12-30: a list to keep growing, for any reward and not only the ravens' treasures (events, bosses, animal friends, whatever comes). **Add new items here first, and move them between the lists as they are picked or built.** Today one item is equipped at a time, changed at a dam. Numbers marked * are proposals.
+
+**In the game now** (all twelve from the ravens' treasures)
+
+| Item | Kind | What it does |
+|---|---|---|
+| River charm | Always on | The family swims at 2.5× walking speed, up from 1.7× |
+| Fire-tipped arrows | Always on | Each arrow burns for 15% more damage over 3 s |
+| Wasp queen's jar | Always on | Four wasps circle you and sting whatever attacks the family |
+| Shadow lantern | Always on | Predators notice you from 30% closer and give up 30% sooner |
+| Giant's basket | Always on | Workers carry twice as much |
+| Ghost lantern | Always on | A beaver that dies fights on as a ghost for 10 s |
+| Duck decoy | Tap, 60 s | Enemies nearby attack a wooden duck for 3 s |
+| Jar of termites | Tap, 90 s | Trees within 5 m crumble and the loggers get the wood |
+| Death whistle | Tap, 60 s | Enemies within 10 m flee for 3 s |
+| Frost orb | Tap, 60 s | Enemies within 8 m move and attack 50% slower for 5 s |
+| War horn | Tap, 3 min | Fighters attack 50% faster for 8 s |
+| Mole tunnel | Tap, 6 min | A mole takes the whole family straight to the nearest dam, even in combat: a rescue, or a lazy way home (the owner's) |
+
+**Liked by the owner, not built**
+
+| Item | Kind | What it does |
+|---|---|---|
+| Butcher's hook | Always on | Every animal has a 25% chance to drop 2× meat (the owner's numbers) |
+| Twin acorn | Always on | Each female has two kits instead of one |
+| Storm bottle | Tap, 60 s* | Lightning strikes the 5 nearest enemies* |
+
+**Ideas, not picked**
+
+| Item | Kind | What it does |
+|---|---|---|
+| Charm flute | Tap | The strongest animal nearby fights for you for 10 s (not dragons) |
+| Vine net | Tap | Pins the biggest enemy nearby for 5 s, dragons too |
+| Soap bubble | Tap | Nobody in the family can be hurt for 3 s |
+| Bramble seeds | Tap | A ring of thorns keeps walking enemies out for 6 s |
+| Moon pearl | Always on | Trees pay the night's double wood by day too |
+| Magpie's eye | Always on | Gem rocks show on the map and give 1 more gem each |
+| Porcupine cloak | Always on | Enemies that bite a beaver take half the damage back |
+| Wolf pelt | Always on | Night wolves only come once they see you |
+
+**Turned down:** Dragon scale (big animals' sweeping blows hit half as many beavers); Raven feather (the family flies to the nearest dam, but not with enemies near), which the Mole tunnel replaced.
+
 ## Future ideas
 
 - Vehicles
@@ -294,12 +338,12 @@ Names differ in places: the code and the game's own screens still say **worker**
 | Enemies scale with distance | Built: the threat curve sizes wolf packs, snake groups, zombie hordes and storm packs, and sets **enemy levels** (2026-12-18, the owner's): threat 1 is all level 1 and threat 2 too, but for level 2s: half of the wolves, snakes and hawks, which threat 1 already has (the owner's, 2026-12-28); what first appears in threat 2 stays level 1; each level adds a share of the base health and damage, a flat 40% each since 2026-12-28 (×1.4, ×1.8, ×2.2 … level 20 ×8.6; 25% and 15% more each level, ×31.4 at level 20, before; 5% on 2026-12-21; 30% and 2%, and 40% and 5%, earlier that day, a flat half on 2026-12-20, so a step up matches a beaver tier's five levels rather than doubling); from threat 3 the main level rises one every half threat (2 at 3.0 … 17 at 10.5) and a place sends, for packs (each member rolls), two below / one below / main at 20 / 50 / 30% and never above (packs grow in number instead), and for solos (one level a home) one below / main / one above at 35 / 55 / 10%, the one above only in the second half of a threat (solos are the harder fights; the family grows to swamp them); **leveling starts at threat 3 for every enemy** (the owner's, 2026-12-22; it was threat 2): threat 1 is all level 1 and threat 2 too, but for level 2s: half of every pack (the owner's, 2026-12-28) and 30% of hawks (the owner's, 2026-12-27), though packs still grow in threat 2; eagles start at threat 2, and hawks, a small eagle that teaches its fight (150 health, 60 a dive every 2s), at threat 1. Every enemy but zombies, wasps and storm beasts has levels. Colours no longer mark levels (everything draws as its first kind; a "Lv" tag shows the level). Nothing reads family size. Enemies that live in one place sit on one shared density scale (20 / 40 / 70 / 120 / 200 a square km), flat with distance. | Gray and white are to become enemy types of their own (perhaps gray more damage and frailer, white tankier; undecided). The blend is to be dialled in later. Zombies don't get tougher with distance. |
 | Fog of war | None. The map shows everything. | All of it. |
 | Dying costs the player | Fainting sends the player to the nearest dam at full health and costs nothing. | The cost. |
-| Areas of interest to walk toward | **Ravens and treasures** (the owner's, 2026-12-24): eight ravens who, fed meat, mark a guarded treasure on the map, two threats farther out and in another biome (threats 3 to 6). One red dragon guards them all with small orange dragons; beaten, he flies away and the chest opens. | More kinds, later. |
+| Areas of interest to walk toward | **Ravens and treasures** (the owner's, 2026-12-24): twelve ravens (threats 1 to 6) who, fed meat, mark a guarded treasure on the map, one threat farther out and in another biome (threats 2 to 7). One red dragon guards them all with small orange dragons; beaten, he flies away and the chest opens. | More kinds, later. |
 | Mercenaries (the owner's, 2026-12-26) | **Switched off since 2026-12-28 until they are reworked (the owner's).** Built, first form: walrus, porcupine, raccoon and sloth, one a biome, hired for meat and gems, one at a time, in the place of 6 beavers that follow you (the rest stay at a dam; 2026-12-27), a 10-level ladder each. | Big abilities, taken out "for now". |
 | Animals that help the family | **Built for all four biomes** (the owner's, 2026-12-25 and 26): three pairs of caged monkeys who, once freed from a hunter, carry loggers' wood to the dam; three giraffes who, once a canal reaches their dried-up waterhole, carry three archers each. three pairs of badgers who, once freed from a fox pack and an eagle, fight with the warriors and draw the enemies; three flocks of four chickadees who, once the hawks and eagles hunting them are shot down, make enemy birds dive less often and eat wasps. One kind travels at a time, swapped at a dam. | Nothing left of the four. |
 | Biomes, day/night, weather | Built: four biomes (looks only), 3 min day + 3 min night (the night skippable with Sleep at a dam), a passive day weather for each biome (20% each dawn until sunset: cold, heat, mist, feeding frenzy), and a regional storm every 7th day, switched off for now. | Biomes don't change stats. Species by biome: one mid-level animal each (fox, warthog, jaguar, moose) and one rock-throwing rodent each (marmot, groundhog, agouti, ground squirrel), plus the storm beasts. |
 | Save to a database | Cookies and localStorage in the browser. | Later. |
-| Vehicles, loot | Both existed in the first version and were removed. Loot is back in a new form: eight items from the ravens' treasures, one equipped at a time, four always on and four tapped. | Vehicles stay a future idea. A riddle leading to greater items, and the Ghost lantern, wait for later (the owner's). |
+| Vehicles, loot | Both existed in the first version and were removed. Loot is back in a new form: twelve items from the ravens' treasures, one equipped at a time, six always on and six tapped. | Vehicles stay a future idea. A riddle leading to greater items waits for later (the owner's). More items: see Item bank. |
 
 ## Open questions
 
