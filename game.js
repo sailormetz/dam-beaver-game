@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798611808;
+const BUILD = 1798612799;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -829,7 +829,7 @@ function refreshStance() {
 }
 
 // ---------- the work fan ----------
-// Workers on foot hold a fan of spots in front of you: arcs FAN_RING apart, spots FAN_GAP apart along them, ring
+// Workers on foot hold a fan of spots in front of you: arcs WORK_RING apart, spots WORK_SIDE apart along them, ring
 // after ring as the crew grows. Each worker chops the trees around its own spot, so the crew sweeps a swath
 // ahead of you as you walk and follows wherever you turn. The fan never changes shape: it only moves with you
 // and swings to your heading, so when you stand still every spot stays put and the crew settles. Standing,
@@ -840,6 +840,10 @@ function refreshStance() {
 // the owner asked for more. FAN_BACK is how far behind you a standing crew will now reach. FAN_LEASH must stay
 // above FAN_REACH_IDLE, or a worker drops the tree it has just picked.
 const FAN_R0 = 84 * KIT_SZ, FAN_RING = 46 * KIT_SZ, FAN_GAP = 46 * KIT_SZ, FAN_HALF = 1.9, FAN_REACH = 170, FAN_REACH_IDLE = 300, FAN_LEASH = 364, FAN_BACK = 150; // FAN_HALF: half the fan's angle (109°)
+// The workers' fan in Natural, set by the owner in natural-preview.html (2026-12-30): px on screen, its rings from you
+// out (workRings). Half of what the biggest worker is over a kit goes on top (DEF_GROW). The FAN_ numbers above are
+// the fan as it was: the crew still works the ground that one covered (see the end of workFan).
+const WORK_R0 = 55, WORK_RING = 35, WORK_SIDE = 30;
 // FAN_LEASH: a worker stays on its tree until the tree is more than FAN_LEASH + the fan's radius from you, in any
 // direction: 448px = 24 m with one ring of workers (the owner's number). It was 340, and a walking player's crew also dropped any tree about 70px behind them (the "past" rule,
 // gone): the owner asked for it larger and more generous, since Natural is the stance for when nothing threatens.
@@ -894,6 +898,12 @@ let fanA = null;    // the fan's heading: it swings toward the player's
 let theFan = null;   // this frame's workFan, for the animals
 let playerIdle = 0; // seconds you've been standing still
 const angTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)); // shortest turn from a to b
+// the rings n beavers need in the workers' fan, nearest first, as [radius, how many stand in it]; sz: the biggest over a kit
+function workRings(n, sz) {
+  const z = 1 + (sz - 1) * DEF_GROW, rs = [];
+  for (let r = WORK_R0 * (1 + (z - 1) * 0.25); n > 0; r += WORK_RING * z) { const m = Math.min(n, Math.max(2, Math.floor(2 * FAN_HALF * r / (WORK_SIDE * z)))); rs.push([r, m]); n -= m; }
+  return rs;
+}
 function workFan(dt) {
   // the fan swings round to your heading rather than snapping
   if (fanA === null) fanA = player.a;
@@ -904,7 +914,7 @@ function workFan(dt) {
   const at = new Map(), pts = [], claim = new Map();
   let big = 0; for (const b of ws) big = Math.max(big, b.age || 0);
   const sz = AGE_SC[big] / AGE_SC[0];
-  let i = 0, k = 0, r = FAN_R0;
+  let i = 0, last = 0, r = WORK_R0, was = FAN_R0;
   herdBack = 0;
   if (herding() && crew.length) {
     // Defensive and Retreat (the owner's, from the formation test): tight arcs behind you, sized to the biggest
@@ -943,24 +953,28 @@ function workFan(dt) {
     ds.forEach((b, q) => herdDemo.set(b, [pl[q][0] + bx * d, pl[q][1] + by * d, fanA]));
     herdBack = last + d;
   }
-  while (i < crew.length) {
-    const rr = FAN_R0 + k * FAN_RING;
-    if (i < ws.length) r = rr; // (the workers' leash goes by their own rings)
-    const capN = Math.max(2, Math.floor(2 * FAN_HALF * rr / FAN_GAP)), m = Math.min(capN, crew.length - i);
-    const gap = Math.min(2 * FAN_HALF / m, 0.8); // spread along the arc; a few workers bunch toward the front
-    for (let j = 0; j < m; j++, i++) {
-      const da = (j - (m - 1) / 2) * gap, a = fanA + da;
-      at.set(crew[i], i);
-      pts.push({ x: player.x + Math.cos(a) * rr, y: player.y + Math.sin(a) * rr, da });
+  if (herding()) was = r;
+  else {
+    for (const [rr, m] of workRings(crew.length, sz)) {
+      if (i < ws.length) r = rr; // (the workers' own farthest ring)
+      const gap = Math.min(2 * FAN_HALF / m, 0.8); // spread along the arc; a few workers bunch toward the front
+      for (let j = 0; j < m; j++, i++) {
+        const da = (j - (m - 1) / 2) * gap, a = fanA + da;
+        at.set(crew[i], i);
+        pts.push({ x: player.x + Math.cos(a) * rr, y: player.y + Math.sin(a) * rr, da });
+      }
+      last = rr;
     }
-    k++;
+    // how far out the workers' last ring stood before the fan was tightened
+    for (let left = ws.length; ; was += FAN_RING) { left -= Math.max(2, Math.floor(2 * FAN_HALF * was / FAN_GAP)); if (left <= 0) break; }
   }
   if (!state.ventured) for (const p of pts) holdKit(p); // spots past the safe zone's edge sit on it: the crew lines the wall
   for (const p of pts) { const q = placeAt(p.x, p.y); p.x = q[0]; p.y = q[1]; } // none in a cliff or on its far side
   for (const b of ws) if (b.target) claim.set(b.target.key, (claim.get(b.target.key) || 0) + 1);
-  // r and pad: the spots stand closer in than they did before beavers shrank (KIT_SZ), but the crew works the same
-  // ground: its leash goes by the fan's old radius r, and each worker reaches pad px farther from its spot
-  return theFan = { a: fanA, r: r / KIT_SZ, pad: r / KIT_SZ - r, idle: playerIdle > 0.6, at, pts, claim };
+  // r and pad: the spots stand closer in than they did before beavers shrank (KIT_SZ) and the fan was tightened
+  // (WORK_R0), but the crew works the same ground: its leash goes by the fan's old radius r, and each worker reaches
+  // pad px farther from its spot. last: the farthest ring as it stands, the monkeys' included (0: nobody in it)
+  return theFan = { a: fanA, r: was / KIT_SZ, pad: was / KIT_SZ - r, last, idle: playerIdle > 0.6, at, pts, claim };
 }
 
 // a cliff block that's gone: open ground (rubble) from now on, saved with the build
@@ -5519,8 +5533,6 @@ function healRank() { // the healers standing in it, and the gap between them (b
   return { list, gap: ESCORT_GAP * AGE_SC[big] };
 }
 const healDepth = () => { const { list, gap } = healRank(); return Math.ceil(list.length / HEAL_WIDE) * gap; }; // how deep its ranks are
-// the fan's rings m beavers need, from ring k0 out, as [radius, how many it holds]
-const fanRings = (m, k0) => { const rs = []; for (let j = k0, left = m; left > 0; j++) { const r = FAN_R0 + j * FAN_RING, cap = Math.max(2, Math.floor(2 * FAN_HALF * r / FAN_GAP)); rs.push([r, cap]); left -= cap; } return rs; };
 // the i-th of m beavers in those rings: each ring filled from its middle outward, alternating sides, everyone facing out
 function fanPlace(rs, m, i, ha) {
   for (const [r, cap] of rs) {
@@ -5800,13 +5812,13 @@ const roused = f => f.rage > now;
 const byDagger = f => foeAlive(f) && !eagles.includes(f) && !wasps.includes(f) && !f.leaving && !f.dust && !(f.rise < 1) && !lurking(f);
 function stalkOff(b) { b.amb = null; b.mark = null; b.at = false; b.stabT = null; b.homing = false; b.seenT = 0; b.lash = 0; }
 // Their place (Defensive: defSpot): always in front of everybody (the owner's), shoulder to shoulder in an arc centred dead ahead, just
-// STALK_GAP beyond the farthest ring of the others so that they aren't stretched out far
-const STALK_GAP = 28, STALK_SIDE = 40, STALK_ARC = 1.2;
+// STALK_OUT beyond the farthest ring of the others so that they aren't stretched out far
+const STALK_OUT = 45, STALK_GAP = 28, STALK_SIDE = 40, STALK_ARC = 1.2;
 function stalkSpot(b) {
   if (state.stance === 'defensive') return defSpot(b); // the outermost fan
   const list = buddies.filter(o => o.job === 'stalker' && !o.down);
-  const k0 = state.stance === 'natural' ? fanRings(theFan ? theFan.pts.length : 0, 0).length : 0;
-  let i = Math.max(0, list.indexOf(b)), left = list.length, r = k0 ? FAN_R0 + (k0 - 1) * FAN_RING + STALK_GAP : FAN_R0, cap;
+  const out = state.stance === 'natural' && theFan ? theFan.last : 0;
+  let i = Math.max(0, list.indexOf(b)), left = list.length, r = out ? out + STALK_OUT : FAN_R0, cap;
   while (i >= (cap = Math.floor(2 * STALK_ARC * r / STALK_SIDE) + 1)) { i -= cap; left -= cap; r += STALK_GAP; }
   const a = heading() + (i - (Math.min(cap, left) - 1) / 2) * STALK_SIDE / r;
   return [player.x + Math.cos(a) * r, player.y + Math.sin(a) * r, a];
@@ -7510,9 +7522,9 @@ function workerAI(b, dt, fan) {
   } else {
     // nothing to chop at its spot: keep formation. The farther it has fallen behind its spot, the faster it runs
     // (up to 2.5× a kit's pace, so it out-runs you and the fan closes up again)
-    // (start and stop distances differ, as in the herd and the ranks: with one threshold a worker caught its moving
-    // spot, stood a frame and set off again, about one frame in three while you walked: the owner saw it as bumping)
-    if (ds > (walking ? FOLLOW_STOP : 8)) { b.moving = walking; followTo(b, slot.x, slot.y, b.back ? wsp : SPEED * (1 + Math.min(1, ds / 120)), dt); }
+    // (smoothly, as the herd and the ranks do: glide; one running back from a dam runs at its own pace)
+    if (!b.back) glide(b, slot.x, slot.y, fan.a + (slot.da || 0), dt, 2);
+    else if (ds > (walking ? FOLLOW_STOP : 8)) { b.moving = walking; followTo(b, slot.x, slot.y, wsp, dt); }
     else b.a += angTo(b.a, fan.a + (slot.da || 0)) * Math.min(1, 6 * dt); // in place: turn to face outward
   }
 }
@@ -9107,16 +9119,16 @@ const formAt = new Map(); // beaver → [x, y, facing]
 // on a narrow screen the open panel covers the lower half, so the view is drawn with you a fifth of the screen higher
 const formCamOff = () => { const el = FORMTEST && W < 600 && $('ft'); return el && !el.classList.contains('shut') ? VH() * 0.2 : 0; };
 // how far apart a pattern's rows (or rings) are, for beavers s apart: the wide fan's rings are the work fan's
-const formPitch = (pat, s) => pat === 'fan' || pat === 'wfan' ? s * FAN_RING / HERD_GAP : pat === 'ranks' ? s * ESCORT_GAP * AGE_SC[0] / HERD_GAP : s;
+const formPitch = (pat, s) => pat === 'fan' ? s * FAN_RING / HERD_GAP : pat === 'wfan' ? s * WORK_RING / HERD_GAP : pat === 'ranks' ? s * ESCORT_GAP * AGE_SC[0] / HERD_GAP : s;
 // n beavers of one unit, the first row r from the player, s apart: their places as [forward, sideways, turn from the
 // unit's heading] in the unit's own frame, and how far out the last of them stands. The patterns are the game's own:
 // 'arcs' is workFan's Defensive herd, 'pack' its Retreat block, 'fan' the work fan's rings as escortSpot gives them
-// to Defensive's fighters (first ring FAN_R0 out, the outermost ring filled first, each beaver facing outward).
+// to Defensive's fighters (first ring FAN_R0 out, the outermost ring filled first, each beaver facing outward), 'wfan' the workers' (workRings).
 function formUnit(pat, n, r, s, wideN) {
   const pts = []; let last = r;
   if (pat === 'fan' || pat === 'wfan') {
-    const step = formPitch(pat, s), rings = [];
-    for (let k = 0, left = n; left > 0; k++) { const rr = Math.max(r, FAN_R0 * s / HERD_GAP) + k * step, cap = Math.max(2, Math.floor(2 * FAN_HALF * rr / step)); rings.push([rr, cap]); left -= cap; }
+    const step = formPitch(pat, s), rings = pat === 'wfan' ? workRings(n, 1).map(([rr, m]) => [Math.max(r - WORK_R0, 0) + rr * s / HERD_GAP, m]) : [];
+    if (pat === 'fan') for (let k = 0, left = n; left > 0; k++) { const rr = Math.max(r, FAN_R0 * s / HERD_GAP) + k * step, cap = Math.max(2, Math.floor(2 * FAN_HALF * rr / step)); rings.push([rr, cap]); left -= cap; }
     last = rings[rings.length - 1][0];
     if (pat === 'fan') rings.reverse(); // Defensive's fighters fill the outermost ring first; the work fan the nearest
     for (let left = n, k = 0; k < rings.length && left > 0; k++) {
