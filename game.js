@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798651659;
+const BUILD = 1798651864;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -829,7 +829,7 @@ function refreshStance() {
 }
 
 // ---------- the work fan ----------
-// Workers on foot hold a fan of spots in front of you: arcs FAN_RING apart, spots FAN_GAP apart along them, ring
+// Workers on foot hold a fan of spots in front of you: arcs WORK_RING apart, spots WORK_SIDE apart along them, ring
 // after ring as the crew grows. Each worker chops the trees around its own spot, so the crew sweeps a swath
 // ahead of you as you walk and follows wherever you turn. The fan never changes shape: it only moves with you
 // and swings to your heading, so when you stand still every spot stays put and the crew settles. Standing,
@@ -840,6 +840,10 @@ function refreshStance() {
 // the owner asked for more. FAN_BACK is how far behind you a standing crew will now reach. FAN_LEASH must stay
 // above FAN_REACH_IDLE, or a worker drops the tree it has just picked.
 const FAN_R0 = 84 * KIT_SZ, FAN_RING = 46 * KIT_SZ, FAN_GAP = 46 * KIT_SZ, FAN_HALF = 1.9, FAN_REACH = 170, FAN_REACH_IDLE = 300, FAN_LEASH = 364, FAN_BACK = 150; // FAN_HALF: half the fan's angle (109°)
+// The workers' fan in Natural, set by the owner in natural-preview.html (2026-12-30): px on screen, its rings from you
+// out (workRings). Half of what the biggest worker is over a kit goes on top (DEF_GROW). The FAN_ numbers above are
+// the fan as it was: the crew still works the ground that one covered (see the end of workFan).
+const WORK_R0 = 55, WORK_RING = 35, WORK_SIDE = 30;
 // FAN_LEASH: a worker stays on its tree until the tree is more than FAN_LEASH + the fan's radius from you, in any
 // direction: 448px = 24 m with one ring of workers (the owner's number). It was 340, and a walking player's crew also dropped any tree about 70px behind them (the "past" rule,
 // gone): the owner asked for it larger and more generous, since Natural is the stance for when nothing threatens.
@@ -894,7 +898,14 @@ let fanA = null;    // the fan's heading: it swings toward the player's
 let theFan = null;   // this frame's workFan, for the animals
 let playerIdle = 0; // seconds you've been standing still
 const angTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)); // shortest turn from a to b
+// the rings n beavers need in the workers' fan, nearest first, as [radius, how many stand in it]; sz: the biggest over a kit
+function workRings(n, sz) {
+  const z = 1 + (sz - 1) * DEF_GROW, rs = [];
+  for (let r = WORK_R0 * (1 + (z - 1) * 0.25); n > 0; r += WORK_RING * z) { const m = Math.min(n, Math.max(2, Math.floor(2 * FAN_HALF * r / (WORK_SIDE * z)))); rs.push([r, m]); n -= m; }
+  return rs;
+}
 function workFan(dt) {
+  youStep(dt);
   // the fan swings round to your heading rather than snapping
   if (fanA === null) fanA = player.a;
   const turn = angTo(fanA, player.a), step = 5 * dt;
@@ -904,7 +915,7 @@ function workFan(dt) {
   const at = new Map(), pts = [], claim = new Map();
   let big = 0; for (const b of ws) big = Math.max(big, b.age || 0);
   const sz = AGE_SC[big] / AGE_SC[0];
-  let i = 0, k = 0, r = FAN_R0;
+  let i = 0, last = 0, r = WORK_R0, was = FAN_R0;
   herdBack = 0;
   if (herding() && crew.length) {
     // Defensive and Retreat (the owner's, from the formation test): tight arcs behind you, sized to the biggest
@@ -943,24 +954,28 @@ function workFan(dt) {
     ds.forEach((b, q) => herdDemo.set(b, [pl[q][0] + bx * d, pl[q][1] + by * d, fanA]));
     herdBack = last + d;
   }
-  while (i < crew.length) {
-    const rr = FAN_R0 + k * FAN_RING;
-    if (i < ws.length) r = rr; // (the workers' leash goes by their own rings)
-    const capN = Math.max(2, Math.floor(2 * FAN_HALF * rr / FAN_GAP)), m = Math.min(capN, crew.length - i);
-    const gap = Math.min(2 * FAN_HALF / m, 0.8); // spread along the arc; a few workers bunch toward the front
-    for (let j = 0; j < m; j++, i++) {
-      const da = (j - (m - 1) / 2) * gap, a = fanA + da;
-      at.set(crew[i], i);
-      pts.push({ x: player.x + Math.cos(a) * rr, y: player.y + Math.sin(a) * rr, da });
+  if (herding()) was = r;
+  else {
+    for (const [rr, m] of workRings(crew.length, sz)) {
+      if (i < ws.length) r = rr; // (the workers' own farthest ring)
+      const gap = Math.min(2 * FAN_HALF / m, 0.8); // spread along the arc; a few workers bunch toward the front
+      for (let j = 0; j < m; j++, i++) {
+        const da = (j - (m - 1) / 2) * gap, a = fanA + da;
+        at.set(crew[i], i);
+        pts.push({ x: player.x + Math.cos(a) * rr, y: player.y + Math.sin(a) * rr, da });
+      }
+      last = rr;
     }
-    k++;
+    // how far out the workers' last ring stood before the fan was tightened
+    for (let left = ws.length; ; was += FAN_RING) { left -= Math.max(2, Math.floor(2 * FAN_HALF * was / FAN_GAP)); if (left <= 0) break; }
   }
   if (!state.ventured) for (const p of pts) holdKit(p); // spots past the safe zone's edge sit on it: the crew lines the wall
   for (const p of pts) { const q = placeAt(p.x, p.y); p.x = q[0]; p.y = q[1]; } // none in a cliff or on its far side
   for (const b of ws) if (b.target) claim.set(b.target.key, (claim.get(b.target.key) || 0) + 1);
-  // r and pad: the spots stand closer in than they did before beavers shrank (KIT_SZ), but the crew works the same
-  // ground: its leash goes by the fan's old radius r, and each worker reaches pad px farther from its spot
-  return theFan = { a: fanA, r: r / KIT_SZ, pad: r / KIT_SZ - r, idle: playerIdle > 0.6, at, pts, claim };
+  // r and pad: the spots stand closer in than they did before beavers shrank (KIT_SZ) and the fan was tightened
+  // (WORK_R0), but the crew works the same ground: its leash goes by the fan's old radius r, and each worker reaches
+  // pad px farther from its spot. last: the farthest ring as it stands, the monkeys' included (0: nobody in it)
+  return theFan = { a: fanA, r: was / KIT_SZ, pad: was / KIT_SZ - r, last, idle: playerIdle > 0.6, at, pts, claim };
 }
 
 // a cliff block that's gone: open ground (rubble) from now on, saved with the build
@@ -1407,6 +1422,7 @@ function outOfDams(e, pad) {
   return moved;
 }
 const shutTo = b => b.isGiraffe ? !napDam : !napDam && !FORMTEST && b.job && b.job !== 'idle' && !b.down && !b.exiting && buddies.includes(b); // is every dam shut to this beaver?
+function windPush(b, dt) { if (stormIs('W') && !inSafeZone(b.x, b.y)) { const I = stormAt(b.x, b.y); b.x += Math.cos(windA) * 60 * I * dt; b.y += Math.sin(windA) * 60 * I * dt; } }
 function kitWalk(b, tx, ty, sp, dt, stop = 6) {
   if (shutTo(b)) { const g = { x: tx, y: ty }; if (outOfDams(g, 8)) { tx = g.x; ty = g.y; } } // a place inside a shut dam: it waits at the edge nearest it
   if (!state.ventured) { const R = zoneR(), d = Math.hypot(tx, ty); if (d > R) { tx *= R / d; ty *= R / d; } } // no goal beyond the safe zone while it stands
@@ -1424,7 +1440,7 @@ function kitWalk(b, tx, ty, sp, dt, stop = 6) {
   const step = Math.min(d, sp * swim(b.x, b.y) * dt);
   b.a = Math.atan2(dy, dx); b.x += dx / d * step; b.y += dy / d * step;
   b.moving = true; b.walk += step * 0.08;
-  if (stormIs('W') && !inSafeZone(b.x, b.y)) { const I = stormAt(b.x, b.y); b.x += Math.cos(windA) * 60 * I * dt; b.y += Math.sin(windA) * 60 * I * dt; }
+  windPush(b, dt);
   cliffPush(b, BODY);
   // walking and getting nowhere (caught on a block): back to the middle of its cell and round by a fresh path
   const nv = b.nav;
@@ -2290,7 +2306,7 @@ const ringName = n => n ? 'threat ' + n : 'safe zone';
 function drawThreatRings() {
   if (!THREAT_RINGS || godTiling) return;
   const k = GODVIEW ? Math.max(1, 0.25 / ZOOM) : 1; // (far out in the god's-eye view: as wide on screen as at its 30%)
-  const d = Math.hypot(player.x, player.y), reach = Math.hypot(VW(), VH()) / 2 + 40, a0 = Math.atan2(player.y, player.x);
+  const d = Math.hypot(player.x, player.y), reach = Math.hypot(VW(), VH()) / 2 + 40 + Math.abs(lead.x), a0 = Math.atan2(player.y, player.x);
   ctx.save(); ctx.lineCap = 'round'; ctx.lineWidth = 3.5 * k; ctx.setLineDash([7 * k, 13 * k]);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `900 ${(k > 1 ? 44 : 15) * k}px Trebuchet MS, sans-serif`;
   ringsNear(d, reach, (n, r) => {
@@ -2868,6 +2884,7 @@ window.addEventListener('keydown', e => {
   if (e.target && e.target.matches && e.target.matches('input, textarea')) return; // typing a dam's name
   const k = e.key.toLowerCase();
   if (e.key === 'Escape' && !helpEl.classList.contains('hidden')) { setHelp(false); return; }
+  if (e.key === 'Escape' && mapOpen && !setEl.classList.contains('hidden')) { openSet(false); return; }
   if (k === 'm' || (e.key === 'Escape' && mapOpen)) { setMap(!mapOpen); return; }
   if (mapOpen) return;
   if (bagOpen) { if (k === 'i' || e.key === 'Escape') setBag(false); return; }
@@ -3875,7 +3892,7 @@ function newWolf(k, x, y, orbit, guard) {
 }
 function spawnPack() {
   nightSpawned = true;
-  const a = Math.random() * Math.PI * 2, dist = 620;
+  const a = Math.random() * Math.PI * 2, dist = 620 * Math.max(1, ZOOM0 / ZOOM); // (farther when the view is zoomed out, or they would appear in sight)
   const cx = player.x + Math.cos(a) * dist, cy = player.y + Math.sin(a) * dist;
   const th = threatHere();
   const n = packSize(th); // the farther out, the bigger the pack
@@ -4445,7 +4462,7 @@ function birdShadow(e, dt) {
   if (e.st === 'circle') s.on = false;
   else if (!s.on && T) {
     s.on = true; s.sweep = 0.7; s.x = e.x; s.y = e.y;
-    const w = VW() / 2, h = VH() / 2, seen = (x, y) => Math.abs(x - player.x) < w && Math.abs(y - player.y) < h;
+    const w = VW() / 2, h = VH() / 2, seen = (x, y) => Math.abs(x - viewX()) < w && Math.abs(y - player.y) < h;
     if (seen(T.x, T.y)) for (let k = 0; k < 20 && !seen(s.x, s.y); k++) { s.x += (T.x - e.x) / 20; s.y += (T.y - e.y) / 20; }
   }
   s.sweep = Math.max(0, s.sweep - dt);
@@ -5507,12 +5524,10 @@ const pickFoe = b => [b.foe, b.foeKind];
 // A fighter's place when there's nothing to fight: ranks stacked straight behind you (opposite the workers' fan),
 // a few abreast. Warriors take the front ranks, archers the ranks behind them and demolition beavers the last; within
 // each, kits stand in front, then teens, then adults, and the ranks open up to fit the biggest beaver in them.
-const DEF_ARCH_IN = 6 * KIT_SZ; // Defensive: how many px nearer you the archers' rings are than the fan's own (the owner asked for a few)
 const rankAge = b => b.job === 'badger' ? -1 : b.age || 0; // badgers stand with the warriors, first among them (the owner's: with them)
 // THE HEALERS' PLACES (the owner's, 2026-12-28). Natural and Retreat: a straight rank of their own, up to HEAL_WIDE
 // abreast (more start another behind it), in front of the archers' and warriors' ranks and behind the demolition
-// beavers' fan. Defensive: a ring of their own inside the archers', in the fan's shape; the archers' and warriors'
-// rings start beyond it.
+// beavers' fan. Defensive: the innermost fan (defSpot).
 const HEAL_WIDE = 8;
 function healRank() { // the healers standing in it, and the gap between them (by the biggest)
   const list = buddies.filter(b => b.job === 'healer' && !b.down);
@@ -5520,8 +5535,6 @@ function healRank() { // the healers standing in it, and the gap between them (b
   return { list, gap: ESCORT_GAP * AGE_SC[big] };
 }
 const healDepth = () => { const { list, gap } = healRank(); return Math.ceil(list.length / HEAL_WIDE) * gap; }; // how deep its ranks are
-// the fan's rings m beavers need, from ring k0 out, as [radius, how many it holds]
-const fanRings = (m, k0) => { const rs = []; for (let j = k0, left = m; left > 0; j++) { const r = FAN_R0 + j * FAN_RING, cap = Math.max(2, Math.floor(2 * FAN_HALF * r / FAN_GAP)); rs.push([r, cap]); left -= cap; } return rs; };
 // the i-th of m beavers in those rings: each ring filled from its middle outward, alternating sides, everyone facing out
 function fanPlace(rs, m, i, ha) {
   for (const [r, cap] of rs) {
@@ -5531,9 +5544,54 @@ function fanPlace(rs, m, i, ha) {
   }
   return [player.x + Math.cos(ha) * FAN_R0, player.y + Math.sin(ha) * FAN_R0, ha];
 }
+// THE DEFENSIVE FAN (the owner's, 2026-12-30, tuned in defensive-preview.html): healers nearest you, then archers, then
+// warriors, then stalkers, each kind in full rings of the work fan's reach (FAN_HALF to each side). The more beavers in
+// front, the closer they stand: the wide spacing (DEF_WIDE, about what it was before) up to `from` of them, closing
+// evenly to DEF_TIGHT at `full`. All px, for kits: side = the least room between neighbours before a kind opens another
+// ring, ring = between two rings of one kind, group = from one kind to the next, stalk = the stalkers from the warriors,
+// first = the first ring from you. Teens and adults get DEF_GROW of their extra size as extra room, but no more than the wide spacing.
+const DEF_TIGHT = { side: 20, ring: 23, group: 38, stalk: 50, first: 55, from: 6, full: 18 }, DEF_WIDE = { side: 36.8, ring: 36.8, group: 39.2, stalk: 39.2, first: 62.4 }, DEF_GROW = 0.5;
+// gs: the kinds from the inside out as [how many, the oldest's age, is it the stalkers]; all: how many are in front.
+// Each kind's rings as [radius, how many stand in it]; two rings of one kind fill evenly
+function defRings(gs, all) {
+  const t = Math.max(0, Math.min(1, (all - DEF_TIGHT.from) / (DEF_TIGHT.full - DEF_TIGHT.from)));
+  const px = (k, z, loose = DEF_WIDE[k]) => loose + (Math.max(DEF_TIGHT[k], Math.min(DEF_WIDE[k], DEF_TIGHT[k] * z)) - loose) * t;
+  let r = 0, was = 0;
+  return gs.map(([m, big, stalk]) => {
+    if (!m) return [];
+    const z = 1 + (AGE_SC[big] / AGE_SC[0] - 1) * DEF_GROW, rs = [];
+    let room = 0;
+    while (room < m) {
+      r += rs.length ? px('ring', z) : !was ? px('first', 1 + (z - 1) * 0.25) : stalk ? px('stalk', (was + z) / 2, STALK_GAP) : px('group', (was + z) / 2);
+      const cap = Math.max(2, Math.floor(2 * FAN_HALF * r / px('side', z)));
+      rs.push([r, cap]); room += cap;
+    }
+    was = z;
+    let left = m;
+    return rs.map(([rr, cap]) => { const c = Math.round(left * cap / room); room -= cap; left -= c; return [rr, c]; });
+  });
+}
+let defAt = new Map(), defT = -1; // each beaver's place in it this frame: [its kind's rings, how many of its kind, which one it is]
+function defSpot(b) {
+  if (defT !== now || !defAt.has(b)) { // (one back from a fight this frame has no place yet: they are given out afresh)
+    defT = now; defAt = new Map();
+    const kinds = [[], [], [], []], ages = [0, 0, 0, 0]; let all = 0;
+    for (const o of buddies) {
+      const k = o.down || isMerc(o) ? -1 : o.job === 'healer' ? 0 : o.job === 'archer' ? 1 : isWar(o) ? 2 : o.job === 'stalker' ? 3 : -1;
+      if (k < 0) continue;
+      all++; // (fighters away fighting count, or the fan would open up in the middle of a fight)
+      if ((k === 1 || k === 2) && !o.following && o !== b) continue;
+      kinds[k].push(o); ages[k] = Math.max(ages[k], rankAge(o) < 0 ? 2 : rankAge(o)); // (a badger is as broad as an adult)
+    }
+    const rings = defRings(kinds.map((l, k) => [l.length, ages[k], k === 3]), all);
+    kinds.forEach((l, k) => l.sort((x, y) => rankAge(x) - rankAge(y)).forEach((o, i) => defAt.set(o, [rings[k], l.length, i])));
+  }
+  const [rs, m, i] = defAt.get(b) || [[], 0, 0];
+  return fanPlace(rs, m, i, heading());
+}
 function healSpot(b) {
   const { list, gap } = healRank(), i = Math.max(0, list.indexOf(b)), ha = heading();
-  if (state.stance === 'defensive') return fanPlace(fanRings(list.length, 0).map(([r, cap]) => [r - DEF_ARCH_IN, cap]), list.length, i, ha);
+  if (state.stance === 'defensive') return defSpot(b);
   const row = Math.floor(i / HEAL_WIDE), side = (i % HEAL_WIDE - (Math.min(HEAL_WIDE, list.length - row * HEAL_WIDE) - 1) / 2) * gap;
   const back = (herdBack ? herdBack + gap : ESCORT_BACK) + row * gap, c = Math.cos(ha), n = Math.sin(ha);
   return [player.x - c * back - n * side, player.y - n * back + c * side, ha];
@@ -5557,21 +5615,11 @@ function escortSpot(b) {
     if (o === b) found = true; else if (g === gi && (a < age || (a === age && !found))) k++;
   }
   if (!found) k = 0;
-  // DEFENSIVE (the owner's formation; Retreat uses the ordinary ranks below, behind its block of workers): the
-  // fighters stand in THE WORK FAN'S SHAPE, in front of you (the owner: "like the fan of workers in natural. that's
-  // the shape"): the same rings (FAN_R0 out, FAN_RING apart), the same reach (±FAN_HALF) and the same spread along
-  // each ring as workFan gives the workers in Natural, each facing outward. Archers take the rings nearest you and
-  // warriors the rings beyond them, so warriors are the leading edge (the owner's: "Archers are the inner arc").
-  // Within a ring places go from its middle outward, alternating sides.
   if (state.stance === 'defensive') {
+    if (gi !== 2) return defSpot(b);
     const ha = heading(), mid = (i, c) => (i % 2 ? 1 : -1) * (c % 2 ? Math.ceil(i / 2) : Math.floor(i / 2) + 0.5); // the i-th place of c, counted from the middle
-    if (gi === 2) { const tg = ESCORT_GAP * AGE_SC[big], r = (herdBack || tg) + tg; return [player.x - Math.cos(ha + mid(k, len[2]) * tg / r) * r, player.y - Math.sin(ha + mid(k, len[2]) * tg / r) * r, ha]; }
-    // archers take the rings nearest you and warriors the rings beyond them, so warriors lead (the owner's). The
-    // archers' rings sit DEF_ARCH_IN nearer you than the fan's own, so they don't stand under the warriors' tails.
-    // Archers fill the outermost of their rings first; warriors the nearest of theirs.
-    const k0 = fanRings(healRank().list.length, 0).length, arch = fanRings(len[1], k0); // (the healers' ring is inside them)
-    const rs = gi === 1 ? arch.map(([r, cap]) => [r - DEF_ARCH_IN, cap]).reverse() : fanRings(len[0], k0 + arch.length);
-    return fanPlace(rs, len[gi], k, ha);
+    const tg = ESCORT_GAP * AGE_SC[big], r = (herdBack || tg) + tg;
+    return [player.x - Math.cos(ha + mid(k, len[2]) * tg / r) * r, player.y - Math.sin(ha + mid(k, len[2]) * tg / r) * r, ha];
   }
   const gap = ESCORT_GAP * AGE_SC[big], wide = Math.max(3, Math.min(8, Math.ceil(Math.sqrt((len[0] + len[1] + len[2]) * 1.5))));
   const healRoom = healDepth(); // the healers' rank comes first
@@ -5598,11 +5646,54 @@ function followTo(b, tx, ty, sp, dt) {
   kitWalk(b, tx, ty, sp, dt, followStop(b));
   if (b.moving) b.a = a0 + angTo(a0, b.a) * Math.min(1, 12 * dt);
 }
+// KEEPING A PLACE IN A FORMATION, SMOOTHLY (the owner saw the ends of the arcs "turn in sharp increments", 2026-12-30). On
+// a turn the places at the inside end barely move or slide backward; followTo runs flat out to its place, stops dead,
+// waits and snaps round. Here a beaver goes at the pace its place moves plus GLIDE_CATCH of the gap a second (easing
+// into it at GLIDE_EASE, `top` x your speed at most), and faces a mix of the family's way (ha when you stand still) and
+// its own. With a cliff or a shut dam in between it walks round as before.
+const GLIDE_CATCH = 5, GLIDE_EASE = 20, GLIDE_FACE = 0.6;
+// When you start, stop or turn, a beaver whose place does the same does it with you, at once (youStep: the change in
+// your own pace this frame). Eased like the rest, everyone coasted 3px on as you stopped and slid 7px back (the owner saw it).
+const youPace = { x: 0, y: 0, px: 0, py: 0, dx: 0, dy: 0 };
+function youStep(dt) {
+  if (dt <= 0) return;
+  let vx = (player.x - youPace.px) / dt, vy = (player.y - youPace.py) / dt;
+  if (Math.hypot(vx, vy) > SPEED * 6) vx = vy = 0; // (you were moved, not running)
+  Object.assign(youPace, { dx: vx - youPace.x, dy: vy - youPace.y, x: vx, y: vy, px: player.x, py: player.y });
+}
+function glide(b, tx, ty, ha, dt, top) {
+  if (dt <= 0) return;
+  if (!(now - b.glT < dt * 2.5)) { b.glX = tx; b.glY = ty; b.gvx = b.gvy = b.gpx = b.gpy = b.gfx = b.gfy = 0; } // it was doing something else
+  let px = (tx - b.glX) / dt, py = (ty - b.glY) / dt;
+  if (Math.hypot(px, py) > SPEED * 6) px = py = 0; // it was given another place
+  const ax = px - b.gpx, ay = py - b.gpy; // how its place's pace changed
+  b.glT = now; b.glX = tx; b.glY = ty; b.gpx = px; b.gpy = py;
+  const x0 = b.x, y0 = b.y, dx = tx - x0, dy = ty - y0, d = Math.hypot(dx, dy);
+  if (!canStand(tx, ty) || isCliff(Math.floor(x0 / CELL), Math.floor(y0 / CELL)) || (shutTo(b) && (outOfDams({ x: tx, y: ty }, 8) || damDetour(b, tx, ty))) || (d > 14 && !clearLine(x0, y0, tx, ty))) {
+    followTo(b, tx, ty, SPEED * top * (1 + 0.7 * Math.min(1, d / 100)) / 1.7, dt);
+    b.gfx = b.gvx = (b.x - x0) / dt; b.gfy = b.gvy = (b.y - y0) / dt;
+    if (!b.moving) b.a += angTo(b.a, ha) * Math.min(1, 6 * dt);
+    return;
+  }
+  let wx = px + (dx - px * dt) * GLIDE_CATCH, wy = py + (dy - py * dt) * GLIDE_CATCH; // (px * dt: the step it is about to take)
+  const w = Math.hypot(wx, wy), cap = SPEED * top * swim(x0, y0), e = 1 - Math.exp(-GLIDE_EASE * dt);
+  if (w > cap) { wx *= cap / w; wy *= cap / w; }
+  const yd = Math.hypot(youPace.dx, youPace.dy);
+  if (yd > 1) { // the part of your change its place shares, never past the pace it wants
+    const ux = youPace.dx / yd, uy = youPace.dy / yd, st = Math.min(yd, ax * ux + ay * uy, (wx - b.gvx) * ux + (wy - b.gvy) * uy);
+    if (st > 0) { b.gvx += ux * st; b.gvy += uy * st; }
+  }
+  b.gvx += (wx - b.gvx) * e; b.gvy += (wy - b.gvy) * e;
+  b.gfx += (b.gvx - b.gfx) * e; b.gfy += (b.gvy - b.gfy) * e; // it turns by its eased pace, or it would snap round as you turn
+  b.x += b.gvx * dt; b.y += b.gvy * dt;
+  windPush(b, dt); cliffPush(b, BODY);
+  const v = Math.hypot(b.gvx, b.gvy), f = player.moving ? heading() : ha;
+  b.moving = v > 6; if (b.moving) b.walk += v * dt * 0.08;
+  b.a += angTo(b.a, Math.atan2(Math.sin(f) * GLIDE_FACE + b.gfy / SPEED, Math.cos(f) * GLIDE_FACE + b.gfx / SPEED)) * (1 - Math.exp(-8 * dt));
+}
 function holdRank(b, dt, far) {
   const [ex, ey, ha] = escortSpot(b), [tx, ty] = placeAt(ex, ey);
-  const lag = Math.min(1, Math.hypot(tx - b.x, ty - b.y) / 100);
-  followTo(b, tx, ty, SPEED * far * (1 + 0.7 * lag), dt);
-  if (!b.moving) b.a += angTo(b.a, ha) * Math.min(1, 6 * dt);
+  glide(b, tx, ty, ha, dt, 1.7 * far);
 }
 // a fighter or demolition beaver that has been left far behind turns up beside you
 function rejoin(b, w = 160) { [b.x, b.y] = yourSide(player.x + (Math.random() - .5) * w, player.y + (Math.random() - .5) * w); b.nav = null; } // (never across a cliff from you)
@@ -5738,14 +5829,14 @@ const inTheOpen = () => [...beaverTargets(), ...buddies.filter(b => unseen(b) &&
 const roused = f => f.rage > now;
 const byDagger = f => foeAlive(f) && !eagles.includes(f) && !wasps.includes(f) && !f.leaving && !f.dust && !(f.rise < 1) && !lurking(f);
 function stalkOff(b) { b.amb = null; b.mark = null; b.at = false; b.stabT = null; b.homing = false; b.seenT = 0; b.lash = 0; }
-// Their place: always in front of everybody (the owner's), shoulder to shoulder in an arc centred dead ahead, just
-// STALK_GAP beyond the farthest ring of the others so that they aren't stretched out far
-const STALK_GAP = 28, STALK_SIDE = 40, STALK_ARC = 1.2;
+// Their place (Defensive: defSpot): always in front of everybody (the owner's), shoulder to shoulder in an arc centred dead ahead, just
+// STALK_OUT beyond the farthest ring of the others so that they aren't stretched out far
+const STALK_OUT = 45, STALK_GAP = 28, STALK_SIDE = 40, STALK_ARC = 1.2;
 function stalkSpot(b) {
-  const n = j => buddies.reduce((k, o) => k + (!o.down && (j === 'war' ? isWar(o) && !isMerc(o) : o.job === j) ? 1 : 0), 0), list = buddies.filter(o => o.job === 'stalker' && !o.down);
-  const k0 = state.stance === 'natural' ? fanRings(theFan ? theFan.pts.length : 0, 0).length
-    : state.stance === 'defensive' ? ['healer', 'archer', 'war'].reduce((k, j) => k + fanRings(n(j), k).length, 0) : 0;
-  let i = Math.max(0, list.indexOf(b)), left = list.length, r = k0 ? FAN_R0 + (k0 - 1) * FAN_RING + STALK_GAP : FAN_R0, cap;
+  if (state.stance === 'defensive') return defSpot(b); // the outermost fan
+  const list = buddies.filter(o => o.job === 'stalker' && !o.down);
+  const out = state.stance === 'natural' && theFan ? theFan.last : 0;
+  let i = Math.max(0, list.indexOf(b)), left = list.length, r = out ? out + STALK_OUT : FAN_R0, cap;
   while (i >= (cap = Math.floor(2 * STALK_ARC * r / STALK_SIDE) + 1)) { i -= cap; left -= cap; r += STALK_GAP; }
   const a = heading() + (i - (Math.min(cap, left) - 1) / 2) * STALK_SIDE / r;
   return [player.x + Math.cos(a) * r, player.y + Math.sin(a) * r, a];
@@ -5753,7 +5844,7 @@ function stalkSpot(b) {
 // ---- the double tap
 let stalkTap = null; // the first of the two: { t, x, y, f }
 function foeAtTap(sx, sy) {
-  const x = player.x + (sx - W / 2) / ZOOM, y = player.y + (sy - H / 2) / ZOOM;
+  const x = viewX() + (sx - W / 2) / ZOOM, y = player.y + (sy - H / 2) / ZOOM;
   let best = null, bs = 1e9;
   for (const f of new Set([...foesNear(x, y, 160), ...eagles])) {
     const d = Math.hypot(f.x - x, f.y - 8 - (f.alt || 0) * 70 - y) - bigOf(f);
@@ -6022,7 +6113,7 @@ function drawScoutMarks() {
   const put = []; // (kept a finger apart)
   for (const m of scoutMarks) {
     if (!buddies.includes(m.b) || !foeAlive(m.f)) continue;
-    const sx = W / 2 + (m.b.x - player.x) * ZOOM, sy = H / 2 + (m.b.y - 40 - player.y) * ZOOM, x = Math.max(30, Math.min(W - 30, sx)); let y = Math.max(104, Math.min(H - 110, sy - 6));
+    const sx = W / 2 + (m.b.x - viewX()) * ZOOM, sy = H / 2 + (m.b.y - 40 - player.y) * ZOOM, x = Math.max(30, Math.min(W - 30, sx)); let y = Math.max(104, Math.min(H - 110, sy - 6));
     for (let i = 0; i < 6; i++) { const o = put.find(p => Math.hypot(p[0] - x, p[1] - y) < 40); if (!o) break; y = o[1] - Math.sqrt(Math.max(0, 1640 - (o[0] - x) ** 2)); }
     put.push([x, y]); m.sx = x; m.sy = y;
     const a = Math.atan2(m.f.y - m.b.y, m.f.x - m.b.x), pop = Math.min(1, (now - m.t0) / 0.18), k = pop * (1 + 0.35 * Math.max(0, 1 - (now - m.t0) / 0.35)), beat = 1 + 0.05 * Math.sin(now * 7);
@@ -6103,7 +6194,7 @@ function blockAt(wx, wy) {
 }
 function tapBlock(sx, sy) {
   if (!state.fam.demo || herding() || panelOpen()) return false;
-  const wx = player.x - VW() / 2 + sx / ZOOM, wy = player.y - VH() / 2 + sy / ZOOM;
+  const wx = viewX() - VW() / 2 + sx / ZOOM, wy = player.y - VH() / 2 + sy / ZOOM;
   let c = blockAt(wx, wy);
   for (let i = 0; !c && i < 8; i++) c = blockAt(wx + Math.cos(i * 0.785) * 20, wy + Math.sin(i * 0.785) * 20); // a finger is not a pin: a near miss counts
   if (!c) return false;
@@ -6973,7 +7064,7 @@ const WILD_N = 3, MATE_NEAR = 15, MATE_FAR = 65 / 3, MATE_DROP = 4.6;
 // runs long before this line.)
 const mateFar = () => MATE_FAR;
 const mateSide = f => Math.floor(((Math.atan2(f.y - player.y, f.x - player.x) + Math.PI * 2.25) % (Math.PI * 2)) / (Math.PI / 2)); // 0 E, 1 S, 2 W, 3 N
-const onScreen = (x, y, pad = 120) => Math.abs(x - player.x) < VW() / 2 + pad && Math.abs(y - player.y) < VH() / 2 + pad;
+const onScreen = (x, y, pad = 120) => Math.abs(x - viewX()) < VW() / 2 + pad && Math.abs(y - player.y) < VH() / 2 + pad;
 const leavers = [];
 const byState = st => state.females.filter(f => f.st === st);
 function spawnMate() {
@@ -7298,7 +7389,7 @@ function movePlayer(dt) {
   if (keys['a'] || keys['arrowleft']) mx -= 1;
   if (keys['d'] || keys['arrowright']) mx += 1;
   if (pointer) {
-    const dx = pointer.touch ? pointer.x - pointer.ox : pointer.x - W / 2;
+    const dx = pointer.touch ? pointer.x - pointer.ox : pointer.x - W / 2 + lead.x * ZOOM; // (a mouse steers from where you are drawn)
     const dy = pointer.touch ? pointer.y - pointer.oy : pointer.y - H / 2;
     const d = Math.hypot(dx, dy);
     if (d > (pointer.touch ? 8 : 20)) { mx = dx / d; my = dy / d; }
@@ -7357,9 +7448,8 @@ function workerAI(b, dt, fan) {
     // its place the faster it runs (up to 2.5× a kit's pace). A load is kept, and stashed if you walk through a dam.
     b.target = null; b.hauling = false; b.back = false; b.meatT = null; // (no meat is fetched while herding either)
     if (fromP > 2400) rejoin(b, 200);
-    const slot = fan.pts[fan.at.get(b)] || player, ds = Math.hypot(slot.x - b.x, slot.y - b.y);
-    if (ds > followStop(b)) followTo(b, slot.x, slot.y, SPEED * (1 + Math.min(1, ds / 70)), dt);
-    else { b.moving = false; b.a += angTo(b.a, fan.a + (slot.da || 0)) * Math.min(1, 6 * dt); }
+    const slot = fan.pts[fan.at.get(b)] || player;
+    glide(b, slot.x, slot.y, fan.a + (slot.da || 0), dt, 2);
     return;
   }
   // full: waddle to the nearest dam and stash it there
@@ -7450,9 +7540,9 @@ function workerAI(b, dt, fan) {
   } else {
     // nothing to chop at its spot: keep formation. The farther it has fallen behind its spot, the faster it runs
     // (up to 2.5× a kit's pace, so it out-runs you and the fan closes up again)
-    // (start and stop distances differ, as in the herd and the ranks: with one threshold a worker caught its moving
-    // spot, stood a frame and set off again, about one frame in three while you walked: the owner saw it as bumping)
-    if (ds > (walking ? FOLLOW_STOP : 8)) { b.moving = walking; followTo(b, slot.x, slot.y, b.back ? wsp : SPEED * (1 + Math.min(1, ds / 120)), dt); }
+    // (smoothly, as the herd and the ranks do: glide; one running back from a dam runs at its own pace)
+    if (!b.back) glide(b, slot.x, slot.y, fan.a + (slot.da || 0), dt, 2);
+    else if (ds > (walking ? FOLLOW_STOP : 8)) { b.moving = walking; followTo(b, slot.x, slot.y, wsp, dt); }
     else b.a += angTo(b.a, fan.a + (slot.da || 0)) * Math.min(1, 6 * dt); // in place: turn to face outward
   }
 }
@@ -8538,13 +8628,32 @@ function waterCol(pass, bi) {
 }
 
 // Camera zoom (< 1 = zoomed out). The world viewport is the screen size divided by ZOOM.
-let ZOOM = 0.82; // (the god's-eye view changes it; the game never does)
+const ZOOM0 = 0.779; // (0.82 until 2026-12-30: the owner's, 5% farther out)
+let ZOOM = ZOOM0; // (the map's settings and the god's-eye view change it)
 const VW = () => W / ZOOM, VH = () => H / ZOOM;
+// ---------- the view leads you ----------
+// Running sideways slides the view that way, so more of what's ahead shows (a trial of the owner's idea, 2026-12-30:
+// a phone shows 13 m to each side, less than the 16 m a predator notices you from). lead.x is how far the view's middle
+// is from you, in world px: ANYTHING THAT ASKS WHAT IS ON SCREEN, OR TURNS A SCREEN POINT INTO A PLACE, GOES BY viewX(),
+// NOT player.x. It goes by how far sideways you run (straight up or down brings it back), stays where it is when you
+// stand still, and goes back to the middle in Retreat, where what is behind you matters. A spring that never overshoots
+// moves it, so quick zigzags hardly do. A screen wider than LEAD_FULL shows plenty already: less there.
+const LEAD_M = 3.5, LEAD_T = 1.5, LEAD_FULL = 600; // metres on a phone; seconds until it is nearly there; world px across
+const lead = { x: 0, v: 0, m: LEAD_M, t: LEAD_T };
+const viewX = () => player.x + lead.x;
+const leadMax = () => Math.min(lead.m / M_PER_CELL * CELL * Math.min(1, LEAD_FULL * ZOOM0 / W), VW() * 0.3); // (the screen's own width: zooming doesn't change it)
+function updateLead(dt) {
+  if (GODVIEW || dt <= 0) return;
+  const w = 3.9 / lead.t, home = state.stance === 'retreat';
+  const to = home ? 0 : player.moving ? Math.cos(player.a) * leadMax() : lead.x;
+  const n = Math.ceil(dt * w / 0.1), h = dt / n; // (small steps: smooth whatever the frame rate)
+  for (let i = 0; i < n; i++) { lead.v += (w * w * (to - lead.x) - 2 * w * lead.v) * h; lead.x += lead.v * h; }
+}
 
 function draw() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   const sx = (Math.random() - .5) * shake, sy = (Math.random() - .5) * shake;
-  const camX = player.x - VW() / 2 + sx, camY = player.y - VH() / 2 + sy + formCamOff();
+  const camX = viewX() - VW() / 2 + sx, camY = player.y - VH() / 2 + sy + formCamOff();
   ctx.fillStyle = groundCol(Math.floor(player.x / CELL), Math.floor(player.y / CELL));
   ctx.fillRect(0, 0, W, H);
   ctx.scale(ZOOM, ZOOM);
@@ -8745,11 +8854,11 @@ function draw() {
   } });
   for (const l of leavers) sprites.push({ y: l.y, f: () => { ctx.save(); ctx.globalAlpha = Math.max(0, 1 - l.t / 4); drawBeaver(l, 0.85 * KIT_SZ, '#a4683c'); ctx.restore(); } });
   for (const w of wolves) sprites.push({ y: w.y, f: () => { ctx.globalAlpha = wolfFade(w); drawWolf(w); ctx.globalAlpha = 1; } });
-  for (const n of snakes) if (Math.abs(n.x - player.x) < VW() / 2 + 80 && Math.abs(n.y - player.y) < VH() / 2 + 80) sprites.push({ y: n.y, f: () => drawSnake(n) });
-  for (const n of wilds) if (Math.abs(n.x - player.x) < VW() / 2 + 110 && Math.abs(n.y - player.y) < VH() / 2 + 110) sprites.push({ y: n.y, f: () => drawWild(n) });
-  for (const z of zombies) if (Math.abs(z.x - player.x) < VW() / 2 + 60 && Math.abs(z.y - player.y) < VH() / 2 + 60) sprites.push({ y: z.y, f: () => drawZombie(z) });
+  for (const n of snakes) if (Math.abs(n.x - viewX()) < VW() / 2 + 80 && Math.abs(n.y - player.y) < VH() / 2 + 80) sprites.push({ y: n.y, f: () => drawSnake(n) });
+  for (const n of wilds) if (Math.abs(n.x - viewX()) < VW() / 2 + 110 && Math.abs(n.y - player.y) < VH() / 2 + 110) sprites.push({ y: n.y, f: () => drawWild(n) });
+  for (const z of zombies) if (Math.abs(z.x - viewX()) < VW() / 2 + 60 && Math.abs(z.y - player.y) < VH() / 2 + 60) sprites.push({ y: z.y, f: () => drawZombie(z) });
   for (const w of wasps) sprites.push({ y: w.y + 30, f: () => drawWasp(w) });
-  for (const e of beasts) if (Math.abs(e.x - player.x) < VW() / 2 + 80 && Math.abs(e.y - player.y) < VH() / 2 + 80) sprites.push({ y: lurking(e) ? e.y - 40 : e.y, f: () => drawBeast(e) });
+  for (const e of beasts) if (Math.abs(e.x - viewX()) < VW() / 2 + 80 && Math.abs(e.y - player.y) < VH() / 2 + 80) sprites.push({ y: lurking(e) ? e.y - 40 : e.y, f: () => drawBeast(e) });
   const hurtFlash = now - hurtT < 0.15 ? '#d0453a' : null;
   const blink = now < invulnUntil && Math.floor(now * 12) % 2 === 0;
   if (!blink && !GODVIEW) sprites.push({ y: player.y, f: () => drawBeaver(player, YOU_SZ, hurtFlash) });
@@ -8876,7 +8985,7 @@ function draw() {
   const tgt = nearestDam(player.x, player.y);
   edgeArrow(tgt.x, tgt.y, leadingHer ? '#ff8a6b' : '#7fd3ff', 'DAM', leadingHer, 1);
   // wild females: small faint arrows; only the nearest gets a distance label
-  const wildF = byState('wild').filter(m => Math.abs(m.x - player.x) >= VW() / 2 || Math.abs(m.y - player.y) >= VH() / 2)
+  const wildF = byState('wild').filter(m => Math.abs(m.x - viewX()) >= VW() / 2 || Math.abs(m.y - player.y) >= VH() / 2)
     .sort((p, q) => Math.hypot(p.x - player.x, p.y - player.y) - Math.hypot(q.x - player.x, q.y - player.y));
   wildF.forEach((m, i) => edgeArrow(m.x, m.y, '#ff6fb0', i ? null : '♀', false, 0.5, 0.55));
   const mk = eventMark();
@@ -8902,7 +9011,7 @@ function fightsOff() {
   const hw = VW() / 2, hh = VH() / 2, fights = [];
   for (const b of buddies) {
     if (!isFighter(b) || !b.fighting) continue;
-    const dx = b.x - player.x, dy = b.y - player.y, out = Math.max(Math.abs(dx) - hw, Math.abs(dy) - hh);
+    const dx = b.x - viewX(), dy = b.y - player.y, out = Math.max(Math.abs(dx) - hw, Math.abs(dy) - hh);
     if (out <= 0) continue;
     let f = fights.find(f => Math.hypot(f.x / f.n - b.x, f.y / f.n - b.y) < GLOW_JOIN);
     if (!f) fights.push(f = { x: 0, y: 0, n: 0 });
@@ -8915,7 +9024,7 @@ function fightsOff() {
 // is in view. a scales the strength; it fades in over the first GLOW_IN px past the edge.
 // least: how strong it is at the very edge, 0 to 1. Returns where on the screen it sits.
 function edgeGlow(wx, wy, r, rgb, a, least = 0) {
-  const dx = (wx - player.x) * ZOOM, dy = (wy - player.y) * ZOOM;
+  const dx = (wx - viewX()) * ZOOM, dy = (wy - player.y) * ZOOM; // (from the middle of the view)
   const out = Math.max(Math.abs(dx) - W / 2, Math.abs(dy) - H / 2) / ZOOM;
   if (out <= 0) return false;
   const side = Math.abs(dx) * H > Math.abs(dy) * W, t = side ? (W / 2) / Math.abs(dx) : (H / 2) / Math.abs(dy);
@@ -8999,7 +9108,7 @@ function drawEagleMarks() {
   }
 }
 function edgeArrow(wx, wy, col, name, urgent, size, alpha = 1) {
-  const dx = wx - player.x, dy = wy - player.y, dd = Math.hypot(dx, dy);
+  const dx = wx - viewX(), dy = wy - player.y, dd = Math.hypot(wx - player.x, dy); // it points from the middle of the view; the metres are from you
   if (Math.abs(dx) < VW() / 2 && Math.abs(dy) < VH() / 2) return;
   ctx.save(); ctx.globalAlpha = alpha;
   const a = Math.atan2(dy, dx);
@@ -9027,7 +9136,7 @@ function edgeArrow(wx, wy, col, name, urgent, size, alpha = 1) {
 // stack outward in the panel's order. Three sliders: the space between beavers, the gap between units, and how far
 // the first unit stands from the player. The line at the foot of the panel spells the set-up out, to quote back.
 const FORM_N = 10;
-const FORM_PATS = [['pack', 'Tight pack'], ['ranks', 'Ranks'], ['arcs', 'Tight fan'], ['fan', 'Wide fan'], ['wfan', 'Work fan'], ['line', 'Line'], ['column', 'Column'], ['ring', 'Circle']];
+const FORM_PATS = [['pack', 'Tight pack'], ['ranks', 'Ranks'], ['arcs', 'Tight fan'], ['fan', 'Wide fan'], ['wfan', 'Work fan'], ['def', 'Defensive fan'], ['line', 'Line'], ['column', 'Column'], ['ring', 'Circle']];
 const FORM_SIDES = [['front', 'In front', 0], ['back', 'Behind', Math.PI], ['left', 'Left', -Math.PI / 2], ['right', 'Right', Math.PI / 2]];
 const FORM_UNITS = { worker: ['Workers', '#4aa3ff'], warrior: ['Warriors', '#ff5a4a'], archer: ['Archers', '#58c26a'], demo: ['Demolition', '#ffd23f'] };
 // The two presets are the real stances, place for place (checked against the game with 10 of each), but for one
@@ -9038,7 +9147,7 @@ const FORM_PRESETS = {
   // Natural: the workers' fan in front (its rings fill from the nearest out, where Defensive's fighters fill the
   // outermost first), and everyone else in ranks behind, the first ESCORT_BACK from you
   Natural: { sp: HERD_GAP, gap: 0, r0: ESCORT_BACK, units: [['worker', 'wfan', 'front'], ['demo', 'arcs', 'back'], ['archer', 'ranks', 'back'], ['warrior', 'ranks', 'back']] },
-  Defensive: { sp: HERD_GAP, gap: 0, r0: HERD_R0, units: [['archer', 'fan', 'front'], ['warrior', 'fan', 'front'], ['worker', 'arcs', 'back'], ['demo', 'arcs', 'back']] },
+  Defensive: { sp: HERD_GAP, gap: 0, r0: HERD_R0, units: [['archer', 'def', 'front'], ['warrior', 'def', 'front'], ['worker', 'arcs', 'back'], ['demo', 'arcs', 'back']] },
   Retreat: { sp: HERD_GAP, gap: 0, r0: HERD_R0, units: [['worker', 'arcs', 'back'], ['demo', 'arcs', 'back'], ['archer', 'ranks', 'back'], ['warrior', 'ranks', 'back']] },
 };
 const formCfg = { sp: HERD_GAP, gap: 0, r0: HERD_R0, units: [] };
@@ -9046,16 +9155,16 @@ const formAt = new Map(); // beaver → [x, y, facing]
 // on a narrow screen the open panel covers the lower half, so the view is drawn with you a fifth of the screen higher
 const formCamOff = () => { const el = FORMTEST && W < 600 && $('ft'); return el && !el.classList.contains('shut') ? VH() * 0.2 : 0; };
 // how far apart a pattern's rows (or rings) are, for beavers s apart: the wide fan's rings are the work fan's
-const formPitch = (pat, s) => pat === 'fan' || pat === 'wfan' ? s * FAN_RING / HERD_GAP : pat === 'ranks' ? s * ESCORT_GAP * AGE_SC[0] / HERD_GAP : s;
+const formPitch = (pat, s) => pat === 'fan' ? s * FAN_RING / HERD_GAP : pat === 'wfan' ? s * WORK_RING / HERD_GAP : pat === 'ranks' ? s * ESCORT_GAP * AGE_SC[0] / HERD_GAP : s;
 // n beavers of one unit, the first row r from the player, s apart: their places as [forward, sideways, turn from the
 // unit's heading] in the unit's own frame, and how far out the last of them stands. The patterns are the game's own:
 // 'arcs' is workFan's Defensive herd, 'pack' its Retreat block, 'fan' the work fan's rings as escortSpot gives them
-// to Defensive's fighters (first ring FAN_R0 out, the outermost ring filled first, each beaver facing outward).
+// to Defensive's fighters (first ring FAN_R0 out, the outermost ring filled first, each beaver facing outward), 'wfan' the workers' (workRings).
 function formUnit(pat, n, r, s, wideN) {
   const pts = []; let last = r;
   if (pat === 'fan' || pat === 'wfan') {
-    const step = formPitch(pat, s), rings = [];
-    for (let k = 0, left = n; left > 0; k++) { const rr = Math.max(r, FAN_R0 * s / HERD_GAP) + k * step, cap = Math.max(2, Math.floor(2 * FAN_HALF * rr / step)); rings.push([rr, cap]); left -= cap; }
+    const step = formPitch(pat, s), rings = pat === 'wfan' ? workRings(n, 1).map(([rr, m]) => [Math.max(r - WORK_R0, 0) + rr * s / HERD_GAP, m]) : [];
+    if (pat === 'fan') for (let k = 0, left = n; left > 0; k++) { const rr = Math.max(r, FAN_R0 * s / HERD_GAP) + k * step, cap = Math.max(2, Math.floor(2 * FAN_HALF * rr / step)); rings.push([rr, cap]); left -= cap; }
     last = rings[rings.length - 1][0];
     if (pat === 'fan') rings.reverse(); // Defensive's fighters fill the outermost ring first; the work fan the nearest
     for (let left = n, k = 0; k < rings.length && left > 0; k++) {
@@ -9095,7 +9204,11 @@ function formLayout() {
     const sd = FORM_SIDES.find(x => x[0] === side), th = ha + sd[2], c = Math.cos(th), sn = Math.sin(th), s = formCfg.sp;
     const first = out[side] === undefined, prev = placed[side] || (placed[side] = []);
     let u;
-    if (pat === 'arcs' && !first) {
+    if (pat === 'def') { // the game's own (defRings): every unit with it, in the panel's order, in one fan; the sliders don't move it
+      const ds = formCfg.units.filter(x => x[1] === 'def' && x[2] === side).map(x => [x[0], buddies.filter(b => b.job === x[0]).length]), rs = defRings(ds.map(x => [x[1], 0, false]), ds.reduce((t, x) => t + x[1], 0))[ds.findIndex(x => x[0] === job)];
+      const pts = bs.map((b, i) => { const [x, y, a] = fanPlace(rs, bs.length, i, 0); return [x - player.x, y - player.y, a]; });
+      u = { pts, last: rs[rs.length - 1][0] };
+    } else if (pat === 'arcs' && !first) {
       u = formUnit(pat, bs.length, formCfg.r0, s);
       const need = s + formCfg.gap - 0.5; let d = 0;
       while (d < 2000 && u.pts.some(p => prev.some(q => Math.hypot(p[0] + d - q[0], p[1] - q[1]) < need))) d += 1;
@@ -9606,6 +9719,7 @@ function setMap(open) {
   mapEl.classList.toggle('hidden', !open);
   document.body.classList.toggle('mapOpen', open);
   if (!open) setHelp(false);
+  openSet(false);
   if (open) {
     if (panelOpen()) setPanel(true);
     helpEl.classList.add('hidden');
@@ -10294,7 +10408,7 @@ function updateFriends(dt) {
     if (m.bye > BYE) monkeys.splice(i, 1);
   }
   const want = friends.pal === 'monkey' ? friends.free.size * CAGE_N : 0;
-  for (let n = monkeys.filter(m => !m.bye).length; n < want; n++) { const a = n * 2.4, R = palIn ? Math.hypot(VW(), VH()) / 2 + 60 : 110; newMonkey(player.x + Math.cos(a) * R, player.y + Math.sin(a) * R, 'wait'); } // (a loaded game, or swapped in at a dam)
+  for (let n = monkeys.filter(m => !m.bye).length; n < want; n++) { const a = n * 2.4, R = palIn ? Math.hypot(VW(), VH()) / 2 + Math.abs(lead.x) + 60 : 110; newMonkey(player.x + Math.cos(a) * R, player.y + Math.sin(a) * R, 'wait'); } // (a loaded game, or swapped in at a dam)
   if (friends.pal === 'monkey') palIn = false;
   const load = monkeyLoad();
   for (const m of monkeys) {
@@ -10459,8 +10573,8 @@ function drawCageArrow() {
   if (!state.ventured) return;
   let r = null, best = CAGE_SEE / M_PER_CELL * CELL;
   for (const q of RESCUES) if (q.x && !helped(q)) { const d = Math.hypot(q.x - player.x, q.y - player.y); if (d < best) { best = d; r = q; } }
-  if (!r || (Math.abs(r.x - player.x) < VW() / 2 && Math.abs(r.y - player.y) < VH() / 2)) return;
-  const a = Math.atan2(r.y - player.y, r.x - player.x), R = Math.min(W / 2 - 40, H / 2 - 40), p = 1 + Math.sin(now * 3) * 0.06;
+  if (!r || (Math.abs(r.x - viewX()) < VW() / 2 && Math.abs(r.y - player.y) < VH() / 2)) return;
+  const a = Math.atan2(r.y - player.y, r.x - viewX()), R = Math.min(W / 2 - 40, H / 2 - 40), p = 1 + Math.sin(now * 3) * 0.06;
   ctx.save(); ctx.translate(W / 2 + Math.cos(a) * R, H / 2 + Math.sin(a) * R);
   ctx.save(); ctx.rotate(a); ctx.scale(p, p); ctx.fillStyle = '#5a3320'; ctx.strokeStyle = '#fff3dc'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-10, -12); ctx.lineTo(-5, 0); ctx.lineTo(-10, 12); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
   if (r.hole) giraffeHead(ctx, -20, 36); else if (r.sett) badgerHead(ctx, -14, 32); else if (r.roost) chickHead(ctx, -14, 32); else monkeyHead(ctx, -14, 32); ctx.font = '800 13px Rubik, sans-serif'; ctx.textAlign = 'left'; ctx.lineWidth = 3.5; ctx.strokeStyle = '#3b2412'; outText(Math.round(best / CELL * M_PER_CELL) + 'm', 2, 37, '#fff3dc');
@@ -10532,7 +10646,7 @@ function setPal(id) {
 const BYE = 1.8; // secs it takes to walk off
 const byeA = m => m.bye ? Math.max(0, 1 - m.bye / BYE) : 1;
 function newcomer(i) { // where one turns up: beside you in a loaded game, else just off screen
-  const a = heading() + Math.PI + (i % 2 ? 1 : -1) * (0.4 + i * 0.3), r = palIn ? Math.hypot(VW(), VH()) / 2 + 90 : 150;
+  const a = heading() + Math.PI + (i % 2 ? 1 : -1) * (0.4 + i * 0.3), r = palIn ? Math.hypot(VW(), VH()) / 2 + Math.abs(lead.x) + 90 : 150;
   return openSpot(player.x + Math.cos(a) * r, player.y + Math.sin(a) * r);
 }
 function newGiraffe(x, y) { const g = { x, y, a: 0, dir: 1, moving: false, walk: 0, nav: null, closing: false, bye: 0, ph: giraffes.length * 1.7, isGiraffe: true }; giraffes.push(g); return g; }
@@ -10951,7 +11065,7 @@ function updateChicks(dt) {
   }
   if (friends.pal === 'chick') {
     const want = chickN();
-    for (let n = chicks.filter(c => !c.bye).length; n < want; n++) { const a = n * 2.4, R = palIn ? Math.hypot(VW(), VH()) / 2 + 60 : 60; newChick(player.x + Math.cos(a) * R, player.y + Math.sin(a) * R); }
+    for (let n = chicks.filter(c => !c.bye).length; n < want; n++) { const a = n * 2.4, R = palIn ? Math.hypot(VW(), VH()) / 2 + Math.abs(lead.x) + 60 : 60; newChick(player.x + Math.cos(a) * R, player.y + Math.sin(a) * R); }
     palIn = false;
   }
   flockHunt(dt);
@@ -11309,8 +11423,8 @@ function drawRavenArrow() {
   if (!state.ventured) return;
   let r = null, best = RAVEN_SEE / M_PER_CELL * CELL;
   for (const q of RAVENS) if (!ravenGone(q)) { const d = Math.hypot(q.x - player.x, q.y - player.y); if (d < best) { best = d; r = q; } }
-  if (!r || (Math.abs(r.x - player.x) < VW() / 2 && Math.abs(r.y - player.y) < VH() / 2)) return;
-  const a = Math.atan2(r.y - player.y, r.x - player.x), R = Math.min(W / 2 - 40, H / 2 - 40), p = 1 + Math.sin(now * 3) * 0.06, tx = Math.round(best / CELL * M_PER_CELL) + 'm';
+  if (!r || (Math.abs(r.x - viewX()) < VW() / 2 && Math.abs(r.y - player.y) < VH() / 2)) return;
+  const a = Math.atan2(r.y - player.y, r.x - viewX()), R = Math.min(W / 2 - 40, H / 2 - 40), p = 1 + Math.sin(now * 3) * 0.06, tx = Math.round(best / CELL * M_PER_CELL) + 'm';
   ctx.save(); ctx.translate(W / 2 + Math.cos(a) * R, H / 2 + Math.sin(a) * R);
   ctx.save(); ctx.rotate(a); ctx.scale(p, p); ctx.fillStyle = '#1d1848'; ctx.strokeStyle = '#fff3dc'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-10, -12); ctx.lineTo(-5, 0); ctx.lineTo(-10, 12); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
   drawRaven(-16, 40, 0.42, ravenPose(0, 'still')); ctx.font = '800 13px Rubik, sans-serif'; ctx.textAlign = 'left'; ctx.lineWidth = 3.5; ctx.strokeStyle = '#241c38'; outText(tx, 2, 37, '#fff3dc');
@@ -11328,7 +11442,7 @@ function treasureMark(c, x, y, s) {
 // or is saved, and it is always day. Drag (mouse or finger) or WASD / arrow keys to move, Shift to go faster, the
 // wheel or − / + to zoom out and in, 🏠 to go back to the start, M or 🗺️ for the map. A corner readout gives the
 // distance from the start, the threat and the land under the middle of the screen.
-const GOD_SPEED = 900, GOD_FAST = 3, GOD_ZOOMS = [0.82, 0.6, 0.45, 0.33, 0.25, 0.18, 0.13, 0.09, 0.06, 0.04, 0.027, 0.018, 0.012], GOD_LIVE = 4; // screen px/s; the zoom steps (0.82 is the game's), those past GOD_LIVE drawn from tiles
+const GOD_SPEED = 900, GOD_FAST = 3, GOD_ZOOMS = [ZOOM0, 0.6, 0.45, 0.33, 0.25, 0.18, 0.13, 0.09, 0.06, 0.04, 0.027, 0.018, 0.012], GOD_LIVE = 4; // screen px/s; the zoom steps (the first is the game's), those past GOD_LIVE drawn from tiles
 let godZi = 0, godDrag = null, $godTx = null;
 // the build's time, on the readout, so an old cached copy can be told from the new one; ?at=x,y (metres) opens at a place, zoomed out
 const GOD_VER = new Date(BUILD * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -11852,6 +11966,7 @@ function frame(t) {
   if (bagOpen) { requestAnimationFrame(frame); return; } // and while you look through your treasures
   if (GODVIEW) { godStep(dt); godDraw(); godMarkers(); requestAnimationFrame(frame); return; }
   update(dt);
+  updateLead(dt);
   document.body.classList.toggle('safe', inSafeZone(player.x, player.y));
   document.body.classList.toggle('canSleep', canSleep());
   refreshWhere();
@@ -11860,6 +11975,40 @@ function frame(t) {
   drawJoystick();
   requestAnimationFrame(frame);
 }
+
+// ---------- the view's settings ----------
+// The ⚙️ beside the map's ? (the owner's, 2026-12-30): how far the view shifts, how long it takes, and the game's zoom.
+// Kept on this device (localStorage db3_view: { m, t, z }), not in the save, so starting over leaves them alone.
+// Each: [id, least, most, step, what it starts at, how it reads]. Zoom is in % of ZOOM0, 5 a step (the owner's).
+const VIEW_SET = {
+  z: [70, 130, 5, 100, v => `${v}%`],
+  m: [0, 6, 0.5, LEAD_M, v => v ? `${v} m` : 'Off'],
+  t: [0.5, 4, 0.25, LEAD_T, v => `${v} s`],
+};
+const view = { z: 100, m: LEAD_M, t: LEAD_T }, setEl = $('set');
+function applyView() {
+  lead.m = view.m; lead.t = view.t;
+  if (!GODVIEW) ZOOM = ZOOM0 * view.z / 100;
+  for (const k in VIEW_SET) {
+    const [lo, hi, , , tx] = VIEW_SET[k], el = setEl.querySelector(`[data-set="${k}"]`);
+    el.querySelector('b').textContent = tx(view[k]);
+    const [less, more] = el.querySelectorAll('button'); less.disabled = view[k] <= lo; more.disabled = view[k] >= hi;
+  }
+}
+function setView(k, v) {
+  const [lo, hi, step] = VIEW_SET[k];
+  view[k] = Math.max(lo, Math.min(hi, Math.round(v / step) * step));
+  try { localStorage.setItem('db3_view', JSON.stringify(view)); } catch (e) {}
+  applyView();
+}
+function loadView() {
+  try { const o = JSON.parse(localStorage.getItem('db3_view')) || {}; for (const k in VIEW_SET) if (isFinite(o[k]) && o[k] !== null) view[k] = Math.max(VIEW_SET[k][0], Math.min(VIEW_SET[k][1], +o[k])); } catch (e) {}
+  applyView();
+}
+function openSet(open) { setEl.classList.toggle('hidden', !open); $('mapSet').classList.toggle('on', open); }
+$('mapSet').onclick = e => { e.stopPropagation(); openSet(setEl.classList.contains('hidden')); };
+for (const k in VIEW_SET) setEl.querySelectorAll(`[data-set="${k}"] button`).forEach((b, i) => { b.onclick = e => { e.stopPropagation(); setView(k, view[k] + (i ? 1 : -1) * VIEW_SET[k][2]); }; });
+$('setReset').onclick = e => { e.stopPropagation(); for (const k in VIEW_SET) setView(k, VIEW_SET[k][3]); };
 
 // ---------- startup ----------
 // The build menu reopens if it was open when the game was last saved. This runs here, after every `const` above
@@ -11872,6 +12021,7 @@ loadEvent(); // (an event that was running when the game was last saved)
 for (const d of allDams()) clearDamGround(d); // (dams built before ponds needed clear ground: no block over the water)
 if (FORMTEST) formTestStart();
 if (GODVIEW) godStart();
+loadView();
 refreshUI();
 // a new game starts with no family at all: point the player at the first thing to do
 if (!GODVIEW && famSize() === 0 && !state.females.some(f => f.st !== 'wild')) setTimeout(() => { if (famSize() === 0) floatText(player.x, player.y - 70, '💕 Follow a pink arrow: find a female', '#ff9ecf', 17); }, 1500);
@@ -11905,7 +12055,7 @@ window.__beaver = {
   hushX, stabDmg, STAB_CD, AMB_X, SCOUT_R, ambs, ambush, tapStalk, foeAtTap, unseen, roused, rouse, stalkSpot, beaverTargets, eagles, scoutMarks: () => scoutMarks,
   assign, restAll, roleN, famSize, crewSize, crewTop, popCap, damGrowCost, damFull, damTop, sizeLv, DAM_GROWS, POP_BASE, POP_PER, hurtBeaver, killKit, graves,
   fightsOff, edgePulse, pulses, cries, hurtBeaver, PULSE_WOLF, PULSE_HORDE, growUp, ageN, setAge: a => { selAge = a; refreshUI(); }, ageSpd, AGE_X, AGE_HP, AGE_LOAD, AGE_SPD, GROW_N, GROW_MEAT, GROW_T, meats, MEAT_DROP, MEAT_SPOIL, MEAT_CAP, meatCap, dropMeat, putMeat, updateMeat, growing, grownUp,
-  KIT_SZ, YOU_SZ, AGE_SC, kitScale, escortSpot, napSpots, treeRing, workFan, fan: () => ({ a: fanA }), get napDam() { return napDam; }, setStance, cycleStance, STANCES,
+  lead, viewX, updateLead, onScreen, draw, view, setView, get ZOOM() { return ZOOM; }, KIT_SZ, YOU_SZ, AGE_SC, kitScale, escortSpot, defRings, napSpots, treeRing, workFan, fan: () => ({ a: fanA }), get napDam() { return napDam; }, setStance, cycleStance, STANCES,
   // fighters
   FIGHT_SZ, MELEE, FIGHT_ROOM, hogPick, foxPick, wolfPick, newWolf, bloods, bloodSpray, jabExt, JAB_REACH, JAB_LUNGE, pickFoe, assignFighters, foeScan, engaged, CHASE_OFF, jabDmg, spearDmg, armorHp, bowDmg, garbHp, archerAI, arrows, foesNear, hitFoe,
   // demolition and cliffs
