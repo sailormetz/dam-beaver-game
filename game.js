@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798605987;
+const BUILD = 1798606053;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -3069,7 +3069,7 @@ function statRows(job) {
     ['A stab every', A3(() => sec(STAB_CD))],
     ['Ambush damage', A3(b => n1(stabDmg() * AMB_X * ageX(b)))],
     ['Spots enemies', A3(() => Math.round(SCOUT_R / CELL * M_PER_CELL) + ' m')],
-    [`Hides you (max ${Math.round(HUSH_MAX * 100)}%)`, A3(() => Math.round(HUSH * 100) + '%')]];
+    ['Hides you by', A3(() => Math.round(HUSH * 100) + '%')]];
   if (job === 'healer') return [
     ['Health', A3(b => Math.round(BUDDY_HP * ageHp(b)))],
     ['Heals by', A3(b => numStr(healHp() * ageLoad(b)) + ' HP')],
