@@ -62,9 +62,9 @@ The entries further down were written for `dam-beaver` and describe ladders, tre
 
 Cloak and hood `#7d58b8` (was near black), a paler hem on the hood behind the eyes, no band across the eyes; the face is an ordinary beaver's. Shades mine. The shadow form is unchanged. Looked at by day in the south, north and east and at night in the west, all three ages; not on a phone.
 
-### A PLAIN NINJA SUIT, NO CAPE (2026-12-30, the owner's: the cloaks "look like vampire capes"; "closer to the simple outfits of other beavers, just more purple coverage in that ninja style"). Where the entry above gives a cloak or hood, this wins.
+### A SOLID PURPLE BODY AND ONE HEADBAND (2026-12-30, the owner's: the cloaks "look like vampire capes", and a ninja suit with belt, sleeves, ears and head wrap was "still so much unnecessary detail"). Where the entry above gives a cloak or hood, this wins.
 
-A close-fitting purple suit over the whole body, sleeves and ears, a head wrap to behind the eyes, a darker head band like the other jobs' and a belt; the face stays bare. Don't bring back a cloak, a ragged hem or a pointed hood. Details mine; a knot behind the band was tried and, with the belt, looked like a frowning face. Looked at in all four lands, one at night, all three ages; not on a phone.
+The body `#7d58b8`, one head band `#54368a` in the other jobs' place, and nothing else: face and feet are an ordinary beaver's, no outlines, and the purple runs right up to the band (a strip of fur between them read as one more stripe). **Don't add detail back.** The daggers are kept (they show the ladder's tier). Shades mine. Looked at in all four lands, one at night, all three ages; not on a phone.
 
 ### STALKERS HIDE THE FAMILY: 5% EACH, 20% AT MOST (2026-12-30, the owner's). Where the entries above say no detection nerf, this wins.
 
