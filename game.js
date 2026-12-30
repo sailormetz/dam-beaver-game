@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798614311;
+const BUILD = 1798614531;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -2883,6 +2883,7 @@ window.addEventListener('keydown', e => {
   if (e.target && e.target.matches && e.target.matches('input, textarea')) return; // typing a dam's name
   const k = e.key.toLowerCase();
   if (e.key === 'Escape' && !helpEl.classList.contains('hidden')) { setHelp(false); return; }
+  if (e.key === 'Escape' && mapOpen && !setEl.classList.contains('hidden')) { openSet(false); return; }
   if (k === 'm' || (e.key === 'Escape' && mapOpen)) { setMap(!mapOpen); return; }
   if (mapOpen) return;
   if (bagOpen) { if (k === 'i' || e.key === 'Escape') setBag(false); return; }
@@ -3890,7 +3891,7 @@ function newWolf(k, x, y, orbit, guard) {
 }
 function spawnPack() {
   nightSpawned = true;
-  const a = Math.random() * Math.PI * 2, dist = 620;
+  const a = Math.random() * Math.PI * 2, dist = 620 * Math.max(1, ZOOM0 / ZOOM); // (farther when the view is zoomed out, or they would appear in sight)
   const cx = player.x + Math.cos(a) * dist, cy = player.y + Math.sin(a) * dist;
   const th = threatHere();
   const n = packSize(th); // the farther out, the bigger the pack
@@ -8611,7 +8612,8 @@ function waterCol(pass, bi) {
 }
 
 // Camera zoom (< 1 = zoomed out). The world viewport is the screen size divided by ZOOM.
-let ZOOM = 0.779; // (0.82 until 2026-12-30: the owner's, 5% farther out; the god's-eye view changes it, the game never does)
+const ZOOM0 = 0.779; // (0.82 until 2026-12-30: the owner's, 5% farther out)
+let ZOOM = ZOOM0; // (the map's settings and the god's-eye view change it)
 const VW = () => W / ZOOM, VH = () => H / ZOOM;
 // ---------- the view leads you ----------
 // Running sideways slides the view that way, so more of what's ahead shows (a trial of the owner's idea, 2026-12-30:
@@ -8621,12 +8623,12 @@ const VW = () => W / ZOOM, VH = () => H / ZOOM;
 // stand still, and goes back to the middle in Retreat, where what is behind you matters. A spring that never overshoots
 // moves it, so quick zigzags hardly do. A screen wider than LEAD_FULL shows plenty already: less there.
 const LEAD_M = 3.5, LEAD_T = 1.5, LEAD_FULL = 600; // metres on a phone; seconds until it is nearly there; world px across
-const lead = { x: 0, v: 0, m: LEAD_M, t: LEAD_T, on: true };
+const lead = { x: 0, v: 0, m: LEAD_M, t: LEAD_T };
 const viewX = () => player.x + lead.x;
-const leadMax = () => Math.min(lead.m / M_PER_CELL * CELL * Math.min(1, LEAD_FULL / VW()), VW() * 0.3);
+const leadMax = () => Math.min(lead.m / M_PER_CELL * CELL * Math.min(1, LEAD_FULL * ZOOM0 / W), VW() * 0.3); // (the screen's own width: zooming doesn't change it)
 function updateLead(dt) {
   if (GODVIEW || dt <= 0) return;
-  const w = 3.9 / lead.t, home = !lead.on || state.stance === 'retreat';
+  const w = 3.9 / lead.t, home = state.stance === 'retreat';
   const to = home ? 0 : player.moving ? Math.cos(player.a) * leadMax() : lead.x;
   const n = Math.ceil(dt * w / 0.1), h = dt / n; // (small steps: smooth whatever the frame rate)
   for (let i = 0; i < n; i++) { lead.v += (w * w * (to - lead.x) - 2 * w * lead.v) * h; lead.x += lead.v * h; }
@@ -9701,6 +9703,7 @@ function setMap(open) {
   mapEl.classList.toggle('hidden', !open);
   document.body.classList.toggle('mapOpen', open);
   if (!open) setHelp(false);
+  openSet(false);
   if (open) {
     if (panelOpen()) setPanel(true);
     helpEl.classList.add('hidden');
@@ -11423,7 +11426,7 @@ function treasureMark(c, x, y, s) {
 // or is saved, and it is always day. Drag (mouse or finger) or WASD / arrow keys to move, Shift to go faster, the
 // wheel or − / + to zoom out and in, 🏠 to go back to the start, M or 🗺️ for the map. A corner readout gives the
 // distance from the start, the threat and the land under the middle of the screen.
-const GOD_SPEED = 900, GOD_FAST = 3, GOD_ZOOMS = [ZOOM, 0.6, 0.45, 0.33, 0.25, 0.18, 0.13, 0.09, 0.06, 0.04, 0.027, 0.018, 0.012], GOD_LIVE = 4; // screen px/s; the zoom steps (the first is the game's), those past GOD_LIVE drawn from tiles
+const GOD_SPEED = 900, GOD_FAST = 3, GOD_ZOOMS = [ZOOM0, 0.6, 0.45, 0.33, 0.25, 0.18, 0.13, 0.09, 0.06, 0.04, 0.027, 0.018, 0.012], GOD_LIVE = 4; // screen px/s; the zoom steps (the first is the game's), those past GOD_LIVE drawn from tiles
 let godZi = 0, godDrag = null, $godTx = null;
 // the build's time, on the readout, so an old cached copy can be told from the new one; ?at=x,y (metres) opens at a place, zoomed out
 const GOD_VER = new Date(BUILD * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -11957,29 +11960,39 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 
-// ---------- the view's sliders ----------
-// ?viewtest: how far the view leads you, how fast, and on or off, to feel in the real game (a trial, for the owner).
-// Kept in localStorage db3_viewtest and used only with ?viewtest in the address.
-function viewTest() {
-  try { const o = JSON.parse(localStorage.getItem('db3_viewtest')) || {}; for (const k of ['m', 't']) if (o[k] > 0 && o[k] < 9) lead[k] = o[k]; } catch (e) {}
-  const el = document.createElement('div'), st = document.createElement('style');
-  st.textContent = '#vt{position:fixed;left:8px;top:120px;z-index:40;width:216px;padding:8px 10px;border-radius:12px;background:rgba(43,26,12,.86);color:#fff3dc;font:700 13px Rubik,sans-serif}#vt.shut{width:auto;padding:0;background:none}#vt.shut .vB{display:none}#vt input{display:block;width:100%;height:32px;margin:0;accent-color:#ffd98a}#vt button{font:700 13px Rubik,sans-serif;min-height:40px;padding:0 12px;border:0;border-radius:9px;background:#8a5a2e;color:#fff3dc}#vt .vR{display:flex;gap:6px;justify-content:space-between}';
-  document.head.append(st); el.id = 'vt';
-  el.innerHTML = '<div class="vB"><label><span id="vtM"></span><input id="vtm" type="range" min="0.5" max="6" step="0.5"></label><label><span id="vtT"></span><input id="vtt" type="range" min="0.5" max="4" step="0.25"></label></div><div class="vR"><button id="vtH"></button><button id="vtO" class="vB"></button><button id="vtR" class="vB">Reset</button></div>';
-  document.body.append(el);
-  const show = () => {
-    $('vtm').value = lead.m; $('vtt').value = lead.t;
-    const here = leadMax() / CELL * M_PER_CELL;
-    $('vtM').textContent = `How far: ${lead.m} m${here < lead.m - 0.05 ? ` (${here.toFixed(1)} on this screen)` : ''}`;
-    $('vtT').textContent = `Time to shift: ${lead.t} s`; $('vtO').textContent = lead.on ? 'Shift: on' : 'Shift: off';
-    $('vtH').textContent = el.classList.contains('shut') ? 'View' : 'Hide';
-  };
-  for (const k of ['m', 't']) $('vt' + k).oninput = e => { lead[k] = +e.target.value; localStorage.setItem('db3_viewtest', JSON.stringify({ m: lead.m, t: lead.t })); show(); };
-  $('vtH').onclick = () => { el.classList.toggle('shut'); show(); };
-  $('vtO').onclick = () => { lead.on = !lead.on; show(); };
-  $('vtR').onclick = () => { lead.m = LEAD_M; lead.t = LEAD_T; lead.on = true; localStorage.removeItem('db3_viewtest'); show(); };
-  addEventListener('resize', show); show();
+// ---------- the view's settings ----------
+// The ⚙️ beside the map's ? (the owner's, 2026-12-30): how far the view shifts, how long it takes, and the game's zoom.
+// Kept on this device (localStorage db3_view: { m, t, z }), not in the save, so starting over leaves them alone.
+// Each: [id, least, most, step, what it starts at, how it reads]. Zoom is in % of ZOOM0, 5 a step (the owner's).
+const VIEW_SET = {
+  z: [70, 130, 5, 100, v => `${v}%`],
+  m: [0, 6, 0.5, LEAD_M, v => v ? `${v} m` : 'Off'],
+  t: [0.5, 4, 0.25, LEAD_T, v => `${v} s`],
+};
+const view = { z: 100, m: LEAD_M, t: LEAD_T }, setEl = $('set');
+function applyView() {
+  lead.m = view.m; lead.t = view.t;
+  if (!GODVIEW) ZOOM = ZOOM0 * view.z / 100;
+  for (const k in VIEW_SET) {
+    const [lo, hi, , , tx] = VIEW_SET[k], el = setEl.querySelector(`[data-set="${k}"]`);
+    el.querySelector('b').textContent = tx(view[k]);
+    const [less, more] = el.querySelectorAll('button'); less.disabled = view[k] <= lo; more.disabled = view[k] >= hi;
+  }
 }
+function setView(k, v) {
+  const [lo, hi, step] = VIEW_SET[k];
+  view[k] = Math.max(lo, Math.min(hi, Math.round(v / step) * step));
+  try { localStorage.setItem('db3_view', JSON.stringify(view)); } catch (e) {}
+  applyView();
+}
+function loadView() {
+  try { const o = JSON.parse(localStorage.getItem('db3_view')) || {}; for (const k in VIEW_SET) if (isFinite(o[k]) && o[k] !== null) view[k] = Math.max(VIEW_SET[k][0], Math.min(VIEW_SET[k][1], +o[k])); } catch (e) {}
+  applyView();
+}
+function openSet(open) { setEl.classList.toggle('hidden', !open); $('mapSet').classList.toggle('on', open); }
+$('mapSet').onclick = e => { e.stopPropagation(); openSet(setEl.classList.contains('hidden')); };
+for (const k in VIEW_SET) setEl.querySelectorAll(`[data-set="${k}"] button`).forEach((b, i) => { b.onclick = e => { e.stopPropagation(); setView(k, view[k] + (i ? 1 : -1) * VIEW_SET[k][2]); }; });
+$('setReset').onclick = e => { e.stopPropagation(); for (const k in VIEW_SET) setView(k, VIEW_SET[k][3]); };
 
 // ---------- startup ----------
 // The build menu reopens if it was open when the game was last saved. This runs here, after every `const` above
@@ -11992,7 +12005,7 @@ loadEvent(); // (an event that was running when the game was last saved)
 for (const d of allDams()) clearDamGround(d); // (dams built before ponds needed clear ground: no block over the water)
 if (FORMTEST) formTestStart();
 if (GODVIEW) godStart();
-if (/[?&]viewtest\b/.test(location.search)) viewTest();
+loadView();
 refreshUI();
 // a new game starts with no family at all: point the player at the first thing to do
 if (!GODVIEW && famSize() === 0 && !state.females.some(f => f.st !== 'wild')) setTimeout(() => { if (famSize() === 0) floatText(player.x, player.y - 70, '💕 Follow a pink arrow: find a female', '#ff9ecf', 17); }, 1500);
@@ -12026,7 +12039,7 @@ window.__beaver = {
   hushX, stabDmg, STAB_CD, AMB_X, SCOUT_R, ambs, ambush, tapStalk, foeAtTap, unseen, roused, rouse, stalkSpot, beaverTargets, eagles, scoutMarks: () => scoutMarks,
   assign, restAll, roleN, famSize, crewSize, crewTop, popCap, damGrowCost, damFull, damTop, sizeLv, DAM_GROWS, POP_BASE, POP_PER, hurtBeaver, killKit, graves,
   fightsOff, edgePulse, pulses, cries, hurtBeaver, PULSE_WOLF, PULSE_HORDE, growUp, ageN, setAge: a => { selAge = a; refreshUI(); }, ageSpd, AGE_X, AGE_HP, AGE_LOAD, AGE_SPD, GROW_N, GROW_MEAT, GROW_T, meats, MEAT_DROP, MEAT_SPOIL, MEAT_CAP, meatCap, dropMeat, putMeat, updateMeat, growing, grownUp,
-  lead, viewX, updateLead, onScreen, draw, KIT_SZ, YOU_SZ, AGE_SC, kitScale, escortSpot, defRings, napSpots, treeRing, workFan, fan: () => ({ a: fanA }), get napDam() { return napDam; }, setStance, cycleStance, STANCES,
+  lead, viewX, updateLead, onScreen, draw, view, setView, get ZOOM() { return ZOOM; }, KIT_SZ, YOU_SZ, AGE_SC, kitScale, escortSpot, defRings, napSpots, treeRing, workFan, fan: () => ({ a: fanA }), get napDam() { return napDam; }, setStance, cycleStance, STANCES,
   // fighters
   FIGHT_SZ, MELEE, FIGHT_ROOM, hogPick, foxPick, wolfPick, newWolf, bloods, bloodSpray, jabExt, JAB_REACH, JAB_LUNGE, pickFoe, assignFighters, foeScan, engaged, CHASE_OFF, jabDmg, spearDmg, armorHp, bowDmg, garbHp, archerAI, arrows, foesNear, hitFoe,
   // demolition and cliffs
