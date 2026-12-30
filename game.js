@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798665688;
+const BUILD = 1798666580;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1933,7 +1933,7 @@ const healHp = (l = state.lv.bless) => MEND_HP + ladAdd(handLv('bless', l), 1, 3
 const healN = (l = state.lv.bless) => MEND_N + MEND_N_UP * tierOf('bless', handLv('bless', l));
 // STALKERS (see their section): a stab from behind every STAB_CD secs, STAB_DMG (60, the same 20 a second as an archer's
 // shot), a level 5% of base and a tool 20% as the fighters' (60 -> 318; 80 was tried: unseen beavers hardly die, so it was too good). An ambush blow is AMB_X times a stab.
-const STAB_CD = 3, STAB_DMG = 60, AMB_X = 2;
+const STAB_CD = 3, STAB_DMG = 60, AMB_X = 1.5; // (AMB_X the owner's, 2026-12-30; 2 before)
 const stabDmg = (l = state.lv.stab) => fAdd('stab', l, STAB_DMG);
 // Archers stand off and shoot: anything within BOW_RANGE and in a clear line (cliffs block it), one arrow every
 // BOW_CD seconds, flying at ARROW_SPEED. Arrows reach an eagle at any height, and one shot drops a wasp (the owner asked for archers to shoot them; they used to ignore wasps).
@@ -10165,6 +10165,13 @@ function loadHunt() {
       const i = ITEMS.findIndex(q => q.id === id); if (i < 0) continue;
       hunt.found.push({ i, cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL, g: Array.isArray(g) && Array.isArray(g[2]) && !Array.isArray(g[0]) ? g : null, // (an older save's wolf pack is gone)
         out: false, done: s >= 1, open: s === 2, openT: -9 });
+    }
+    // one marked while a raven's treasure was two threats out, its chest not opened yet, moves in to where it is now (the
+    // owner's, 2026-12-30). Its dragon is a new one, of that threat and unhurt; one already beaten stays beaten.
+    for (const t of [...hunt.found]) if (!t.open && Math.floor(foeThreat(t.cx, t.cy)) !== ITEMS[t.i].th) {
+      hunt.found.splice(hunt.found.indexOf(t), 1);
+      const [cx, cy] = huntNear(...treasureSite(t.i), ITEMS[t.i].th, ITEMS[t.i].bi);
+      Object.assign(t, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL, g: null }); hunt.found.push(t);
     }
     // one marked before the river snaked, and now in it, moves to the nearest good ground
     for (const t of [...hunt.found]) if (riverD(t.cx, t.cy) < 4) {
