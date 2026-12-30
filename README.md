@@ -163,11 +163,11 @@ A kit with teeth bites for 10 about twice a second, so two kits fell a Sapling i
 
 ## Ravens and treasures
 
-- **Eight wise ravens** sit in tall, dead trees, two in each of threats 1 to 4 and spread over the biomes. The trees can't be chopped. A small dark arrow points to a raven once you're within 40 m.
-- **Walk up to one and he makes an offer**: feed him 🥩 (**5 / 10 / 15 / 20** by the threat he sits in) and he marks a hidden treasure with a **?** on your map and minimap, then flies off for good. Ignore him and he asks again when you come back. He won't talk with enemies close by.
-- **The treasure is always two threats farther out than the raven and in another biome**, so in threats 3 to 6. There's no arrow to it: read the map.
+- **Twelve wise ravens** sit in tall, dead trees, two in each of threats 1 to 6 and spread over the biomes. The trees can't be chopped. A small dark arrow points to a raven once you're within 40 m.
+- **Walk up to one and he makes an offer**: feed him 🥩 (**5 / 10 / 15 / 20 / 25 / 30** by the threat he sits in) and he marks a hidden treasure with a **?** on your map and minimap, then flies off for good. Ignore him and he asks again when you come back. He won't talk with enemies close by.
+- **The treasure is always one threat farther out than the raven and in another biome**, so in threats 2 to 7. There's no arrow to it: read the map.
 - **One red dragon guards every treasure.** Come within 5 m and he drops out of the sky with his small orange dragons. He is as strong as a lone beast there, and they grow in number like a pack. Beat him and they all fly away, and the chest opens. He never dies: he'll be at the next one. Run off and he leaves too, but comes back as beaten as you left him.
-- **Each chest holds one of eight items.** It goes in your stash, which you can only open at a dam (🎒 under the map, or I). **One item is equipped at a time.** With fire-tipped arrows on, a small ember burns on each archer's quiver.
+- **Each chest holds one of twelve items.** It goes in your stash, which you can only open at a dam (🎒 under the map, or I). **One item is equipped at a time.** With fire-tipped arrows on, a small ember burns on each archer's quiver.
 
 | Item | What it does |
 |---|---|
@@ -175,10 +175,14 @@ A kit with teeth bites for 10 about twice a second, so two kits fell a Sapling i
 | Fire-tipped arrows | Each arrow burns for 15% more damage over 3 seconds, every arrow by itself |
 | Wasp queen's jar | Four wasps circle you and sting foes attacking the family near you (20 a sting, more on higher levels). Each is spent after 5 stings and back 30 seconds later. Wild nests leave you alone |
 | Shadow lantern | Eagles, hawks, jaguars, foxes and hunters notice you from 30% closer and give up 30% sooner. Night wolves don't care |
+| Giant's basket | Workers carry twice as much |
+| Ghost lantern | A beaver that dies fights on as a ghost for 10 seconds. Nothing can hurt or see it |
 | Duck decoy (tap, 1 min) | Enemies within 12 m attack a wooden duck for 3 seconds |
 | Death whistle (tap, 1 min) | Enemies within 10 m flee for 3 seconds; eagles break off dives, hunters lose their aim |
 | Frost orb (tap, 1 min) | For 5 seconds, enemies within 8 m of you move and attack 50% slower |
 | Jar of termites (tap, 90 s) | Trees within 5 m crumble over 5 seconds and your loggers get the wood |
+| War horn (tap, 3 min) | Fighters attack 50% faster for 8 seconds. Needs an enemy within 40 m |
+| Mole tunnel (tap, 6 min) | A mole takes you and everyone following you to the nearest dam at once, even mid-fight |
 
 A tap item has its own button between Build and the strategy (or X). Its recharge starts at the tap and keeps running while it is in the stash.
 
