@@ -73,6 +73,10 @@ The body `#7d58b8`, one head band `#54368a` in the other jobs' place, and nothin
 - With 0 / 4 stalkers: predators 300 / 240px, snakes 200 / 160, moose and warthog 120 / 96, guard wolves 330 / 264; fox or jaguar with the shadow item too 168.
 - Checked in the game, farthest that notices with 0 / 4 stalkers: fox and jaguar 296 / 236px, warthog 116 / 92, moose 116 / 96 or so, hawk 296 / 240 or so, hunter 300 / 240, none beyond 20% at 7; a night wolf locks on at the same moment either way. Not checked: snakes, eagles, guard wolves and dragons (the same one-line change), the shadow item with it, real play, a phone.
 
+## BADGERS DRAWN SMALLER (2026-12-30, the owner's: "just very large")
+
+`BADGER_SC` 0.8 (was 0.95; mine), about an adult beaver's size. Looks only: health, reach and spacing (`BADGER_ROOM`) are unchanged. Looked at beside kits, a teen and an adult by day on desktop; not on a phone.
+
 ## EAGLES HIT ONLY WHAT THEY LAND ON, AND A MISS STUNS THEM (2026-12-30, the owner's: Retreat and run was hit all the same). Where any entry gives a 1s dive, `eagleR` as `SOLO_AREA` + `big`, or dodge measurements, this wins.
 
 - **The owner's:** a more precise hit area, a dive a little longer, 1.5s stunned on the ground when it hits nobody (`e.stun`, `EAGLE_STUN`). **Mine:** `EAGLE_R` 50px at threat 2 (was 128), growing only as the bird's drawn size does; `EAGLE_WARN` 1.3s (was 1), `EAGLE_WIND` 0.9; the stars and spread wings; the duck counts as a hit. Damage, health, hits a dive and a dive every 3s are unchanged (after a miss the next starts about 3.7s on). Offered, not taken up: longer on the ground after every dive, a dive every 5s, at most 4 hits.

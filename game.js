@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798668316;
+const BUILD = 1798672981;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -8677,7 +8677,7 @@ function drawZombie(z) {
 // One of the family (the i-th of `buddies`) in its age's size and coat, with what floats over it: the nap's
 // z z z, or a health bar once it is hurt.
 function drawKit(b, i) {
-  const age = b.age || 0, sc = isMerc(b) ? 1.15 : b.job === 'badger' ? 0.85 : kitScale(b);
+  const age = b.age || 0, sc = isMerc(b) ? 1.15 : b.job === 'badger' ? 0.72 : kitScale(b);
   if (isMerc(b)) drawMerc(b); else if (b.job === 'badger') drawBadger(b); else if (b.job === 'stalker') drawStalker(b, sc); else drawBeaver(b, sc, b.down ? FUR_DOWN : (AGE_FUR[b.job] || AGE_FUR.worker)[age]);
   if (b.down || (b.job !== 'idle' && napDam && !b.moving)) {
     ctx.font = '900 13px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#c9d6ff';
@@ -11102,7 +11102,7 @@ function holeHint() { // over a thirsty one, once you are near
 // saved with the family and can't be assigned), so whatever picks, hits, spaces, heals or naps beavers works on it, and
 // it fights with warriorAI: BADGER_DMG a hit whatever your Weapon (the owner's: it is there to tank) and BADGER_HP times a kit warrior's health, by your Armor. Beaten
 // (badgerDown), it limps off home and is back REST_T later, however you spend it (friends.rest, saved).
-const SETT_N = 2, BADGER_HP = 1.5, BADGER_DMG = 5, BADGER_ROOM = 1.45, REST_T = 180;
+const SETT_N = 2, BADGER_HP = 1.5, BADGER_DMG = 5, BADGER_ROOM = 1.45, REST_T = 180, BADGER_SC = 0.8; // BADGER_SC: drawn size only (0.95 until the owner found them "very large")
 const SETT_OUT = 1.6;              // secs: from the last fox falling until they join you
 const badgersOff = [];             // the ones walking off, only drawn: { ..., t, hurt }
 const badgerN = () => SETTS.filter(q => q.joined).length * SETT_N;
@@ -11184,7 +11184,7 @@ function meetBadgers(q) {
 }
 // from above like every fighter, facing +x: low, broad and gray, the head white with two black stripes
 function drawBadger(b) {
-  const st = b.moving ? Math.sin(b.walk) * 4 : 0, sw = b.jab || 0, sc = 0.95, limp = b.hurt ? Math.abs(Math.sin(b.walk * 0.5)) * 2 : 0;
+  const st = b.moving ? Math.sin(b.walk) * 4 : 0, sw = b.jab || 0, sc = BADGER_SC, limp = b.hurt ? Math.abs(Math.sin(b.walk * 0.5)) * 2 : 0;
   shadow(b.x, b.y + 5, 25 * sc, 12 * sc, 0.26);
   ctx.save(); ctx.translate(b.x, b.y - 5 + limp); ctx.rotate(b.a); ctx.scale(sc, sc); ctx.translate(sw * 5, 0);
   ctx.fillStyle = (b.hitT > 0 || b.fightT > 0) && Math.floor(now * 6) % 2 ? '#ff4a3a' : '#cfd0cc'; blob(-25, Math.sin(now * 3 + b.walk) * 1.5, 8, 4.5); // (its tail blinks as a beaver's does)
