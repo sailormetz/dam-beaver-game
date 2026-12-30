@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798652671;
+const BUILD = 1798653140;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -7291,6 +7291,25 @@ function facePrey(e, dt) {
   return true;
 }
 const WOLF_STEP = { run: WOLF_SPEED, list: wolves, gap: WOLF_GAP, rad: 12, pad: 14, push: 40, acc: 6, wade: WOLF_WADE, turn: 0, stride: 0.07, ok: o => !o.leaving, bite: biteBeaver };
+// Where a wolf circling a shut dam goes next. The circle goes round the pond and its lily cove together, PROWL_OUT px
+// outside both at any size of dam (the owner's, 2026-12-30: it was round the pond alone, and ran through the lilies).
+// Each wolf has its own place on it (w.orbit), and all of them go round at the pace they walk. It runs along the
+// circle toward its place, never straight across, and turns back where a dam next door closes the way. (The places used to go round
+// faster than a wolf walks at a big dam, so the wolves cut the corner and pushed along the edge.)
+const PROWL_OUT = 90, PROWL_SP = 0.6;
+function prowlAt(w, d, dt) {
+  const c = coveOf(d), off = c.r * 0.675; // (the cove reaches 1.35 of its radius past the ring, so the circle round both is centred half that toward it)
+  const X = d.x + Math.cos(c.a) * off, Y = d.y + Math.sin(c.a) * off, R = d.r + off + PROWL_OUT;
+  w.round = w.round || 1; w.orbit += w.round * dt * WOLF_SPEED * PROWL_SP * 0.8 / R;
+  const a = Math.atan2(w.y - Y, w.x - X), most = Math.hypot(w.x - X, w.y - Y) < R - 40 ? 0.12 : 0.5; // (one right at the edge steps out first)
+  const at = o => ({ x: X + Math.cos(o) * R, y: Y + Math.sin(o) * R }), left = angTo(a, w.orbit), way = left < 0 ? -1 : 1;
+  let p = at(a + Math.max(-most, Math.min(most, left)));
+  if (outOfDams(p, 50)) { // the dam next door is in the way: it turns and goes back round the open side
+    const q = at(a - way * 0.5);
+    if (!outOfDams(q, 50)) { p = q; w.round = -way; w.orbit = a - way * 0.6; }
+  }
+  return [p.x, p.y];
+}
 function updateWolves(dt) {
   if (!wolves.length) return;
   const targets = beaverTargets();
@@ -7322,12 +7341,10 @@ function updateWolves(dt) {
         tx = g.x + Math.cos(w.orbit) * 75 * w.wide; ty = g.y + Math.sin(w.orbit) * 75 * w.wide; sp = WOLF_SPEED * 0.45;
       } else {
         // nobody to eat: prowl around the edge of the dam's safe zone
-        w.orbit += dt * 0.35;
         const pd = nearestDam(player.x, player.y);
-        const ox = pd.x + Math.cos(w.orbit) * (pd.r + 90), oy = pd.y + Math.sin(w.orbit) * (pd.r + 90);
         const nearDam = Math.hypot(player.x - pd.x, player.y - pd.y) < pd.r + 600;
-        tx = nearDam ? ox : player.x; ty = nearDam ? oy : player.y;
-        sp = WOLF_SPEED * 0.6;
+        [tx, ty] = nearDam ? prowlAt(w, pd, dt) : [player.x, player.y];
+        sp = WOLF_SPEED * PROWL_SP;
       }
     }
     meleeStep(w, dt, WOLF_STEP, tx, ty, sp);

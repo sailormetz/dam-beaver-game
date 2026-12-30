@@ -69,7 +69,13 @@ Cloak and hood `#7d58b8` (was near black), a paler hem on the hood behind the ey
 - With 0 / 4 stalkers: predators 300 / 240px, snakes 200 / 160, moose and warthog 120 / 96, guard wolves 330 / 264; fox or jaguar with the shadow item too 168.
 - Checked in the game, farthest that notices with 0 / 4 stalkers: fox and jaguar 296 / 236px, warthog 116 / 92, moose 116 / 96 or so, hawk 296 / 240 or so, hunter 300 / 240, none beyond 20% at 7; a night wolf locks on at the same moment either way. Not checked: snakes, eagles, guard wolves and dragons (the same one-line change), the shadow item with it, real play, a phone.
 
-## ENEMIES WALK ROUND CLIFFS (2026-12-30, the owner's: they "should know cliffs block movement, and walk around them"; built on the branch `enemy-paths`; `// ---------- foes find their way round cliffs`). Where any entry says wolves, snakes, biome animals or zombies walk straight, this wins.
+## WOLVES CIRCLE WIDE OF THE LILY POND (2026-12-30, the owner's: a wider arc, at every dam size; `prowlAt`)
+
+- With nobody to eat, a pack circles the dam's pond and lily cove together, `PROWL_OUT` 90px (mine) outside both at any size. It went round the pond alone, and at big dams its place on the circle moved faster than a wolf walks, so wolves cut across and pushed along the edge.
+- Mine: where the dam next door closes the way they turn back and patrol the open side.
+- Measured, share of the time within 30px of the edge, home dam at 0 to 5 Grows, before 22 / 15 / 32 / 77 / 78 / 68% > now 0; nearest 39px. Also 0 at built dams of every size and beside others. Not checked: a phone, real play, cliffs beside a dam.
+
+## ENEMIES WALK ROUND CLIFFS (2026-12-30, the owner's: they "should know cliffs block movement, and walk around them"; built on the branch `enemy-paths`, merged to `main` the same day; `// ---------- foes find their way round cliffs`). Where any entry says wolves, snakes, biome animals or zombies walk straight, this wins.
 
 - `meleeStep` asks `foeWay` for the next point: straight while nothing is in the way, else along a `findPath` route (dams solid too). No way at all: the nearest open ground it can reach, and it waits there. A place in a cliff becomes the open ground beside it. Running away (whistle, dawn) turns aside from rock (`fleeWay`). **Anything new that walks a foe outside `meleeStep` must use `foeWay`**; dormant storm beasts don't. Hunters already used `kitWalk`.
 - **Foes bump into trunks (beavers don't), and thick forest wedged them too**: one getting nowhere for `FOE_HELD` 0.5s squeezes past trunks until clear of them (`e.thru`, in `moveCollide`). Mine, as are all the numbers.
