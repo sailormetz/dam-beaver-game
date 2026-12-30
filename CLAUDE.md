@@ -69,7 +69,7 @@ Cloak and hood `#7d58b8` (was near black), a paler hem on the hood behind the ey
 - With 0 / 4 stalkers: predators 300 / 240px, snakes 200 / 160, moose and warthog 120 / 96, guard wolves 330 / 264; fox or jaguar with the shadow item too 168.
 - Checked in the game, farthest that notices with 0 / 4 stalkers: fox and jaguar 296 / 236px, warthog 116 / 92, moose 116 / 96 or so, hawk 296 / 240 or so, hunter 300 / 240, none beyond 20% at 7; a night wolf locks on at the same moment either way. Not checked: snakes, eagles, guard wolves and dragons (the same one-line change), the shadow item with it, real play, a phone.
 
-## VIEW SETTINGS IN THE MAP (2026-12-30, the owner's; built on the branch `view-settings`, not merged yet; `// ---------- the view's settings`)
+## VIEW SETTINGS IN THE MAP (2026-12-30, the owner's; built on the branch `view-settings`, merged to `main` the same day; `// ---------- the view's settings`)
 
 - **The owner's:** a ⚙️ beside the map's ?, opening a small panel (`#set`) with the view's shift distance, its time to shift and the game's zoom, 5% a tap. Mine: limits (`VIEW_SET`: zoom 70 to 130%, shift Off to 6 m by 0.5, time 0.5 to 4s by 0.25), Reset, everybody has it. It replaced the `?viewtest` sliders.
 - Kept in localStorage `db3_view` `{m, t, z}`, per device, not the save; `?reset` leaves it alone.
