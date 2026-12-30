@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798612835;
+const BUILD = 1798613861;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -8611,7 +8611,7 @@ function waterCol(pass, bi) {
 }
 
 // Camera zoom (< 1 = zoomed out). The world viewport is the screen size divided by ZOOM.
-let ZOOM = 0.82; // (the god's-eye view changes it; the game never does)
+let ZOOM = 0.779; // (0.82 until 2026-12-30: the owner's, 5% farther out; the god's-eye view changes it, the game never does)
 const VW = () => W / ZOOM, VH = () => H / ZOOM;
 
 function draw() {
@@ -11405,7 +11405,7 @@ function treasureMark(c, x, y, s) {
 // or is saved, and it is always day. Drag (mouse or finger) or WASD / arrow keys to move, Shift to go faster, the
 // wheel or − / + to zoom out and in, 🏠 to go back to the start, M or 🗺️ for the map. A corner readout gives the
 // distance from the start, the threat and the land under the middle of the screen.
-const GOD_SPEED = 900, GOD_FAST = 3, GOD_ZOOMS = [0.82, 0.6, 0.45, 0.33, 0.25, 0.18, 0.13, 0.09, 0.06, 0.04, 0.027, 0.018, 0.012], GOD_LIVE = 4; // screen px/s; the zoom steps (0.82 is the game's), those past GOD_LIVE drawn from tiles
+const GOD_SPEED = 900, GOD_FAST = 3, GOD_ZOOMS = [ZOOM, 0.6, 0.45, 0.33, 0.25, 0.18, 0.13, 0.09, 0.06, 0.04, 0.027, 0.018, 0.012], GOD_LIVE = 4; // screen px/s; the zoom steps (the first is the game's), those past GOD_LIVE drawn from tiles
 let godZi = 0, godDrag = null, $godTx = null;
 // the build's time, on the readout, so an old cached copy can be told from the new one; ?at=x,y (metres) opens at a place, zoomed out
 const GOD_VER = new Date(BUILD * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
