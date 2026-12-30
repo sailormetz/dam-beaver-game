@@ -35,7 +35,7 @@ The player's beaver is a **pure leader**. It doesn't chop, carry or fight, and h
 
 ### Units
 
-Four basic units in two categories, and the healer:
+Four basic units in two categories, the healer and the stalker:
 
 | Category | Unit | Does |
 |---|---|---|
@@ -44,6 +44,7 @@ Four basic units in two categories, and the healer:
 | Fighters | **Warrior** | Melee. Higher health, lower attack. |
 | Fighters | **Archer** | Ranged. Lower health, higher attack. |
 | Support | **Healer** | Heals the most hurt beavers and the player, all healers together on one beat (built 2026-12-28). |
+| Scout | **Stalker** | Walks ahead unseen, warns of enemies, stabs those fighting somebody else in the back, and ambushes one the player double taps (the owner's; built 2026-12-30). |
 
 Possible later units:
 
@@ -66,6 +67,7 @@ Why steps: a family gets stronger by three levers (how many beavers, their upgra
 | Weapon (archers) | Sling | Short bow | Hunting bow | Recurve bow | Longbow | Crossbow | Arbalest |
 | Armor (archers) | Leaf cloak | Fur hood | Padded jerkin | Leather jerkin | Studded leather | Brigandine | Feather mantle |
 | Blessing (healers) | Twig wand | Herb wand | Candle wand | Bell wand | Crystal wand | Golden wand | Sun wand |
+| Daggers (stalkers) | Bone shiv | Flint knife | Bronze dagger | Iron dagger | Steel dagger | Curved blade | Shadow blade |
 | Blast | Small dynamite | TNT | Powder keg | Nitro barrel | Mega bomb | Rocket charge | Mountain breaker |
 
 Tiers 8 to 10 (names not the owner's): Pro chainsaw, Twin chainsaw, Hot saw; Wagon, Big wagon, Freight wagon; Glaive, Steel trident, Great halberd; Full plate, Knight plate, Tower plate; Repeating crossbow, Composite bow, Great arbalest; Ranger cloak, Shadow cloak, Eagle mantle; Shaped charge, Quake charge, Meteor charge; Moon wand, Star wand, Rainbow wand. They draw as tier 7 for now.
@@ -254,7 +256,7 @@ Agreed as directions by the owner on 2026-12-29; none is built, and every detail
    - **Proposed answer, not settled:** a mastery changes a rule, not a number; it must have a place on the map where it is the wrong choice; and the whole family has one at a time, not one a unit, so masteries of different kinds compete.
    - **Candidates:** Sentries (warriors hold a spot while the player goes on), Trappers (demolition beavers bury charges for enemies to walk into), Rafters (wood dropped in water floats home by itself), Camp keepers (healers don't heal in fights, but make a resting place anywhere).
    - Turned down by the owner: Skirmishers (archers who shoot while running).
-   - **Stalkers as a unit of their own (the owner's idea, 2026-12-29, being discussed), not a mastery:** they strike enemies that haven't noticed the family. Proposed: frail, one heavy blow from hiding, poor in an open fight; they go only for an enemy the player taps, so the family still never starts a fight by itself; at most a few strike one enemy, so a crowd of them can't kill a big solo outright; one ladder, as healers have; the job is learned from a master in the wild, which could be how every later unit arrives.
+   - **Stalkers became a unit of their own (the owner's, built 2026-12-30), not a mastery.** Still to do: who teaches the job; it is open from the start for now.
 2. **Old dams.** Ruined dams of an older beaver family, in each biome. Restoring one takes a canal to it, wood, and holding it through a night. Each has a perk no built dam has (a watch tower, a nursery, faster growing up, a bigger healing pond), so where the player settles matters.
 3. **Biome bosses that open slots.** They pay in room for choices, not wood or stats: a second item, a second kind of animal friend, a second mastery.
 4. **Bloodlines (later).** Rare wild females, guarded or hard to reach, whose kits have a trait (big, quick, hardy). Needs each beaver saved on its own (saves only count them by job and age) and a way to show traits on a phone.
