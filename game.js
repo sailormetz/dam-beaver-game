@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798606053;
+const BUILD = 1798649931;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -8247,7 +8247,7 @@ function drawBeaver(b, scale, tint) {
   ctx.scale(scale, scale);
   if (b.eat && b.chomp > 0) ctx.translate(Math.sin(b.chomp * Math.PI) * 6, 0); // it ducks forward at the lily on each bite
   if (b.job === 'warrior' && b.jab > 0) ctx.translate(jabExt(b) * JAB_LUNGE, 0); // the jab: it lunges in behind the spear
-  const body = tint || '#8b5a2b', dark = '#5e3a1a';
+  const body = tint || '#8b5a2b', dark = '#5e3a1a', paws = b.job === 'stalker' ? '#5f3f96' : dark; // (a stalker's suit has sleeves)
   // tail
   const tailWag = b.moving ? Math.sin(b.walk * 0.7) * 0.25 : 0;
   ctx.save(); ctx.rotate(tailWag);
@@ -8258,7 +8258,7 @@ function drawBeaver(b, scale, tint) {
   for (let i = -6; i <= 6; i += 4) { ctx.beginPath(); ctx.moveTo(-36, i); ctx.lineTo(-16, i); ctx.stroke(); }
   ctx.restore();
   // feet
-  ctx.fillStyle = dark;
+  ctx.fillStyle = paws;
   const st = b.moving ? Math.sin(b.walk) * 4 : 0;
   ctx.beginPath(); ctx.ellipse(-6 + st, -12, 5, 3.5, 0, 0, 7); ctx.ellipse(-6 - st, 12, 5, 3.5, 0, 0, 7); ctx.fill();
   ctx.beginPath(); ctx.ellipse(8 - st, -11, 4, 3, 0, 0, 7); ctx.ellipse(8 + st, 11, 4, 3, 0, 0, 7); ctx.fill();
@@ -8405,12 +8405,14 @@ function drawBeaver(b, scale, tint) {
     band('#ffffff'); ctx.strokeRect(hx - 5.5, -10, BAND_W, 20);
     drawWand(LOOK_T(tierOf('bless')), prayX(b));
   }
-  if (b.job === 'stalker') { // a purple cloak and hood, the face left bare (the owner's: not too dark, only the outfit purple), and a dagger in each paw
-    const T = LOOK_T(tierOf('stab')), out = b.lash || 0, dk = '#7d58b8';
-    ctx.fillStyle = dk; ctx.strokeStyle = '#432b6b'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(7, -9); ctx.quadraticCurveTo(-6, -15, -22, -12); ctx.lineTo(-17, -5); ctx.lineTo(-23, 0); ctx.lineTo(-17, 5); ctx.lineTo(-22, 12); ctx.quadraticCurveTo(-6, 15, 7, 9); ctx.closePath(); ctx.fill(); ctx.stroke(); // the hem is ragged
-    ctx.beginPath(); ctx.arc(hx - 2, 0, 10.4, Math.PI * 0.42, Math.PI * 1.58); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = '#a583dd'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(hx, -9); ctx.lineTo(hx, 9); ctx.stroke(); // the hood's hem, behind the eyes
+  if (b.job === 'stalker') { // a plain close-fitting ninja suit (the owner's: simple like the others' outfits, more purple, no cape; the face bare), and a dagger in each paw
+    const T = LOOK_T(tierOf('stab')), out = b.lash || 0, dk = '#7d58b8', edge = '#432b6b', sash = '#54368a';
+    ctx.fillStyle = dk; ctx.strokeStyle = edge; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.ellipse(-2, 0, 17.5, 12.6, 0, 0, 7); ctx.fill(); ctx.stroke();   // the suit, over the whole body
+    ctx.fillStyle = sash; ctx.fillRect(-9, -11.6, 4.5, 23.2);                             // its belt
+    ctx.fillStyle = dk; for (const sd of [-1, 1]) { ctx.beginPath(); ctx.arc(hx - 4, sd * 8, 3.2, 0, 7); ctx.fill(); ctx.stroke(); } // the ears, wrapped too
+    ctx.beginPath(); ctx.arc(hx, 0, 10.2, Math.PI * 0.5, Math.PI * 1.5); ctx.closePath(); ctx.fill(); ctx.stroke(); // the head wrap, down to behind the eyes
+    ctx.fillStyle = sash; ctx.fillRect(hx - 5.5, -9.4, BAND_W, 18.8);                     // a head band like the other jobs'
     if (b.shade > 0.4) { ctx.fillStyle = '#ffffff'; blob(hx + 3, -4.6, 1.9, 1.5); blob(hx + 3, 4.6, 1.9, 1.5); } // eyes alight in the shadow
     const L = [9, 11, 13, 15, 16, 18, 20][T], col = ['#efe6cf', '#6d6d78', '#d99a4a', '#c9d2dc', '#eaf0f6', '#dfe6ee', '#c79bff'][T];
     for (const sd of [-1, 1]) { ctx.save(); ctx.translate(10 + out * 9, sd * 13); ctx.rotate(-sd * (0.5 - out * 0.85)); // held out to the sides, crossed in front on a stab
