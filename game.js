@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798664739;
+const BUILD = 1798664800;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1280,7 +1280,8 @@ function clearLine(x0, y0, x1, y1, r = 14) {
 const NAV_STUCK = 0.5;
 const NAV_MAX = 6000; // node budget per search (~a 75-cell-wide area)
 // shut: the dams are closed to this beaver, so their ponds and coves (shutCells) are as solid as a cliff
-function findPath(x0, y0, x1, y1, shut) {
+// near: when there is no way there, the way to the open cell nearest it instead (path.part)
+function findPath(x0, y0, x1, y1, shut, near) {
   if (shut) damRim();
   const sx = Math.floor(x0 / CELL), sy = Math.floor(y0 / CELL);
   let gx = Math.floor(x1 / CELL), gy = Math.floor(y1 / CELL);
@@ -1296,9 +1297,10 @@ function findPath(x0, y0, x1, y1, shut) {
   const push = n => { heap.push(n); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p].f <= n.f) break; heap[i] = heap[p]; i = p; } heap[i] = n; };
   const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1].f < heap[c].f) c++; if (heap[c].f >= last.f) break; heap[i] = heap[c]; i = c; } heap[i] = last; } return top; };
   g.set(K(sx, sy), 0); push({ x: sx, y: sy, f: h(sx, sy) });
-  let n = 0, found = false;
-  while (heap.length && n++ < NAV_MAX) {
+  let n = 0, found = false, bx = sx, by = sy, bh = h(sx, sy);
+  while (heap.length && n++ < (near ? FOE_NAV_MAX : NAV_MAX)) {
     const c = pop(), ck = K(c.x, c.y), cg = g.get(ck);
+    if (near && h(c.x, c.y) < bh) { bh = h(c.x, c.y); bx = c.x; by = c.y; }
     if (c.x === gx && c.y === gy) { found = true; break; }
     if (c.f - h(c.x, c.y) > cg + 1e-6) continue; // stale heap entry
     for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
@@ -1310,14 +1312,15 @@ function findPath(x0, y0, x1, y1, shut) {
       if (og === undefined || ng < og) { g.set(nk, ng); from.set(nk, [c.x, c.y]); push({ x: nx, y: ny, f: ng + h(nx, ny) }); }
     }
   }
-  if (!found) return shut ? findPath(x0, y0, x1, y1) : null;
+  if (!found && !near) return shut ? findPath(x0, y0, x1, y1) : null;
+  if (!found) { gx = bx; gy = by; }
   const path = [];
   for (let x = gx, y = gy; x !== sx || y !== sy;) {
     path.push([(x + 0.5) * CELL, (y + 0.5) * CELL]);
     [x, y] = from.get(K(x, y));
   }
   path.reverse();
-  path[path.length - 1] = [x1, y1];
+  if (!found) path.part = true; else if (path.length || !near) path[path.length - 1] = [x1, y1]; else path.push([x1, y1]);
   return path;
 }
 // Where should kit b head next on its way to (tx, ty)? Returns a point; null if unreachable.
@@ -1455,6 +1458,61 @@ function kitWalk(b, tx, ty, sp, dt, stop = 6) {
     nv.ct = now; nv.cx = b.x; nv.cy = b.y;
   }
   return !b.nav.fail;
+}
+
+// ---------- foes find their way round cliffs ----------
+// THE OWNER'S (2026-12-30): enemies "should know cliffs block movement, and walk around them" (they walked straight at
+// their prey and pushed at the rock). meleeStep asks foeWay for the next point on the way to where a foe is going:
+// straight there while nothing blocks it, else along a findPath route that keeps out of the dams too. With no way
+// at all it goes to the nearest open ground it can reach and waits there (null: stand still). Looks every FOE_LOOK s; at most
+// FOE_PLANS searches a frame between them all, so a big pack at a ridge can't hold up the game.
+const FOE_NAV_MAX = 3000, FOE_LOOK = 0.2, FOE_PLANS = 2, FOE_REPLAN = 3, FOE_HELD = 0.5;
+let foePlans = 0, foePlansT = -1;
+function foeWay(e, tx, ty, rad) {
+  if (isCliff(Math.floor(e.x / CELL), Math.floor(e.y / CELL))) [e.x, e.y] = openSpot(e.x, e.y);
+  if (!canStand(tx, ty)) { // going to a spot in a cliff: to the open ground beside it, and no farther
+    [tx, ty] = openSpot(tx, ty);
+    if (!e.target && Math.hypot(tx - e.x, ty - e.y) < rad) return null;
+  }
+  const r = Math.max(14, rad + 2), clear = (x, y) => clearLine(e.x, e.y, x, y, r);
+  const n = e.way || (e.way = { at: now - Math.random() * FOE_LOOK, plan: -9, path: null, gx: tx, gy: ty, st: -9, sx: 0, sy: 0 });
+  if (now - n.at >= FOE_LOOK || now < n.at) {
+    n.at = now;
+    // walking and getting nowhere: wedged between trunks as a rule (beavers walk through them, foes don't), so it
+    // squeezes past them (thru: see moveCollide)
+    const held = now - n.st >= FOE_HELD && now - n.st < 1.5 && Math.hypot(e.x - n.sx, e.y - n.sy) < 10;
+    if (now - n.st >= FOE_HELD) { n.st = now; n.sx = e.x; n.sy = e.y; }
+    if (held && !(e.target && Math.hypot(tx - e.x, ty - e.y) < MELEE + bigOf(e) + 10)) e.thru = now + 0.8;
+    // (its prey may stand against a rock: it need only see its way to within reach)
+    const d = Math.hypot(tx - e.x, ty - e.y) || 1, u = e.target ? Math.max(0, 1 - MELEE_STOP * 0.8 / d) : 1;
+    if (clear(e.x + (tx - e.x) * u, e.y + (ty - e.y) * u)) n.path = null;
+    else {
+      let p = n.path;
+      const moved = Math.hypot(tx - n.gx, ty - n.gy), end = p && p[p.length - 1];
+      const stuck = held && p && !p.part;
+      if (!p || stuck || now - n.plan > FOE_REPLAN || (moved > CELL && (p.part || moved > CELL * 5 || !clearLine(end[0], end[1], tx, ty)))) {
+        if (foePlansT !== now) { foePlansT = now; foePlans = 0; }
+        if (foePlans < FOE_PLANS) {
+          foePlans++; n.plan = now; n.gx = tx; n.gy = ty;
+          p = n.path = findPath(e.x, e.y, tx, ty, true, true);
+          if (stuck) p.unshift([(Math.floor(e.x / CELL) + 0.5) * CELL, (Math.floor(e.y / CELL) + 0.5) * CELL]); // caught on a corner: out to the middle of its cell first
+        } else n.at = -9; // (its turn next frame)
+      } else if (moved > CELL) { p.push([tx, ty]); n.gx = tx; n.gy = ty; } // its prey walked on in sight of the way's end
+      if (p && !stuck) for (let i = Math.min(p.length - 1, 8); i > 0; i--) if (clear(p[i][0], p[i][1])) { p.splice(0, i); break; }
+    }
+  }
+  const p = n.path;
+  if (!p) return [tx, ty];
+  while (p.length > 1 && Math.hypot(p[0][0] - e.x, p[0][1] - e.y) < 18) p.shift();
+  if (p.part) return p.length && Math.hypot(p[0][0] - e.x, p[0][1] - e.y) > 18 ? p[0] : null;
+  return p.length > 1 ? p[0] : [tx, ty];
+}
+// Running away (the whistle, a pack leaving at dawn): the way it was going, turned until no cliff is in it. It keeps the turn
+// it took while that stays open.
+function fleeWay(e, tx, ty, rad) {
+  const a = Math.atan2(ty - e.y, tx - e.x), at = o => [e.x + Math.cos(a + o) * 110, e.y + Math.sin(a + o) * 110];
+  for (const o of [e.fleeO || 0, 0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2]) { const q = at(o); if (clearLine(e.x, e.y, q[0], q[1], Math.max(14, rad + 2))) { e.fleeO = o; return q; } }
+  return [tx, ty];
 }
 
 // ---------- biomes (purely visual) ----------
@@ -2011,6 +2069,11 @@ function meleeStep(e, dt, C, tx, ty, sp) {
     if (planted(e, d)) sp = 0;
     if (d < MELEE + bigOf(e) && e.biteCd <= 0) C.bite(e, t);
     if (e.via && sp) [tx, ty] = e.via; // (a fox slipping round a warrior)
+  }
+  if (sp > 0) { // round the cliffs
+    if (e.target && e.via && !clearLine(e.x, e.y, tx, ty)) { tx = e.target.x; ty = e.target.y; }
+    const w = feared(e) || (C.ok && !C.ok(e)) ? fleeWay(e, tx, ty, C.rad) : foeWay(e, tx, ty, C.rad);
+    if (w) [tx, ty] = w; else sp = 0;
   }
   let nx = 0, ny = 0;
   for (const o of C.list) {
@@ -7230,6 +7293,25 @@ function facePrey(e, dt) {
   return true;
 }
 const WOLF_STEP = { run: WOLF_SPEED, list: wolves, gap: WOLF_GAP, rad: 12, pad: 14, push: 40, acc: 6, wade: WOLF_WADE, turn: 0, stride: 0.07, ok: o => !o.leaving, bite: biteBeaver };
+// Where a wolf circling a shut dam goes next. The circle goes round the pond and its lily cove together, PROWL_OUT px
+// outside both at any size of dam (the owner's, 2026-12-30: it was round the pond alone, and ran through the lilies).
+// Each wolf has its own place on it (w.orbit), and all of them go round at the pace they walk. It runs along the
+// circle toward its place, never straight across, and turns back where a dam next door closes the way. (The places used to go round
+// faster than a wolf walks at a big dam, so the wolves cut the corner and pushed along the edge.)
+const PROWL_OUT = 90, PROWL_SP = 0.6;
+function prowlAt(w, d, dt) {
+  const c = coveOf(d), off = c.r * 0.675; // (the cove reaches 1.35 of its radius past the ring, so the circle round both is centred half that toward it)
+  const X = d.x + Math.cos(c.a) * off, Y = d.y + Math.sin(c.a) * off, R = d.r + off + PROWL_OUT;
+  w.round = w.round || 1; w.orbit += w.round * dt * WOLF_SPEED * PROWL_SP * 0.8 / R;
+  const a = Math.atan2(w.y - Y, w.x - X), most = Math.hypot(w.x - X, w.y - Y) < R - 40 ? 0.12 : 0.5; // (one right at the edge steps out first)
+  const at = o => ({ x: X + Math.cos(o) * R, y: Y + Math.sin(o) * R }), left = angTo(a, w.orbit), way = left < 0 ? -1 : 1;
+  let p = at(a + Math.max(-most, Math.min(most, left)));
+  if (outOfDams(p, 50)) { // the dam next door is in the way: it turns and goes back round the open side
+    const q = at(a - way * 0.5);
+    if (!outOfDams(q, 50)) { p = q; w.round = -way; w.orbit = a - way * 0.6; }
+  }
+  return [p.x, p.y];
+}
 function updateWolves(dt) {
   if (!wolves.length) return;
   const targets = beaverTargets();
@@ -7261,12 +7343,10 @@ function updateWolves(dt) {
         tx = g.x + Math.cos(w.orbit) * 75 * w.wide; ty = g.y + Math.sin(w.orbit) * 75 * w.wide; sp = WOLF_SPEED * 0.45;
       } else {
         // nobody to eat: prowl around the edge of the dam's safe zone
-        w.orbit += dt * 0.35;
         const pd = nearestDam(player.x, player.y);
-        const ox = pd.x + Math.cos(w.orbit) * (pd.r + 90), oy = pd.y + Math.sin(w.orbit) * (pd.r + 90);
         const nearDam = Math.hypot(player.x - pd.x, player.y - pd.y) < pd.r + 600;
-        tx = nearDam ? ox : player.x; ty = nearDam ? oy : player.y;
-        sp = WOLF_SPEED * 0.6;
+        [tx, ty] = nearDam ? prowlAt(w, pd, dt) : [player.x, player.y];
+        sp = WOLF_SPEED * PROWL_SP;
       }
     }
     meleeStep(w, dt, WOLF_STEP, tx, ty, sp);
@@ -7274,8 +7354,8 @@ function updateWolves(dt) {
     if (!w.leaving && !w.guard && Math.hypot(w.x - player.x, w.y - player.y) > 1400) {
       const a = Math.random() * 7; w.x = player.x + Math.cos(a) * 700; w.y = player.y + Math.sin(a) * 700;
     }
-    // A wolf that is after someone but has got nowhere for WOLF_STUCK seconds (wolves walk straight, so a cliff can
-    // hold one for ever) comes round from another side. One stuck wolf used to hold up the whole night: the next
+    // A wolf that is after someone but has got nowhere for WOLF_STUCK seconds (caught somehow, or its prey out of
+    // reach behind cliffs) comes round from another side. One stuck wolf used to hold up the whole night: the next
     // pack only comes once every wolf of this one is dead.
     const after = w.target || (!w.tac && targets.length ? player : null); // (one still on its way to the family counts too)
     if (!w.leaving && !w.guard && after && Math.hypot(after.x - w.x, after.y - w.y) > MELEE + 30) {
@@ -7371,11 +7451,14 @@ function moveCollide(e, nx, ny, rad) {
   e.x = nx; e.y = ny;
   cliffPush(e, rad);
   const near = nearbyTrees(e.x, e.y, rad + 20);
+  let on = false; // (a foe squeezing past trunks, e.thru, does so until it stands clear of them all)
   for (const t of near) {
     const tr = TYPES[t.t].r * 0.4 + rad;
     const dx = e.x - t.x, dy = e.y - t.y, d = Math.hypot(dx, dy);
-    if (d < tr && d > 0.001) { e.x = t.x + dx / d * tr; e.y = t.y + dy / d * tr; }
+    if (e.thru && d < tr) on = true;
+    else if (d < tr && d > 0.001) { e.x = t.x + dx / d * tr; e.y = t.y + dy / d * tr; }
   }
+  if (e.thru && !on && now > e.thru) e.thru = 0;
   for (const q of huntList) { // a raven's trunk, a chest, a cage
     const tr = (q.rad || 12) + rad, dx = e.x - q.x, dy = e.y - q.y, d = Math.hypot(dx, dy);
     if (d < tr && d > 0.001) { e.x = q.x + dx / d * tr; e.y = q.y + dy / d * tr; }
@@ -8355,7 +8438,7 @@ function drawBeaver(b, scale, tint) {
   ctx.beginPath(); ctx.ellipse(-6 + st, -12, 5, 3.5, 0, 0, 7); ctx.ellipse(-6 - st, 12, 5, 3.5, 0, 0, 7); ctx.fill();
   ctx.beginPath(); ctx.ellipse(8 - st, -11, 4, 3, 0, 0, 7); ctx.ellipse(8 + st, 11, 4, 3, 0, 0, 7); ctx.fill();
   // body
-  ctx.fillStyle = body;
+  ctx.fillStyle = b.job === 'stalker' ? '#7d58b8' : body;
   ctx.beginPath(); ctx.ellipse(-2, 0, 18, 13, 0, 0, 7); ctx.fill();
   for (let i = 0; i < b.logs; i++) { // a worker's load: up to 4 logs on its back (b.logs)
     const lx = -8 + (i % 2) * 6, ly = -9 + i * 5.5;
@@ -8366,6 +8449,7 @@ function drawBeaver(b, scale, tint) {
   }
   // head
   const hx = 15 + b.chomp * 3;
+  if (b.job === 'stalker') ctx.fillStyle = body; // (its face is an ordinary beaver's)
   ctx.beginPath(); ctx.arc(hx, 0, 10, 0, 7); ctx.fill();
   // ears
   ctx.fillStyle = dark;
@@ -8497,12 +8581,10 @@ function drawBeaver(b, scale, tint) {
     band('#ffffff'); ctx.strokeRect(hx - 5.5, -10, BAND_W, 20);
     drawWand(LOOK_T(tierOf('bless')), prayX(b));
   }
-  if (b.job === 'stalker') { // a purple cloak and hood, the face left bare (the owner's: not too dark, only the outfit purple), and a dagger in each paw
-    const T = LOOK_T(tierOf('stab')), out = b.lash || 0, dk = '#7d58b8';
-    ctx.fillStyle = dk; ctx.strokeStyle = '#432b6b'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(7, -9); ctx.quadraticCurveTo(-6, -15, -22, -12); ctx.lineTo(-17, -5); ctx.lineTo(-23, 0); ctx.lineTo(-17, 5); ctx.lineTo(-22, 12); ctx.quadraticCurveTo(-6, 15, 7, 9); ctx.closePath(); ctx.fill(); ctx.stroke(); // the hem is ragged
-    ctx.beginPath(); ctx.arc(hx - 2, 0, 10.4, Math.PI * 0.42, Math.PI * 1.58); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = '#a583dd'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(hx, -9); ctx.lineTo(hx, 9); ctx.stroke(); // the hood's hem, behind the eyes
+  if (b.job === 'stalker') { // a solid purple body (above) and one deeper purple head band, nothing more (the owner's); a dagger in each paw
+    const T = LOOK_T(tierOf('stab')), out = b.lash || 0;
+    ctx.fillStyle = '#7d58b8'; ctx.beginPath(); ctx.arc(hx, 0, 11, Math.PI * 0.67, Math.PI * 1.33); ctx.closePath(); ctx.fill(); // purple right up to the band: no strip of fur behind it
+    band('#54368a');
     if (b.shade > 0.4) { ctx.fillStyle = '#ffffff'; blob(hx + 3, -4.6, 1.9, 1.5); blob(hx + 3, 4.6, 1.9, 1.5); } // eyes alight in the shadow
     const L = [9, 11, 13, 15, 16, 18, 20][T], col = ['#efe6cf', '#6d6d78', '#d99a4a', '#c9d2dc', '#eaf0f6', '#dfe6ee', '#c79bff'][T];
     for (const sd of [-1, 1]) { ctx.save(); ctx.translate(10 + out * 9, sd * 13); ctx.rotate(-sd * (0.5 - out * 0.85)); // held out to the sides, crossed in front on a stab

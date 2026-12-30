@@ -62,6 +62,10 @@ The entries further down were written for `dam-beaver` and describe ladders, tre
 
 Cloak and hood `#7d58b8` (was near black), a paler hem on the hood behind the eyes, no band across the eyes; the face is an ordinary beaver's. Shades mine. The shadow form is unchanged. Looked at by day in the south, north and east and at night in the west, all three ages; not on a phone.
 
+### A SOLID PURPLE BODY AND ONE HEADBAND (2026-12-30, the owner's: the cloaks "look like vampire capes", and a ninja suit with belt, sleeves, ears and head wrap was "still so much unnecessary detail"). Where the entry above gives a cloak or hood, this wins.
+
+The body `#7d58b8`, one head band `#54368a` in the other jobs' place, and nothing else: face and feet are an ordinary beaver's, no outlines, and the purple runs right up to the band (a strip of fur between them read as one more stripe). **Don't add detail back.** The daggers are kept (they show the ladder's tier). Shades mine. Looked at in all four lands, one at night, all three ages; not on a phone.
+
 ### STALKERS HIDE THE FAMILY: 5% EACH, 20% AT MOST (2026-12-30, the owner's). Where the entries above say no detection nerf, this wins.
 
 - **The owner's:** each stalker takes a flat 5% off how far enemies detect you from, 20% at most, not tied to upgrades. (Passed over: 10% for having any; 1% each with a ladder.)
@@ -69,7 +73,7 @@ Cloak and hood `#7d58b8` (was near black), a paler hem on the hood behind the ey
 - With 0 / 4 stalkers: predators 300 / 240px, snakes 200 / 160, moose and warthog 120 / 96, guard wolves 330 / 264; fox or jaguar with the shadow item too 168.
 - Checked in the game, farthest that notices with 0 / 4 stalkers: fox and jaguar 296 / 236px, warthog 116 / 92, moose 116 / 96 or so, hawk 296 / 240 or so, hunter 300 / 240, none beyond 20% at 7; a night wolf locks on at the same moment either way. Not checked: snakes, eagles, guard wolves and dragons (the same one-line change), the shadow item with it, real play, a phone.
 
-## DEEPER RAVENS, TREASURES ONE THREAT OUT, FOUR NEW ITEMS (2026-12-30, the owner's; built on the branch `deeper-ravens`). Where RAVENS AND TREASURES or any entry says 8 ravens or items, 2 threats out (`RAVEN_FAR` 2), or gives a treasure's threat or place, this wins.
+## DEEPER RAVENS, TREASURES ONE THREAT OUT, FOUR NEW ITEMS (2026-12-30, the owner's; built on the branch `deeper-ravens`, merged to `main` the same day). Where RAVENS AND TREASURES or any entry says 8 ravens or items, 2 threats out (`RAVEN_FAR` 2), or gives a treasure's threat or place, this wins.
 
 - **The owner's:** a raven shows a treasure 1 threat past his own (`RAVEN_FAR` 1); 12 ravens, the new ones N S in threat 5 and E W in threat 6; the items Giant's basket (6 W), War horn (6 E), Mole tunnel (7 N), Ghost lantern (7 S). The four pairs of older treasures moved in to threats 2 to 5. Prices 25 and 30 meat for the new ravens (proposed, accepted). **The list of every item, in use, liked and only thought of, is `DESIGN.md`'s Item bank: keep it up to date.**
 - **Nothing older moved.** The first 8 ravens, the friends' places and the camps still keep clear of where the treasures were (`oldTreasures`, `OLD_T`) and of the first 8 ravens (`oldRavens`): leave both. The new ravens come after them, the treasures last (`treasureSite`, memoised), 300 m from every raven and `FRIEND_OFF` 120 m from friends' places and camps (mine). A treasure already marked in a save stays where it was.
@@ -78,6 +82,21 @@ Cloak and hood `#7d58b8` (was near black), a paler hem on the hood behind the ey
 - Damage in 8s with 5 warriors, 5 archers, 2 stalkers: 1,587 > 2,347 with the horn (3 runs each).
 - Dragon fights, kits, half warriors half archers, you unable to faint, gear tier / fighters: beavers left. Threat 2: tier 1, 8 lose 4 of 4, 12 win with 6 left; tier 2, 16 win with 15. Threat 3: 3 / 16 13 to 15. 4: 4 / 24 16 to 18. 5: 5 / 34 18 to 21. **6: 6 / 44 won 1 of 3. 7: 7 / 54 won 2 of 3**, with the lantern 3 of 3 (15 to 19).
 - Checked: a save with old treasures (one opened, one with a wounded dragon) over a reload, the 🎒 at 375x812 (12 slots, no scrolling), looks by day and a night fight. Icons and looks are mine and haven't been through `raven-preview.html`. Not checked: a real phone, real play, teens and adults, the horn or mole with giraffes, badgers or mercenaries, built dams.
+
+## WOLVES CIRCLE WIDE OF THE LILY POND (2026-12-30, the owner's: a wider arc, at every dam size; `prowlAt`)
+
+- With nobody to eat, a pack circles the dam's pond and lily cove together, `PROWL_OUT` 90px (mine) outside both at any size. It went round the pond alone, and at big dams its place on the circle moved faster than a wolf walks, so wolves cut across and pushed along the edge.
+- Mine: where the dam next door closes the way they turn back and patrol the open side.
+- Measured, share of the time within 30px of the edge, home dam at 0 to 5 Grows, before 22 / 15 / 32 / 77 / 78 / 68% > now 0; nearest 39px. Also 0 at built dams of every size and beside others. Not checked: a phone, real play, cliffs beside a dam.
+
+## ENEMIES WALK ROUND CLIFFS (2026-12-30, the owner's: they "should know cliffs block movement, and walk around them"; built on the branch `enemy-paths`, merged to `main` the same day; `// ---------- foes find their way round cliffs`). Where any entry says wolves, snakes, biome animals or zombies walk straight, this wins.
+
+- `meleeStep` asks `foeWay` for the next point: straight while nothing is in the way, else along a `findPath` route (dams solid too). No way at all: the nearest open ground it can reach, and it waits there. A place in a cliff becomes the open ground beside it. Running away (whistle, dawn) turns aside from rock (`fleeWay`). **Anything new that walks a foe outside `meleeStep` must use `foeWay`**; dormant storm beasts don't. Hunters already used `kitWalk`.
+- **Foes bump into trunks (beavers don't), and thick forest wedged them too**: one getting nowhere for `FOE_HELD` 0.5s squeezes past trunks until clear of them (`e.thru`, in `moveCollide`). Mine, as are all the numbers.
+- At most `FOE_PLANS` 2 searches a frame between them all.
+- Measured, you standing behind a cliff 220 to 550px off, 12s, before > now: wolves reached you 93 > 239 of 240, foxes 45 > 120 of 120, moose 13 > 77 of 80. 38 wolves: the same time a frame (1.1 ms).
+- 6 warriors, 6 archers, 4 loggers, 24 fights each: in the open the same (8 wolves won 11 > 13, 5 foxes 24 > 24). **Beside cliffs wolves are harder**: won 18 > 13, beavers left 7.4 > 5.2 of 16; foxes 22 > 24. Rock no longer splits a pack up.
+- Not checked: a phone, real play, dragons, badger burrows, a dam beside a cliff.
 
 ## VIEW SETTINGS IN THE MAP (2026-12-30, the owner's; built on the branch `view-settings`, merged to `main` the same day; `// ---------- the view's settings`)
 
