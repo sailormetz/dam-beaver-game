@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798599937;
+const BUILD = 1798600185;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -415,7 +415,7 @@ function nameDam(d, s) {
   save(); refreshUI();
 }
 const ponds = new Map();           // dam 'cx,cy' -> { lilies: [{a, f, born}] }: the scenery lilies on its cove
-const growing = [];                // beavers growing up: { key: dam 'cx,cy', age: the age going in, job: the grown one's job, carry, t: secs so far }
+const growing = [];                // beavers growing up: { key: dam 'cx,cy', age: the age going in, carry, t: secs so far }
 let damRefund = 0;     // from the save: wood owed for built dams bought at the old prices
 let fisheryRefund = 0; // from the save: wood owed for removed things (fisheries; lilies in hand)
 // Water is a beaver highway: beavers swim much faster than they waddle. Wolves hate it.
@@ -1864,7 +1864,7 @@ const BOW_RANGE = 230, BOW_CD = ATK_CD, ARROW_SPEED = 640, SHOT_TRAIL = 46; // S
 const isWar = b => b.job === 'warrior' || b.job === 'badger' || b.job === 'walrus' || b.job === 'raccoon'; // fights up close (a badger friend fights as a warrior does)
 const isFighter = b => isWar(b) || isArch(b);
 const JOBS = ['idle', 'worker', 'warrior', 'archer', 'demo', 'healer']; // the order jobs are saved in (new ones go on the end). In a save before v10 the sixth row is its foragers, not healers: load() frees them
-const JOBS_FIRST = JOBS.slice(1).concat('idle'); // free kits last: the order the family is rebuilt in on load, and how growUp breaks a tie
+const JOBS_FIRST = JOBS.slice(1).concat('idle'); // free kits last: the order the family is rebuilt in on load
 const perJob = f => Object.fromEntries(JOBS.map(j => [j, f(j)])); // { idle: f('idle'), worker: f('worker'), ... }
 const JOB_NM = { idle: 'kit', worker: 'worker', warrior: 'warrior', archer: 'archer', demo: 'blaster', healer: 'healer', badger: 'badger', walrus: 'walrus', porcupine: 'porcupine', raccoon: 'raccoon', sloth: 'sloth' };
 // Combat is kept plain on purpose (the owner's call: simplify, then build up only what works smoothly). Warriors
@@ -2606,7 +2606,7 @@ function load() {
         // fisheries are gone (lily ponds replaced them): their wood comes back, once (`f` is never written again)
         (bd.f || []).forEach((_, i) => { fisheryRefund += Math.round(800 * Math.pow(1.6, i)); });
         // (`l`, the lily ponds' stock and foragers, is ignored and never written again)
-        for (const [key, age, ji, t, carry] of bd.g || []) if (age === 0 || age === 1) growing.push({ key, age, job: (ji === 5 && !(bd.dv >= 2) ? '' : JOBS[ji]) || 'idle', /* (an old save's 5 was a forager) */ t: Math.max(0, +t || 0), carry: Math.max(0, +carry || 0) });
+        for (const [key, age, , t, carry] of bd.g || []) if (age === 0 || age === 1) growing.push({ key, age, /* the third field was a job and is no longer read: they come out free */ t: Math.max(0, +t || 0), carry: Math.max(0, +carry || 0) });
         if (typeof bd.rk === 'string') restKey = bd.rk;
         for (const [k, nm] of bd.nm || []) { const c = cleanDamName(nm); if (c) damNames.set(k, c); }
       }
@@ -2737,7 +2737,7 @@ function save() {
     fem: state.females.map(f => [SAVE_FEM.indexOf(f.st), Math.round(f.x), Math.round(f.y), Math.round(f.t || 0)]), fd: mateDebt.map(t => Math.ceil(t)), px: Math.round(state.px), py: Math.round(state.py),
   })));
   // beavers growing up always tick, so this is written every save
-  try { localStorage.setItem('db3_build', JSON.stringify({ dv: 2, rv: 1, rk: restKey, c: [...canals], x: [...blasted], h: [...cliffDmg].map(([k, d]) => [k, Math.round(d * 10) / 10]), d: outposts.map(o => [o.cx, o.cy, o.lv, o.pd[0], o.pd[1]]), nm: [...damNames], g: growing.map(g => [g.key, g.age, JOBS.indexOf(g.job), Math.round(g.t), r(g.carry)]) })); } catch (e) {}
+  try { localStorage.setItem('db3_build', JSON.stringify({ dv: 2, rv: 1, rk: restKey, c: [...canals], x: [...blasted], h: [...cliffDmg].map(([k, d]) => [k, Math.round(d * 10) / 10]), d: outposts.map(o => [o.cx, o.cy, o.lv, o.pd[0], o.pd[1]]), nm: [...damNames], g: growing.map(g => [g.key, g.age, 0, Math.round(g.t), r(g.carry)]) })); } catch (e) {}
   saveEvent(); saveHunt(); saveFriends(); saveBand();
   if (homesDirty) { // (a home's timer runs while it is dirty, so this is written until every one has run out)
     const out = {}; let ticking = false;
@@ -2819,9 +2819,8 @@ function assign(job, dir, age = selAge) {
 }
 // Growing up: GROW_N of one kind and GROW_MEAT meat become one of the next, for good, GROW_T seconds later. Free ones
 // go first, then workers, warriors, archers, demolition beavers (the JOBS order). They leave the family at once and
-// spend the time in the lily pond of the dam you're at (a group in `growing`); the grown one takes the job most of
-// them had (a tie goes by JOBS_FIRST: worker, then warrior, archer, demolition), keeps their wood, and steps out of
-// the pond at full health.
+// spend the time in the lily pond of the dam you're at (a group in `growing`); the grown one keeps their wood and
+// steps out of the pond at full health, always free, whatever job they had: it waits at the dam (the owner's, 2026-12-30).
 const ageNm = (n, age) => AGES[age][n === 1 ? 0 : 1]; // '1 kit', '4 kits'
 function growUp(age = selAge) {
   if (age >= 2) return;
@@ -2832,11 +2831,10 @@ function growUp(age = selAge) {
   const price = GROW_MEAT[age];
   if (state.meat < price) return nag(`${MEAT_IC} Not enough meat`);
   state.meat -= price;
-  const gone = pool.slice(0, GROW_N), n = perJob(() => 0);
+  const gone = pool.slice(0, GROW_N);
   let carry = 0;
-  for (const b of gone) { n[b.job]++; carry += b.carry || 0; state.meat += b.meat || 0; state.fam[b.job]--; buddies.splice(buddies.indexOf(b), 1); }
-  const job = JOBS_FIRST.reduce((p, j) => n[j] > n[p] ? j : p); // the first in JOBS_FIRST with the most
-  growing.push({ key: damKey(curDam()), age, job, carry, t: 0 });
+  for (const b of gone) { carry += b.carry || 0; state.meat += b.meat || 0; state.fam[b.job]--; buddies.splice(buddies.indexOf(b), 1); }
+  growing.push({ key: damKey(curDam()), age, carry, t: 0 });
   floatText(player.x, player.y - 60, `🌱 ${AGES[age + 1][0][0].toUpperCase() + AGES[age + 1][0].slice(1)} in ${GROW_TXT[age]}`, '#9bffb0', 17);
   refreshUI(); save();
 }
@@ -3573,11 +3571,10 @@ function updatePonds(dt) {
     });
   }
 }
-// its time in the pond is up: one grown beaver steps out, with the job most of the group had
+// its time in the pond is up: one grown beaver steps out, free: it waits at the dam until you give it a job (the owner's)
 function grownUp(g, d) {
-  const job = crewFull() ? 'idle' : g.job; // its place was given away and a mercenary holds the rest: it rests
-  const c = lilyC(d), b = newKit(job, c.x + (Math.random() - .5) * 30, c.y + (Math.random() - .5) * 30, g.age + 1);
-  state.fam[job]++; b.carry = Math.min(g.carry || 0, capOf(b));
+  const c = lilyC(d), b = newKit('idle', c.x + (Math.random() - .5) * 30, c.y + (Math.random() - .5) * 30, g.age + 1);
+  state.fam.idle++; b.carry = Math.min(g.carry || 0, capOf(b));
   const nm = AGES[g.age + 1][0], say = `🌱 ${nm[0].toUpperCase() + nm.slice(1)} grown`;
   floatText(player.x, player.y - 60, say, '#9bffb0', 18);
   if (onScreen(b.x, b.y)) { for (let i = 0; i < 16; i++) chip(b.x + (Math.random() - .5) * 40, b.y - 10, i % 2 ? '#9bffb0' : '#ffe08a'); shake = Math.max(shake, 4); }
