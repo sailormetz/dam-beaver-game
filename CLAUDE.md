@@ -69,6 +69,15 @@ Cloak and hood `#7d58b8` (was near black), a paler hem on the hood behind the ey
 - With 0 / 4 stalkers: predators 300 / 240px, snakes 200 / 160, moose and warthog 120 / 96, guard wolves 330 / 264; fox or jaguar with the shadow item too 168.
 - Checked in the game, farthest that notices with 0 / 4 stalkers: fox and jaguar 296 / 236px, warthog 116 / 92, moose 116 / 96 or so, hawk 296 / 240 or so, hunter 300 / 240, none beyond 20% at 7; a night wolf locks on at the same moment either way. Not checked: snakes, eagles, guard wolves and dragons (the same one-line change), the shadow item with it, real play, a phone.
 
+## ENEMIES WALK ROUND CLIFFS (2026-12-30, the owner's: they "should know cliffs block movement, and walk around them"; built on the branch `enemy-paths`; `// ---------- foes find their way round cliffs`). Where any entry says wolves, snakes, biome animals or zombies walk straight, this wins.
+
+- `meleeStep` asks `foeWay` for the next point: straight while nothing is in the way, else along a `findPath` route (dams solid too). No way at all: the nearest open ground it can reach, and it waits there. A place in a cliff becomes the open ground beside it. Running away (whistle, dawn) turns aside from rock (`fleeWay`). **Anything new that walks a foe outside `meleeStep` must use `foeWay`**; dormant storm beasts don't. Hunters already used `kitWalk`.
+- **Foes bump into trunks (beavers don't), and thick forest wedged them too**: one getting nowhere for `FOE_HELD` 0.5s squeezes past trunks until clear of them (`e.thru`, in `moveCollide`). Mine, as are all the numbers.
+- At most `FOE_PLANS` 2 searches a frame between them all.
+- Measured, you standing behind a cliff 220 to 550px off, 12s, before > now: wolves reached you 93 > 239 of 240, foxes 45 > 120 of 120, moose 13 > 77 of 80. 38 wolves: the same time a frame (1.1 ms).
+- 6 warriors, 6 archers, 4 loggers, 24 fights each: in the open the same (8 wolves won 11 > 13, 5 foxes 24 > 24). **Beside cliffs wolves are harder**: won 18 > 13, beavers left 7.4 > 5.2 of 16; foxes 22 > 24. Rock no longer splits a pack up.
+- Not checked: a phone, real play, dragons, badger burrows, a dam beside a cliff.
+
 ## VIEW SETTINGS IN THE MAP (2026-12-30, the owner's; built on the branch `view-settings`, merged to `main` the same day; `// ---------- the view's settings`)
 
 - **The owner's:** a ⚙️ beside the map's ?, opening a small panel (`#set`) with the view's shift distance, its time to shift and the game's zoom, 5% a tap. Mine: limits (`VIEW_SET`: zoom 70 to 130%, shift Off to 6 m by 0.5, time 0.5 to 4s by 0.25), Reset, everybody has it. It replaced the `?viewtest` sliders.
