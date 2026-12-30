@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798605111;
+const BUILD = 1798605318;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -944,7 +944,7 @@ function workFan(dt) {
     herdBack = last + d;
   }
   while (i < crew.length) {
-    const rr = ringR(k);
+    const rr = FAN_R0 + k * FAN_RING;
     if (i < ws.length) r = rr; // (the workers' leash goes by their own rings)
     const capN = Math.max(2, Math.floor(2 * FAN_HALF * rr / FAN_GAP)), m = Math.min(capN, crew.length - i);
     const gap = Math.min(2 * FAN_HALF / m, 0.8); // spread along the arc; a few workers bunch toward the front
@@ -5520,13 +5520,7 @@ function healRank() { // the healers standing in it, and the gap between them (b
 }
 const healDepth = () => { const { list, gap } = healRank(); return Math.ceil(list.length / HEAL_WIDE) * gap; }; // how deep its ranks are
 // the fan's rings m beavers need, from ring k0 out, as [radius, how many it holds]
-// The stalkers' own ring comes at most STALK_K rings out (141px, so they stay well inside a phone's screen), and whoever's
-// rings would reach that far stand beyond it: ringR(j) is how far out ring j of everybody else's is.
-const STALK_K = 2;
-const ringCap = r => Math.max(2, Math.floor(2 * FAN_HALF * r / FAN_GAP));
-function stalkRings() { let k = 0; if (state.stance !== 'retreat') for (let left = state.fam.stalker || 0; left > 0; k++) left -= ringCap(FAN_R0 + (STALK_K + k) * FAN_RING); return k; }
-const ringR = j => FAN_R0 + (j < STALK_K ? j : j + stalkRings()) * FAN_RING;
-const fanRings = (m, k0) => { const rs = []; for (let j = k0, left = m; left > 0; j++) { const r = ringR(j), cap = ringCap(r); rs.push([r, cap]); left -= cap; } return rs; };
+const fanRings = (m, k0) => { const rs = []; for (let j = k0, left = m; left > 0; j++) { const r = FAN_R0 + j * FAN_RING, cap = Math.max(2, Math.floor(2 * FAN_HALF * r / FAN_GAP)); rs.push([r, cap]); left -= cap; } return rs; };
 // the i-th of m beavers in those rings: each ring filled from its middle outward, alternating sides, everyone facing out
 function fanPlace(rs, m, i, ha) {
   for (const [r, cap] of rs) {
@@ -5733,7 +5727,7 @@ function drawHealGlow() {
 //              cloud and they scurry back. This is the one way the family starts a fight, always on the player's word.
 // Whatever is ambushed and its pack come for the nearest beaver they can see with no leash for RAGE_T secs (rouse), or a
 // moose could be stabbed to death from beyond its leash for nothing.
-const AMB_N = 3, AMB_SP = 1.25, AMB_REACH = 900, AMB_LOSE = 1200, AMB_WAIT = 4, SEEN_T = 4, RAGE_T = 15, SCOUT_R = 747; // (40 m: past every edge of a phone's screen)
+const AMB_N = 3, AMB_SP = 1.25, AMB_REACH = 560, AMB_LOSE = 800, AMB_WAIT = 4, SEEN_T = 4, RAGE_T = 15, SCOUT_R = 747; // (40 m: past every edge of a phone's screen)
 const AMB_WIND = 0.45, STAB_WIND = 0.28, STAB_OUT = 0.75, STALK_RUN = 6, AMB_DASH = 0.16, AMB_HOLD = 0.3; // secs: crouching, the dash through the target, standing beyond it
 const ambs = [];       // the ambushes out: { f, m: [stalkers], st: 'go' | 'hit', t, wait, x, y, done }
 const smokes = [], slashes = [], puffsMax = 40;
@@ -5743,13 +5737,17 @@ const inTheOpen = () => [...beaverTargets(), ...buddies.filter(b => unseen(b) &&
 const roused = f => f.rage > now;
 const byDagger = f => foeAlive(f) && !eagles.includes(f) && !wasps.includes(f) && !f.leaving && !f.dust && !(f.rise < 1) && !lurking(f);
 function stalkOff(b) { b.amb = null; b.mark = null; b.at = false; b.stabT = null; b.homing = false; b.seenT = 0; b.lash = 0; }
-// Their place: the fan's next ring beyond everyone else in front, but never past ring STALK_K (see ringR)
+// Their place: always in front of everybody (the owner's), shoulder to shoulder in an arc centred dead ahead, just
+// STALK_GAP beyond the farthest ring of the others so that they aren't stretched out far
+const STALK_GAP = 28, STALK_SIDE = 40, STALK_ARC = 1.2;
 function stalkSpot(b) {
   const n = j => buddies.reduce((k, o) => k + (!o.down && (j === 'war' ? isWar(o) && !isMerc(o) : o.job === j) ? 1 : 0), 0), list = buddies.filter(o => o.job === 'stalker' && !o.down);
   const k0 = state.stance === 'natural' ? fanRings(theFan ? theFan.pts.length : 0, 0).length
     : state.stance === 'defensive' ? ['healer', 'archer', 'war'].reduce((k, j) => k + fanRings(n(j), k).length, 0) : 0;
-  const rs = []; for (let j = Math.min(k0, STALK_K), left = list.length; left > 0; j++) { const r = FAN_R0 + j * FAN_RING, c = ringCap(r); rs.push([r, c]); left -= c; }
-  return fanPlace(rs, list.length, Math.max(0, list.indexOf(b)), heading());
+  let i = Math.max(0, list.indexOf(b)), left = list.length, r = k0 ? FAN_R0 + (k0 - 1) * FAN_RING + STALK_GAP : FAN_R0, cap;
+  while (i >= (cap = Math.floor(2 * STALK_ARC * r / STALK_SIDE) + 1)) { i -= cap; left -= cap; r += STALK_GAP; }
+  const a = heading() + (i - (Math.min(cap, left) - 1) / 2) * STALK_SIDE / r;
+  return [player.x + Math.cos(a) * r, player.y + Math.sin(a) * r, a];
 }
 // ---- the double tap
 let stalkTap = null; // the first of the two: { t, x, y, f }
@@ -6027,7 +6025,8 @@ function drawScoutMarks() {
     for (let i = 0; i < 6; i++) { const o = put.find(p => Math.hypot(p[0] - x, p[1] - y) < 40); if (!o) break; y = o[1] - Math.sqrt(Math.max(0, 1640 - (o[0] - x) ** 2)); }
     put.push([x, y]); m.sx = x; m.sy = y;
     const a = Math.atan2(m.f.y - m.b.y, m.f.x - m.b.x), pop = Math.min(1, (now - m.t0) / 0.18), k = pop * (1 + 0.35 * Math.max(0, 1 - (now - m.t0) / 0.35)), beat = 1 + 0.05 * Math.sin(now * 7);
-    ctx.save(); ctx.translate(x, y); ctx.scale(k * beat, k * beat); ctx.lineJoin = 'round';
+    const far = Math.hypot(m.f.x - player.x, m.f.y - player.y) > AMB_REACH, sz = far ? 0.8 : k * beat; // too far to ambush: smaller, faded and still
+    ctx.save(); ctx.translate(x, y); ctx.scale(sz, sz); ctx.lineJoin = 'round'; if (far) ctx.globalAlpha = 0.55;
     ctx.save(); ctx.rotate(a); ctx.fillStyle = '#b06cff'; ctx.strokeStyle = '#1c1028'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(25, 0); ctx.lineTo(13, -8); ctx.lineTo(13, 8); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore(); // points at the enemy
     ctx.fillStyle = '#2b1f3d'; ctx.strokeStyle = '#b06cff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, 0, 15, 0, 7); ctx.fill(); ctx.stroke();
     ctx.font = '17px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText(m.ic, 0, 1.5);
