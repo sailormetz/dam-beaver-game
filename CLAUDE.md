@@ -28,6 +28,10 @@ The entries further down were written for `dam-beaver` and describe ladders, tre
 - **Building is dams and canals only.** Nurseries were removed (all their code; `#bNursery` is kept hidden in `index.html` for an older `game.js`; a save's `db3_build.n` is ignored). **Dam prices (the owner's, 2026-12-19):** new dam `damBuildCost(i)` = `DAM_FIRST` 1,000 (1,500 until 2026-12-21, the owner's) + `DAM_ADD` 500 × i(i + 1)/2, so 1,000, 1,500, 2,500, 4,000, 6,000 (the owner's, later on 2026-12-19; it was 1,500 × (i + 1), and 1,000 × (i + 1) before that); **every dam grows `DAM_GROWS` 5 times** (4 until 2026-12-21, the owner's: a full dam is 8 room; the home dam's fifth Grow 400, also the owner's) (`damFull`; the home dam too), a built dam's Grows each `GROW_PART` 50% of its build price, the home dam's `HOME_GROWS` 50 / 100 / 150 / 250 / 400, and **a Grow gives `POP_PER` 1 room** (later the same day; it was 3 Grows of 2 room, the home dam's 50 / 200 / 500). (It was 2,000 + 3,000 a dam, 5 Grows rising to 1,000 under the next, and the home dam uncapped at 50 × 3^lv.) `CANAL_COST` 5 a step (10 until 2026-12-22, the owner's; the `#bCanal` label is written by hand).
 - Checked with `__beaver` in the browser pane on a developed save (every ladder bought through, every price, Worker and Your Health maxed and reloaded, dams grown to full, canal charged, level shares and packs at threat 4, a level 4 wolf's bite). **Not played through: no real fight against levelled enemies with the new ladders, and nothing on a phone.**
 
+## FOUR WORKERS ON AN OAK (2026-12-30, the owner's). Where any entry gives an Oak a crew of 3, this wins.
+
+`TREE_CREW` is [2, 3, 3, 4, 4, 4, 5]; every other kind is unchanged. Checked: 12 workers a minute among Oaks, as kits and as adults: 4 at once on an Oak, never nearer than 30px to each other. Wood income not measured; not played.
+
 ## TEENS 7 MEAT, ADULTS 12 (2026-12-29, the owner's). Where any entry gives other `GROW_MEAT`, this wins.
 
 `GROW_MEAT` [7, 12] (was 10 / 20), so an adult is 19 meat from a kit (was 30). Times and `POND_MAX` unchanged. Checked in the game: both prices, refused 1 meat short. Not played.
