@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798613877;
+const BUILD = 1798614202;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -2305,7 +2305,7 @@ const ringName = n => n ? 'threat ' + n : 'safe zone';
 function drawThreatRings() {
   if (!THREAT_RINGS || godTiling) return;
   const k = GODVIEW ? Math.max(1, 0.25 / ZOOM) : 1; // (far out in the god's-eye view: as wide on screen as at its 30%)
-  const d = Math.hypot(player.x, player.y), reach = Math.hypot(VW(), VH()) / 2 + 40, a0 = Math.atan2(player.y, player.x);
+  const d = Math.hypot(player.x, player.y), reach = Math.hypot(VW(), VH()) / 2 + 40 + Math.abs(lead.x), a0 = Math.atan2(player.y, player.x);
   ctx.save(); ctx.lineCap = 'round'; ctx.lineWidth = 3.5 * k; ctx.setLineDash([7 * k, 13 * k]);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `900 ${(k > 1 ? 44 : 15) * k}px Trebuchet MS, sans-serif`;
   ringsNear(d, reach, (n, r) => {
@@ -4460,7 +4460,7 @@ function birdShadow(e, dt) {
   if (e.st === 'circle') s.on = false;
   else if (!s.on && T) {
     s.on = true; s.sweep = 0.7; s.x = e.x; s.y = e.y;
-    const w = VW() / 2, h = VH() / 2, seen = (x, y) => Math.abs(x - player.x) < w && Math.abs(y - player.y) < h;
+    const w = VW() / 2, h = VH() / 2, seen = (x, y) => Math.abs(x - viewX()) < w && Math.abs(y - player.y) < h;
     if (seen(T.x, T.y)) for (let k = 0; k < 20 && !seen(s.x, s.y); k++) { s.x += (T.x - e.x) / 20; s.y += (T.y - e.y) / 20; }
   }
   s.sweep = Math.max(0, s.sweep - dt);
@@ -5826,7 +5826,7 @@ function stalkSpot(b) {
 // ---- the double tap
 let stalkTap = null; // the first of the two: { t, x, y, f }
 function foeAtTap(sx, sy) {
-  const x = player.x + (sx - W / 2) / ZOOM, y = player.y + (sy - H / 2) / ZOOM;
+  const x = viewX() + (sx - W / 2) / ZOOM, y = player.y + (sy - H / 2) / ZOOM;
   let best = null, bs = 1e9;
   for (const f of new Set([...foesNear(x, y, 160), ...eagles])) {
     const d = Math.hypot(f.x - x, f.y - 8 - (f.alt || 0) * 70 - y) - bigOf(f);
@@ -6095,7 +6095,7 @@ function drawScoutMarks() {
   const put = []; // (kept a finger apart)
   for (const m of scoutMarks) {
     if (!buddies.includes(m.b) || !foeAlive(m.f)) continue;
-    const sx = W / 2 + (m.b.x - player.x) * ZOOM, sy = H / 2 + (m.b.y - 40 - player.y) * ZOOM, x = Math.max(30, Math.min(W - 30, sx)); let y = Math.max(104, Math.min(H - 110, sy - 6));
+    const sx = W / 2 + (m.b.x - viewX()) * ZOOM, sy = H / 2 + (m.b.y - 40 - player.y) * ZOOM, x = Math.max(30, Math.min(W - 30, sx)); let y = Math.max(104, Math.min(H - 110, sy - 6));
     for (let i = 0; i < 6; i++) { const o = put.find(p => Math.hypot(p[0] - x, p[1] - y) < 40); if (!o) break; y = o[1] - Math.sqrt(Math.max(0, 1640 - (o[0] - x) ** 2)); }
     put.push([x, y]); m.sx = x; m.sy = y;
     const a = Math.atan2(m.f.y - m.b.y, m.f.x - m.b.x), pop = Math.min(1, (now - m.t0) / 0.18), k = pop * (1 + 0.35 * Math.max(0, 1 - (now - m.t0) / 0.35)), beat = 1 + 0.05 * Math.sin(now * 7);
@@ -6176,7 +6176,7 @@ function blockAt(wx, wy) {
 }
 function tapBlock(sx, sy) {
   if (!state.fam.demo || herding() || panelOpen()) return false;
-  const wx = player.x - VW() / 2 + sx / ZOOM, wy = player.y - VH() / 2 + sy / ZOOM;
+  const wx = viewX() - VW() / 2 + sx / ZOOM, wy = player.y - VH() / 2 + sy / ZOOM;
   let c = blockAt(wx, wy);
   for (let i = 0; !c && i < 8; i++) c = blockAt(wx + Math.cos(i * 0.785) * 20, wy + Math.sin(i * 0.785) * 20); // a finger is not a pin: a near miss counts
   if (!c) return false;
@@ -7046,7 +7046,7 @@ const WILD_N = 3, MATE_NEAR = 15, MATE_FAR = 65 / 3, MATE_DROP = 4.6;
 // runs long before this line.)
 const mateFar = () => MATE_FAR;
 const mateSide = f => Math.floor(((Math.atan2(f.y - player.y, f.x - player.x) + Math.PI * 2.25) % (Math.PI * 2)) / (Math.PI / 2)); // 0 E, 1 S, 2 W, 3 N
-const onScreen = (x, y, pad = 120) => Math.abs(x - player.x) < VW() / 2 + pad && Math.abs(y - player.y) < VH() / 2 + pad;
+const onScreen = (x, y, pad = 120) => Math.abs(x - viewX()) < VW() / 2 + pad && Math.abs(y - player.y) < VH() / 2 + pad;
 const leavers = [];
 const byState = st => state.females.filter(f => f.st === st);
 function spawnMate() {
@@ -7371,7 +7371,7 @@ function movePlayer(dt) {
   if (keys['a'] || keys['arrowleft']) mx -= 1;
   if (keys['d'] || keys['arrowright']) mx += 1;
   if (pointer) {
-    const dx = pointer.touch ? pointer.x - pointer.ox : pointer.x - W / 2;
+    const dx = pointer.touch ? pointer.x - pointer.ox : pointer.x - W / 2 + lead.x * ZOOM; // (a mouse steers from where you are drawn)
     const dy = pointer.touch ? pointer.y - pointer.oy : pointer.y - H / 2;
     const d = Math.hypot(dx, dy);
     if (d > (pointer.touch ? 8 : 20)) { mx = dx / d; my = dy / d; }
@@ -8613,11 +8613,29 @@ function waterCol(pass, bi) {
 // Camera zoom (< 1 = zoomed out). The world viewport is the screen size divided by ZOOM.
 let ZOOM = 0.779; // (0.82 until 2026-12-30: the owner's, 5% farther out; the god's-eye view changes it, the game never does)
 const VW = () => W / ZOOM, VH = () => H / ZOOM;
+// ---------- the view leads you ----------
+// Running sideways slides the view that way, so more of what's ahead shows (a trial of the owner's idea, 2026-12-30:
+// a phone shows 13 m to each side, less than the 16 m a predator notices you from). lead.x is how far the view's middle
+// is from you, in world px: ANYTHING THAT ASKS WHAT IS ON SCREEN, OR TURNS A SCREEN POINT INTO A PLACE, GOES BY viewX(),
+// NOT player.x. It goes by how far sideways you run (straight up or down brings it back), stays where it is when you
+// stand still, and goes back to the middle in Retreat, where what is behind you matters. A spring that never overshoots
+// moves it, so quick zigzags hardly do. A screen wider than LEAD_FULL shows plenty already: less there.
+const LEAD_M = 3.5, LEAD_T = 1.5, LEAD_FULL = 600; // metres on a phone; seconds until it is nearly there; world px across
+const lead = { x: 0, v: 0, m: LEAD_M, t: LEAD_T, on: true };
+const viewX = () => player.x + lead.x;
+const leadMax = () => Math.min(lead.m / M_PER_CELL * CELL * Math.min(1, LEAD_FULL / VW()), VW() * 0.3);
+function updateLead(dt) {
+  if (GODVIEW || dt <= 0) return;
+  const w = 3.9 / lead.t, home = !lead.on || state.stance === 'retreat';
+  const to = home ? 0 : player.moving ? Math.cos(player.a) * leadMax() : lead.x;
+  const n = Math.ceil(dt * w / 0.1), h = dt / n; // (small steps: smooth whatever the frame rate)
+  for (let i = 0; i < n; i++) { lead.v += (w * w * (to - lead.x) - 2 * w * lead.v) * h; lead.x += lead.v * h; }
+}
 
 function draw() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   const sx = (Math.random() - .5) * shake, sy = (Math.random() - .5) * shake;
-  const camX = player.x - VW() / 2 + sx, camY = player.y - VH() / 2 + sy + formCamOff();
+  const camX = viewX() - VW() / 2 + sx, camY = player.y - VH() / 2 + sy + formCamOff();
   ctx.fillStyle = groundCol(Math.floor(player.x / CELL), Math.floor(player.y / CELL));
   ctx.fillRect(0, 0, W, H);
   ctx.scale(ZOOM, ZOOM);
@@ -8818,11 +8836,11 @@ function draw() {
   } });
   for (const l of leavers) sprites.push({ y: l.y, f: () => { ctx.save(); ctx.globalAlpha = Math.max(0, 1 - l.t / 4); drawBeaver(l, 0.85 * KIT_SZ, '#a4683c'); ctx.restore(); } });
   for (const w of wolves) sprites.push({ y: w.y, f: () => { ctx.globalAlpha = wolfFade(w); drawWolf(w); ctx.globalAlpha = 1; } });
-  for (const n of snakes) if (Math.abs(n.x - player.x) < VW() / 2 + 80 && Math.abs(n.y - player.y) < VH() / 2 + 80) sprites.push({ y: n.y, f: () => drawSnake(n) });
-  for (const n of wilds) if (Math.abs(n.x - player.x) < VW() / 2 + 110 && Math.abs(n.y - player.y) < VH() / 2 + 110) sprites.push({ y: n.y, f: () => drawWild(n) });
-  for (const z of zombies) if (Math.abs(z.x - player.x) < VW() / 2 + 60 && Math.abs(z.y - player.y) < VH() / 2 + 60) sprites.push({ y: z.y, f: () => drawZombie(z) });
+  for (const n of snakes) if (Math.abs(n.x - viewX()) < VW() / 2 + 80 && Math.abs(n.y - player.y) < VH() / 2 + 80) sprites.push({ y: n.y, f: () => drawSnake(n) });
+  for (const n of wilds) if (Math.abs(n.x - viewX()) < VW() / 2 + 110 && Math.abs(n.y - player.y) < VH() / 2 + 110) sprites.push({ y: n.y, f: () => drawWild(n) });
+  for (const z of zombies) if (Math.abs(z.x - viewX()) < VW() / 2 + 60 && Math.abs(z.y - player.y) < VH() / 2 + 60) sprites.push({ y: z.y, f: () => drawZombie(z) });
   for (const w of wasps) sprites.push({ y: w.y + 30, f: () => drawWasp(w) });
-  for (const e of beasts) if (Math.abs(e.x - player.x) < VW() / 2 + 80 && Math.abs(e.y - player.y) < VH() / 2 + 80) sprites.push({ y: lurking(e) ? e.y - 40 : e.y, f: () => drawBeast(e) });
+  for (const e of beasts) if (Math.abs(e.x - viewX()) < VW() / 2 + 80 && Math.abs(e.y - player.y) < VH() / 2 + 80) sprites.push({ y: lurking(e) ? e.y - 40 : e.y, f: () => drawBeast(e) });
   const hurtFlash = now - hurtT < 0.15 ? '#d0453a' : null;
   const blink = now < invulnUntil && Math.floor(now * 12) % 2 === 0;
   if (!blink && !GODVIEW) sprites.push({ y: player.y, f: () => drawBeaver(player, YOU_SZ, hurtFlash) });
@@ -8949,7 +8967,7 @@ function draw() {
   const tgt = nearestDam(player.x, player.y);
   edgeArrow(tgt.x, tgt.y, leadingHer ? '#ff8a6b' : '#7fd3ff', 'DAM', leadingHer, 1);
   // wild females: small faint arrows; only the nearest gets a distance label
-  const wildF = byState('wild').filter(m => Math.abs(m.x - player.x) >= VW() / 2 || Math.abs(m.y - player.y) >= VH() / 2)
+  const wildF = byState('wild').filter(m => Math.abs(m.x - viewX()) >= VW() / 2 || Math.abs(m.y - player.y) >= VH() / 2)
     .sort((p, q) => Math.hypot(p.x - player.x, p.y - player.y) - Math.hypot(q.x - player.x, q.y - player.y));
   wildF.forEach((m, i) => edgeArrow(m.x, m.y, '#ff6fb0', i ? null : '♀', false, 0.5, 0.55));
   const mk = eventMark();
@@ -8975,7 +8993,7 @@ function fightsOff() {
   const hw = VW() / 2, hh = VH() / 2, fights = [];
   for (const b of buddies) {
     if (!isFighter(b) || !b.fighting) continue;
-    const dx = b.x - player.x, dy = b.y - player.y, out = Math.max(Math.abs(dx) - hw, Math.abs(dy) - hh);
+    const dx = b.x - viewX(), dy = b.y - player.y, out = Math.max(Math.abs(dx) - hw, Math.abs(dy) - hh);
     if (out <= 0) continue;
     let f = fights.find(f => Math.hypot(f.x / f.n - b.x, f.y / f.n - b.y) < GLOW_JOIN);
     if (!f) fights.push(f = { x: 0, y: 0, n: 0 });
@@ -8988,7 +9006,7 @@ function fightsOff() {
 // is in view. a scales the strength; it fades in over the first GLOW_IN px past the edge.
 // least: how strong it is at the very edge, 0 to 1. Returns where on the screen it sits.
 function edgeGlow(wx, wy, r, rgb, a, least = 0) {
-  const dx = (wx - player.x) * ZOOM, dy = (wy - player.y) * ZOOM;
+  const dx = (wx - viewX()) * ZOOM, dy = (wy - player.y) * ZOOM; // (from the middle of the view)
   const out = Math.max(Math.abs(dx) - W / 2, Math.abs(dy) - H / 2) / ZOOM;
   if (out <= 0) return false;
   const side = Math.abs(dx) * H > Math.abs(dy) * W, t = side ? (W / 2) / Math.abs(dx) : (H / 2) / Math.abs(dy);
@@ -9072,7 +9090,7 @@ function drawEagleMarks() {
   }
 }
 function edgeArrow(wx, wy, col, name, urgent, size, alpha = 1) {
-  const dx = wx - player.x, dy = wy - player.y, dd = Math.hypot(dx, dy);
+  const dx = wx - viewX(), dy = wy - player.y, dd = Math.hypot(wx - player.x, dy); // it points from the middle of the view; the metres are from you
   if (Math.abs(dx) < VW() / 2 && Math.abs(dy) < VH() / 2) return;
   ctx.save(); ctx.globalAlpha = alpha;
   const a = Math.atan2(dy, dx);
@@ -10371,7 +10389,7 @@ function updateFriends(dt) {
     if (m.bye > BYE) monkeys.splice(i, 1);
   }
   const want = friends.pal === 'monkey' ? friends.free.size * CAGE_N : 0;
-  for (let n = monkeys.filter(m => !m.bye).length; n < want; n++) { const a = n * 2.4, R = palIn ? Math.hypot(VW(), VH()) / 2 + 60 : 110; newMonkey(player.x + Math.cos(a) * R, player.y + Math.sin(a) * R, 'wait'); } // (a loaded game, or swapped in at a dam)
+  for (let n = monkeys.filter(m => !m.bye).length; n < want; n++) { const a = n * 2.4, R = palIn ? Math.hypot(VW(), VH()) / 2 + Math.abs(lead.x) + 60 : 110; newMonkey(player.x + Math.cos(a) * R, player.y + Math.sin(a) * R, 'wait'); } // (a loaded game, or swapped in at a dam)
   if (friends.pal === 'monkey') palIn = false;
   const load = monkeyLoad();
   for (const m of monkeys) {
@@ -10536,8 +10554,8 @@ function drawCageArrow() {
   if (!state.ventured) return;
   let r = null, best = CAGE_SEE / M_PER_CELL * CELL;
   for (const q of RESCUES) if (q.x && !helped(q)) { const d = Math.hypot(q.x - player.x, q.y - player.y); if (d < best) { best = d; r = q; } }
-  if (!r || (Math.abs(r.x - player.x) < VW() / 2 && Math.abs(r.y - player.y) < VH() / 2)) return;
-  const a = Math.atan2(r.y - player.y, r.x - player.x), R = Math.min(W / 2 - 40, H / 2 - 40), p = 1 + Math.sin(now * 3) * 0.06;
+  if (!r || (Math.abs(r.x - viewX()) < VW() / 2 && Math.abs(r.y - player.y) < VH() / 2)) return;
+  const a = Math.atan2(r.y - player.y, r.x - viewX()), R = Math.min(W / 2 - 40, H / 2 - 40), p = 1 + Math.sin(now * 3) * 0.06;
   ctx.save(); ctx.translate(W / 2 + Math.cos(a) * R, H / 2 + Math.sin(a) * R);
   ctx.save(); ctx.rotate(a); ctx.scale(p, p); ctx.fillStyle = '#5a3320'; ctx.strokeStyle = '#fff3dc'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-10, -12); ctx.lineTo(-5, 0); ctx.lineTo(-10, 12); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
   if (r.hole) giraffeHead(ctx, -20, 36); else if (r.sett) badgerHead(ctx, -14, 32); else if (r.roost) chickHead(ctx, -14, 32); else monkeyHead(ctx, -14, 32); ctx.font = '800 13px Rubik, sans-serif'; ctx.textAlign = 'left'; ctx.lineWidth = 3.5; ctx.strokeStyle = '#3b2412'; outText(Math.round(best / CELL * M_PER_CELL) + 'm', 2, 37, '#fff3dc');
@@ -10609,7 +10627,7 @@ function setPal(id) {
 const BYE = 1.8; // secs it takes to walk off
 const byeA = m => m.bye ? Math.max(0, 1 - m.bye / BYE) : 1;
 function newcomer(i) { // where one turns up: beside you in a loaded game, else just off screen
-  const a = heading() + Math.PI + (i % 2 ? 1 : -1) * (0.4 + i * 0.3), r = palIn ? Math.hypot(VW(), VH()) / 2 + 90 : 150;
+  const a = heading() + Math.PI + (i % 2 ? 1 : -1) * (0.4 + i * 0.3), r = palIn ? Math.hypot(VW(), VH()) / 2 + Math.abs(lead.x) + 90 : 150;
   return openSpot(player.x + Math.cos(a) * r, player.y + Math.sin(a) * r);
 }
 function newGiraffe(x, y) { const g = { x, y, a: 0, dir: 1, moving: false, walk: 0, nav: null, closing: false, bye: 0, ph: giraffes.length * 1.7, isGiraffe: true }; giraffes.push(g); return g; }
@@ -11028,7 +11046,7 @@ function updateChicks(dt) {
   }
   if (friends.pal === 'chick') {
     const want = chickN();
-    for (let n = chicks.filter(c => !c.bye).length; n < want; n++) { const a = n * 2.4, R = palIn ? Math.hypot(VW(), VH()) / 2 + 60 : 60; newChick(player.x + Math.cos(a) * R, player.y + Math.sin(a) * R); }
+    for (let n = chicks.filter(c => !c.bye).length; n < want; n++) { const a = n * 2.4, R = palIn ? Math.hypot(VW(), VH()) / 2 + Math.abs(lead.x) + 60 : 60; newChick(player.x + Math.cos(a) * R, player.y + Math.sin(a) * R); }
     palIn = false;
   }
   flockHunt(dt);
@@ -11386,8 +11404,8 @@ function drawRavenArrow() {
   if (!state.ventured) return;
   let r = null, best = RAVEN_SEE / M_PER_CELL * CELL;
   for (const q of RAVENS) if (!ravenGone(q)) { const d = Math.hypot(q.x - player.x, q.y - player.y); if (d < best) { best = d; r = q; } }
-  if (!r || (Math.abs(r.x - player.x) < VW() / 2 && Math.abs(r.y - player.y) < VH() / 2)) return;
-  const a = Math.atan2(r.y - player.y, r.x - player.x), R = Math.min(W / 2 - 40, H / 2 - 40), p = 1 + Math.sin(now * 3) * 0.06, tx = Math.round(best / CELL * M_PER_CELL) + 'm';
+  if (!r || (Math.abs(r.x - viewX()) < VW() / 2 && Math.abs(r.y - player.y) < VH() / 2)) return;
+  const a = Math.atan2(r.y - player.y, r.x - viewX()), R = Math.min(W / 2 - 40, H / 2 - 40), p = 1 + Math.sin(now * 3) * 0.06, tx = Math.round(best / CELL * M_PER_CELL) + 'm';
   ctx.save(); ctx.translate(W / 2 + Math.cos(a) * R, H / 2 + Math.sin(a) * R);
   ctx.save(); ctx.rotate(a); ctx.scale(p, p); ctx.fillStyle = '#1d1848'; ctx.strokeStyle = '#fff3dc'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-10, -12); ctx.lineTo(-5, 0); ctx.lineTo(-10, 12); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
   drawRaven(-16, 40, 0.42, ravenPose(0, 'still')); ctx.font = '800 13px Rubik, sans-serif'; ctx.textAlign = 'left'; ctx.lineWidth = 3.5; ctx.strokeStyle = '#241c38'; outText(tx, 2, 37, '#fff3dc');
@@ -11929,6 +11947,7 @@ function frame(t) {
   if (bagOpen) { requestAnimationFrame(frame); return; } // and while you look through your treasures
   if (GODVIEW) { godStep(dt); godDraw(); godMarkers(); requestAnimationFrame(frame); return; }
   update(dt);
+  updateLead(dt);
   document.body.classList.toggle('safe', inSafeZone(player.x, player.y));
   document.body.classList.toggle('canSleep', canSleep());
   refreshWhere();
@@ -11936,6 +11955,30 @@ function frame(t) {
   draw();
   drawJoystick();
   requestAnimationFrame(frame);
+}
+
+// ---------- the view's sliders ----------
+// ?viewtest: how far the view leads you, how fast, and on or off, to feel in the real game (a trial, for the owner).
+// Kept in localStorage db3_viewtest and used only with ?viewtest in the address.
+function viewTest() {
+  try { const o = JSON.parse(localStorage.getItem('db3_viewtest')) || {}; for (const k of ['m', 't']) if (o[k] > 0 && o[k] < 9) lead[k] = o[k]; } catch (e) {}
+  const el = document.createElement('div'), st = document.createElement('style');
+  st.textContent = '#vt{position:fixed;left:8px;top:120px;z-index:40;width:216px;padding:8px 10px;border-radius:12px;background:rgba(43,26,12,.86);color:#fff3dc;font:700 13px Rubik,sans-serif}#vt.shut{width:auto;padding:0;background:none}#vt.shut .vB{display:none}#vt input{display:block;width:100%;height:32px;margin:0;accent-color:#ffd98a}#vt button{font:700 13px Rubik,sans-serif;min-height:40px;padding:0 12px;border:0;border-radius:9px;background:#8a5a2e;color:#fff3dc}#vt .vR{display:flex;gap:6px;justify-content:space-between}';
+  document.head.append(st); el.id = 'vt';
+  el.innerHTML = '<div class="vB"><label><span id="vtM"></span><input id="vtm" type="range" min="0.5" max="6" step="0.5"></label><label><span id="vtT"></span><input id="vtt" type="range" min="0.5" max="4" step="0.25"></label></div><div class="vR"><button id="vtH"></button><button id="vtO" class="vB"></button><button id="vtR" class="vB">Reset</button></div>';
+  document.body.append(el);
+  const show = () => {
+    $('vtm').value = lead.m; $('vtt').value = lead.t;
+    const here = leadMax() / CELL * M_PER_CELL;
+    $('vtM').textContent = `How far: ${lead.m} m${here < lead.m - 0.05 ? ` (${here.toFixed(1)} on this screen)` : ''}`;
+    $('vtT').textContent = `Time to shift: ${lead.t} s`; $('vtO').textContent = lead.on ? 'Shift: on' : 'Shift: off';
+    $('vtH').textContent = el.classList.contains('shut') ? 'View' : 'Hide';
+  };
+  for (const k of ['m', 't']) $('vt' + k).oninput = e => { lead[k] = +e.target.value; localStorage.setItem('db3_viewtest', JSON.stringify({ m: lead.m, t: lead.t })); show(); };
+  $('vtH').onclick = () => { el.classList.toggle('shut'); show(); };
+  $('vtO').onclick = () => { lead.on = !lead.on; show(); };
+  $('vtR').onclick = () => { lead.m = LEAD_M; lead.t = LEAD_T; lead.on = true; localStorage.removeItem('db3_viewtest'); show(); };
+  addEventListener('resize', show); show();
 }
 
 // ---------- startup ----------
@@ -11949,6 +11992,7 @@ loadEvent(); // (an event that was running when the game was last saved)
 for (const d of allDams()) clearDamGround(d); // (dams built before ponds needed clear ground: no block over the water)
 if (FORMTEST) formTestStart();
 if (GODVIEW) godStart();
+if (/[?&]viewtest\b/.test(location.search)) viewTest();
 refreshUI();
 // a new game starts with no family at all: point the player at the first thing to do
 if (!GODVIEW && famSize() === 0 && !state.females.some(f => f.st !== 'wild')) setTimeout(() => { if (famSize() === 0) floatText(player.x, player.y - 70, '💕 Follow a pink arrow: find a female', '#ff9ecf', 17); }, 1500);
@@ -11982,7 +12026,7 @@ window.__beaver = {
   hushX, stabDmg, STAB_CD, AMB_X, SCOUT_R, ambs, ambush, tapStalk, foeAtTap, unseen, roused, rouse, stalkSpot, beaverTargets, eagles, scoutMarks: () => scoutMarks,
   assign, restAll, roleN, famSize, crewSize, crewTop, popCap, damGrowCost, damFull, damTop, sizeLv, DAM_GROWS, POP_BASE, POP_PER, hurtBeaver, killKit, graves,
   fightsOff, edgePulse, pulses, cries, hurtBeaver, PULSE_WOLF, PULSE_HORDE, growUp, ageN, setAge: a => { selAge = a; refreshUI(); }, ageSpd, AGE_X, AGE_HP, AGE_LOAD, AGE_SPD, GROW_N, GROW_MEAT, GROW_T, meats, MEAT_DROP, MEAT_SPOIL, MEAT_CAP, meatCap, dropMeat, putMeat, updateMeat, growing, grownUp,
-  KIT_SZ, YOU_SZ, AGE_SC, kitScale, escortSpot, defRings, napSpots, treeRing, workFan, fan: () => ({ a: fanA }), get napDam() { return napDam; }, setStance, cycleStance, STANCES,
+  lead, viewX, updateLead, onScreen, draw, KIT_SZ, YOU_SZ, AGE_SC, kitScale, escortSpot, defRings, napSpots, treeRing, workFan, fan: () => ({ a: fanA }), get napDam() { return napDam; }, setStance, cycleStance, STANCES,
   // fighters
   FIGHT_SZ, MELEE, FIGHT_ROOM, hogPick, foxPick, wolfPick, newWolf, bloods, bloodSpray, jabExt, JAB_REACH, JAB_LUNGE, pickFoe, assignFighters, foeScan, engaged, CHASE_OFF, jabDmg, spearDmg, armorHp, bowDmg, garbHp, archerAI, arrows, foesNear, hitFoe,
   // demolition and cliffs
