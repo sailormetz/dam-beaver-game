@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798601524;
+const BUILD = 1798603639;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1736,6 +1736,9 @@ const TRACKS = [
   // healers: one track, at the fighters' prices (see healHp and healN)
   { id: 'bless', job: 'healer', ic: '✨', nm: 'Blessing', p0: 500, st: 200,
     tiers: [['🌱', 'Twig wand'], ['🌿', 'Herb wand'], ['🕯️', 'Candle wand'], ['🔔', 'Bell wand'], ['🔮', 'Crystal wand'], ['⚜️', 'Golden wand'], ['☀️', 'Sun wand'], ['🌙', 'Moon wand'], ['⭐', 'Star wand'], ['🌈', 'Rainbow wand']] },
+  // stalkers: one track, at the fighters' prices (see stabDmg)
+  { id: 'stab', job: 'stalker', ic: '🗡️', nm: 'Daggers', p0: 500, st: 200,
+    tiers: [['🦴', 'Bone shiv'], ['🔪', 'Flint knife'], ['🗡️', 'Bronze dagger'], ['🗡️', 'Iron dagger'], ['🗡️', 'Steel dagger'], ['⚔️', 'Curved blade'], ['🌑', 'Shadow blade'], ['🌙', 'Moon blade'], ['🦇', 'Night fang'], ['🔮', 'Void blade']] },
 ];
 // number keys: the dam keeps 6, where it has always been; the archers' tracks come after it. 3 was the workers'
 // Rock track; Blast took its place (the key that breaks cliffs), so 9 is unused
@@ -1853,6 +1856,10 @@ const garbHp = (l = state.lv.garb) => fAdd('garb', l, BOW_HP);
 const MEND_CD = 3, MEND_HP = 5, MEND_N = 3, MEND_N_UP = 2;
 const healHp = (l = state.lv.bless) => MEND_HP + ladAdd(handLv('bless', l), 1, 3);
 const healN = (l = state.lv.bless) => MEND_N + MEND_N_UP * tierOf('bless', handLv('bless', l));
+// STALKERS (see their section): a stab from behind every STAB_CD secs, STAB_DMG (60, the same 20 a second as an archer's
+// shot), a level 5% of base and a tool 20% as the fighters' (60 -> 318; 80 was tried: unseen beavers hardly die, so it was too good). An ambush blow is AMB_X times a stab.
+const STAB_CD = 3, STAB_DMG = 60, AMB_X = 2;
+const stabDmg = (l = state.lv.stab) => fAdd('stab', l, STAB_DMG);
 // Archers stand off and shoot: anything within BOW_RANGE and in a clear line (cliffs block it), one arrow every
 // BOW_CD seconds, flying at ARROW_SPEED. Arrows reach an eagle at any height, and one shot drops a wasp (the owner asked for archers to shoot them; they used to ignore wasps).
 // ONE ATTACK RATE (the owner's rule, to make balance easy to ballpark): every attack in the game lands once a
@@ -1864,10 +1871,10 @@ const ATK_CD = 1;
 const BOW_RANGE = 230, BOW_CD = ATK_CD, ARROW_SPEED = 640, SHOT_TRAIL = 46; // SHOT_TRAIL: px of pale streak drawn behind a shot
 const isWar = b => b.job === 'warrior' || b.job === 'badger' || b.job === 'walrus' || b.job === 'raccoon'; // fights up close (a badger friend fights as a warrior does)
 const isFighter = b => isWar(b) || isArch(b);
-const JOBS = ['idle', 'worker', 'warrior', 'archer', 'demo', 'healer']; // the order jobs are saved in (new ones go on the end). In a save before v10 the sixth row is its foragers, not healers: load() frees them
+const JOBS = ['idle', 'worker', 'warrior', 'archer', 'demo', 'healer', 'stalker']; // the order jobs are saved in (new ones go on the end). In a save before v10 the sixth row is its foragers, not healers: load() frees them
 const JOBS_FIRST = JOBS.slice(1).concat('idle'); // free kits last: the order the family is rebuilt in on load
 const perJob = f => Object.fromEntries(JOBS.map(j => [j, f(j)])); // { idle: f('idle'), worker: f('worker'), ... }
-const JOB_NM = { idle: 'kit', worker: 'worker', warrior: 'warrior', archer: 'archer', demo: 'blaster', healer: 'healer', badger: 'badger', walrus: 'walrus', porcupine: 'porcupine', raccoon: 'raccoon', sloth: 'sloth' };
+const JOB_NM = { idle: 'kit', worker: 'worker', warrior: 'warrior', archer: 'archer', demo: 'blaster', healer: 'healer', stalker: 'stalker', badger: 'badger', walrus: 'walrus', porcupine: 'porcupine', raccoon: 'raccoon', sloth: 'sloth' };
 // Combat is kept plain on purpose (the owner's call: simplify, then build up only what works smoothly). Warriors
 // and melee foes walk straight at each other, stop when in reach and trade blows. MELEE is the one reach for all
 // of them (a warrior's jab, a wolf's or zombie's bite, a hunter's club), and everyone stops MELEE_STOP short of its
@@ -1953,7 +1960,7 @@ function apartStep(e, list, gapOf, dt, ok) {
 // a melee foe with prey steps apart from its own kind (after it has moved)
 function foeApart(e, list, gap, dt, rad, ok) {
   if (!e.target) return;
-  const st = apartStep(e, list, () => gap, dt, ok), cr = apartStep(e, buddies, () => CROSS_GAP + bigOf(e), dt); // its own kind, then the beavers
+  const st = apartStep(e, list, () => gap, dt, ok), cr = apartStep(e, buddies, () => CROSS_GAP + bigOf(e), dt, b => !unseen(b)); /* (a hidden stalker shoves nobody: one going round to its back pushed a moose 1,000px) */ // its own kind, then the beavers
   if (st || cr) moveCollide(e, e.x + (st ? st[0] : 0) + (cr ? cr[0] : 0), e.y + (st ? st[1] : 0) + (cr ? cr[1] : 0), rad);
 }
 // ONE STEP FOR EVERY MELEE FOE (wolves, snakes, biome animals, zombies; they each had their own copy, and fixes had
@@ -2024,7 +2031,7 @@ const cost = u => u.id === 'dam' ? damGrowCost(curDam()) : u.id === 'coat' ? coa
 
 const state = {
   wood: 0, gems: 0, meat: 0, total: 0, felledCount: 0, hp: 200, cycle: 0, grace: 0,
-  lv: { chop: 0, haul: 0, coat: 0, arms: 0, armor: 0, bow: 0, garb: 0, blast: 0, bless: 0, dam: 0, heart: 0 }, // track levels (TRACKS) plus the home dam and your health's tier
+  lv: { chop: 0, haul: 0, coat: 0, arms: 0, armor: 0, bow: 0, garb: 0, blast: 0, bless: 0, stab: 0, dam: 0, heart: 0 }, // track levels (TRACKS) plus the home dam and your health's tier
   kills: 0, lost: 0,                  // running tallies: enemies killed, beavers lost
   stance: 'natural',                  // the family's strategy: 'natural' | 'defensive' | 'retreat' (see STANCES)
   // Weather is switched off for now (the owner asked: disabled, not deleted). Set WEATHER_ON to true to bring storms
@@ -2815,7 +2822,7 @@ function assign(job, dir, age = selAge) {
   }
   const to = dir > 0 ? job : 'idle', f = b.hp / maxHpOf(b);
   state.fam[b.job]--; state.fam[to]++;
-  b.job = to; b.target = null; b.hauling = false; b.rockT = null; b.hp = f * maxHpOf(b);
+  b.job = to; b.target = null; b.hauling = false; b.rockT = null; stalkOff(b); b.hp = f * maxHpOf(b);
   refreshUI(); save();
 }
 // Growing up: GROW_N of one kind and GROW_MEAT meat become one of the next, for good, GROW_T seconds later. Free ones
@@ -2855,7 +2862,7 @@ const panelKey = fam => { if (!panelOpen() || panelEl.classList.contains('famMod
 // what a key does, by its lower-case name (the number keys buy upgrades: HOTKEYS)
 const KEY_DO = {
   u: () => panelKey(false), g: () => panelKey(true), z: sleepNight, b: toggleBuild, c: () => setDigging(!digging), v: placeOutpost,
-  q: () => assign('worker', 1), e: () => assign('warrior', 1), r: () => assign('archer', 1), t: () => assign('demo', 1), y: () => assign('healer', 1), f: cycleStance, i: () => setBag(true), x: () => useItem(),
+  q: () => assign('worker', 1), e: () => assign('warrior', 1), r: () => assign('archer', 1), t: () => assign('demo', 1), y: () => assign('healer', 1), h: () => assign('stalker', 1), f: cycleStance, i: () => setBag(true), x: () => useItem(),
 };
 window.addEventListener('keydown', e => {
   if (e.target && e.target.matches && e.target.matches('input, textarea')) return; // typing a dam's name
@@ -2906,7 +2913,7 @@ const endPtr = e => { if (pointer && e.pointerId === pointer.id) pointer = null;
 const TAP_MS = 300, TAP_MOVE = 12;
 cv.addEventListener('pointerup', e => {
   const p = pointer;
-  if (p && e.pointerId === p.id && performance.now() - p.t0 <= TAP_MS && Math.max(p.far, Math.hypot(e.clientX - p.x0, e.clientY - p.y0)) <= TAP_MOVE) tapBlock(e.clientX, e.clientY);
+  if (p && e.pointerId === p.id && performance.now() - p.t0 <= TAP_MS && Math.max(p.far, Math.hypot(e.clientX - p.x0, e.clientY - p.y0)) <= TAP_MOVE && !tapStalk(e.clientX, e.clientY)) tapBlock(e.clientX, e.clientY);
   endPtr(e);
 });
 cv.addEventListener('pointercancel', endPtr);
@@ -2920,12 +2927,13 @@ const upsEl = $('ups'), pTabsEl = $('pTabs');
 // full-screen list of collapsible sections, with the stats in a section of their own.)
 // The family's colours are the units' own on the field (the owner's): the head bands (workers blue, demolition yellow,
 // warriors red) and the archers' green cloak; free beavers are grey. The design set them to these shades.
-const FAM_BRK = ['worker', 'demo', 'warrior', 'archer', 'healer']; // the HUD's family bar and the Family page, in the owner's order
-const FAM_COL = { worker: '#5aa6f0', demo: '#ffd84d', warrior: '#ff6a5a', archer: '#7cc84a', healer: '#ffffff', idle: '#b7ae9f' }; // (healers: white, the owner's)
+const FAM_BRK = ['worker', 'demo', 'warrior', 'archer', 'stalker', 'healer']; // the HUD's family bar and the Family page, in the owner's order
+const FAM_COL = { worker: '#5aa6f0', demo: '#ffd84d', warrior: '#ff6a5a', archer: '#7cc84a', healer: '#ffffff', stalker: '#b06cff', idle: '#b7ae9f' }; // (healers: white, the owner's)
 const UP_TABS = [ // tab id, the unit whose cards and stats it holds, icon, name, colour strip
   { id: 'work', job: 'worker', ic: '🪓', nm: 'Workers' },
   { id: 'fight', job: 'warrior', ic: '🗡️', nm: 'Warriors' },
   { id: 'arch', job: 'archer', ic: '🏹', nm: 'Archers' },
+  { id: 'stalk', job: 'stalker', ic: '🥷', nm: 'Stalk' },
   { id: 'heal', job: 'healer', ic: '✨', nm: 'Heal' },
   { id: 'demo', job: 'demo', ic: '🧨', nm: 'Demo' },
   { id: 'you', ic: '👑', nm: 'You', col: '#c9a6ff' },
@@ -2980,6 +2988,7 @@ function trackDesc(id, l) {
   if (id === 'bow') return `${numStr(bowDmg(l))} damage a${T ? 'n arrow' : ' stone'}`;
   if (id === 'blast') { const d = demoDmg(l), n = blastBlocks(l); return `${numStr(d)} a throw to ${n} block${n > 1 ? 's' : ''}`; }
   if (id === 'bless') { const n = roleN('healer'); return `Each heals ${numStr(healHp(l))} HP to the ${healN(l)} most hurt` + (n > 1 ? ` · all ${n}: ${numStr(healTotal(l))}` : ''); }
+  if (id === 'stab') return `${numStr(stabDmg(l))} a stab · ${numStr(stabDmg(l) * AMB_X)} in an ambush`;
   return `${numStr(garbHp(l))} HP each`;
 }
 // [what the ladder governs (the grey word by its name), its stat at level l, the stat's unit]: the buy button says
@@ -2992,6 +3001,7 @@ const TRACK_UI = {
   bow: ['shot damage', l => bowDmg(l), ''],
   garb: ['archer health', l => garbHp(l), ' HP'],
   blast: ['cliff breaking', l => demoDmg(l), ''],
+  stab: ['stab damage', l => stabDmg(l), ''],
   bless: ['healing every 3s', l => healHp(l), ' HP'],
 };
 const trackStep = (id, l) => { const U = TRACK_UI[id]; return `⬆ ${numStr(U[1](l))} → ${numStr(U[1](l + 1))}${U[2]}` + (id === 'bless' && isTierUp(id, l) ? ` · 🦫 ${healN(l + 1)}` : ''); };
@@ -3030,7 +3040,7 @@ const btns = UPS.map(u => {
 // it). Everything is read from the same functions the game uses, so it can't drift from play.
 const statEls = {};
 for (const t of UP_TABS) if (t.job) { const el = document.createElement('div'); el.className = 'dTab'; el.setAttribute('role', 'table'); panes[t.id].appendChild(el); statEls[t.job] = el; }
-const STAT_NM = { worker: 'worker', warrior: 'warrior', archer: 'archer', demo: 'demolition beaver', healer: 'healer' };
+const STAT_NM = { worker: 'worker', warrior: 'warrior', archer: 'archer', demo: 'demolition beaver', healer: 'healer', stalker: 'stalker' };
 function statRows(job) {
   const n1 = v => v >= 100 ? fmt(Math.round(v)) : String(Math.round(v * 10) / 10), sec = v => (Math.round(v * 100) / 100) + 's';
   const A3 = f => [0, 1, 2].map(a => f({ age: a }, a));
@@ -3053,6 +3063,12 @@ function statRows(job) {
     ['A shot every', A3(b => sec(BOW_CD / ageSpd(b)))],
     ['Damage a second', A3(b => n1(bowDmg() * ageX(b) * ageSpd(b) / BOW_CD))],
     ['Range', A3(() => Math.round(BOW_RANGE / CELL * M_PER_CELL) + ' m')]];
+  if (job === 'stalker') return [
+    ['Health', A3(b => Math.round(BUDDY_HP * ageHp(b)))],
+    ['Damage a stab', A3(b => n1(stabDmg() * ageX(b)))],
+    ['A stab every', A3(() => sec(STAB_CD))],
+    ['Ambush damage', A3(b => n1(stabDmg() * AMB_X * ageX(b)))],
+    ['Spots enemies', A3(() => Math.round(SCOUT_R / CELL * M_PER_CELL) + ' m')]];
   if (job === 'healer') return [
     ['Health', A3(b => Math.round(BUDDY_HP * ageHp(b)))],
     ['Heals by', A3(b => numStr(healHp() * ageLoad(b)) + ' HP')],
@@ -3080,6 +3096,7 @@ const KJOBS = [ // the Family page's rows, in the design's order
   { j: 'demo', ic: '🧨', nm: 'Demolition', key: 'T', col: FAM_COL.demo },
   { j: 'warrior', ic: '🗡️', nm: 'Warriors', key: 'E', col: FAM_COL.warrior },
   { j: 'archer', ic: '🏹', nm: 'Archers', key: 'R', col: FAM_COL.archer },
+  { j: 'stalker', ic: '🥷', nm: 'Stalkers', key: 'H', col: FAM_COL.stalker },
   { j: 'healer', ic: '✨', nm: 'Healers', key: 'Y', col: FAM_COL.healer },
 ];
 const FCOLS = KJOBS.map(k => [k.j, k.col, `<i class="em">${k.ic}</i>`, k.nm]).concat([['idle', FAM_COL.idle, '<small>FREE</small>', 'Free']]); // the table's columns
@@ -4265,7 +4282,7 @@ const eventMark = () => event && event.ev.mark ? event.ev.mark() : null;
 function beaverTargets() {
   const out = [];
   if (now >= invulnUntil && !inSafeZone(player.x, player.y)) out.push(player);
-  for (const b of buddies) if (!inSafeZone(b.x, b.y)) out.push(b); // wounded kits limping home can still be finished off
+  for (const b of buddies) if (!unseen(b) && !inSafeZone(b.x, b.y)) out.push(b); // (no enemy sees a hidden stalker) wounded kits limping home can still be finished off
   return out;
 }
 // The nearest of `targets` to (x, y) that is closer than max (and that ok() accepts, when given), or null; the first
@@ -4340,7 +4357,7 @@ const swipes = []; // { e, x, y, r, a, t0, id }: the blows being drawn
 const SWIPE_T = 0.35, FIRE_T = 0.55; // (the dragon's fire hangs longer)
 function soloHit(e, id, t, dmg, src) {
   const R = SOLO_AREA + bigOf(e), near = [];
-  if (!t.duck) for (const o of beaverTargets()) if (o !== t && Math.hypot(o.x - e.x, o.y - e.y) < R) near.push([Math.hypot(o.x - t.x, o.y - t.y), o]);
+  if (!t.duck) for (const o of inTheOpen()) if (o !== t && /* (a sweep hits a stalker nobody sees too) */ Math.hypot(o.x - e.x, o.y - e.y) < R) near.push([Math.hypot(o.x - t.x, o.y - t.y), o]);
   near.sort((a, b) => a[0] - b[0]);
   swipes.push({ x: e.x, y: e.y, r: R, a: Math.atan2(t.y - e.y, t.x - e.x), t0: now, id });
   for (const o of [t, ...near.slice(0, e.hits - 1).map(p => p[1])]) hurtBeaver(o, dmg, src);
@@ -4414,7 +4431,7 @@ function eagleLand(e, dmg) {
   const { x, y } = e.spot, R = eagleR(e), D = o => Math.hypot(o.x - x, o.y - y);
   swipes.push({ x, y, r: R, a: 0, t0: now, id: 'eagle' });
   if (e.target && e.target.duck) { hurtBeaver(e.target, dmg); return; } // the duck takes it all
-  const near = beaverTargets().filter(o => D(o) < R).sort((a, b) => (b === e.target) - (a === e.target) || D(a) - D(b)); // its prey first, then the nearest
+  const near = inTheOpen().filter(o => D(o) < R).sort((a, b) => (b === e.target) - (a === e.target) || D(a) - D(b)); // its prey first, then the nearest
   for (const o of near.slice(0, e.hits)) hurtBeaver(o, dmg);
 }
 // A bird's shadow on the ground (e.sh) runs after a goal: the prey as it locks on, from the screen's edge when the bird
@@ -4592,8 +4609,9 @@ function updateSnakes(dt) {
   for (const s of snakes) {
     s.biteCd -= dt * frenzy(s); s.bite = Math.max(0, s.bite - dt * 4); s.hurt = Math.max(0, s.hurt - dt);
     const D = s.den;
-    if (s.target && (!targets.includes(s.target) || Math.hypot(s.target.x - D.x, s.target.y - D.y) > SNAKE_LEASH)) s.target = null;
-    if (!s.target) s.target = nearestTarget(targets, s.x, s.y, SNAKE_AGGRO, t => Math.hypot(t.x - D.x, t.y - D.y) < SNAKE_LEASH);
+    const lash = roused(s) ? Infinity : SNAKE_LEASH;
+    if (s.target && (!targets.includes(s.target) || Math.hypot(s.target.x - D.x, s.target.y - D.y) > lash)) s.target = null;
+    if (!s.target) s.target = nearestTarget(targets, s.x, s.y, roused(s) ? Infinity : SNAKE_AGGRO, t => Math.hypot(t.x - D.x, t.y - D.y) < lash);
     // with a target meleeStep goes after it; with none it lies coiled round the den
     const tx = D.x + Math.cos(s.ph) * 26 * (s.r || 1), ty = D.y + Math.sin(s.ph) * 20 * (s.r || 1);
     meleeStep(s, dt, SNAKE_STEP, tx, ty, s.target ? SNAKE_SPEED : Math.hypot(tx - s.x, ty - s.y) > 6 ? SNAKE_SPEED * 0.5 : 0);
@@ -4862,12 +4880,12 @@ function updateWilds(dt) {
   for (const w of wilds) {
     const S = WILD[w.sp], H = w.home;
     w.biteCd -= dt * frenzy(w); w.bite = Math.max(0, w.bite - dt * 4); w.hurt = Math.max(0, w.hurt - dt);
-    const sh = S.leash === SENSE.predator.leash ? shadeX() : 1, leash = S.leash * sh;
+    const sh = S.leash === SENSE.predator.leash ? shadeX() : 1, leash = roused(w) ? Infinity : S.leash * sh;
     if (w.target && (!targets.includes(w.target) || Math.hypot(w.target.x - H.x, w.target.y - H.y) > leash)) w.target = null;
     const ok = t => Math.hypot(t.x - H.x, t.y - H.y) < leash;
     if (w.sp === 'hog' && w.target) { const t = herdTurn(w, targets, ok); if (t) { w.target = t; w.charge = true; } }
     if (!w.target) {
-      const see = H.set && H.set.mad ? Infinity : S.aggro * sh;
+      const see = roused(w) || H.set && H.set.mad ? Infinity : S.aggro * sh;
       w.target = (w.sp === 'hog' ? hogPick : PICKY(w) ? foxPick : (e, l, m, f) => nearestTarget(l, e.x, e.y, m, f))(w, targets, see, ok);
       w.charge = w.sp === 'hog' && !!w.target;
     }
@@ -5522,6 +5540,7 @@ function healSpot(b) {
 function escortSpot(b) {
   if (isMerc(b)) return mercSpot(b); // beside you
   if (b.job === 'healer') return healSpot(b); // a rank of their own
+  if (b.job === 'stalker') return stalkSpot(b); // out in front
   // one pass over the family, no lists: how many stand in each kind's ranks, the biggest of them, and b's place
   // among its own kind (k: the youngest first, and in family order within an age)
   const gi = b.job === 'demo' ? 2 : b.job === 'archer' ? 1 : 0, age = rankAge(b), len = [0, 0, 0];
@@ -5693,6 +5712,297 @@ function drawHealGlow() {
     const g = ctx.createRadialGradient(0, 0, 0, 0, 0, R);
     g.addColorStop(0, 'rgba(255,250,205,1)'); g.addColorStop(0.5, 'rgba(255,224,110,.85)'); g.addColorStop(0.8, 'rgba(255,196,60,.4)'); g.addColorStop(1, 'rgba(255,190,50,0)');
     ctx.fillStyle = g; blob(0, 0, R, R); ctx.restore();
+  }
+}
+// ---------- stalkers ----------
+// THE OWNER'S (2026-12-29 and 30): scouts and backstabbers. One ladder (Daggers), BUDDY_HP.
+//   Unseen     no enemy can pick one (beaverTargets leaves it out) until its own stab turns an enemy on it: it is then
+//              seen for SEEN_T secs, can't attack, and runs to you. A big solo's sweep hits it all the same (soloHit).
+//   Scouts     they walk in front of the family in every stance (stalkSpot). One within SCOUT_R of an enemy that hasn't
+//              noticed anybody shows its icon over its head, one mark a group (scoutMarks). Enemies' own senses are as ever.
+//   Backstabs  by themselves they only go for an enemy already at blows with another beaver: a puff, behind it, a stab,
+//              then they wait there in the shadows for the next. AMB_N at most on one enemy, never a bird, not in Retreat.
+//   Ambush     DOUBLE TAP AN ENEMY: the AMB_N nearest free ones walk to it as shadows at AMB_SP x your speed, spread
+//              round it, and once all are in place dash through it together, AMB_X times a stab each. Then a purple
+//              cloud and they scurry back. This is the one way the family starts a fight, always on the player's word.
+// Whatever is ambushed and its pack come for the nearest beaver they can see with no leash for RAGE_T secs (rouse), or a
+// moose could be stabbed to death from beyond its leash for nothing.
+const AMB_N = 3, AMB_SP = 1.25, AMB_REACH = 560, AMB_LOSE = 800, AMB_WAIT = 4, SEEN_T = 4, RAGE_T = 15, SCOUT_R = 420, STALK_AHEAD = 40;
+const AMB_WIND = 0.45, AMB_DASH = 0.16, AMB_HOLD = 0.3; // secs: crouching, the dash through the target, standing beyond it
+const ambs = [];       // the ambushes out: { f, m: [stalkers], st: 'go' | 'hit', t, wait, x, y, done }
+const smokes = [], slashes = [], puffsMax = 40;
+let scoutMarks = [], scoutT = 0; const scoutSeen = new Map(); // one mark: { b, f, ic, t0 }
+const unseen = b => b.job === 'stalker' && !(b.seenT > 0);
+const inTheOpen = () => [...beaverTargets(), ...buddies.filter(b => unseen(b) && !inSafeZone(b.x, b.y))]; // whoever a blow to an area can catch, hidden or not
+const roused = f => f.rage > now;
+const byDagger = f => foeAlive(f) && !eagles.includes(f) && !wasps.includes(f) && !f.leaving && !f.dust && !(f.rise < 1) && !lurking(f);
+function stalkOff(b) { b.amb = null; b.mark = null; b.at = false; b.stabT = null; b.homing = false; b.seenT = 0; b.lash = 0; }
+// Their place: the fan's rings beyond everyone else in front, STALK_AHEAD farther out
+function stalkSpot(b) {
+  const n = j => buddies.reduce((k, o) => k + (!o.down && (j === 'war' ? isWar(o) && !isMerc(o) : o.job === j) ? 1 : 0), 0), list = buddies.filter(o => o.job === 'stalker' && !o.down);
+  const k0 = state.stance === 'natural' ? fanRings(theFan ? theFan.pts.length : 0, 0).length
+    : state.stance === 'defensive' ? ['healer', 'archer', 'war'].reduce((k, j) => k + fanRings(n(j), k).length, 0) : 0;
+  return fanPlace(fanRings(list.length, k0).map(([r, c]) => [r + STALK_AHEAD, c]), list.length, Math.max(0, list.indexOf(b)), heading());
+}
+// ---- the double tap
+let stalkTap = null; // the first of the two: { t, x, y, f }
+function foeAtTap(sx, sy) {
+  const x = player.x + (sx - W / 2) / ZOOM, y = player.y + (sy - H / 2) / ZOOM;
+  let best = null, bs = 1e9;
+  for (const f of new Set([...foesNear(x, y, 160), ...eagles])) {
+    const d = Math.hypot(f.x - x, f.y - 8 - (f.alt || 0) * 70 - y) - bigOf(f);
+    if (d < 46 && d < bs) { bs = d; best = f; }
+  }
+  return best;
+}
+// true when the tap was on an enemy (so it doesn't aim the demolition crew at the rock behind it)
+function tapStalk(sx, sy) {
+  if (!state.fam.stalker || panelOpen()) return false;
+  const t = performance.now() / 1000, was = stalkTap, twice = was && t - was.t < 0.4 && Math.hypot(sx - was.x, sy - was.y) < 48;
+  const f = foeAtTap(sx, sy) || (twice && was.f && foeAlive(was.f) ? was.f : null); // (it may have stepped out from under the finger)
+  stalkTap = twice ? null : { t, x: sx, y: sy, f };
+  if (twice && f) ambush(was.f && foeAlive(was.f) ? was.f : f);
+  return !!f;
+}
+function ambush(f) {
+  const no = m => { lockNag = -9; nag(m); return false; };
+  if (napDam) return no('🥷 Leave the dam first');
+  if (noFight()) return no('🥷 Not in Retreat');
+  if (eagles.includes(f)) return no('🥷 Can\'t reach birds');
+  if (!byDagger(f) || ambs.some(g => g.f === f)) return false;
+  if (Math.hypot(f.x - player.x, f.y - player.y) > AMB_REACH) return no('🥷 Too far');
+  const m = buddies.filter(b => b.job === 'stalker' && !b.amb && !b.down && !b.exiting && unseen(b) && !(b.stabT !== null && b.stabT !== undefined))
+    .sort((p, q) => Math.hypot(p.x - f.x, p.y - f.y) - Math.hypot(q.x - f.x, q.y - f.y)).slice(0, AMB_N);
+  if (!m.length) return no('🥷 No stalkers free');
+  const g = { f, m, st: 'go', t: 0, wait: 0, x: f.x, y: f.y, done: false };
+  // evenly round it, starting from the side they come from; each takes the nearest place left
+  const a0 = Math.atan2(m[0].y - f.y, m[0].x - f.x), left = m.map((_, i) => a0 + i * Math.PI * 2 / m.length);
+  for (const b of m) {
+    stalkOff(b); b.amb = g; b.inPlace = false;
+    const a = Math.atan2(b.y - f.y, b.x - f.x), k = left.reduce((q, v, i) => Math.abs(angTo(a, v)) < Math.abs(angTo(a, left[q])) ? i : q, 0);
+    b.ambA = left.splice(k, 1)[0]; puff(b.x, b.y, 15);
+  }
+  ambs.push(g);
+  return true;
+}
+// open ground r px from (x, y), as near heading a as there is (null: none)
+function shadowSpot(x, y, a, r) {
+  for (const da of [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05]) { const px = x + Math.cos(a + da) * r, py = y + Math.sin(a + da) * r; if (canStand(px, py) && inZone(px, py)) return [px, py]; }
+  return null;
+}
+const ambR = f => 50 + bigOf(f);
+// Everything one ambush or stab sets off: the struck and its pack forget their homes and come for who they can see
+function packOf(f) {
+  return wilds.includes(f) ? wilds.filter(o => o.home === f.home || f.home.set && o.home.set === f.home.set) : snakes.includes(f) ? snakes.filter(o => o.den === f.den)
+    : wolves.includes(f) && f.guard ? wolves.filter(o => o.guard === f.guard) : [f]; // (a hunter's camp wakes by itself, alertCamp)
+}
+function rouse(pack) {
+  const targets = beaverTargets();
+  for (const o of pack) if (foeAlive(o) && !hunters.includes(o)) {
+    o.rage = now + RAGE_T;
+    if (!o.target) { o.target = nearestTarget(targets, o.x, o.y, Infinity); if (o.sp === 'hog') o.charge = !!o.target; }
+  }
+}
+function endAmbush(g) { for (const b of g.m) if (b.amb === g) { b.amb = null; b.homing = true; b.lash = 0; } ambs.splice(ambs.indexOf(g), 1); }
+// at blows with another beaver: what a stalker goes for by itself
+const atBlows = f => f.target && f.target.job !== 'stalker' && (hunters.includes(f) ? shooting(f) : Math.hypot(f.target.x - f.x, f.target.y - f.y) < MELEE + bigOf(f) + 16);
+function updateStalkers(dt) {
+  if (NOSAVE) return;
+  const all = buddies.filter(b => b.job === 'stalker');
+  for (let i = smokes.length - 1; i >= 0; i--) if (now - smokes[i].t0 > smokes[i].life) smokes.splice(i, 1);
+  for (let i = slashes.length - 1; i >= 0; i--) if (now - slashes[i].t0 > 0.5) slashes.splice(i, 1);
+  for (const g of ambs.slice()) {
+    g.m = g.m.filter(b => b.amb === g && b.job === 'stalker' && buddies.includes(b)); g.t += dt;
+    const f = g.f, off = !g.m.length || napDam || noFight();
+    if (g.st === 'go') {
+      if (g.t > 12) nag('🥷 No way to reach it');
+      if (off || !byDagger(f) || Math.hypot(f.x - player.x, f.y - player.y) > AMB_LOSE || g.t > 12) { endAmbush(g); continue; }
+      g.x = f.x; g.y = f.y;
+      const ready = g.m.filter(b => b.inPlace);
+      if (ready.length) g.wait += dt;
+      if (ready.length < g.m.length && !(ready.length && g.wait > AMB_WAIT)) continue;
+      for (const b of g.m) if (!b.inPlace) { b.amb = null; b.homing = true; } // (one that can't get there is left out)
+      g.m = ready; g.st = 'hit'; g.t = 0;
+    } else {
+      if (off) { endAmbush(g); continue; }
+      if (g.t < AMB_WIND && foeAlive(f)) { g.x = f.x; g.y = f.y; }
+      else if (!g.dash) { // they are off: straight through it to the far side
+        g.dash = true;
+        for (const b of g.m) { b.p0 = [b.x, b.y]; const x = 2 * g.x - b.x, y = 2 * g.y - b.y; b.p1 = canStand(x, y) && inZone(x, y) ? [x, y] : b.p0; }
+      }
+      if (!g.done && g.t >= AMB_WIND + AMB_DASH * 0.5) { // every blade at the same moment
+        g.done = true; shake = Math.max(shake, 7);
+        const pack = foeAlive(f) ? packOf(f) : [], fresh = pack.length && !f.target;
+        for (const b of g.m) {
+          slashes.push({ x: g.x, y: g.y - 8, a: Math.atan2(g.y - b.p0[1], g.x - b.p0[0]), t0: now, L: 74 + bigOf(f) });
+          if (foeAlive(f)) { bloodSpray(f, { x: b.p0[0], y: b.p0[1] }); hitFoe(f, stabDmg() * AMB_X * ageX(b), null); }
+        }
+        if (fresh) rouse(pack);
+      }
+      if (g.t >= AMB_WIND + AMB_DASH + AMB_HOLD) {
+        puff(g.x, g.y, 52 + bigOf(f)); for (const b of g.m) { puff(b.x, b.y, 24); b.jabCd = STAB_CD; }
+        endAmbush(g);
+      }
+    }
+  }
+  // who stabs what, by itself
+  const on = new Map(); for (const g of ambs) on.set(g.f, g.m.length);
+  const free = [];
+  for (const b of all) {
+    const f = b.mark;
+    if (f && !b.amb && !napDam && !noFight() && !b.down && !(b.seenT > 0) && (on.get(f) || 0) < AMB_N && byDagger(f) && (b.stabT != null || f.target && f.target.job !== 'stalker' && Math.hypot(f.x - player.x, f.y - player.y) < AMB_LOSE)) { b.slot = on.get(f) || 0; on.set(f, b.slot + 1); }
+    else { if (b.mark) { b.mark = null; b.homing = b.at; b.at = false; b.stabT = null; b.lash = 0; } if (!b.amb && !b.down && !b.exiting && !(b.seenT > 0)) free.push(b); }
+  }
+  if (free.length && !napDam && !noFight()) {
+    const foes = [...wolves, ...snakes, ...wilds, ...zombies, ...beasts, ...hunters].filter(f => byDagger(f) && atBlows(f) && Math.hypot(f.x - player.x, f.y - player.y) < 600);
+    for (const b of free) {
+      const f = nearestTarget(foes, b.x, b.y, 460, o => (on.get(o) || 0) < AMB_N);
+      if (f) { b.mark = f; b.at = false; b.stabT = null; b.slot = on.get(f) || 0; on.set(f, b.slot + 1); }
+    }
+  }
+  for (const b of all) { // how much of a shadow each is, eased
+    const to = !napDam && !b.down && (b.amb || (b.at && b.stabT == null) || b.homing) ? 1 : 0;
+    b.shade = (b.shade || 0) + (to - (b.shade || 0)) * Math.min(1, 9 * dt);
+    if (napDam && (b.mark || b.homing)) stalkOff(b);
+  }
+  if ((scoutT -= dt) <= 0) { scoutT = 0.2; scout(all.filter(b => !b.amb && !napDam && !b.down && !b.exiting && !inSafeZone(b.x, b.y))); }
+}
+// ---- scouting: one mark for each group of enemies that hasn't noticed the family, over the stalker nearest it
+const FOE_IC = { fox: '🦊', hog: '🐗', jaguar: '🐆', moose: '🦌', dragon: '🐉', drake: '🐲' };
+const foeIc = f => wolves.includes(f) ? '🐺' : snakes.includes(f) ? '🐍' : hunters.includes(f) ? '🏹' : eagles.includes(f) ? (f.bird === 'hawk' ? '🐦' : '🦅') : FOE_IC[f.sp] || '🐾';
+function scout(list) {
+  const near = new Map();
+  const add = (f, key) => { if (engaged(f) || ambs.some(g => g.f === f)) return; for (const b of list) { const d = Math.hypot(f.x - b.x, f.y - b.y), q = near.get(key); if (d < SCOUT_R && !(q && q.d <= d)) near.set(key, { b, f, d }); } };
+  if (list.length) {
+    for (const f of wilds) add(f, f.home);
+    for (const f of snakes) add(f, f.den);
+    for (const f of hunters) add(f, f.camp);
+    for (const f of eagles) add(f, f.roost || f);
+    for (const f of wolves) if (f.guard) add(f, f.guard);
+  }
+  for (const k of scoutSeen.keys()) if (!near.has(k)) scoutSeen.delete(k);
+  const busy = new Set(); scoutMarks = [];
+  for (const [k, q] of [...near].sort((p, o) => p[1].d - o[1].d)) {
+    let b = q.b; if (busy.has(b)) b = nearestTarget(list, q.f.x, q.f.y, SCOUT_R, o => !busy.has(o)); // (two groups: another stalker shows the second)
+    if (!b) continue;
+    busy.add(b); if (!scoutSeen.has(k)) scoutSeen.set(k, now);
+    scoutMarks.push({ b, f: q.f, ic: foeIc(q.f), t0: scoutSeen.get(k) });
+  }
+}
+// ---- one stalker's step
+function stalkerAI(b, dt) {
+  const fromP = Math.hypot(b.x - player.x, b.y - player.y), g = b.amb, f = b.mark, fast = SPEED * AMB_SP;
+  b.following = !g && !f; b.lash = Math.max(0, (b.lash || 0) - dt * 4);
+  if (b.seenT > 0) { b.seenT -= dt; b.homing = false; kitWalk(b, player.x, player.y, SPEED, dt, 44); return; } // spotted: to you, behind the warriors
+  if (g && g.st === 'go') {
+    const sp = shadowSpot(g.f.x, g.f.y, b.ambA, ambR(g.f));
+    if (!sp) { b.amb = null; b.homing = true; return; }
+    const d = Math.hypot(sp[0] - b.x, sp[1] - b.y);
+    b.inPlace = d < (b.inPlace ? 24 : 12);
+    if (d > (b.moving ? 3 : 9)) kitWalk(b, sp[0], sp[1], fast, dt, 2); else b.moving = false;
+    if (b.inPlace) b.a += angTo(b.a, Math.atan2(g.f.y - b.y, g.f.x - b.x)) * Math.min(1, 14 * dt);
+    return;
+  }
+  if (g) { // the strike: crouch, then the dash
+    b.moving = false;
+    if (!g.dash) { b.a = Math.atan2(g.y - b.y, g.x - b.x); return; }
+    const u = Math.min(1, (g.t - AMB_WIND) / AMB_DASH), k = u * u * (3 - 2 * u);
+    b.x = b.p0[0] + (b.p1[0] - b.p0[0]) * k; b.y = b.p0[1] + (b.p1[1] - b.p0[1]) * k; b.lash = 1;
+    return;
+  }
+  if (f && (b.at || b.jabCd <= 0)) {
+    const T = f.target || player, sp = shadowSpot(f.x, f.y, Math.atan2(f.y - T.y, f.x - T.x) + [0, 0.8, -0.8][b.slot % 3], 44 + bigOf(f));
+    if (!sp) { b.mark = null; b.homing = b.at; b.at = false; b.stabT = null; b.jabCd = 1; return; }
+    if (!b.at) { puff(b.x, b.y, 20); b.x = sp[0]; b.y = sp[1]; b.nav = null; b.at = true; }
+    b.moving = false;
+    if (b.stabT == null && b.jabCd <= 0) { b.stabT = 0; b.struck = false; puff(b.x, b.y, 22); }
+    if (b.stabT == null) { // between stabs: it keeps to the shadows behind its enemy
+      if (Math.hypot(sp[0] - b.x, sp[1] - b.y) > 14) kitWalk(b, sp[0], sp[1], fast, dt, 4);
+      b.a += angTo(b.a, Math.atan2(f.y - b.y, f.x - b.x)) * Math.min(1, 12 * dt);
+      return;
+    }
+    b.stabT += dt; b.a = Math.atan2(f.y - b.y, f.x - b.x);
+    if (!b.struck && b.stabT >= 0.2) {
+      b.struck = true; b.lash = 1; b.jabCd = STAB_CD;
+      if (Math.hypot(f.x - b.x, f.y - b.y) < 90 + bigOf(f)) {
+        slashes.push({ x: f.x - Math.cos(b.a) * 6, y: f.y - 8, a: b.a + 1.2, t0: now, L: 30 });
+        bloodSpray(f, b); hitFoe(f, stabDmg() * ageX(b), b);
+        if (foeAlive(f) && f.target === b) { b.seenT = SEEN_T; b.mark = null; b.at = false; b.stabT = null; return; } // it turned on the stalker
+      }
+    } else if (b.stabT >= 0.45) b.stabT = null;
+    return;
+  }
+  if (b.homing) { // scurrying back
+    const [ex, ey] = escortSpot(b), [tx, ty] = placeAt(ex, ey);
+    kitWalk(b, tx, ty, fast * (fromP > 350 ? 1.3 : 1), dt, 4);
+    if (Math.hypot(tx - b.x, ty - b.y) < 40) b.homing = false;
+  } else holdRank(b, dt, fromP > 350 ? 1.6 : 1);
+  if (fromP > 800) rejoin(b);
+}
+// ---- how it looks
+function puff(x, y, r) { smokes.push({ x, y: y - 6, r, t0: now, s: Math.random() * 100, life: r > 40 ? 1.3 : 0.75 }); if (smokes.length > puffsMax) smokes.shift(); }
+function drawStalker(b, sc) {
+  const k = b.shade || 0, fur = AGE_FUR.archer[b.age || 0], g = b.amb;
+  const one = (x, y, al, s, tint) => { const X = b.x, Y = b.y, A = ctx.globalAlpha; b.x = x; b.y = y; ctx.globalAlpha = A * al; drawBeaver(b, s, tint); ctx.globalAlpha = A; b.x = X; b.y = Y; };
+  if (g && g.st === 'hit') {
+    if (!g.dash) { // coiled to spring, a purple light gathering at its paws
+      const u = Math.min(1, g.t / AMB_WIND);
+      ctx.save(); ctx.globalAlpha = 0.7 * u; ctx.fillStyle = '#b06cff'; const x = b.x + Math.cos(b.a) * 14, y = b.y - 4 + Math.sin(b.a) * 14, R = 5 + 12 * u;
+      const gr = ctx.createRadialGradient(x, y, 0, x, y, R); gr.addColorStop(0, 'rgba(235,205,255,1)'); gr.addColorStop(1, 'rgba(150,70,255,0)'); ctx.fillStyle = gr; blob(x, y, R, R); ctx.restore();
+      one(b.x - Math.cos(b.a) * 7 * u, b.y - Math.sin(b.a) * 7 * u, 0.55 + 0.45 * u, sc * (1 - 0.1 * u), '#3a2456'); return;
+    }
+    for (let i = 3; i > 0; i--) { const q = i * 0.22; if (g.t < AMB_WIND + AMB_DASH + 0.12) one(b.x + (b.p0[0] - b.x) * q, b.y + (b.p0[1] - b.y) * q, 0.16 * (4 - i), sc, '#7a3fd0'); } // what the dash leaves behind it
+    one(b.x, b.y, 1, sc * 1.08, '#3a2456'); return;
+  }
+  one(b.x, b.y, 1 - 0.55 * k, sc, k > 0.4 ? '#3a2456' : fur);
+}
+// under the sprites: a broken purple ring round what they are off to ambush, a light on it for each one in place
+function drawAmbushMarks() {
+  for (const g of ambs) {
+    const R = ambR(g.f) - 12, u = g.st === 'hit' ? Math.min(1, g.t / AMB_WIND) : 0; if (g.dash) continue;
+    ctx.save(); ctx.translate(g.x, g.y + 2); ctx.scale(1, 0.72); ctx.lineCap = 'round';
+    const r = R * (1 - 0.35 * u);
+    for (const [w, c] of [[6, 'rgba(30,10,50,.45)'], [3, u ? '#e2c4ff' : '#b06cff']]) { ctx.strokeStyle = c; ctx.lineWidth = w; for (let i = 0; i < 3; i++) { const a = now * 1.4 + u * 3 + i * 2.094; ctx.beginPath(); ctx.arc(0, 0, r, a, a + 1.4); ctx.stroke(); } }
+    g.m.forEach((b, i) => { const a = -Math.PI / 2 + (i - (g.m.length - 1) / 2) * 0.35; ctx.fillStyle = b.inPlace ? '#ffffff' : 'rgba(60,25,95,.9)'; ctx.strokeStyle = '#b06cff'; ctx.lineWidth = 1.5; blob(Math.cos(a) * (R + 14), Math.sin(a) * (R + 14), 4, 4); ctx.stroke(); });
+    ctx.restore();
+  }
+}
+// over the sprites: the crossing slashes, then the smoke
+function drawStalkFx() {
+  for (const s of slashes) {
+    const u = (now - s.t0) / 0.5; if (u < 0 || u >= 1) continue;
+    const grow = Math.min(1, u / 0.16), thin = 1 - smooth((u - 0.25) / 0.75);
+    ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.a);
+    for (const [w, c] of [[s.L * 0.17, 'rgba(120,40,230,.55)'], [s.L * 0.1, '#c08bff'], [s.L * 0.045, '#ffffff']]) { // a blade of light, pointed at both ends
+      ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(-s.L, 0); ctx.quadraticCurveTo(0, -w * thin * 1.4, -s.L + 2 * s.L * grow, 0); ctx.quadraticCurveTo(0, w * thin * 0.6, -s.L, 0); ctx.fill();
+    }
+    ctx.restore();
+  }
+  for (const s of smokes) {
+    const u = (now - s.t0) / s.life; if (u < 0 || u >= 1) continue;
+    const big = s.r > 40, n = big ? 13 : 7, out = 1 - (1 - u) ** 3, left = 1 - smooth((u - 0.35) / 0.65); // (the puffs shrink away; fading them showed every circle)
+    ctx.save();
+    for (let pass = 0; pass < 2; pass++) for (let i = 0; i < n; i++) { // dark puffs, then lighter ones on top of them
+      const a = i * 2.4 + s.s, q = 0.35 + 0.65 * ((i * 7 + 3) % n) / n, R = s.r * (0.3 + 0.24 * ((i * 5) % 7) / 7) * (0.55 + 0.6 * out) * left;
+      const x = s.x + Math.cos(a) * s.r * q * out, y = s.y + Math.sin(a) * s.r * q * out * 0.75 - u * s.r * 0.5;
+      ctx.globalAlpha = 0.6 + 0.35 * left; ctx.fillStyle = pass ? ['#8a4fcf', '#7a42bd', '#a56be0'][i % 3] : ['#4a2275', '#5b2c8a', '#40206a'][i % 3];
+      if (pass) blob(x - R * 0.2, y - R * 0.25, R * 0.62, R * 0.55); else blob(x, y, R, R * 0.92);
+    }
+    ctx.restore();
+  }
+}
+// on the screen, over the night: the scouts' marks. One whose stalker is out of view sits at the screen's edge
+function drawScoutMarks() {
+  for (const m of scoutMarks) {
+    if (!buddies.includes(m.b) || !foeAlive(m.f)) continue;
+    const sx = W / 2 + (m.b.x - player.x) * ZOOM, sy = H / 2 + (m.b.y - 40 - player.y) * ZOOM, x = Math.max(30, Math.min(W - 30, sx)), y = Math.max(104, Math.min(H - 110, sy - 6));
+    const a = Math.atan2(m.f.y - m.b.y, m.f.x - m.b.x), pop = Math.min(1, (now - m.t0) / 0.18), k = pop * (1 + 0.35 * Math.max(0, 1 - (now - m.t0) / 0.35)), beat = 1 + 0.05 * Math.sin(now * 7);
+    ctx.save(); ctx.translate(x, y); ctx.scale(k * beat, k * beat); ctx.lineJoin = 'round';
+    ctx.save(); ctx.rotate(a); ctx.fillStyle = '#b06cff'; ctx.strokeStyle = '#1c1028'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(25, 0); ctx.lineTo(13, -8); ctx.lineTo(13, 8); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore(); // points at the enemy
+    ctx.fillStyle = '#2b1f3d'; ctx.strokeStyle = '#b06cff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, 0, 15, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.font = '17px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText(m.ic, 0, 1.5);
+    ctx.fillStyle = '#ffd23f'; ctx.strokeStyle = '#1c1028'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(11, -11, 6.5, 0, 7); ctx.fill(); ctx.stroke(); ctx.font = '900 11px Trebuchet MS, sans-serif'; ctx.fillStyle = '#1c1028'; ctx.fillText('!', 11, -10.5);
+    ctx.restore();
   }
 }
 const archerApart = (b, dt) => kitApart(b, dt, ARCHER_GAP, o => isArch(o) && o.fighting);
@@ -5943,7 +6253,7 @@ function foesNear(x, y, r) {
 // for workers: pulling the family back is what the Defensive and Retreat stances and the dam ring are for. It is off
 // for every job now; the `down` code is still there behind this flag.
 const RETREAT_HURT = false;
-const AGGRO_RANK = { badger: 3, walrus: 3, warrior: 2, archer: 1, porcupine: 1 }; // (badgers above warriors: the owner's)
+const AGGRO_RANK = { badger: 3, walrus: 3, warrior: 2, archer: 1, stalker: 1, porcupine: 1 }; // (badgers above warriors: the owner's)
 const aggroRank = t => !t || !(t === player || buddies.includes(t)) ? -1 : t === player ? 0 : AGGRO_RANK[t.job] || 0; // -1: on nobody (or someone gone)
 // air: an arrow can hit an eagle at any height
 function hitFoe(f, amt, from, air) {
@@ -6814,13 +7124,13 @@ function updateWolves(dt) {
     } else {
       // hunt the closest exposed beaver
       const g = w.guard; // a guard only goes for beavers near the stranded kits, and lets go past its leash
-      if (g && w.target && Math.hypot(w.target.x - g.x, w.target.y - g.y) > RESCUE_LEASH) w.target = null;
+      if (g && w.target && !roused(w) && Math.hypot(w.target.x - g.x, w.target.y - g.y) > RESCUE_LEASH) w.target = null;
       if (!w.target || !targets.includes(w.target)) w.target = null;
       if (!targets.length) w.tac = undefined; // (they went to ground: the pack circles again when they come out)
       const go = !w.target && !g && targets.length ? wolfCircle(w, targets, dt) : null;
       if (w.target) w.tac = 'in';
       else if (go) [tx, ty, sp] = go;
-      else if (targets.length) { w.target = wolfPick(w, targets, g ? 1100 : Infinity, g && (t => !(Math.hypot(t.x - g.x, t.y - g.y) > RESCUE_AGGRO))); if (w.target) w.tac = 'in'; }
+      else if (targets.length) { w.target = wolfPick(w, targets, g ? 1100 : Infinity, g && !roused(w) && (t => !(Math.hypot(t.x - g.x, t.y - g.y) > RESCUE_AGGRO))); if (w.target) w.tac = 'in'; }
       // with a target meleeStep walks at it, stands in reach and bites; with none:
       if (w.target || go) { /* (meleeStep) */ }
       else if (g) { // circle the stranded kits
@@ -7144,6 +7454,7 @@ function update(dt) {
   const fan = workFan(dt);
   assignFighters();
   updateGiraffes(dt);
+  updateStalkers(dt);
   updateMeat(dt);
   for (const b of buddies) {
     if (b.hitT > 0) b.hitT -= dt;
@@ -7208,6 +7519,7 @@ function update(dt) {
     if (b.job === 'sloth') { slothAI(b, dt); continue; }
     if (b.job === 'demo') { demoAI(b, dt); continue; }
     if (b.job === 'healer') { healerAI(b, dt); continue; }
+    if (b.job === 'stalker') { stalkerAI(b, dt); continue; }
     workerAI(b, dt, fan);
   }
   if (!state.ventured) for (const b of buddies) holdKit(b); // nobody ends a frame beyond the safe zone (catch-up jumps, paths round cliffs)
@@ -8062,6 +8374,18 @@ function drawBeaver(b, scale, tint) {
     band('#ffffff'); ctx.strokeRect(hx - 5.5, -10, BAND_W, 20);
     drawWand(LOOK_T(tierOf('bless')), prayX(b));
   }
+  if (b.job === 'stalker') { // a dark cloak and hood, the purple band over the eyes, and a dagger in each paw
+    const T = LOOK_T(tierOf('stab')), out = b.lash || 0, dk = '#2b1f3d';
+    ctx.fillStyle = dk; ctx.strokeStyle = '#120b1c'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(7, -9); ctx.quadraticCurveTo(-6, -15, -22, -12); ctx.lineTo(-17, -5); ctx.lineTo(-23, 0); ctx.lineTo(-17, 5); ctx.lineTo(-22, 12); ctx.quadraticCurveTo(-6, 15, 7, 9); ctx.closePath(); ctx.fill(); ctx.stroke(); // the hem is ragged
+    ctx.beginPath(); ctx.arc(hx - 2, 0, 10.4, Math.PI * 0.42, Math.PI * 1.58); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#9a4dff'; ctx.fillRect(hx + 0.6, -9.4, 4.6, 18.8);
+    ctx.fillStyle = b.shade > 0.4 ? '#ffffff' : '#f0e4ff'; blob(hx + 3, -4.6, 1.9, 1.5); blob(hx + 3, 4.6, 1.9, 1.5);
+    const L = [9, 11, 13, 15, 16, 18, 20][T], col = ['#efe6cf', '#6d6d78', '#d99a4a', '#c9d2dc', '#eaf0f6', '#dfe6ee', '#c79bff'][T];
+    for (const sd of [-1, 1]) { ctx.save(); ctx.translate(10 + out * 9, sd * 13); ctx.rotate(-sd * (0.5 - out * 0.85)); // held out to the sides, crossed in front on a stab
+      ctx.fillStyle = '#4a2f1c'; ctx.fillRect(-4, -1.6, 6, 3.2);
+      ctx.fillStyle = col; ctx.strokeStyle = '#1a1222'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(2, -2.6); ctx.quadraticCurveTo(L * 0.7, T >= 5 ? -5 : -2.6, L + 2, 0); ctx.lineTo(2, 2.6); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); }
+  }
   if (b.bow) {
     ctx.fillStyle = '#ff6fb0';
     ctx.beginPath(); ctx.moveTo(hx - 5, 0); ctx.lineTo(hx - 11, -7); ctx.lineTo(hx - 1, -6); ctx.closePath(); ctx.fill();
@@ -8132,7 +8456,7 @@ function drawZombie(z) {
 // z z z, or a health bar once it is hurt.
 function drawKit(b, i) {
   const age = b.age || 0, sc = isMerc(b) ? 1.15 : b.job === 'badger' ? 0.85 : kitScale(b);
-  if (isMerc(b)) drawMerc(b); else if (b.job === 'badger') drawBadger(b); else drawBeaver(b, sc, b.down ? FUR_DOWN : (AGE_FUR[b.job] || AGE_FUR.worker)[age]);
+  if (isMerc(b)) drawMerc(b); else if (b.job === 'badger') drawBadger(b); else if (b.job === 'stalker') drawStalker(b, sc); else drawBeaver(b, sc, b.down ? FUR_DOWN : (AGE_FUR[b.job] || AGE_FUR.worker)[age]);
   if (b.down || (b.job !== 'idle' && napDam && !b.moving)) {
     ctx.font = '900 13px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#c9d6ff';
     ctx.fillText(b.down && !inSafeZone(b.x, b.y) ? '🩹' : 'z z z', b.x, b.y - 24 * sc / 0.8 - Math.sin(now * 3 + i) * 3);
@@ -8340,6 +8664,7 @@ function draw() {
   drawEagleMarks();
   drawBloodStains();
   drawHealGlow();
+  drawAmbushMarks();
   if (event && event.ev.ground) event.ev.ground();
   itemGround(); mercGround();
   // y-sorted sprites
@@ -8404,6 +8729,7 @@ function draw() {
   for (const e of eagles) drawBirdShadow(e); // over the trees, or a forest would hide the warning
   for (const e of eagles) drawEagle(e);
   chicksOver();
+  drawStalkFx();
   drawStormFx();
   for (let i = booms.length - 1; i >= 0; i--) {
     const B = booms[i], BR = B.r, k = (now - B.t0) / 0.5;
@@ -8512,6 +8838,7 @@ function draw() {
   // edge arrows: to the nearest dam, to the wild females and to stranded kits
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   drawFightGlow();
+  drawScoutMarks();
   drawEdgePulses();
   if (GODVIEW) return; // no arrows, banners or event names: just the land
   const leadingHer = byState('follow').length > 0;
@@ -8846,7 +9173,7 @@ function exitSpot(d, b) {
 // across the upper half of the circle in NAP_ORDER. A huddle is a round pack (a sunflower spiral, NAP_C px a beaver,
 // wider for teens and adults), the biggest beavers in the middle; when the family is too big for the water the
 // huddles all tighten together. Free kits (which rest at the dam you were last in) are the last huddle.
-const NAP_ORDER = ['worker', 'warrior', 'badger', 'archer', 'healer', 'demo', ...MERC_JOBS, 'idle'], NAP_C = 20 * KIT_SZ, NAP_GAP = 40 * KIT_SZ;
+const NAP_ORDER = ['worker', 'warrior', 'badger', 'archer', 'stalker', 'healer', 'demo', ...MERC_JOBS, 'idle'], NAP_C = 20 * KIT_SZ, NAP_GAP = 40 * KIT_SZ;
 const napHome = b => b.down ? nearestDam(b.x, b.y) : napDam || restDam(); // (while you are in a dam, restDam is that dam)
 function napSpots() {
   const beds = new Map(), byDam = new Map();
@@ -10214,7 +10541,7 @@ let herdPlanT = 0;
 function planHerd(herd) {
   const ha = heading(), c = Math.cos(ha), s = Math.sin(ha), spots = [[player.x, player.y]], out = [];
   let back = 0, n = 0;
-  for (const b of buddies) if (b.following && !b.down && !b.mount && (b.job === 'archer' || b.job === 'warrior' || b.job === 'demo' || b.job === 'healer' || isMerc(b))) {
+  for (const b of buddies) if (b.following && !b.down && !b.mount && (b.job === 'archer' || b.job === 'warrior' || b.job === 'demo' || b.job === 'healer' || b.job === 'stalker' || isMerc(b))) {
     const [x, y] = escortSpot(b); spots.push([x, y]);
     if (b.job === 'archer') { back -= (x - player.x) * c + (y - player.y) * s; n++; }
   }
@@ -11539,6 +11866,8 @@ window.__beaver = {
   // the family: jobs, growing up, the fan, the nap, strategy
   newKit, addKits(n) { for (let i = 0; i < n; i++) { newKit('idle', player.x + (Math.random() - .5) * 60, player.y + (Math.random() - .5) * 60); state.fam.idle++; } refreshUI(); },
   healHp, healN, healTotal, updateHealers, MEND_CD, MEND_R,
+  // stalkers
+  stabDmg, STAB_CD, AMB_X, SCOUT_R, ambs, ambush, tapStalk, foeAtTap, unseen, roused, rouse, stalkSpot, beaverTargets, eagles, scoutMarks: () => scoutMarks,
   assign, restAll, roleN, famSize, crewSize, crewTop, popCap, damGrowCost, damFull, damTop, sizeLv, DAM_GROWS, POP_BASE, POP_PER, hurtBeaver, killKit, graves,
   fightsOff, edgePulse, pulses, cries, hurtBeaver, PULSE_WOLF, PULSE_HORDE, growUp, ageN, setAge: a => { selAge = a; refreshUI(); }, ageSpd, AGE_X, AGE_HP, AGE_LOAD, AGE_SPD, GROW_N, GROW_MEAT, GROW_T, meats, MEAT_DROP, MEAT_SPOIL, MEAT_CAP, meatCap, dropMeat, putMeat, updateMeat, growing, grownUp,
   KIT_SZ, YOU_SZ, AGE_SC, kitScale, escortSpot, napSpots, treeRing, workFan, fan: () => ({ a: fanA }), get napDam() { return napDam; }, setStance, cycleStance, STANCES,
