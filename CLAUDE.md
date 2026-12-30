@@ -69,6 +69,13 @@ Cloak and hood `#7d58b8` (was near black), a paler hem on the hood behind the ey
 - With 0 / 4 stalkers: predators 300 / 240px, snakes 200 / 160, moose and warthog 120 / 96, guard wolves 330 / 264; fox or jaguar with the shadow item too 168.
 - Checked in the game, farthest that notices with 0 / 4 stalkers: fox and jaguar 296 / 236px, warthog 116 / 92, moose 116 / 96 or so, hawk 296 / 240 or so, hunter 300 / 240, none beyond 20% at 7; a night wolf locks on at the same moment either way. Not checked: snakes, eagles, guard wolves and dragons (the same one-line change), the shadow item with it, real play, a phone.
 
+## UNIT HELP PAGES (2026-12-30, the owner's; `// ---------- unit help`)
+
+- **The owner's:** a tap on a job's bar on the Family page, anywhere but − and +, opens a small page (`#unit`): a looping scene of the unit at work, a brief explanation, and the player's action if there is one (demolition, stalkers); a small line under Free kits says to tap a bar. Mine: wording, scenes, the action having a scene of its own, a tap left of − only (so a near miss or a greyed button opens nothing), ✕ / Esc / a tap outside to close, other keys held off while it is open. The game goes on behind it, as behind the Family page.
+- `UNIT_HELP` holds each unit's lines and scenes; numbers in the words are read from the constants. **A change to what a unit does, or a new job, needs its entry here too.**
+- Scenes are functions of the secs into their loop, touch no game state, and draw with the game's own sprite functions by pointing the global `ctx` at the page's canvas (`inScene`), so tools bought show in them. For that `drawBoom`, `drawPin`, `drawAim`, `drawShot`, `drawSlash`, `drawSmoke`, `drawAmbushMark` and `drawGlowUnder` were split out of `draw()` and friends, looks unchanged.
+- Checked: every scene through its loop at four tool tiers, day and night (0.1 ms a frame, no state changed), real taps at 375x812, a 560px high screen, 1280x800, leaving the dam with it open, a real fight drawn after the split. Not checked: a real phone, teens and adults (the scenes always show kits).
+
 ## VIEW SETTINGS IN THE MAP (2026-12-30, the owner's; built on the branch `view-settings`, merged to `main` the same day; `// ---------- the view's settings`)
 
 - **The owner's:** a ⚙️ beside the map's ?, opening a small panel (`#set`) with the view's shift distance, its time to shift and the game's zoom, 5% a tap. Mine: limits (`VIEW_SET`: zoom 70 to 130%, shift Off to 6 m by 0.5, time 0.5 to 4s by 0.25), Reset, everybody has it. It replaced the `?viewtest` sliders.

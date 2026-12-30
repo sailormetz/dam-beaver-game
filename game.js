@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798614828;
+const BUILD = 1798665650;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -2884,6 +2884,7 @@ window.addEventListener('keydown', e => {
   if (e.target && e.target.matches && e.target.matches('input, textarea')) return; // typing a dam's name
   const k = e.key.toLowerCase();
   if (e.key === 'Escape' && !helpEl.classList.contains('hidden')) { setHelp(false); return; }
+  if (!unitEl.classList.contains('hidden')) { if (e.key === 'Escape') setUnit(null); return; }
   if (e.key === 'Escape' && mapOpen && !setEl.classList.contains('hidden')) { openSet(false); return; }
   if (k === 'm' || (e.key === 'Escape' && mapOpen)) { setMap(!mapOpen); return; }
   if (mapOpen) return;
@@ -2937,7 +2938,7 @@ cv.addEventListener('pointercancel', endPtr);
 cv.addEventListener('contextmenu', e => e.preventDefault());
 
 // ---------- upgrades UI ----------
-const upsEl = $('ups'), pTabsEl = $('pTabs');
+const upsEl = $('ups'), pTabsEl = $('pTabs'), unitEl = $('unit'); // (#unit: a unit's help page, see setUnit)
 // THE MENUS IN WOOD (the owner's design set, 2026-12-20). The panel is a modal with two pages. Family: the whole
 // family by job and age at a glance, the job rows and growing up. Upgrades: a tab for each unit, You and the dam
 // you stand in, each with its cards and, for a unit, a table of what one beaver of each age does. (It was a
@@ -3124,7 +3125,8 @@ famPane.innerHTML = `<div class="dTab fTab" role="table" aria-label="Family by j
   </div>
   <div class="kAges" role="tablist">${AGES.map((g, a) => `<button class="kAge" data-a="${a}" role="tab"><i class="em" style="font-size:${[16, 21, 26][a]}px">🦫</i><span><b>${g[2]}</b><small></small></span></button>`).join('')}</div>
   <div class="kFree" role="status"><b id="kFree">0</b><span><b id="kFreeLb">Free kits</b></span></div>
-  <div class="kRows">${KJOBS.map(k => `<div class="kRow" id="kr_${k.j}"><span class="strip" style="background:${k.col}"></span><i class="em">${k.ic}</i><span class="kNm">${k.nm} <span class="key">[${k.key}]</span></span><b class="kN"></b>
+  <div class="kTip">Tap a job below to see what it does</div>
+  <div class="kRows">${KJOBS.map(k => `<div class="kRow" id="kr_${k.j}"><span class="strip" style="background:${k.col}"></span><i class="em">${k.ic}</i><span class="kNm" role="button" tabindex="0" aria-label="About ${k.nm}">${k.nm} <span class="key">[${k.key}]</span></span><b class="kN"></b>
     <button class="kB" data-j="${k.j}" data-d="-1" aria-label="Free one of the ${k.nm}">−</button><button class="kB plus" data-j="${k.j}" data-d="1" aria-label="Add one to the ${k.nm}">+</button></div>`).join('')}
     <button class="kAll" id="kAll"><i class="em">🔄</i>Reset all kits</button></div>
   <button class="kGrow" id="kGrow"><span class="gMain"></span><span class="gWhy"></span></button>
@@ -3218,6 +3220,7 @@ function refreshTracks(safeNow) {
 function setPanel(hidden) {
   if (!hidden && !inSafeZone(player.x, player.y)) hidden = true;
   panelEl.classList.toggle('hidden', hidden);
+  if (hidden && !unitEl.classList.contains('hidden')) setUnit(null);
   document.body.classList.toggle('panelOpen', !hidden);
   if (hidden && document.activeElement === $damNmIn) $damNmIn.blur();
   if (!hidden && buildEl.classList.contains('open')) setBuild(false); // one thing at a time
@@ -5796,15 +5799,16 @@ function updateHealers(dt) {
 // have their wands' glow instead, drawWandGlow), swelling quickly and fading over GLOW_T secs. Drawn under the sprites.
 const GLOW_T = 1.3;
 function drawHealGlow() {
-  for (const b of [player, ...buddies]) {
-    const u = (now - (b.glowT === undefined ? -9 : b.glowT)) / GLOW_T;
-    if (u < 0 || u >= 1 || !onScreen(b.x, b.y, 60)) continue;
-    const up = smooth(u / 0.15), k = up * (1 - smooth((u - 0.35) / 0.65)), R = (b === player || isMerc(b) ? 46 : 30 + 6 * (b.age || 0)) * (0.7 + 0.3 * up);
-    ctx.save(); ctx.translate(b.x, b.y + 3); ctx.scale(1, 0.72); ctx.globalAlpha = k;
-    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, R);
-    g.addColorStop(0, 'rgba(255,250,205,1)'); g.addColorStop(0.5, 'rgba(255,224,110,.85)'); g.addColorStop(0.8, 'rgba(255,196,60,.4)'); g.addColorStop(1, 'rgba(255,190,50,0)');
-    ctx.fillStyle = g; blob(0, 0, R, R); ctx.restore();
-  }
+  for (const b of [player, ...buddies]) if (b.glowT !== undefined && onScreen(b.x, b.y, 60)) drawGlowUnder(b);
+}
+function drawGlowUnder(b) {
+  const u = (now - b.glowT) / GLOW_T;
+  if (u < 0 || u >= 1) return;
+  const up = smooth(u / 0.15), k = up * (1 - smooth((u - 0.35) / 0.65)), R = (b === player || isMerc(b) ? 46 : 30 + 6 * (b.age || 0)) * (0.7 + 0.3 * up);
+  ctx.save(); ctx.translate(b.x, b.y + 3); ctx.scale(1, 0.72); ctx.globalAlpha = k;
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, R);
+  g.addColorStop(0, 'rgba(255,250,205,1)'); g.addColorStop(0.5, 'rgba(255,224,110,.85)'); g.addColorStop(0.8, 'rgba(255,196,60,.4)'); g.addColorStop(1, 'rgba(255,190,50,0)');
+  ctx.fillStyle = g; blob(0, 0, R, R); ctx.restore();
 }
 // ---------- stalkers ----------
 // THE OWNER'S (2026-12-29 and 30): scouts and backstabbers. One ladder (Daggers), BUDDY_HP.
@@ -6074,39 +6078,37 @@ function drawShade(b, sc, k) {
   ctx.save(); ctx.globalAlpha *= 0.66 * k; ctx.shadowColor = '#a45cff'; ctx.shadowBlur = 9; ctx.drawImage(shadeCv, X - SHADE_H, Y - SHADE_H, H2, H2); ctx.restore();
 }
 // under the sprites: a broken purple ring round what they are off to ambush, a light on it for each one in place
-function drawAmbushMarks() {
-  for (const g of ambs) {
-    const R = ambR(g.f) - 12, u = g.st === 'hit' ? Math.min(1, g.t / AMB_WIND) : 0; if (g.dash) continue;
-    ctx.save(); ctx.translate(g.x, g.y + 2); ctx.scale(1, 0.72); ctx.lineCap = 'round';
-    const r = R * (1 - 0.35 * u);
-    for (const [w, c] of [[6, 'rgba(30,10,50,.45)'], [3, u ? '#e2c4ff' : '#b06cff']]) { ctx.strokeStyle = c; ctx.lineWidth = w; for (let i = 0; i < 3; i++) { const a = now * 1.4 + u * 3 + i * 2.094; ctx.beginPath(); ctx.arc(0, 0, r, a, a + 1.4); ctx.stroke(); } }
-    g.m.forEach((b, i) => { const a = -Math.PI / 2 + (i - (g.m.length - 1) / 2) * 0.35; ctx.fillStyle = b.inPlace ? '#ffffff' : 'rgba(60,25,95,.9)'; ctx.strokeStyle = '#b06cff'; ctx.lineWidth = 1.5; blob(Math.cos(a) * (R + 14), Math.sin(a) * (R + 14), 4, 4); ctx.stroke(); });
-    ctx.restore();
-  }
+function drawAmbushMarks() { for (const g of ambs) if (!g.dash) drawAmbushMark(g); }
+function drawAmbushMark(g) {
+  const R = ambR(g.f) - 12, u = g.st === 'hit' ? Math.min(1, g.t / AMB_WIND) : 0;
+  ctx.save(); ctx.translate(g.x, g.y + 2); ctx.scale(1, 0.72); ctx.lineCap = 'round';
+  const r = R * (1 - 0.35 * u);
+  for (const [w, c] of [[6, 'rgba(30,10,50,.45)'], [3, u ? '#e2c4ff' : '#b06cff']]) { ctx.strokeStyle = c; ctx.lineWidth = w; for (let i = 0; i < 3; i++) { const a = now * 1.4 + u * 3 + i * 2.094; ctx.beginPath(); ctx.arc(0, 0, r, a, a + 1.4); ctx.stroke(); } }
+  g.m.forEach((b, i) => { const a = -Math.PI / 2 + (i - (g.m.length - 1) / 2) * 0.35; ctx.fillStyle = b.inPlace ? '#ffffff' : 'rgba(60,25,95,.9)'; ctx.strokeStyle = '#b06cff'; ctx.lineWidth = 1.5; blob(Math.cos(a) * (R + 14), Math.sin(a) * (R + 14), 4, 4); ctx.stroke(); });
+  ctx.restore();
 }
 // over the sprites: the crossing slashes, then the smoke
-function drawStalkFx() {
-  for (const s of slashes) {
-    const u = (now - s.t0) / 0.5; if (u < 0 || u >= 1) continue;
-    const grow = Math.min(1, u / 0.16), thin = 1 - smooth((u - 0.25) / 0.75);
-    ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.a);
-    for (const [w, c] of [[s.L * 0.17, 'rgba(120,40,230,.55)'], [s.L * 0.1, '#c08bff'], [s.L * 0.045, '#ffffff']]) { // a blade of light, pointed at both ends
-      ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(-s.L, 0); ctx.quadraticCurveTo(0, -w * thin * 1.4, -s.L + 2 * s.L * grow, 0); ctx.quadraticCurveTo(0, w * thin * 0.6, -s.L, 0); ctx.fill();
-    }
-    ctx.restore();
+function drawStalkFx() { slashes.forEach(drawSlash); smokes.forEach(drawSmoke); }
+function drawSlash(s) {
+  const u = (now - s.t0) / 0.5; if (u < 0 || u >= 1) return;
+  const grow = Math.min(1, u / 0.16), thin = 1 - smooth((u - 0.25) / 0.75);
+  ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.a);
+  for (const [w, c] of [[s.L * 0.17, 'rgba(120,40,230,.55)'], [s.L * 0.1, '#c08bff'], [s.L * 0.045, '#ffffff']]) { // a blade of light, pointed at both ends
+    ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(-s.L, 0); ctx.quadraticCurveTo(0, -w * thin * 1.4, -s.L + 2 * s.L * grow, 0); ctx.quadraticCurveTo(0, w * thin * 0.6, -s.L, 0); ctx.fill();
   }
-  for (const s of smokes) {
-    const u = (now - s.t0) / s.life; if (u < 0 || u >= 1) continue;
-    const big = s.r > 40, n = big ? 13 : 7, out = 1 - (1 - u) ** 3, left = 1 - smooth((u - 0.35) / 0.65); // (the puffs shrink away; fading them showed every circle)
-    ctx.save();
-    for (let pass = 0; pass < 2; pass++) for (let i = 0; i < n; i++) { // dark puffs, then lighter ones on top of them
-      const a = i * 2.4 + s.s, q = 0.35 + 0.65 * ((i * 7 + 3) % n) / n, R = s.r * (0.3 + 0.24 * ((i * 5) % 7) / 7) * (0.55 + 0.6 * out) * left;
-      const x = s.x + Math.cos(a) * s.r * q * out, y = s.y + Math.sin(a) * s.r * q * out * 0.75 - u * s.r * 0.5;
-      ctx.globalAlpha = 0.6 + 0.35 * left; ctx.fillStyle = pass ? ['#8a4fcf', '#7a42bd', '#a56be0'][i % 3] : ['#4a2275', '#5b2c8a', '#40206a'][i % 3];
-      if (pass) blob(x - R * 0.2, y - R * 0.25, R * 0.62, R * 0.55); else blob(x, y, R, R * 0.92);
-    }
-    ctx.restore();
+  ctx.restore();
+}
+function drawSmoke(s) {
+  const u = (now - s.t0) / s.life; if (u < 0 || u >= 1) return;
+  const big = s.r > 40, n = big ? 13 : 7, out = 1 - (1 - u) ** 3, left = 1 - smooth((u - 0.35) / 0.65); // (the puffs shrink away; fading them showed every circle)
+  ctx.save();
+  for (let pass = 0; pass < 2; pass++) for (let i = 0; i < n; i++) { // dark puffs, then lighter ones on top of them
+    const a = i * 2.4 + s.s, q = 0.35 + 0.65 * ((i * 7 + 3) % n) / n, R = s.r * (0.3 + 0.24 * ((i * 5) % 7) / 7) * (0.55 + 0.6 * out) * left;
+    const x = s.x + Math.cos(a) * s.r * q * out, y = s.y + Math.sin(a) * s.r * q * out * 0.75 - u * s.r * 0.5;
+    ctx.globalAlpha = 0.6 + 0.35 * left; ctx.fillStyle = pass ? ['#8a4fcf', '#7a42bd', '#a56be0'][i % 3] : ['#4a2275', '#5b2c8a', '#40206a'][i % 3];
+    if (pass) blob(x - R * 0.2, y - R * 0.25, R * 0.62, R * 0.55); else blob(x, y, R, R * 0.92);
   }
+  ctx.restore();
 }
 // on the screen, over the night: the scouts' marks. One whose stalker is out of view sits at the screen's edge
 function drawScoutMarks() {
@@ -8651,6 +8653,60 @@ function updateLead(dt) {
   for (let i = 0; i < n; i++) { lead.v += (w * w * (to - lead.x) - 2 * w * lead.v) * h; lead.x += lead.v * h; }
 }
 
+// an explosion's flash (booms)
+function drawBoom(B) {
+  const BR = B.r, k = (now - B.t0) / 0.5; if (k < 0 || k >= 1) return;
+  ctx.fillStyle = `rgba(255,220,120,${0.85 * (1 - k)})`; ctx.beginPath(); ctx.arc(B.x, B.y, BR * 0.3 + k * BR * 0.9, 0, 7); ctx.fill();
+  ctx.strokeStyle = `rgba(255,140,40,${1 - k})`; ctx.lineWidth = (4 + (B.T || 0) * 1.5) * (1 - k) + 1; ctx.beginPath(); ctx.arc(B.x, B.y, BR * 0.4 + k * BR * 1.1, 0, 7); ctx.stroke();
+  if (B.T >= 2) { ctx.fillStyle = `rgba(255,255,235,${0.9 * (1 - k) ** 2})`; ctx.beginPath(); ctx.arc(B.x, B.y, BR * 0.35 * (1 - k * 0.5), 0, 7); ctx.fill(); } // a white-hot core from the keg up
+  if (B.T >= 3) { ctx.strokeStyle = `rgba(90,80,70,${0.5 * (1 - k)})`; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(B.x, B.y, BR * 0.6 + k * BR * 1.5, 0, 7); ctx.stroke(); } // and a ring of smoke
+}
+// the demolition crew's reticle: a tapped block's gold double ring, then the one they picked themselves
+function drawPin(x, y) {
+  const p = 1 + 0.1 * Math.sin(now * 6), r = 19 * p;
+  ctx.save(); ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(40,24,0,0.7)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke();
+  ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke();
+  ctx.beginPath(); ctx.arc(x, y, r * 0.5, 0, 7); ctx.stroke();
+  ctx.beginPath(); for (const [dx, dy] of NEAR4) { ctx.moveTo(x + dx * (r - 4), y + dy * (r - 4)); ctx.lineTo(x + dx * (r + 8), y + dy * (r + 8)); } ctx.stroke();
+  ctx.restore();
+}
+function drawAim(x, y) {
+  const p = 1 + 0.12 * Math.sin(now * 6), r = 17 * p;
+  ctx.save(); ctx.strokeStyle = 'rgba(255,90,60,0.9)'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke();
+  ctx.beginPath(); for (const [dx, dy] of NEAR4) { ctx.moveTo(x + dx * (r - 5), y + dy * (r - 5)); ctx.lineTo(x + dx * (r + 6), y + dy * (r + 6)); } ctx.stroke();
+  ctx.restore();
+}
+// archers' shots in flight: a slung stone or an arrow, each with a pale streak behind it and a dark outline,
+// so they read against any ground (the owner asked for them to be more visible).
+function drawShot(s) {
+  const lit = hunt.item === 'fire', cx = Math.cos(s.a), cy = Math.sin(s.a), tl = Math.min(SHOT_TRAIL, s.t * ARROW_SPEED);
+  if (tl > 4) { // the streak: fades from the shot back along its line
+    const g = ctx.createLinearGradient(s.x, s.y, s.x - cx * tl, s.y - cy * tl);
+    g.addColorStop(0, lit ? 'rgba(255,170,50,.95)' : 'rgba(255,252,235,0.95)'); g.addColorStop(1, lit ? 'rgba(255,90,20,0)' : 'rgba(255,250,225,0)');
+    ctx.strokeStyle = g; ctx.lineWidth = lit ? 9 : s.stone ? 6 : 5;
+    ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - cx * tl, s.y - cy * tl); ctx.stroke();
+  }
+  if (s.stone) {
+    ctx.fillStyle = '#b4b4bc'; ctx.strokeStyle = '#26231f'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(s.x, s.y, 5.5, 0, 7); ctx.fill(); ctx.stroke();
+    return;
+  }
+  const L = 22, bx = s.x - cx * L, by = s.y - cy * L, nx = -cy, ny = cx;
+  ctx.strokeStyle = '#1e140b'; ctx.lineWidth = 5; // outline
+  ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(s.x, s.y); ctx.stroke();
+  ctx.strokeStyle = '#c98a4b'; ctx.lineWidth = 2.5; // shaft
+  ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(s.x, s.y); ctx.stroke();
+  ctx.fillStyle = '#ff5a3c'; ctx.strokeStyle = '#1e140b'; ctx.lineWidth = 1.5; // fletching: two red vanes
+  for (const k of [1, -1]) {
+    ctx.beginPath(); ctx.moveTo(bx + cx * 2, by + cy * 2); ctx.lineTo(bx + cx * 9, by + cy * 9);
+    ctx.lineTo(bx + cx * 1 + nx * 5 * k, by + cy * 1 + ny * 5 * k); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  ctx.fillStyle = '#eef3f8'; // head: a bright point
+  ctx.beginPath(); ctx.moveTo(s.x + cx * 6, s.y + cy * 6); ctx.lineTo(s.x - cx * 2 + nx * 4, s.y - cy * 2 + ny * 4);
+  ctx.lineTo(s.x - cx * 2 - nx * 4, s.y - cy * 2 - ny * 4); ctx.closePath(); ctx.fill(); ctx.stroke();
+}
 function draw() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   const sx = (Math.random() - .5) * shake, sy = (Math.random() - .5) * shake;
@@ -8872,12 +8928,8 @@ function draw() {
   drawStalkFx();
   drawStormFx();
   for (let i = booms.length - 1; i >= 0; i--) {
-    const B = booms[i], BR = B.r, k = (now - B.t0) / 0.5;
-    if (k >= 1) { booms.splice(i, 1); continue; }
-    ctx.fillStyle = `rgba(255,220,120,${0.85 * (1 - k)})`; ctx.beginPath(); ctx.arc(B.x, B.y, BR * 0.3 + k * BR * 0.9, 0, 7); ctx.fill();
-    ctx.strokeStyle = `rgba(255,140,40,${1 - k})`; ctx.lineWidth = (4 + (B.T || 0) * 1.5) * (1 - k) + 1; ctx.beginPath(); ctx.arc(B.x, B.y, BR * 0.4 + k * BR * 1.1, 0, 7); ctx.stroke();
-    if (B.T >= 2) { ctx.fillStyle = `rgba(255,255,235,${0.9 * (1 - k) ** 2})`; ctx.beginPath(); ctx.arc(B.x, B.y, BR * 0.35 * (1 - k * 0.5), 0, 7); ctx.fill(); } // a white-hot core from the keg up
-    if (B.T >= 3) { ctx.strokeStyle = `rgba(90,80,70,${0.5 * (1 - k)})`; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(B.x, B.y, BR * 0.6 + k * BR * 1.5, 0, 7); ctx.stroke(); } // and a ring of smoke
+    if (now - booms[i].t0 >= 0.5) { booms.splice(i, 1); continue; }
+    drawBoom(booms[i]);
   }
   for (const s of dynas) { // a charge in the air, tumbling end over end, fuse sparking
     ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.t * 14); ctx.scale(s.sz, s.sz);
@@ -8888,51 +8940,13 @@ function draw() {
     if (herding()) demoPin = null; // Defensive and Retreat let a tapped block go
     const f = !herding() && !napDam && state.fam.demo > 0 ? demoFocus() : null;
     if (f && f === demoPin) { // a tapped block: a gold double ring, so you can see it's yours
-      const y = f.y - (cliffLv(f.cx, f.cy) + 1) * CLIFF_H, p = 1 + 0.1 * Math.sin(now * 6), r = 19 * p;
-      ctx.save(); ctx.lineCap = 'round';
-      ctx.strokeStyle = 'rgba(40,24,0,0.7)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(f.x, y, r, 0, 7); ctx.stroke();
-      ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(f.x, y, r, 0, 7); ctx.stroke();
-      ctx.beginPath(); ctx.arc(f.x, y, r * 0.5, 0, 7); ctx.stroke();
-      ctx.beginPath(); for (const [dx, dy] of NEAR4) { ctx.moveTo(f.x + dx * (r - 4), y + dy * (r - 4)); ctx.lineTo(f.x + dx * (r + 8), y + dy * (r + 8)); } ctx.stroke();
-      ctx.restore();
+      drawPin(f.x, f.y - (cliffLv(f.cx, f.cy) + 1) * CLIFF_H);
     } else if (f) {
-      const y = f.y - (cliffLv(f.cx, f.cy) + 1) * CLIFF_H, p = 1 + 0.12 * Math.sin(now * 6), r = 17 * p;
-      ctx.save(); ctx.strokeStyle = 'rgba(255,90,60,0.9)'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.arc(f.x, y, r, 0, 7); ctx.stroke();
-      ctx.beginPath(); for (const [dx, dy] of NEAR4) { ctx.moveTo(f.x + dx * (r - 5), y + dy * (r - 5)); ctx.lineTo(f.x + dx * (r + 6), y + dy * (r + 6)); } ctx.stroke();
-      ctx.restore();
+      drawAim(f.x, f.y - (cliffLv(f.cx, f.cy) + 1) * CLIFF_H);
     }
   }
-  // archers' shots in flight: a slung stone or an arrow, each with a pale streak behind it and a dark outline,
-  // so they read against any ground (the owner asked for them to be more visible).
   ctx.lineCap = 'round';
-  for (const s of arrows) {
-    const lit = hunt.item === 'fire', cx = Math.cos(s.a), cy = Math.sin(s.a), tl = Math.min(SHOT_TRAIL, s.t * ARROW_SPEED);
-    if (tl > 4) { // the streak: fades from the shot back along its line
-      const g = ctx.createLinearGradient(s.x, s.y, s.x - cx * tl, s.y - cy * tl);
-      g.addColorStop(0, lit ? 'rgba(255,170,50,.95)' : 'rgba(255,252,235,0.95)'); g.addColorStop(1, lit ? 'rgba(255,90,20,0)' : 'rgba(255,250,225,0)');
-      ctx.strokeStyle = g; ctx.lineWidth = lit ? 9 : s.stone ? 6 : 5;
-      ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - cx * tl, s.y - cy * tl); ctx.stroke();
-    }
-    if (s.stone) {
-      ctx.fillStyle = '#b4b4bc'; ctx.strokeStyle = '#26231f'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(s.x, s.y, 5.5, 0, 7); ctx.fill(); ctx.stroke();
-      continue;
-    }
-    const L = 22, bx = s.x - cx * L, by = s.y - cy * L, nx = -cy, ny = cx;
-    ctx.strokeStyle = '#1e140b'; ctx.lineWidth = 5; // outline
-    ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(s.x, s.y); ctx.stroke();
-    ctx.strokeStyle = '#c98a4b'; ctx.lineWidth = 2.5; // shaft
-    ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(s.x, s.y); ctx.stroke();
-    ctx.fillStyle = '#ff5a3c'; ctx.strokeStyle = '#1e140b'; ctx.lineWidth = 1.5; // fletching: two red vanes
-    for (const k of [1, -1]) {
-      ctx.beginPath(); ctx.moveTo(bx + cx * 2, by + cy * 2); ctx.lineTo(bx + cx * 9, by + cy * 9);
-      ctx.lineTo(bx + cx * 1 + nx * 5 * k, by + cy * 1 + ny * 5 * k); ctx.closePath(); ctx.fill(); ctx.stroke();
-    }
-    ctx.fillStyle = '#eef3f8'; // head: a bright point
-    ctx.beginPath(); ctx.moveTo(s.x + cx * 6, s.y + cy * 6); ctx.lineTo(s.x - cx * 2 + nx * 4, s.y - cy * 2 + ny * 4);
-    ctx.lineTo(s.x - cx * 2 - nx * 4, s.y - cy * 2 - ny * 4); ctx.closePath(); ctx.fill(); ctx.stroke();
-  }
+  for (const s of arrows) drawShot(s);
   if (hunt.item === 'fire') for (const s of arrows) flame(s.x + Math.cos(s.a) * 3, s.y + Math.sin(s.a) * 3 + 6, 0.72, s.t);
   drawRocks(); // the rodents' rocks
   drawSwipes(); // the big solos' blows
@@ -11956,6 +11970,240 @@ function mercOver() {
   }
 }
 
+// ---------- unit help ----------
+// The owner's, 2026-12-30: tapping a job's bar on the Family page (anywhere but − and +) opens a small page on that
+// unit (#unit): a looping scene of it at work, a few words and, where the player can direct it (demolition, stalkers), the
+// action with a scene of its own. The scenes are drawn by the game's own sprite functions, with `ctx` pointed at the
+// page's canvas (inScene), so a unit always looks here as it does on the field, its tools included. Nothing in them is
+// alive: each is worked out afresh from the secs into its loop, and touches no game state.
+const HELP_W = 280, HELP_H = 140; // a scene's size, world px; the canvas scales it to fit
+const metres = px => Math.round(px / CELL * M_PER_CELL) + ' m';
+// lines: [icon, words]. act: what the player can do with them. Read when the page opens, so numbers follow the upgrades
+const UNIT_HELP = {
+  worker: { len: 7.6, scene: sceneWorker, lines: () => [
+    ['🪓', '<b>Chop trees</b> around you and run the wood to the nearest dam.'],
+    ['🥩', 'Fetch <b>meat</b> before it spoils.'],
+    ['⚠️', 'Can\'t fight. Keep them guarded.']] },
+  demo: { len: 7.4, scene: sceneDemo, lines: () => [
+    ['🧨', '<b>Blast cliffs</b> near you, all on one block at a time.'],
+    ['💎', 'Carry home the <b>gems</b> they find in the rock.'],
+    ['⚠️', 'Can\'t fight. Keep them guarded.']],
+    act: { len: 6.4, scene: sceneAim, nm: 'Tap a cliff block', tx: () => `The whole crew works on that one. It must be within ${metres(DEMO_LEAVE)} of you. Natural strategy only.` } },
+  warrior: { len: 5.6, scene: sceneWarrior, lines: () => [
+    ['🗡️', '<b>Tough fighters</b> who spear enemies up close.'],
+    ['🛡️', 'Pull enemies off your other beavers.'],
+    ['🦅', 'Can only reach birds when they swoop low.']] },
+  archer: { len: 5.6, scene: sceneArcher, lines: () => [
+    ['🏹', '<b>Hit hard from range</b>, behind the warriors.'],
+    ['🦅', 'Hit birds even high in the air.'],
+    ['⚠️', 'Frail: half a warrior\'s health.']] },
+  stalker: { len: 7, scene: sceneStalker, lines: () => [
+    ['🥷', '<b>Walk ahead unseen</b> and warn you of enemies.'],
+    ['🗡️', 'Run in as shadows and <b>stab from behind</b> whatever is fighting your other beavers.'],
+    ['🙈', `Each makes enemies notice you ${Math.round(HUSH * 100)}% later, ${Math.round(HUSH_MAX * 100)}% at most.`]],
+    act: { len: 6.4, scene: sceneAmbush, nm: 'Double tap an enemy', tx: () => `Or its icon over a stalker. Up to ${AMB_N} surround it and strike together for ${AMB_X}× damage. It must be within ${metres(AMB_REACH)} of you. Not birds, and not in Retreat.` } },
+  healer: { len: 5.4, scene: sceneHealer, lines: () => [
+    ['✨', `Every ${MEND_CD} seconds, heal the <b>${healN()} most hurt</b> beavers.`],
+    ['💪', 'They heal together: more healers, stronger heals.'],
+    ['📏', `Reach ${metres(MEND_R)} from you, in every strategy.`]] },
+};
+let unitJob = null, unitT0 = 0;
+function setUnit(job) { // null closes it
+  unitJob = job; unitEl.classList.toggle('hidden', !job);
+  if (!job) return;
+  const k = KJOBS.find(q => q.j === job), U = UNIT_HELP[job], li = ([ic, tx]) => `<li><i class="em">${ic}</i><span>${tx}</span></li>`;
+  unitT0 = now;
+  $('unitIc').textContent = k.ic; $('unitT').textContent = k.nm; $('unitStrip').style.background = k.col;
+  $('unitUl').innerHTML = U.lines().map(li).join('');
+  $('unitAct').classList.toggle('hidden', !U.act);
+  if (U.act) { $('unitActT').textContent = U.act.nm; $('unitActTx').textContent = U.act.tx(); }
+  $('unitBody').scrollTop = 0;
+  for (const c in keys) keys[c] = false; // (or a held key would walk on under it)
+}
+$('unitX').onclick = () => setUnit(null);
+unitEl.onclick = e => { if (e.target === unitEl) setUnit(null); }; // a tap outside it
+for (const { k, row, $minus } of kRows) {
+  row.onclick = e => { if (!e.target.closest('.kB') && e.clientX < $minus.getBoundingClientRect().left - 3) setUnit(k.j); }; // (a near miss of − or +, or a tap on a greyed one, isn't a tap on the bar)
+  row.querySelector('.kNm').onkeydown = e => { if (e.key === 'Enter') { e.stopPropagation(); setUnit(k.j); } };
+}
+function drawUnitHelp() {
+  const U = UNIT_HELP[unitJob], t = now - unitT0;
+  inScene($('unitCv'), U, t);
+  if (U.act) inScene($('unitActCv'), U.act, t);
+}
+function inScene(c, S, t) {
+  const w = c.clientWidth, dpr = Math.min(3, window.devicePixelRatio || 1), pw = Math.round(w * dpr), ph = Math.round(w * dpr * HELP_H / HELP_W);
+  if (!w) return;
+  if (c.width !== pw || c.height !== ph) { c.width = pw; c.height = ph; }
+  const main = ctx, q = t % S.len;
+  ctx = c.getContext('2d');
+  try {
+    ctx.setTransform(pw / HELP_W, 0, 0, ph / HELP_H, 0, 0);
+    ctx.globalAlpha = 1; ctx.lineCap = 'butt'; ctx.lineJoin = 'round'; ctx.textBaseline = 'alphabetic';
+    const grass = `rgb(${GROUND.base})`;
+    ctx.fillStyle = grass; ctx.fillRect(0, 0, HELP_W, HELP_H);
+    ctx.fillStyle = 'rgba(60,120,45,.35)'; for (let i = 0; i < 16; i++) blob(hash(i, 3, 1) * HELP_W, hash(i, 3, 2) * HELP_H, 5 + hash(i, 3, 4) * 9, 2 + hash(i, 3, 5) * 2);
+    S.scene(q);
+    ctx.globalAlpha = 1 - Math.min(smooth(q / 0.3), smooth((S.len - q) / 0.3)); // the loop's seam: everything fades to bare grass and back
+    ctx.fillStyle = grass; ctx.fillRect(0, 0, HELP_W, HELP_H);
+  } finally { ctx = main; }
+}
+// ---- what the scenes are made of
+const part = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
+const since = (t, list) => list.reduce((n, h) => t >= h ? t - h : n, 99); // secs since the last of these times (99: none yet)
+const jabOf = age => age < 0.25 ? 1 - age * 4 : 0;
+const actor = (job, o) => ({ job, x: 0, y: 0, a: 0, age: 0, chomp: 0, walk: 0, moving: false, jab: 0, logs: 0, ...o });
+// where somebody is on a walk through [secs, x, y] points, and which way they face (`rest`: which way once they stand)
+function walkAt(t, pts, rest) {
+  let i = 0; while (i < pts.length - 2 && t >= pts[i + 1][0]) i++;
+  const [t0, x0, y0] = pts[i], [t1, x1, y1] = pts[i + 1], u = part(t, t0, t1), d = Math.hypot(x1 - x0, y1 - y0), moving = u > 0 && u < 1 && d > 1;
+  return { x: x0 + (x1 - x0) * u, y: y0 + (y1 - y0) * u, moving, walk: t * 11, a: moving || rest === undefined ? Math.atan2(y1 - y0, x1 - x0) : rest };
+}
+function cast(list) { // beavers, wolves and whatever has its own f(), the farthest up first
+  for (const b of [...list].sort((p, q) => p.y - q.y)) {
+    if (b.f) b.f(); else if (b.wolf) sceneWolf(b);
+    else if (b.job === 'stalker') drawStalker(b, kitScale(b)); else drawBeaver(b, kitScale(b), (AGE_FUR[b.job] || AGE_FUR.worker)[0]);
+  }
+}
+const theWolf = (o, hits, dmg, t) => { const n = hits.filter(h => t >= h).length, age = since(t, hits); return { wolf: true, bite: 0, walk: 0, mhp: 1, hp: Math.max(0, 1 - n * dmg), hurt: age < 0.18 ? 1 : 0, gone: n * dmg >= 0.999 ? age : 0, ...o }; };
+function sceneWolf(w) {
+  if (w.gone > 0.45) return;
+  ctx.save(); ctx.globalAlpha = 1 - part(w.gone, 0.1, 0.45);
+  ctx.translate(w.x, w.y); ctx.scale(0.85, 0.85); drawWolf({ ...w, x: 0, y: 0 }); ctx.restore();
+}
+function spray(x, y, a, age, cols, n = 9) { // drops or chips thrown the way of a, gone in 0.6s
+  if (age > 0.6) return;
+  ctx.save(); ctx.globalAlpha = 1 - part(age, 0.3, 0.6);
+  for (let i = 0; i < n; i++) { const b = a + (hash(i, 7, 1) - 0.5) * 1.8, d = (30 + hash(i, 7, 2) * 80) * Math.min(age, 0.35); ctx.fillStyle = cols[i % cols.length]; blob(x + Math.cos(b) * d, y + Math.sin(b) * d - Math.sin(part(age, 0, 0.35) * Math.PI) * 10, 1.8, 1.8); }
+  ctx.restore();
+}
+const BLOODY = ['#b3121b', '#7a0a10'], ROCKY = ['#8d8a83', '#a09c93', '#5f5b55'];
+function rise(s, x, y, age, col) { // words that float up
+  if (age < 0 || age > 1.2) return;
+  ctx.save(); ctx.globalAlpha = 1 - part(age, 0.7, 1.2); ctx.font = '900 14px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3.5; ctx.strokeStyle = '#3b2412'; outText(s, x, y - age * 16, col); ctx.restore();
+}
+function finger(x, y, t, taps) { // a finger that comes, taps at these times and goes
+  const k = part(t, taps[0] - 0.7, taps[0] - 0.15) * (1 - part(t, taps[taps.length - 1] + 0.35, taps[taps.length - 1] + 0.7)); if (k <= 0) return;
+  ctx.save();
+  for (const h of taps) { const u = part(t, h, h + 0.45); if (u > 0 && u < 1) { ctx.strokeStyle = `rgba(255,255,255,${1 - u})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, 5 + 17 * u, 0, 7); ctx.stroke(); } }
+  const press = Math.max(0, ...taps.map(h => 1 - Math.abs(t - h) / 0.12));
+  ctx.globalAlpha = k; ctx.fillStyle = '#fff'; ctx.font = '26px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('👆', x + 2, y + 31 - 6 * press + 14 * (1 - k)); ctx.restore();
+}
+// ---- the scenes, t secs into each
+function sceneWorker(t) {
+  const T = TYPES[1], bites = [0.5, 0.95, 1.4, 1.85, 2.3, 2.75], down = 2.75, tx = 92, ty = 90, n = bites.filter(h => t >= h).length, age = since(t, bites);
+  // the dam's edge
+  ctx.fillStyle = waterCol(0, { N: 0, S: 0, E: 0 }); blob(292, 74, 71, 71); ctx.fillStyle = waterCol(1, { N: 0, S: 0, E: 0 }); blob(292, 74, 65, 65);
+  for (let i = 0; i < 3; i++) { ctx.fillStyle = i % 2 ? '#7a4b25' : '#8b5a2b'; ctx.beginPath(); ctx.roundRect(240 + i * 5, 84 + i * 11, 60, 9, 4); ctx.fill(); ctx.fillStyle = '#e1b77e'; blob(243 + i * 5, 88.5 + i * 11, 3, 4); }
+  if (t > down) { ctx.fillStyle = '#6b4423'; blob(tx, ty - 1, 6, 4); ctx.fillStyle = '#e1b77e'; blob(tx, ty - 3, 5, 3); }
+  const crew = [[tx - 24, ty + 1, 0, 222, 66], [tx + 15, ty + 20, -2.2, 227, 100]].map(([x, y, a, dx, dy], i) => {
+    const s = 3.6 + i * 0.12, w = walkAt(t, [[0, x, y], [s, x, y], [s + 1.4, dx, dy], [s + 1.8, dx, dy], [s + 3.1, x, y]], t < s ? a : t < s + 1.8 ? 0 : a);
+    return actor('worker', { ...w, chomp: t < down + 0.2 ? Math.max(0, 1 - age / 0.22) : 0, logs: t > down + 0.3 && t < s + 1.4 ? 3 : 0 });
+  });
+  const tree = { key: 'help', t: 1, cx: 0, cy: 0, x: tx, y: ty }; // (just under full opacity, so it can hold no wasps' nest)
+  cast([...crew, { y: ty, f() {
+    if (t < down) {
+      shadow(tx + 4, ty, T.r * 0.8, T.r * 0.35, 0.18);
+      if (n) hp.set('help', T.hp * (1 - n / bites.length)); try { drawTree(tree, 0.999, age); } finally { hp.delete('help'); }
+    } else if (t < down + 1.3) { const p = part(t, down, down + 0.7); ctx.save(); ctx.translate(tx, ty); ctx.rotate(p * p * 1.5); ctx.translate(-tx, -ty); drawTree(tree, 0.999 * (1 - part(t, down + 0.7, down + 1.3)), 9); ctx.restore(); }
+  } }]);
+  if (age < 0.6) spray(tx, ty - 6, -Math.PI / 2, age, ['#f3d29a', '#6b4423'], 6);
+  rise(`+${T.wood} 🪵`, tx, ty - 34, t - down - 0.4, '#ffe9a8'); rise('🪵 ✔', 222, 50, t - 5.05, '#9bffb0');
+}
+function sceneFight(t, hits, dmg, wx, wy, wa) { // the wolf that comes at them, and the blood
+  const w = walkAt(t, [[0, 310, wy - 4], [1.1, wx, wy]], wa), n = part(t % 1, 0.45, 0.6);
+  return theWolf({ ...w, bite: t > 1.2 && n > 0 && n < 1 ? Math.sin(n * Math.PI) : 0 }, hits, dmg, t);
+}
+function sceneWarrior(t) {
+  const A = [1.4, 2.4, 3.4], B = [1.9, 2.9, 3.9], hits = [...A, ...B].sort((p, q) => p - q), w = sceneFight(t, hits, 1 / 6, 184, 80, Math.PI);
+  const war = (x0, y0, x, y, js, d) => { const k = walkAt(t, [[0, x0, y0], [0.4 + d, x0, y0], [1.2 + d, x, y], [4.3 + d, x, y], [5.2 + d, x0, y0]], t < 0.4 + d || t > 4.6 ? 0 : Math.atan2(80 - y, 184 - x)); return actor('warrior', { ...k, jab: jabOf(since(t, js)) }); };
+  cast([actor('worker', { x: 34, y: 82 }), war(80, 54, 140, 66, A, 0), war(80, 108, 143, 102, B, 0.1), w]);
+  const age = since(t, hits), low = A.some(h => t - h === age); spray(w.x - 8, w.y - 8, low ? 0.3 : -0.4, age, BLOODY);
+}
+function sceneArcher(t) {
+  const fly = 0.24, S = [[0.7, 0], [1.2, 1], [1.7, 0], [2.2, 1], [2.7, 0], [3.2, 1]], hits = S.map(s => s[0] + fly), w = sceneFight(t, hits, 1 / 6, 196, 78, Math.PI);
+  const at = [[62, 46], [54, 112]], arch = at.map(([x, y], i) => actor('archer', { x, y, a: Math.atan2(w.y - y, w.x - x), jab: jabOf(since(t, S.filter(s => s[1] === i).map(s => s[0]))) }));
+  if (w.gone) for (const b of arch) b.a = 0;
+  cast([...arch, actor('warrior', { x: 151, y: 80, jab: t > 1.2 && t < 3.4 ? jabOf((t + 0.2) % 1) : 0 }), w]);
+  for (const [s, i] of S) if (t >= s && t < s + fly) { const b = arch[i], k = (t - s) / fly, gx = w.x - 6, gy = w.y - 8, x0 = b.x + 14, y0 = b.y - 8; drawShot({ x: x0 + (gx - x0) * k, y: y0 + (gy - y0) * k, a: Math.atan2(gy - y0, gx - x0), t: (t - s) / 2, stone: tierOf('bow') === 0 }); }
+  spray(w.x - 6, w.y - 8, 0, since(t, hits), BLOODY);
+}
+// a wall of three blocks. gone: which one is opened, at what time
+const WALL = [186, 224, 262], WALL_Y = 88;
+function sceneWall(t, which, opens, hits) {
+  WALL.forEach((x, i) => {
+    const l = x - 19, broke = i === which && t >= opens;
+    if (broke) { for (let k = 0; k < 7; k++) { ctx.fillStyle = ROCKY[k % 3]; blob(l + 5 + hash(k, 9, 1) * 28, WALL_Y - 28 + hash(k, 9, 2) * 26, 2.5 + hash(k, 9, 3) * 3, 2 + hash(k, 9, 4) * 2); } return; }
+    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(l, WALL_Y, 38, 5);
+    ctx.fillStyle = '#5f5b55'; ctx.fillRect(l, WALL_Y - 16, 38, 16);
+    ctx.fillStyle = CLIFF_LOOK_TOP[i]; ctx.beginPath(); ctx.roundRect(l, WALL_Y - 52, 38, 37, [i ? 0 : 8, i < 2 ? 0 : 8, 0, 0]); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.13)'; blob(x - 4, WALL_Y - 42, 8, 3.5);
+    const n = i === which ? hits.filter(h => t >= h).length : 0; // cracks, more with each blast
+    ctx.strokeStyle = '#2f2b27'; ctx.lineWidth = 1.8; ctx.beginPath();
+    for (let k = 0; k < n; k++) { const a = k * 2.3 + 0.6; ctx.moveTo(x, WALL_Y - 33); ctx.lineTo(x + Math.cos(a) * 8, WALL_Y - 33 + Math.sin(a) * 7); ctx.lineTo(x + Math.cos(a + 0.35) * 16, WALL_Y - 33 + Math.sin(a + 0.35) * 14); } ctx.stroke();
+  });
+}
+const CLIFF_LOOK_TOP = ['#8d8a83', '#9a968e', '#85827c'];
+function sceneBlast(t, which, crew, volleys, gems) { // crew: [x, y] each; volleys: when they throw
+  const x = WALL[which], y = WALL_Y - 34, throws = [], T = LOOK_T(tierOf('blast'));
+  volleys.forEach(v => crew.forEach((c, i) => throws.push([v + i * 0.14, i])));
+  const hits = throws.map(h => h[0] + DEMO_FLY), opens = hits[hits.length - 1];
+  sceneWall(t, which, opens, hits);
+  cast(crew.map((c, i) => actor('demo', { x: c[0], y: c[1], a: Math.atan2(y - c[1], x - c[0]), jab: jabOf(since(t, throws.filter(h => h[1] === i).map(h => h[0]))) })));
+  for (const [s, i] of throws) { const k = (t - s) / DEMO_FLY; if (k < 0 || k >= 1) continue; const [cx, cy] = crew[i]; ctx.save(); ctx.translate(cx + (x - cx) * k, cy - 8 + (y - cy + 8) * k - Math.sin(k * Math.PI) * 34); ctx.rotate(k * 7.7); drawCharge(T, i); ctx.restore(); }
+  for (const h of hits) drawBoom({ x, y, t0: now - (t - h), r: Math.min(38, BOOM_R[T]), T });
+  spray(x, y, -Math.PI / 2, since(t, hits), t >= opens ? ROCKY : ['#ffb347', '#a09c93'], t >= opens ? 16 : 7);
+  if (gems) { const u = t - opens; if (u > 0 && u < 1.6) rise(`+1 ${GEM_IC}`, x, y - 8, u * 0.75, GEM_TX); }
+  return opens;
+}
+function sceneDemo(t) {
+  const crew = [[74, 44], [58, 78], [74, 112]], opens = 4.7 + 0.28 + DEMO_FLY;
+  sceneBlast(t, 0, crew, [0.7, 2.7, 4.7], true);
+  if (t < opens) drawAim(WALL[0], WALL_Y - 34);
+}
+function sceneAim(t) {
+  const crew = [[96, 48], [80, 82], [96, 116]], tap = 1.2, opens = 4.1 + 0.28 + DEMO_FLY;
+  sceneBlast(t, 1, crew, [2.1, 4.1], false);
+  if (t < tap) drawAim(WALL[0], WALL_Y - 34); else if (t < opens) drawPin(WALL[1], WALL_Y - 34);
+  finger(WALL[1], WALL_Y - 34, t, [tap]);
+}
+const slashAt = (w, a, age, L = 34) => drawSlash({ x: w.x - Math.cos(a) * 8, y: w.y - 8, a: a + 1.2, t0: now - age, L });
+function sceneStalker(t) {
+  const draws = [1.75, 4.2], hits = draws.map(s => s + STAB_WIND), jabs = [0.6, 1.6, 2.6, 3.6];
+  const w = theWolf({ x: 140, y: 76, a: Math.PI, bite: Math.max(0, Math.sin((t % 1) * Math.PI * 2 - 1)) }, [...jabs, ...hits].sort((p, q) => p - q), 1 / 6, t), out = since(t, draws);
+  const k = walkAt(t, [[0, 40, 106], [0.4, 40, 106], [1.0, 128, 120], [1.45, 186, 104], [1.65, 186, 76], [5.2, 186, 76], [5.5, 178, 108], [6.6, 40, 106]], t < 0.5 || t > 6.4 ? 0 : Math.PI);
+  const open = out < 90 ? smooth(out / 0.18) * (1 - smooth((out - STAB_OUT) / 0.3)) : 0, st = out < STAB_OUT ? out : null, hit = since(t, hits);
+  const s = actor('stalker', { ...k, shade: smooth(t / 0.4) * (1 - open) * (1 - smooth((t - 6.3) / 0.3)), stabT: st, struck: st !== null && st >= STAB_WIND, lash: Math.max(0, 1 - hit * 4) });
+  cast([actor('warrior', { x: 94, y: 74, jab: jabOf(since(t, jabs)) }), w, s]);
+  if (hit < 0.6) { slashAt(w, Math.PI, hit); spray(w.x + 4, w.y - 8, Math.PI, hit, BLOODY); }
+}
+function sceneAmbush(t) {
+  const taps = [0.9, 1.15], go = 1.35, st = 2.7, end = st + AMB_WIND + AMB_DASH, off = end + AMB_HOLD, R = 46, wx = 176, wy = 74;
+  const w = theWolf({ x: wx, y: wy, a: 0.3 + Math.sin(t * 1.3) * 0.25 }, [end - 0.06], 1, t);
+  const from = [[40, 42], [30, 74], [40, 106]], ang = [-2.0, Math.PI, 2.0].map((a, i) => i === 1 ? a : a * 0.55); // round it: above, before and below
+  const g = { f: w, x: wx, y: wy, st: t >= st ? 'hit' : 'go', t: t - st, dash: t >= st + AMB_WIND };
+  g.m = from.map(([fx, fy], i) => {
+    const p0 = [wx + Math.cos(ang[i]) * R, wy + Math.sin(ang[i]) * R], p1 = [wx - Math.cos(ang[i]) * R, wy - Math.sin(ang[i]) * R], there = go + 1 + i * 0.1, face = Math.atan2(wy - p0[1], wx - p0[0]);
+    if (t >= st && t < off) { const u = smooth(part(t, st + AMB_WIND, end)); return actor('stalker', { x: p0[0] + (p1[0] - p0[0]) * u, y: p0[1] + (p1[1] - p0[1]) * u, a: face, p0, p1, amb: g, inPlace: true, lash: g.dash ? 1 : 0 }); }
+    const k = t < st ? walkAt(t, [[0, fx, fy], [go, fx, fy], [there, ...p0]], t < go ? 0 : face) : walkAt(t, [[off, ...p1], [off + 1.7, fx, fy]], 0);
+    return actor('stalker', { ...k, inPlace: t >= there, shade: smooth((t - go) / 0.25) * (1 - smooth((t - off - 1.3) / 0.3)) });
+  });
+  if (t >= taps[1] && !g.dash) drawAmbushMark(g);
+  cast([w, ...g.m]);
+  if (t >= end - 0.06) g.m.forEach((b, i) => slashAt(w, ang[i], t - end + 0.06 - i * 0.04, 38));
+  spray(wx, wy - 8, 0, t - end + 0.06 < 0 ? 99 : t - end + 0.06, BLOODY, 14);
+  if (t >= off) drawSmoke({ x: wx, y: wy - 6, r: 46, t0: now - (t - off), s: 3, life: 1.3 });
+  finger(wx, wy - 6, t, taps);
+}
+function sceneHealer(t) {
+  const beat = 0.3 + MEND_CD, age = t - beat, heal = '+' + numStr(healHp() * 2), wand = t < beat ? part(t, 0.3, beat) : Math.max(0, 1 - age * 6);
+  const hurt = [['warrior', 168, 42, 0.3], ['worker', 204, 80, 0.45], ['archer', 168, 116, 0.35]].map(([j, x, y, h]) => actor(j, { x, y, h, glowT: age >= 0 ? now - age : -9 }));
+  for (const b of hurt) drawGlowUnder(b);
+  cast([...[48, 102].map(y => actor('healer', { x: 84, y, wand, prayT: age >= 0 ? now - age : -9 })), ...hurt]);
+  for (const y of [48, 102]) drawWandGlow({ x: 84, y, a: 0, wand, prayT: age >= 0 ? now - age : -9 }, kitScale({}), darkness()); // (at night the beaver itself leaves the glow out)
+  for (const b of hurt) { const f = b.h + 0.5 * smooth(age / 0.4); hpBar(b.x - 13, b.y - 27, 26, 4.5, 26 * f, f > 0.6 ? '#7fffa0' : '#ff6b8a'); rise(heal, b.x + 32, b.y - 6, age, '#7fffa0'); }
+}
+
 // ---------- loop ----------
 let last = performance.now(), miniLast = 0;
 function frame(t) {
@@ -11974,6 +12222,7 @@ function frame(t) {
   if (t - miniLast > 120) { miniLast = t; drawMini(); } // the minimap, about 8 times a second
   draw();
   drawJoystick();
+  if (unitJob) drawUnitHelp();
   requestAnimationFrame(frame);
 }
 
@@ -12091,6 +12340,7 @@ window.__beaver = {
   riverD, riverNear, riverBuild, get riverPts() { return riverPts; },
   BIOME_NM, get biomeNow() { return biomeNow; }, get biomeBanner() { return biomeBanner; }, DAY_WX, dayAt, rollDayWx, frenzy, coldSlow, hotAt, HEAT_EVERY,
   beasts, fires, strikes, topples, startStorm, endStorm, stormAt, stormCell, spawnBeast, windV,
+  setUnit, UNIT_HELP, inScene,
   // the map and the screen
   FORMTEST, formCfg, formAt, formUnit, formLayout, FORM_PRESETS,
   setMap, mapCell, get wakeLock() { return wakeLock; },

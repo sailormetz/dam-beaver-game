@@ -252,8 +252,9 @@
   .kFree.has > b { color: var(--gold); text-shadow: 0 3px 0 var(--ink), 0 0 14px rgba(255,210,63,.35); }
   .kFree span { display: flex; flex-direction: column; gap: 2px; line-height: 1.15; }
   .kFree span b { font: 800 24px var(--font); text-shadow: var(--sh); } /* the label alone, larger (the owner's, 2026-12-21: no hint under it) */
+  .kTip { font: 600 13px/1.2 var(--font); color: var(--muted); text-align: center; }
   .kRows { display: flex; flex-direction: column; gap: 6px; }
-  .kRow { position: relative; overflow: hidden; display: flex; align-items: center; gap: 10px; height: 56px; flex: none; padding: 0 8px 0 20px; border: 2px solid var(--ink); border-radius: 14px; background: var(--card); }
+  .kRow { position: relative; overflow: hidden; display: flex; align-items: center; gap: 10px; height: 56px; flex: none; padding: 0 8px 0 20px; border: 2px solid var(--ink); border-radius: 14px; background: var(--card); cursor: pointer; }
   .kRow .strip { position: absolute; left: 0; top: 0; bottom: 0; width: 9px; box-shadow: 1.5px 0 0 var(--ink); }
   .kRow .em { font-size: 30px; }
   .kRow .kNm { flex: 1; min-width: 0; font: 800 17px var(--font); text-shadow: var(--sh); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -300,6 +301,20 @@
   #mapKey { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px; padding: 12px 12px 14px; flex: none; }
   #mapKey span { display: inline-flex; align-items: center; gap: 6px; font: 700 13px var(--font); text-shadow: var(--sh); }
   #mapKey i { width: 14px; height: 14px; border-radius: 4px; box-shadow: 0 0 0 2px var(--ink); }
+
+  /* ---------- a unit's help page (over the Family page) ---------- */
+  #unit { position: fixed; inset: 0; z-index: 21; display: flex; align-items: center; justify-content: center; padding: 14px; box-sizing: border-box; background: rgba(20,12,6,.55); }
+  #unitBox { position: relative; width: 100%; max-width: 380px; max-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; background: var(--grain), var(--wood); border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 8px 0 var(--deep); overflow: hidden; color: var(--cream); }
+  #unitStrip { height: 7px; flex: none; border-bottom: 2px solid var(--ink); }
+  #unitBody { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 12px 14px; display: flex; flex-direction: column; gap: 10px; touch-action: pan-y; overscroll-behavior: contain; }
+  #unit canvas { display: block; width: 100%; aspect-ratio: 2 / 1; box-sizing: border-box; flex: none; border-radius: 10px; box-shadow: 0 0 0 2.5px var(--ink); }
+  #unitUl { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+  #unitUl li { display: flex; gap: 10px; align-items: flex-start; font: 600 15px/1.35 var(--font); }
+  #unitUl .em { font-size: 19px; }
+  #unitUl b { font-weight: 800; color: var(--gold); }
+  #unitAct { display: flex; flex-direction: column; gap: 9px; padding: 10px; border: 2px solid var(--ink); border-radius: 14px; background: var(--card); }
+  #unitAct h3 { margin: 0; display: flex; align-items: center; gap: 7px; font: 800 16px var(--font); color: var(--gold); text-shadow: var(--sh); }
+  #unitAct p { margin: 0; font: 600 14px/1.35 var(--font); }
 
   /* ---------- how to play ---------- */
   #helpBody { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 10px 16px; display: flex; flex-direction: column; gap: 10px; touch-action: pan-y; overscroll-behavior: contain; }
@@ -547,6 +562,14 @@
   </div>
   <div id="mapKey"><span><i style="background:#2f7d44"></i>Trees</span><span><i style="background:conic-gradient(#e2c47c 0 25%,#18483e 0 50%,#cc8e48 0 75%,#f0f6fa 0)"></i>Open ground</span><span><i style="background:#96623e"></i>Cleared by you</span><span><i style="background:#4a9fd8"></i>Water</span><span><i style="background:#8d8d92"></i>Cliffs</span></div>
 </div>
+<div id="unit" class="hidden" role="dialog" aria-modal="true" aria-labelledby="unitT">
+  <div id="unitBox">
+    <div class="mHead"><i class="em" id="unitIc"></i><h2 id="unitT"></h2><button class="xBtn push" id="unitX" aria-label="Close">✕</button></div>
+    <div id="unitStrip"></div>
+    <div id="unitBody"><canvas id="unitCv"></canvas><ul id="unitUl"></ul>
+      <div id="unitAct"><h3><i class="em">👆</i><span id="unitActT"></span></h3><canvas id="unitActCv"></canvas><p id="unitActTx"></p></div></div>
+  </div>
+</div>
 <button id="helpBtn" style="display:none" aria-hidden="true"></button>
 <div id="help" class="modal hidden" role="dialog" aria-labelledby="helpT">
   <div class="mHead"><i class="em">📖</i><h2 id="helpT">How to play</h2><button class="xBtn push" id="helpX" aria-label="Close">✕</button></div>
@@ -609,7 +632,7 @@
 // then keeps that pair for ten minutes and through tab restores. If they differ: reload fresh (a new address, so the
 // phone's cache is skipped), every few seconds, up to MAX times; after that run whatever came (__pageV = 0).
 (function () {
-  var V = 1798614828, KEY = 'db3_vtry', MAX = 8, tries = 0;
+  var V = 1798665650, KEY = 'db3_vtry', MAX = 8, tries = 0;
   try { tries = +sessionStorage.getItem(KEY) || 0; } catch (e) {}
   window.__pageV = tries < MAX ? V : 0;
   function ok() {
