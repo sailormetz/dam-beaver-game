@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798604877;
+const BUILD = 1798605111;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -944,7 +944,7 @@ function workFan(dt) {
     herdBack = last + d;
   }
   while (i < crew.length) {
-    const rr = FAN_R0 + k * FAN_RING;
+    const rr = ringR(k);
     if (i < ws.length) r = rr; // (the workers' leash goes by their own rings)
     const capN = Math.max(2, Math.floor(2 * FAN_HALF * rr / FAN_GAP)), m = Math.min(capN, crew.length - i);
     const gap = Math.min(2 * FAN_HALF / m, 0.8); // spread along the arc; a few workers bunch toward the front
@@ -5520,7 +5520,13 @@ function healRank() { // the healers standing in it, and the gap between them (b
 }
 const healDepth = () => { const { list, gap } = healRank(); return Math.ceil(list.length / HEAL_WIDE) * gap; }; // how deep its ranks are
 // the fan's rings m beavers need, from ring k0 out, as [radius, how many it holds]
-const fanRings = (m, k0) => { const rs = []; for (let j = k0, left = m; left > 0; j++) { const r = FAN_R0 + j * FAN_RING, cap = Math.max(2, Math.floor(2 * FAN_HALF * r / FAN_GAP)); rs.push([r, cap]); left -= cap; } return rs; };
+// The stalkers' own ring comes at most STALK_K rings out (141px, so they stay well inside a phone's screen), and whoever's
+// rings would reach that far stand beyond it: ringR(j) is how far out ring j of everybody else's is.
+const STALK_K = 2;
+const ringCap = r => Math.max(2, Math.floor(2 * FAN_HALF * r / FAN_GAP));
+function stalkRings() { let k = 0; if (state.stance !== 'retreat') for (let left = state.fam.stalker || 0; left > 0; k++) left -= ringCap(FAN_R0 + (STALK_K + k) * FAN_RING); return k; }
+const ringR = j => FAN_R0 + (j < STALK_K ? j : j + stalkRings()) * FAN_RING;
+const fanRings = (m, k0) => { const rs = []; for (let j = k0, left = m; left > 0; j++) { const r = ringR(j), cap = ringCap(r); rs.push([r, cap]); left -= cap; } return rs; };
 // the i-th of m beavers in those rings: each ring filled from its middle outward, alternating sides, everyone facing out
 function fanPlace(rs, m, i, ha) {
   for (const [r, cap] of rs) {
@@ -5719,7 +5725,7 @@ function drawHealGlow() {
 //   Unseen     no enemy can pick one (beaverTargets leaves it out) until its own stab turns an enemy on it: it is then
 //              seen for SEEN_T secs, can't attack, and runs to you. A big solo's sweep hits it all the same (soloHit).
 //   Scouts     they walk in front of the family in every stance (stalkSpot). One within SCOUT_R of an enemy that hasn't
-//              noticed anybody shows its icon over its head, one mark a group (scoutMarks). Enemies' own senses are as ever.
+//              noticed anybody shows its icon over its head, one mark a group (scoutMarks); a double tap on the mark sends the ambush. Enemies' own senses are as ever.
 //   Backstabs  by themselves they only go for an enemy already at blows with another beaver: a puff, behind it, a stab,
 //              then they wait there in the shadows for the next. AMB_N at most on one enemy, never a bird, not in Retreat.
 //   Ambush     DOUBLE TAP AN ENEMY: the AMB_N nearest free ones walk to it as shadows at AMB_SP x your speed, spread
@@ -5727,7 +5733,7 @@ function drawHealGlow() {
 //              cloud and they scurry back. This is the one way the family starts a fight, always on the player's word.
 // Whatever is ambushed and its pack come for the nearest beaver they can see with no leash for RAGE_T secs (rouse), or a
 // moose could be stabbed to death from beyond its leash for nothing.
-const AMB_N = 3, AMB_SP = 1.25, AMB_REACH = 560, AMB_LOSE = 800, AMB_WAIT = 4, SEEN_T = 4, RAGE_T = 15, SCOUT_R = 420, STALK_AHEAD = 40;
+const AMB_N = 3, AMB_SP = 1.25, AMB_REACH = 900, AMB_LOSE = 1200, AMB_WAIT = 4, SEEN_T = 4, RAGE_T = 15, SCOUT_R = 747; // (40 m: past every edge of a phone's screen)
 const AMB_WIND = 0.45, STAB_WIND = 0.28, STAB_OUT = 0.75, STALK_RUN = 6, AMB_DASH = 0.16, AMB_HOLD = 0.3; // secs: crouching, the dash through the target, standing beyond it
 const ambs = [];       // the ambushes out: { f, m: [stalkers], st: 'go' | 'hit', t, wait, x, y, done }
 const smokes = [], slashes = [], puffsMax = 40;
@@ -5737,12 +5743,13 @@ const inTheOpen = () => [...beaverTargets(), ...buddies.filter(b => unseen(b) &&
 const roused = f => f.rage > now;
 const byDagger = f => foeAlive(f) && !eagles.includes(f) && !wasps.includes(f) && !f.leaving && !f.dust && !(f.rise < 1) && !lurking(f);
 function stalkOff(b) { b.amb = null; b.mark = null; b.at = false; b.stabT = null; b.homing = false; b.seenT = 0; b.lash = 0; }
-// Their place: the fan's rings beyond everyone else in front, STALK_AHEAD farther out
+// Their place: the fan's next ring beyond everyone else in front, but never past ring STALK_K (see ringR)
 function stalkSpot(b) {
   const n = j => buddies.reduce((k, o) => k + (!o.down && (j === 'war' ? isWar(o) && !isMerc(o) : o.job === j) ? 1 : 0), 0), list = buddies.filter(o => o.job === 'stalker' && !o.down);
   const k0 = state.stance === 'natural' ? fanRings(theFan ? theFan.pts.length : 0, 0).length
     : state.stance === 'defensive' ? ['healer', 'archer', 'war'].reduce((k, j) => k + fanRings(n(j), k).length, 0) : 0;
-  return fanPlace(fanRings(list.length, k0).map(([r, c]) => [r + STALK_AHEAD, c]), list.length, Math.max(0, list.indexOf(b)), heading());
+  const rs = []; for (let j = Math.min(k0, STALK_K), left = list.length; left > 0; j++) { const r = FAN_R0 + j * FAN_RING, c = ringCap(r); rs.push([r, c]); left -= c; }
+  return fanPlace(rs, list.length, Math.max(0, list.indexOf(b)), heading());
 }
 // ---- the double tap
 let stalkTap = null; // the first of the two: { t, x, y, f }
@@ -5756,10 +5763,12 @@ function foeAtTap(sx, sy) {
   return best;
 }
 // true when the tap was on an enemy (so it doesn't aim the demolition crew at the rock behind it)
+const MARK_TAP = 27; // px of screen from a mark's middle
 function tapStalk(sx, sy) {
   if (!state.fam.stalker || panelOpen()) return false;
   const t = performance.now() / 1000, was = stalkTap, twice = was && t - was.t < 0.4 && Math.hypot(sx - was.x, sy - was.y) < 48;
-  const f = foeAtTap(sx, sy) || (twice && was.f && foeAlive(was.f) ? was.f : null); // (it may have stepped out from under the finger)
+  const mk = nearestTarget(scoutMarks.filter(m => m.sx !== undefined && foeAlive(m.f)).map(m => ({ x: m.sx, y: m.sy, f: m.f })), sx, sy, MARK_TAP); // the mark over a scout's head stands for its enemy (the owner's)
+  const f = mk ? mk.f : foeAtTap(sx, sy) || (twice && was.f && foeAlive(was.f) ? was.f : null); // (it may have stepped out from under the finger)
   stalkTap = twice ? null : { t, x: sx, y: sy, f };
   if (twice && f) ambush(was.f && foeAlive(was.f) ? was.f : f);
   return !!f;
@@ -5815,8 +5824,8 @@ function updateStalkers(dt) {
     g.m = g.m.filter(b => b.amb === g && b.job === 'stalker' && buddies.includes(b)); g.t += dt;
     const f = g.f, off = !g.m.length || napDam || noFight();
     if (g.st === 'go') {
-      if (g.t > 12) nag('🥷 No way to reach it');
-      if (off || !byDagger(f) || Math.hypot(f.x - player.x, f.y - player.y) > AMB_LOSE || g.t > 12) { endAmbush(g); continue; }
+      if (g.t > 14) nag('🥷 No way to reach it');
+      if (off || !byDagger(f) || Math.hypot(f.x - player.x, f.y - player.y) > AMB_LOSE || g.t > 14) { endAmbush(g); continue; }
       g.x = f.x; g.y = f.y;
       const ready = g.m.filter(b => b.inPlace);
       if (ready.length) g.wait += dt;
@@ -5882,11 +5891,14 @@ function scout(list) {
   }
   for (const k of scoutSeen.keys()) if (!near.has(k)) scoutSeen.delete(k);
   const busy = new Set(); scoutMarks = [];
-  for (const [k, q] of [...near].sort((p, o) => p[1].d - o[1].d)) {
-    let b = q.b; if (busy.has(b)) b = nearestTarget(list, q.f.x, q.f.y, SCOUT_R, o => !busy.has(o)); // (two groups: another stalker shows the second)
+  for (const [k, q] of [...near].sort((p, o) => (scoutSeen.has(o[0]) - scoutSeen.has(p[0])) || p[1].d - o[1].d)) {
+    const old = scoutSeen.get(k); // a mark stays over the same head while it can, so it can be tapped
+    let b = old && list.includes(old.b) && !busy.has(old.b) && Math.hypot(old.b.x - q.f.x, old.b.y - q.f.y) < SCOUT_R ? old.b : q.b;
+    if (busy.has(b)) b = nearestTarget(list, q.f.x, q.f.y, SCOUT_R, o => !busy.has(o)); // (two groups: another stalker shows the second)
     if (!b) continue;
-    busy.add(b); if (!scoutSeen.has(k)) scoutSeen.set(k, now);
-    scoutMarks.push({ b, f: q.f, ic: foeIc(q.f), t0: scoutSeen.get(k) });
+    busy.add(b); const m = { b, f: q.f, ic: foeIc(q.f), t0: old ? old.t0 : now };
+    scoutSeen.set(k, m); scoutMarks.push(m);
+    if (old) { m.sx = old.sx; m.sy = old.sy; }
   }
 }
 // ---- one stalker's step
@@ -5939,7 +5951,7 @@ function stalkerAI(b, dt) {
     kitWalk(b, tx, ty, fast * (fromP > 350 ? 1.3 : 1), dt, 4);
     if (Math.hypot(tx - b.x, ty - b.y) < 40) b.homing = false;
   } else holdRank(b, dt, fromP > 350 ? 1.6 : 1);
-  if (fromP > 800) rejoin(b);
+  if (fromP > (b.homing ? AMB_LOSE + 200 : 800)) rejoin(b);
 }
 // ---- how it looks
 function puff(x, y, r) { smokes.push({ x, y: y - 6, r, t0: now, s: Math.random() * 100, life: r > 40 ? 1.3 : 0.75 }); if (smokes.length > puffsMax) smokes.shift(); }
@@ -6008,9 +6020,12 @@ function drawStalkFx() {
 }
 // on the screen, over the night: the scouts' marks. One whose stalker is out of view sits at the screen's edge
 function drawScoutMarks() {
+  const put = []; // (kept a finger apart)
   for (const m of scoutMarks) {
     if (!buddies.includes(m.b) || !foeAlive(m.f)) continue;
-    const sx = W / 2 + (m.b.x - player.x) * ZOOM, sy = H / 2 + (m.b.y - 40 - player.y) * ZOOM, x = Math.max(30, Math.min(W - 30, sx)), y = Math.max(104, Math.min(H - 110, sy - 6));
+    const sx = W / 2 + (m.b.x - player.x) * ZOOM, sy = H / 2 + (m.b.y - 40 - player.y) * ZOOM, x = Math.max(30, Math.min(W - 30, sx)); let y = Math.max(104, Math.min(H - 110, sy - 6));
+    for (let i = 0; i < 6; i++) { const o = put.find(p => Math.hypot(p[0] - x, p[1] - y) < 40); if (!o) break; y = o[1] - Math.sqrt(Math.max(0, 1640 - (o[0] - x) ** 2)); }
+    put.push([x, y]); m.sx = x; m.sy = y;
     const a = Math.atan2(m.f.y - m.b.y, m.f.x - m.b.x), pop = Math.min(1, (now - m.t0) / 0.18), k = pop * (1 + 0.35 * Math.max(0, 1 - (now - m.t0) / 0.35)), beat = 1 + 0.05 * Math.sin(now * 7);
     ctx.save(); ctx.translate(x, y); ctx.scale(k * beat, k * beat); ctx.lineJoin = 'round';
     ctx.save(); ctx.rotate(a); ctx.fillStyle = '#b06cff'; ctx.strokeStyle = '#1c1028'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(25, 0); ctx.lineTo(13, -8); ctx.lineTo(13, 8); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore(); // points at the enemy
