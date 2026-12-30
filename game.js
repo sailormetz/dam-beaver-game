@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798601160;
+const BUILD = 1798601524;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -5674,8 +5674,11 @@ function updateHealers(dt) {
   const sum = healers.reduce((n, b) => n + healHp() * ageLoad(b), 0);
   for (const b of healers) b.prayT = now;
   for (const o of hurt) {
+    const was = o.hp;
     o.hp = Math.min(topOf(o), o.hp + sum); if (o === player) state.hp = player.hp;
     o.glowT = now; // (drawHealGlow)
+    // a small green +N over it: the health it got from all the healers together (the owner's, 2026-12-30)
+    if (onScreen(o.x, o.y, 40)) texts.push({ on: o, x: 0, y: -(o === player ? 34 : 9 + 30 * kitScale(o)), s: `+${Math.max(1, Math.round(o.hp - was))}`, c: '#7fffa0', size: 12, t: 0 });
   }
 }
 // The light under a heal (the owner's): one soft pool on the ground under every beaver healed, and only them (healers
@@ -8477,9 +8480,9 @@ function draw() {
   for (const t of texts) {
     ctx.globalAlpha = Math.min(1, 2 - t.t * 1.6);
     ctx.font = `900 ${t.size}px Trebuchet MS, sans-serif`;
-    ctx.lineWidth = 4; ctx.strokeStyle = '#3b2412';
-    const y = t.y - t.t * 50;
-    outText(t.s, t.x, y, t.c);
+    ctx.lineWidth = t.on ? 3 : 4; ctx.strokeStyle = '#3b2412';
+    const y = t.y - t.t * (t.on ? 22 : 50); // (one `on` a beaver goes with it: x, y are from it, and it rises less)
+    outText(t.s, t.x + (t.on ? t.on.x : 0), y + (t.on ? t.on.y : 0), t.c);
   }
   ctx.globalAlpha = 1;
 
