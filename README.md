@@ -82,12 +82,12 @@ There are seven kinds of tree, and **any tool cuts any of them**: nothing is loc
 | Tree | Life | Wood | First appears | At its most common around |
 |---|---|---|---|---|
 | Sapling | 100 | 2 | home | the safe zone (8 trees in 10; 7 in 10 just outside it); then thinning alongside the Pines, a little fewer than them |
-| Pine | 350 | 4 | home (2 trees in 10 in the safe zone, 3 just outside it) | threat 2.6 (365 m), 45% |
-| Birch | 660 | 6 | threat 1.4 (115 m) | threat 4.2 (805 m), 45% |
-| Oak | 1,020 | 8 | threat 2.8 (420 m) | threat 5.7 (1,220 m), 45% |
-| Cedar | 1,440 | 10 | threat 4.3 (825 m) | threat 7.2 (1,630 m), 45% |
-| Redwood | 1,920 | 12 | threat 5.7 (1,225 m) | threat 9.3 (2,215 m), 45% |
-| Ancient | 2,460 | 14 | threat 7.2 (1,630 m) | threat 11 (2,675 m) and beyond, 45% |
+| Pine | 330 | 4 | home (2 trees in 10 in the safe zone, 3 just outside it) | threat 2.6 (365 m), 45% |
+| Birch | 620 | 6 | threat 1.4 (115 m) | threat 4.2 (805 m), 45% |
+| Oak | 960 | 8 | threat 2.8 (420 m) | threat 5.7 (1,220 m), 45% |
+| Cedar | 1,350 | 10 | threat 4.3 (825 m) | threat 7.2 (1,630 m), 45% |
+| Redwood | 1,800 | 12 | threat 5.7 (1,225 m) | threat 9.3 (2,215 m), 45% |
+| Ancient | 2,310 | 14 | threat 7.2 (1,630 m) | threat 11 (2,675 m) and beyond, 45% |
 
 **The forest changes slowly.** A new kind starts as the odd tree, slowly at first and then faster, and spreads over three to four points of threat (the bigger the kind, the longer) until it is 45% of the forest. Once the Pines have peaked, Saplings and Pines thin out together, Saplings a tenth fewer than Pines. The next kind starts creeping in before it has finished, and the smaller kinds thin out but never disappear. Measured mixes (Sapling / Pine / Birch / Oak / Cedar / Redwood / Ancient, in %):
 
