@@ -62,6 +62,13 @@ The entries further down were written for `dam-beaver` and describe ladders, tre
 
 Cloak and hood `#7d58b8` (was near black), a paler hem on the hood behind the eyes, no band across the eyes; the face is an ordinary beaver's. Shades mine. The shadow form is unchanged. Looked at by day in the south, north and east and at night in the west, all three ages; not on a phone.
 
+### STALKERS HIDE THE FAMILY: 5% EACH, 20% AT MOST (2026-12-30, the owner's). Where the entries above say no detection nerf, this wins.
+
+- **The owner's:** each stalker takes a flat 5% off how far enemies detect you from, 20% at most, not tied to upgrades. (Passed over: 10% for having any; 1% each with a ladder.)
+- `hushX()`, by `state.fam.stalker` (every beaver with the job, one out on an ambush too). **Anything new that notices the family must multiply its distance by it.** Mine: noticing only, not the leash nor a hunter's aim and shot once he has seen you (his drawn cone shrinks to match); nothing for whatever sees anywhere (night wolves, zombies) or is roused; it multiplies with the shadow item; a row on the Stalk tab.
+- With 0 / 4 stalkers: predators 300 / 240px, snakes 200 / 160, moose and warthog 120 / 96, guard wolves 330 / 264; fox or jaguar with the shadow item too 168.
+- Checked in the game, farthest that notices with 0 / 4 stalkers: fox and jaguar 296 / 236px, warthog 116 / 92, moose 116 / 96 or so, hawk 296 / 240 or so, hunter 300 / 240, none beyond 20% at 7; a night wolf locks on at the same moment either way. Not checked: snakes, eagles, guard wolves and dragons (the same one-line change), the shadow item with it, real play, a phone.
+
 ## GREEN +N OVER HEALED BEAVERS (2026-12-30, the owner's: "little green numbers... Simple"). Adds to HEALERS; where any entry says no healing numbers, this wins for healers.
 
 `updateHealers` puts one small green +N over each beaver healed (you too): the health it really got from all healers together, so less than the full sum when it fills up. It is a `texts` entry with `on: beaver`, which goes along with it (`x`, `y` from it). Mine: 12px, the short rise, dam healing shows none. Checked by day and night at 375x812 on a staged heal. Not checked: a phone, a big fight.

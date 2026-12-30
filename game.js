@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798605478;
+const BUILD = 1798605987;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -3068,7 +3068,8 @@ function statRows(job) {
     ['Damage a stab', A3(b => n1(stabDmg() * ageX(b)))],
     ['A stab every', A3(() => sec(STAB_CD))],
     ['Ambush damage', A3(b => n1(stabDmg() * AMB_X * ageX(b)))],
-    ['Spots enemies', A3(() => Math.round(SCOUT_R / CELL * M_PER_CELL) + ' m')]];
+    ['Spots enemies', A3(() => Math.round(SCOUT_R / CELL * M_PER_CELL) + ' m')],
+    [`Hides you (max ${Math.round(HUSH_MAX * 100)}%)`, A3(() => Math.round(HUSH * 100) + '%')]];
   if (job === 'healer') return [
     ['Health', A3(b => Math.round(BUDDY_HP * ageHp(b)))],
     ['Heals by', A3(b => numStr(healHp() * ageLoad(b)) + ' HP')],
@@ -4491,7 +4492,7 @@ function updateEagles(dt) {
       e.ang += dt * 0.55;
       gx = e.hx + Math.cos(e.ang) * B.ring; gy = e.hy + Math.sin(e.ang) * B.ring;
       e.alt = Math.min(1, e.alt + dt);
-      e.target = nearestTarget(targets, e.x, e.y, (e.sett && e.sett.mad ? B.leash : B.aggro) * shadeX()); // (a circling eagle has no target)
+      e.target = nearestTarget(targets, e.x, e.y, (e.sett && e.sett.mad ? B.leash : B.aggro * hushX()) * shadeX()); // (a circling eagle has no target)
       if (e.target) { e.st = 'hunt'; e.cd = Math.max(e.cd, 0.7); e.lockT = now; }
     } else if (e.st === 'hunt') {
       // hover around the prey, then dive
@@ -4611,7 +4612,7 @@ function updateSnakes(dt) {
     const D = s.den;
     const lash = roused(s) ? Infinity : SNAKE_LEASH;
     if (s.target && (!targets.includes(s.target) || Math.hypot(s.target.x - D.x, s.target.y - D.y) > lash)) s.target = null;
-    if (!s.target) s.target = nearestTarget(targets, s.x, s.y, roused(s) ? Infinity : SNAKE_AGGRO, t => Math.hypot(t.x - D.x, t.y - D.y) < lash);
+    if (!s.target) s.target = nearestTarget(targets, s.x, s.y, roused(s) ? Infinity : SNAKE_AGGRO * hushX(), t => Math.hypot(t.x - D.x, t.y - D.y) < lash);
     // with a target meleeStep goes after it; with none it lies coiled round the den
     const tx = D.x + Math.cos(s.ph) * 26 * (s.r || 1), ty = D.y + Math.sin(s.ph) * 20 * (s.r || 1);
     meleeStep(s, dt, SNAKE_STEP, tx, ty, s.target ? SNAKE_SPEED : Math.hypot(tx - s.x, ty - s.y) > 6 ? SNAKE_SPEED * 0.5 : 0);
@@ -4885,7 +4886,7 @@ function updateWilds(dt) {
     const ok = t => Math.hypot(t.x - H.x, t.y - H.y) < leash;
     if (w.sp === 'hog' && w.target) { const t = herdTurn(w, targets, ok); if (t) { w.target = t; w.charge = true; } }
     if (!w.target) {
-      const see = roused(w) || H.set && H.set.mad ? Infinity : S.aggro * sh;
+      const see = roused(w) || H.set && H.set.mad ? Infinity : S.aggro * sh * hushX();
       w.target = (w.sp === 'hog' ? hogPick : PICKY(w) ? foxPick : (e, l, m, f) => nearestTarget(l, e.x, e.y, m, f))(w, targets, see, ok);
       w.charge = w.sp === 'hog' && !!w.target;
     }
@@ -5290,7 +5291,7 @@ function newHunter(c, i) {
 }
 // can hunter h see t? (inside the cone, in range, no cliff in between; anything right next to them is heard)
 function hunterSees(h, t, wide) {
-  const d = Math.hypot(t.x - h.x, t.y - h.y), range = sightOf() * (wide ? 1.3 : 1);
+  const d = Math.hypot(t.x - h.x, t.y - h.y), range = sightOf() * (wide ? 1.3 : hushX());
   if (d > range) return false;
   if (d > 55 && !wide && Math.abs(angDiff(Math.atan2(t.y - h.y, t.x - h.x), h.a)) > HUNTER_FOV) return false;
   return clearLine(h.x, h.y, t.x, t.y, 2);
@@ -6752,7 +6753,7 @@ function updateBeasts(dt) {
         }
       } else {
         // locked, until its prey leaves the water; swimmers only
-        if (!e.target || !targets.includes(e.target) || !wetAt(e.target.x, e.target.y)) e.target = nearestTarget(targets, e.x, e.y, B.aggro, t => wetAt(t.x, t.y));
+        if (!e.target || !targets.includes(e.target) || !wetAt(e.target.x, e.target.y)) e.target = nearestTarget(targets, e.x, e.y, B.aggro * hushX(), t => wetAt(t.x, t.y));
         if (e.target) {
           tx = e.target.x; ty = e.target.y; sp = B.sp;
           if (Math.hypot(tx - e.x, ty - e.y) < 30 && e.biteCd <= 0 && !inSafeZone(tx, ty)) {
@@ -6769,7 +6770,7 @@ function updateBeasts(dt) {
         tx = e.x + (e.x - player.x); ty = e.y + (e.y - player.y); sp = B.sp;
         if (pd > 1150) { beasts.splice(i, 1); floatText(player.x, player.y - 70, `🦝 A raccoon got away with ${fmt(e.loot)} 🪵`, '#ff8a6b', 15); continue; }
       } else {
-        let goal = nearestTarget(buddies, e.x, e.y, B.aggro, b => b.carry > 5 && !inSafeZone(b.x, b.y));
+        let goal = nearestTarget(buddies, e.x, e.y, B.aggro * hushX(), b => b.carry > 5 && !inSafeZone(b.x, b.y));
         const dm = nearestDam(e.x, e.y);
         if (!goal && state.wood > 50 && Math.hypot(dm.x - e.x, dm.y - e.y) < 1500) goal = dm;
         if (goal) {
@@ -6787,7 +6788,7 @@ function updateBeasts(dt) {
         }
       }
     } else { // wolverines and bears hunt beavers, but won't follow them out of the storm
-      if (!e.target || !targets.includes(e.target)) e.target = nearestTarget(targets, e.x, e.y, B.aggro, t => stormAt(t.x, t.y) > 0.05);
+      if (!e.target || !targets.includes(e.target)) e.target = nearestTarget(targets, e.x, e.y, B.aggro * hushX(), t => stormAt(t.x, t.y) > 0.05);
       if (e.target) {
         tx = e.target.x; ty = e.target.y; sp = B.sp;
         if (Math.hypot(tx - e.x, ty - e.y) < B.r + 16 && e.biteCd <= 0) {
@@ -7159,7 +7160,7 @@ function updateWolves(dt) {
       const go = !w.target && !g && targets.length ? wolfCircle(w, targets, dt) : null;
       if (w.target) w.tac = 'in';
       else if (go) [tx, ty, sp] = go;
-      else if (targets.length) { w.target = wolfPick(w, targets, g ? 1100 : Infinity, g && !roused(w) && (t => !(Math.hypot(t.x - g.x, t.y - g.y) > RESCUE_AGGRO))); if (w.target) w.tac = 'in'; }
+      else if (targets.length) { w.target = wolfPick(w, targets, g ? 1100 : Infinity, g && !roused(w) && (t => !(Math.hypot(t.x - g.x, t.y - g.y) > RESCUE_AGGRO * hushX()))); if (w.target) w.tac = 'in'; }
       // with a target meleeStep walks at it, stands in reach and bites; with none:
       if (w.target || go) { /* (meleeStep) */ }
       else if (g) { // circle the stranded kits
@@ -8162,8 +8163,9 @@ function drawAimLane(h, range) {
 }
 // vision cones, aim lines and musket flashes: drawn over the night so you can always see them
 function drawHunterSight() {
-  const range = sightOf();
+  const full = sightOf();
   for (const h of hunters) {
+    const range = full * (h.st === 'aim' ? 1 : hushX());
     if (Math.hypot(h.x - player.x, h.y - player.y) > range + 1400) continue;
     const hot = h.st === 'aim', warm = h.st === 'search' || h.st === 'return';
     const col = hot ? '255,70,50' : warm ? '255,170,60' : '255,235,120';
@@ -8172,7 +8174,7 @@ function drawHunterSight() {
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.moveTo(h.x, h.y); ctx.arc(h.x, h.y, range, h.a - HUNTER_FOV, h.a + HUNTER_FOV); ctx.closePath(); ctx.fill();
     ctx.strokeStyle = `rgba(${col},0.55)`; ctx.lineWidth = 2; ctx.setLineDash([10, 8]); ctx.stroke(); ctx.setLineDash([]);
-    if (h.st === 'aim' && h.t >= 0 && h.target) drawAimLane(h, range);
+    if (h.st === 'aim' && h.t >= 0 && h.target) drawAimLane(h, full);
   }
   for (const sh of shots) {
     const f = 1 - (now - sh.t0) / 0.25;
@@ -10016,6 +10018,11 @@ let duck = null, frostEnd = -9, whistleT = -9, whistleAt = [0, 0], eatAt = null;
 const eating = new Map(), burning = new Map(); // tree key -> {t, t0, end}; foe -> {list: [{left, t}], acc, tick, by}
 const guardWasps = Array.from({ length: GW_N }, (_, i) => ({ i, x: 0, y: 0, vx: 0, vy: 0, ph: i, n: GW_STINGS, cd: 0, back: 0, f: null, far: true }));
 function swimX() { return hunt.item === 'river' ? RIVER_X : SWIM; }
+// Stalkers hide the family (the owner's): each one takes HUSH 5% off how far every enemy notices you from, HUSH_MAX 20% at
+// most, whatever its upgrades. Only the noticing: not the leash, nor a hunter's aim and shot once he has seen you.
+// Whatever sees anywhere (night wolves, zombies) or is roused still does. A new enemy's noticing must be x hushX().
+const HUSH = 0.05, HUSH_MAX = 0.2;
+function hushX() { return 1 - Math.min(HUSH_MAX, HUSH * (state.fam.stalker || 0)); }
 function shadeX() { return hunt.item === 'shadow' ? SHADE_X : 1; }
 function frostX(e) { return now < frostEnd && Math.hypot(e.x - player.x, e.y - player.y) < FROST_R + bigOf(e) ? FROST_X : 1; }
 function feared(e) { return e.fearT > now; }
@@ -11896,7 +11903,7 @@ window.__beaver = {
   newKit, addKits(n) { for (let i = 0; i < n; i++) { newKit('idle', player.x + (Math.random() - .5) * 60, player.y + (Math.random() - .5) * 60); state.fam.idle++; } refreshUI(); },
   healHp, healN, healTotal, updateHealers, MEND_CD, MEND_R,
   // stalkers
-  stabDmg, STAB_CD, AMB_X, SCOUT_R, ambs, ambush, tapStalk, foeAtTap, unseen, roused, rouse, stalkSpot, beaverTargets, eagles, scoutMarks: () => scoutMarks,
+  hushX, stabDmg, STAB_CD, AMB_X, SCOUT_R, ambs, ambush, tapStalk, foeAtTap, unseen, roused, rouse, stalkSpot, beaverTargets, eagles, scoutMarks: () => scoutMarks,
   assign, restAll, roleN, famSize, crewSize, crewTop, popCap, damGrowCost, damFull, damTop, sizeLv, DAM_GROWS, POP_BASE, POP_PER, hurtBeaver, killKit, graves,
   fightsOff, edgePulse, pulses, cries, hurtBeaver, PULSE_WOLF, PULSE_HORDE, growUp, ageN, setAge: a => { selAge = a; refreshUI(); }, ageSpd, AGE_X, AGE_HP, AGE_LOAD, AGE_SPD, GROW_N, GROW_MEAT, GROW_T, meats, MEAT_DROP, MEAT_SPOIL, MEAT_CAP, meatCap, dropMeat, putMeat, updateMeat, growing, grownUp,
   KIT_SZ, YOU_SZ, AGE_SC, kitScale, escortSpot, napSpots, treeRing, workFan, fan: () => ({ a: fanA }), get napDam() { return napDam; }, setStance, cycleStance, STANCES,
