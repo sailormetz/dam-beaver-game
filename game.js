@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798606053;
+const BUILD = 1798611808;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1407,6 +1407,7 @@ function outOfDams(e, pad) {
   return moved;
 }
 const shutTo = b => b.isGiraffe ? !napDam : !napDam && !FORMTEST && b.job && b.job !== 'idle' && !b.down && !b.exiting && buddies.includes(b); // is every dam shut to this beaver?
+function windPush(b, dt) { if (stormIs('W') && !inSafeZone(b.x, b.y)) { const I = stormAt(b.x, b.y); b.x += Math.cos(windA) * 60 * I * dt; b.y += Math.sin(windA) * 60 * I * dt; } }
 function kitWalk(b, tx, ty, sp, dt, stop = 6) {
   if (shutTo(b)) { const g = { x: tx, y: ty }; if (outOfDams(g, 8)) { tx = g.x; ty = g.y; } } // a place inside a shut dam: it waits at the edge nearest it
   if (!state.ventured) { const R = zoneR(), d = Math.hypot(tx, ty); if (d > R) { tx *= R / d; ty *= R / d; } } // no goal beyond the safe zone while it stands
@@ -1424,7 +1425,7 @@ function kitWalk(b, tx, ty, sp, dt, stop = 6) {
   const step = Math.min(d, sp * swim(b.x, b.y) * dt);
   b.a = Math.atan2(dy, dx); b.x += dx / d * step; b.y += dy / d * step;
   b.moving = true; b.walk += step * 0.08;
-  if (stormIs('W') && !inSafeZone(b.x, b.y)) { const I = stormAt(b.x, b.y); b.x += Math.cos(windA) * 60 * I * dt; b.y += Math.sin(windA) * 60 * I * dt; }
+  windPush(b, dt);
   cliffPush(b, BODY);
   // walking and getting nowhere (caught on a block): back to the middle of its cell and round by a fresh path
   const nv = b.nav;
@@ -5507,12 +5508,10 @@ const pickFoe = b => [b.foe, b.foeKind];
 // A fighter's place when there's nothing to fight: ranks stacked straight behind you (opposite the workers' fan),
 // a few abreast. Warriors take the front ranks, archers the ranks behind them and demolition beavers the last; within
 // each, kits stand in front, then teens, then adults, and the ranks open up to fit the biggest beaver in them.
-const DEF_ARCH_IN = 6 * KIT_SZ; // Defensive: how many px nearer you the archers' rings are than the fan's own (the owner asked for a few)
 const rankAge = b => b.job === 'badger' ? -1 : b.age || 0; // badgers stand with the warriors, first among them (the owner's: with them)
 // THE HEALERS' PLACES (the owner's, 2026-12-28). Natural and Retreat: a straight rank of their own, up to HEAL_WIDE
 // abreast (more start another behind it), in front of the archers' and warriors' ranks and behind the demolition
-// beavers' fan. Defensive: a ring of their own inside the archers', in the fan's shape; the archers' and warriors'
-// rings start beyond it.
+// beavers' fan. Defensive: the innermost fan (defSpot).
 const HEAL_WIDE = 8;
 function healRank() { // the healers standing in it, and the gap between them (by the biggest)
   const list = buddies.filter(b => b.job === 'healer' && !b.down);
@@ -5531,9 +5530,54 @@ function fanPlace(rs, m, i, ha) {
   }
   return [player.x + Math.cos(ha) * FAN_R0, player.y + Math.sin(ha) * FAN_R0, ha];
 }
+// THE DEFENSIVE FAN (the owner's, 2026-12-30, tuned in defensive-preview.html): healers nearest you, then archers, then
+// warriors, then stalkers, each kind in full rings of the work fan's reach (FAN_HALF to each side). The more beavers in
+// front, the closer they stand: the wide spacing (DEF_WIDE, about what it was before) up to `from` of them, closing
+// evenly to DEF_TIGHT at `full`. All px, for kits: side = the least room between neighbours before a kind opens another
+// ring, ring = between two rings of one kind, group = from one kind to the next, stalk = the stalkers from the warriors,
+// first = the first ring from you. Teens and adults get DEF_GROW of their extra size as extra room, but no more than the wide spacing.
+const DEF_TIGHT = { side: 20, ring: 23, group: 38, stalk: 50, first: 55, from: 6, full: 18 }, DEF_WIDE = { side: 36.8, ring: 36.8, group: 39.2, stalk: 39.2, first: 62.4 }, DEF_GROW = 0.5;
+// gs: the kinds from the inside out as [how many, the oldest's age, is it the stalkers]; all: how many are in front.
+// Each kind's rings as [radius, how many stand in it]; two rings of one kind fill evenly
+function defRings(gs, all) {
+  const t = Math.max(0, Math.min(1, (all - DEF_TIGHT.from) / (DEF_TIGHT.full - DEF_TIGHT.from)));
+  const px = (k, z, loose = DEF_WIDE[k]) => loose + (Math.max(DEF_TIGHT[k], Math.min(DEF_WIDE[k], DEF_TIGHT[k] * z)) - loose) * t;
+  let r = 0, was = 0;
+  return gs.map(([m, big, stalk]) => {
+    if (!m) return [];
+    const z = 1 + (AGE_SC[big] / AGE_SC[0] - 1) * DEF_GROW, rs = [];
+    let room = 0;
+    while (room < m) {
+      r += rs.length ? px('ring', z) : !was ? px('first', 1 + (z - 1) * 0.25) : stalk ? px('stalk', (was + z) / 2, STALK_GAP) : px('group', (was + z) / 2);
+      const cap = Math.max(2, Math.floor(2 * FAN_HALF * r / px('side', z)));
+      rs.push([r, cap]); room += cap;
+    }
+    was = z;
+    let left = m;
+    return rs.map(([rr, cap]) => { const c = Math.round(left * cap / room); room -= cap; left -= c; return [rr, c]; });
+  });
+}
+let defAt = new Map(), defT = -1; // each beaver's place in it this frame: [its kind's rings, how many of its kind, which one it is]
+function defSpot(b) {
+  if (defT !== now || !defAt.has(b)) { // (one back from a fight this frame has no place yet: they are given out afresh)
+    defT = now; defAt = new Map();
+    const kinds = [[], [], [], []], ages = [0, 0, 0, 0]; let all = 0;
+    for (const o of buddies) {
+      const k = o.down || isMerc(o) ? -1 : o.job === 'healer' ? 0 : o.job === 'archer' ? 1 : isWar(o) ? 2 : o.job === 'stalker' ? 3 : -1;
+      if (k < 0) continue;
+      all++; // (fighters away fighting count, or the fan would open up in the middle of a fight)
+      if ((k === 1 || k === 2) && !o.following && o !== b) continue;
+      kinds[k].push(o); ages[k] = Math.max(ages[k], rankAge(o) < 0 ? 2 : rankAge(o)); // (a badger is as broad as an adult)
+    }
+    const rings = defRings(kinds.map((l, k) => [l.length, ages[k], k === 3]), all);
+    kinds.forEach((l, k) => l.sort((x, y) => rankAge(x) - rankAge(y)).forEach((o, i) => defAt.set(o, [rings[k], l.length, i])));
+  }
+  const [rs, m, i] = defAt.get(b) || [[], 0, 0];
+  return fanPlace(rs, m, i, heading());
+}
 function healSpot(b) {
   const { list, gap } = healRank(), i = Math.max(0, list.indexOf(b)), ha = heading();
-  if (state.stance === 'defensive') return fanPlace(fanRings(list.length, 0).map(([r, cap]) => [r - DEF_ARCH_IN, cap]), list.length, i, ha);
+  if (state.stance === 'defensive') return defSpot(b);
   const row = Math.floor(i / HEAL_WIDE), side = (i % HEAL_WIDE - (Math.min(HEAL_WIDE, list.length - row * HEAL_WIDE) - 1) / 2) * gap;
   const back = (herdBack ? herdBack + gap : ESCORT_BACK) + row * gap, c = Math.cos(ha), n = Math.sin(ha);
   return [player.x - c * back - n * side, player.y - n * back + c * side, ha];
@@ -5557,21 +5601,11 @@ function escortSpot(b) {
     if (o === b) found = true; else if (g === gi && (a < age || (a === age && !found))) k++;
   }
   if (!found) k = 0;
-  // DEFENSIVE (the owner's formation; Retreat uses the ordinary ranks below, behind its block of workers): the
-  // fighters stand in THE WORK FAN'S SHAPE, in front of you (the owner: "like the fan of workers in natural. that's
-  // the shape"): the same rings (FAN_R0 out, FAN_RING apart), the same reach (±FAN_HALF) and the same spread along
-  // each ring as workFan gives the workers in Natural, each facing outward. Archers take the rings nearest you and
-  // warriors the rings beyond them, so warriors are the leading edge (the owner's: "Archers are the inner arc").
-  // Within a ring places go from its middle outward, alternating sides.
   if (state.stance === 'defensive') {
+    if (gi !== 2) return defSpot(b);
     const ha = heading(), mid = (i, c) => (i % 2 ? 1 : -1) * (c % 2 ? Math.ceil(i / 2) : Math.floor(i / 2) + 0.5); // the i-th place of c, counted from the middle
-    if (gi === 2) { const tg = ESCORT_GAP * AGE_SC[big], r = (herdBack || tg) + tg; return [player.x - Math.cos(ha + mid(k, len[2]) * tg / r) * r, player.y - Math.sin(ha + mid(k, len[2]) * tg / r) * r, ha]; }
-    // archers take the rings nearest you and warriors the rings beyond them, so warriors lead (the owner's). The
-    // archers' rings sit DEF_ARCH_IN nearer you than the fan's own, so they don't stand under the warriors' tails.
-    // Archers fill the outermost of their rings first; warriors the nearest of theirs.
-    const k0 = fanRings(healRank().list.length, 0).length, arch = fanRings(len[1], k0); // (the healers' ring is inside them)
-    const rs = gi === 1 ? arch.map(([r, cap]) => [r - DEF_ARCH_IN, cap]).reverse() : fanRings(len[0], k0 + arch.length);
-    return fanPlace(rs, len[gi], k, ha);
+    const tg = ESCORT_GAP * AGE_SC[big], r = (herdBack || tg) + tg;
+    return [player.x - Math.cos(ha + mid(k, len[2]) * tg / r) * r, player.y - Math.sin(ha + mid(k, len[2]) * tg / r) * r, ha];
   }
   const gap = ESCORT_GAP * AGE_SC[big], wide = Math.max(3, Math.min(8, Math.ceil(Math.sqrt((len[0] + len[1] + len[2]) * 1.5))));
   const healRoom = healDepth(); // the healers' rank comes first
@@ -5598,11 +5632,38 @@ function followTo(b, tx, ty, sp, dt) {
   kitWalk(b, tx, ty, sp, dt, followStop(b));
   if (b.moving) b.a = a0 + angTo(a0, b.a) * Math.min(1, 12 * dt);
 }
+// KEEPING A PLACE IN A FORMATION, SMOOTHLY (the owner saw the ends of the arcs "turn in sharp increments", 2026-12-30). On
+// a turn the places at the inside end barely move or slide backward; followTo runs flat out to its place, stops dead,
+// waits and snaps round. Here a beaver goes at the pace its place moves plus GLIDE_CATCH of the gap a second (easing
+// into it at GLIDE_EASE, `top` x your speed at most), and faces a mix of the family's way (ha when you stand still) and
+// its own. With a cliff or a shut dam in between it walks round as before.
+const GLIDE_CATCH = 5, GLIDE_EASE = 20, GLIDE_FACE = 0.6;
+function glide(b, tx, ty, ha, dt, top) {
+  if (dt <= 0) return;
+  if (!(now - b.glT < dt * 2.5)) { b.glX = tx; b.glY = ty; b.gvx = b.gvy = 0; } // it was doing something else
+  let px = (tx - b.glX) / dt, py = (ty - b.glY) / dt;
+  if (Math.hypot(px, py) > SPEED * 6) px = py = 0; // it was given another place
+  b.glT = now; b.glX = tx; b.glY = ty;
+  const x0 = b.x, y0 = b.y, dx = tx - x0, dy = ty - y0, d = Math.hypot(dx, dy);
+  if (!canStand(tx, ty) || isCliff(Math.floor(x0 / CELL), Math.floor(y0 / CELL)) || (shutTo(b) && (outOfDams({ x: tx, y: ty }, 8) || damDetour(b, tx, ty))) || (d > 14 && !clearLine(x0, y0, tx, ty))) {
+    followTo(b, tx, ty, SPEED * top * (1 + 0.7 * Math.min(1, d / 100)) / 1.7, dt);
+    b.gvx = (b.x - x0) / dt; b.gvy = (b.y - y0) / dt;
+    if (!b.moving) b.a += angTo(b.a, ha) * Math.min(1, 6 * dt);
+    return;
+  }
+  let wx = px + dx * GLIDE_CATCH, wy = py + dy * GLIDE_CATCH;
+  const w = Math.hypot(wx, wy), cap = SPEED * top * swim(x0, y0), e = 1 - Math.exp(-GLIDE_EASE * dt);
+  if (w > cap) { wx *= cap / w; wy *= cap / w; }
+  b.gvx += (wx - b.gvx) * e; b.gvy += (wy - b.gvy) * e;
+  b.x += b.gvx * dt; b.y += b.gvy * dt;
+  windPush(b, dt); cliffPush(b, BODY);
+  const v = Math.hypot(b.gvx, b.gvy), f = player.moving ? heading() : ha;
+  b.moving = v > 6; if (b.moving) b.walk += v * dt * 0.08;
+  b.a += angTo(b.a, Math.atan2(Math.sin(f) * GLIDE_FACE + b.gvy / SPEED, Math.cos(f) * GLIDE_FACE + b.gvx / SPEED)) * (1 - Math.exp(-8 * dt));
+}
 function holdRank(b, dt, far) {
   const [ex, ey, ha] = escortSpot(b), [tx, ty] = placeAt(ex, ey);
-  const lag = Math.min(1, Math.hypot(tx - b.x, ty - b.y) / 100);
-  followTo(b, tx, ty, SPEED * far * (1 + 0.7 * lag), dt);
-  if (!b.moving) b.a += angTo(b.a, ha) * Math.min(1, 6 * dt);
+  glide(b, tx, ty, ha, dt, 1.7 * far);
 }
 // a fighter or demolition beaver that has been left far behind turns up beside you
 function rejoin(b, w = 160) { [b.x, b.y] = yourSide(player.x + (Math.random() - .5) * w, player.y + (Math.random() - .5) * w); b.nav = null; } // (never across a cliff from you)
@@ -5738,13 +5799,13 @@ const inTheOpen = () => [...beaverTargets(), ...buddies.filter(b => unseen(b) &&
 const roused = f => f.rage > now;
 const byDagger = f => foeAlive(f) && !eagles.includes(f) && !wasps.includes(f) && !f.leaving && !f.dust && !(f.rise < 1) && !lurking(f);
 function stalkOff(b) { b.amb = null; b.mark = null; b.at = false; b.stabT = null; b.homing = false; b.seenT = 0; b.lash = 0; }
-// Their place: always in front of everybody (the owner's), shoulder to shoulder in an arc centred dead ahead, just
+// Their place (Defensive: defSpot): always in front of everybody (the owner's), shoulder to shoulder in an arc centred dead ahead, just
 // STALK_GAP beyond the farthest ring of the others so that they aren't stretched out far
 const STALK_GAP = 28, STALK_SIDE = 40, STALK_ARC = 1.2;
 function stalkSpot(b) {
-  const n = j => buddies.reduce((k, o) => k + (!o.down && (j === 'war' ? isWar(o) && !isMerc(o) : o.job === j) ? 1 : 0), 0), list = buddies.filter(o => o.job === 'stalker' && !o.down);
-  const k0 = state.stance === 'natural' ? fanRings(theFan ? theFan.pts.length : 0, 0).length
-    : state.stance === 'defensive' ? ['healer', 'archer', 'war'].reduce((k, j) => k + fanRings(n(j), k).length, 0) : 0;
+  if (state.stance === 'defensive') return defSpot(b); // the outermost fan
+  const list = buddies.filter(o => o.job === 'stalker' && !o.down);
+  const k0 = state.stance === 'natural' ? fanRings(theFan ? theFan.pts.length : 0, 0).length : 0;
   let i = Math.max(0, list.indexOf(b)), left = list.length, r = k0 ? FAN_R0 + (k0 - 1) * FAN_RING + STALK_GAP : FAN_R0, cap;
   while (i >= (cap = Math.floor(2 * STALK_ARC * r / STALK_SIDE) + 1)) { i -= cap; left -= cap; r += STALK_GAP; }
   const a = heading() + (i - (Math.min(cap, left) - 1) / 2) * STALK_SIDE / r;
@@ -7357,9 +7418,8 @@ function workerAI(b, dt, fan) {
     // its place the faster it runs (up to 2.5× a kit's pace). A load is kept, and stashed if you walk through a dam.
     b.target = null; b.hauling = false; b.back = false; b.meatT = null; // (no meat is fetched while herding either)
     if (fromP > 2400) rejoin(b, 200);
-    const slot = fan.pts[fan.at.get(b)] || player, ds = Math.hypot(slot.x - b.x, slot.y - b.y);
-    if (ds > followStop(b)) followTo(b, slot.x, slot.y, SPEED * (1 + Math.min(1, ds / 70)), dt);
-    else { b.moving = false; b.a += angTo(b.a, fan.a + (slot.da || 0)) * Math.min(1, 6 * dt); }
+    const slot = fan.pts[fan.at.get(b)] || player;
+    glide(b, slot.x, slot.y, fan.a + (slot.da || 0), dt, 2);
     return;
   }
   // full: waddle to the nearest dam and stash it there
@@ -9028,7 +9088,7 @@ function edgeArrow(wx, wy, col, name, urgent, size, alpha = 1) {
 // stack outward in the panel's order. Three sliders: the space between beavers, the gap between units, and how far
 // the first unit stands from the player. The line at the foot of the panel spells the set-up out, to quote back.
 const FORM_N = 10;
-const FORM_PATS = [['pack', 'Tight pack'], ['ranks', 'Ranks'], ['arcs', 'Tight fan'], ['fan', 'Wide fan'], ['wfan', 'Work fan'], ['line', 'Line'], ['column', 'Column'], ['ring', 'Circle']];
+const FORM_PATS = [['pack', 'Tight pack'], ['ranks', 'Ranks'], ['arcs', 'Tight fan'], ['fan', 'Wide fan'], ['wfan', 'Work fan'], ['def', 'Defensive fan'], ['line', 'Line'], ['column', 'Column'], ['ring', 'Circle']];
 const FORM_SIDES = [['front', 'In front', 0], ['back', 'Behind', Math.PI], ['left', 'Left', -Math.PI / 2], ['right', 'Right', Math.PI / 2]];
 const FORM_UNITS = { worker: ['Workers', '#4aa3ff'], warrior: ['Warriors', '#ff5a4a'], archer: ['Archers', '#58c26a'], demo: ['Demolition', '#ffd23f'] };
 // The two presets are the real stances, place for place (checked against the game with 10 of each), but for one
@@ -9039,7 +9099,7 @@ const FORM_PRESETS = {
   // Natural: the workers' fan in front (its rings fill from the nearest out, where Defensive's fighters fill the
   // outermost first), and everyone else in ranks behind, the first ESCORT_BACK from you
   Natural: { sp: HERD_GAP, gap: 0, r0: ESCORT_BACK, units: [['worker', 'wfan', 'front'], ['demo', 'arcs', 'back'], ['archer', 'ranks', 'back'], ['warrior', 'ranks', 'back']] },
-  Defensive: { sp: HERD_GAP, gap: 0, r0: HERD_R0, units: [['archer', 'fan', 'front'], ['warrior', 'fan', 'front'], ['worker', 'arcs', 'back'], ['demo', 'arcs', 'back']] },
+  Defensive: { sp: HERD_GAP, gap: 0, r0: HERD_R0, units: [['archer', 'def', 'front'], ['warrior', 'def', 'front'], ['worker', 'arcs', 'back'], ['demo', 'arcs', 'back']] },
   Retreat: { sp: HERD_GAP, gap: 0, r0: HERD_R0, units: [['worker', 'arcs', 'back'], ['demo', 'arcs', 'back'], ['archer', 'ranks', 'back'], ['warrior', 'ranks', 'back']] },
 };
 const formCfg = { sp: HERD_GAP, gap: 0, r0: HERD_R0, units: [] };
@@ -9096,7 +9156,11 @@ function formLayout() {
     const sd = FORM_SIDES.find(x => x[0] === side), th = ha + sd[2], c = Math.cos(th), sn = Math.sin(th), s = formCfg.sp;
     const first = out[side] === undefined, prev = placed[side] || (placed[side] = []);
     let u;
-    if (pat === 'arcs' && !first) {
+    if (pat === 'def') { // the game's own (defRings): every unit with it, in the panel's order, in one fan; the sliders don't move it
+      const ds = formCfg.units.filter(x => x[1] === 'def' && x[2] === side).map(x => [x[0], buddies.filter(b => b.job === x[0]).length]), rs = defRings(ds.map(x => [x[1], 0, false]), ds.reduce((t, x) => t + x[1], 0))[ds.findIndex(x => x[0] === job)];
+      const pts = bs.map((b, i) => { const [x, y, a] = fanPlace(rs, bs.length, i, 0); return [x - player.x, y - player.y, a]; });
+      u = { pts, last: rs[rs.length - 1][0] };
+    } else if (pat === 'arcs' && !first) {
       u = formUnit(pat, bs.length, formCfg.r0, s);
       const need = s + formCfg.gap - 0.5; let d = 0;
       while (d < 2000 && u.pts.some(p => prev.some(q => Math.hypot(p[0] + d - q[0], p[1] - q[1]) < need))) d += 1;
@@ -11906,7 +11970,7 @@ window.__beaver = {
   hushX, stabDmg, STAB_CD, AMB_X, SCOUT_R, ambs, ambush, tapStalk, foeAtTap, unseen, roused, rouse, stalkSpot, beaverTargets, eagles, scoutMarks: () => scoutMarks,
   assign, restAll, roleN, famSize, crewSize, crewTop, popCap, damGrowCost, damFull, damTop, sizeLv, DAM_GROWS, POP_BASE, POP_PER, hurtBeaver, killKit, graves,
   fightsOff, edgePulse, pulses, cries, hurtBeaver, PULSE_WOLF, PULSE_HORDE, growUp, ageN, setAge: a => { selAge = a; refreshUI(); }, ageSpd, AGE_X, AGE_HP, AGE_LOAD, AGE_SPD, GROW_N, GROW_MEAT, GROW_T, meats, MEAT_DROP, MEAT_SPOIL, MEAT_CAP, meatCap, dropMeat, putMeat, updateMeat, growing, grownUp,
-  KIT_SZ, YOU_SZ, AGE_SC, kitScale, escortSpot, napSpots, treeRing, workFan, fan: () => ({ a: fanA }), get napDam() { return napDam; }, setStance, cycleStance, STANCES,
+  KIT_SZ, YOU_SZ, AGE_SC, kitScale, escortSpot, defRings, napSpots, treeRing, workFan, fan: () => ({ a: fanA }), get napDam() { return napDam; }, setStance, cycleStance, STANCES,
   // fighters
   FIGHT_SZ, MELEE, FIGHT_ROOM, hogPick, foxPick, wolfPick, newWolf, bloods, bloodSpray, jabExt, JAB_REACH, JAB_LUNGE, pickFoe, assignFighters, foeScan, engaged, CHASE_OFF, jabDmg, spearDmg, armorHp, bowDmg, garbHp, archerAI, arrows, foesNear, hitFoe,
   // demolition and cliffs
