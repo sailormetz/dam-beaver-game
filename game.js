@@ -7,12 +7,12 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798603639;
+const BUILD = 1798604877;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
 const cv = document.getElementById('c');
-const ctx = cv.getContext('2d');
+let ctx = cv.getContext('2d'); // (`let`: a stalker's shadow is drawn on a small canvas of its own first, see drawShade)
 let W = 0, H = 0, DPR = 1;
 function resize() {
   DPR = Math.min(window.devicePixelRatio || 1, 2);
@@ -5728,7 +5728,7 @@ function drawHealGlow() {
 // Whatever is ambushed and its pack come for the nearest beaver they can see with no leash for RAGE_T secs (rouse), or a
 // moose could be stabbed to death from beyond its leash for nothing.
 const AMB_N = 3, AMB_SP = 1.25, AMB_REACH = 560, AMB_LOSE = 800, AMB_WAIT = 4, SEEN_T = 4, RAGE_T = 15, SCOUT_R = 420, STALK_AHEAD = 40;
-const AMB_WIND = 0.45, AMB_DASH = 0.16, AMB_HOLD = 0.3; // secs: crouching, the dash through the target, standing beyond it
+const AMB_WIND = 0.45, STAB_WIND = 0.28, STAB_OUT = 0.75, STALK_RUN = 6, AMB_DASH = 0.16, AMB_HOLD = 0.3; // secs: crouching, the dash through the target, standing beyond it
 const ambs = [];       // the ambushes out: { f, m: [stalkers], st: 'go' | 'hit', t, wait, x, y, done }
 const smokes = [], slashes = [], puffsMax = 40;
 let scoutMarks = [], scoutT = 0; const scoutSeen = new Map(); // one mark: { b, f, ic, t0 }
@@ -5849,20 +5849,20 @@ function updateStalkers(dt) {
   const on = new Map(); for (const g of ambs) on.set(g.f, g.m.length);
   const free = [];
   for (const b of all) {
-    const f = b.mark;
+    const f = b.mark; b.missT = Math.max(0, (b.missT || 0) - dt);
     if (f && !b.amb && !napDam && !noFight() && !b.down && !(b.seenT > 0) && (on.get(f) || 0) < AMB_N && byDagger(f) && (b.stabT != null || f.target && f.target.job !== 'stalker' && Math.hypot(f.x - player.x, f.y - player.y) < AMB_LOSE)) { b.slot = on.get(f) || 0; on.set(f, b.slot + 1); }
-    else { if (b.mark) { b.mark = null; b.homing = b.at; b.at = false; b.stabT = null; b.lash = 0; } if (!b.amb && !b.down && !b.exiting && !(b.seenT > 0)) free.push(b); }
+    else { if (b.mark) { b.mark = null; b.homing = true; b.at = false; b.stabT = null; } if (!b.amb && !b.down && !b.exiting && !(b.seenT > 0) && !b.missT) free.push(b); }
   }
   if (free.length && !napDam && !noFight()) {
     const foes = [...wolves, ...snakes, ...wilds, ...zombies, ...beasts, ...hunters].filter(f => byDagger(f) && atBlows(f) && Math.hypot(f.x - player.x, f.y - player.y) < 600);
     for (const b of free) {
       const f = nearestTarget(foes, b.x, b.y, 460, o => (on.get(o) || 0) < AMB_N);
-      if (f) { b.mark = f; b.at = false; b.stabT = null; b.slot = on.get(f) || 0; on.set(f, b.slot + 1); }
+      if (f) { b.mark = f; b.at = false; b.stabT = null; b.homing = false; b.runT = 0; b.slot = on.get(f) || 0; on.set(f, b.slot + 1); }
     }
   }
   for (const b of all) { // how much of a shadow each is, eased
-    const to = !napDam && !b.down && (b.amb || (b.at && b.stabT == null) || b.homing) ? 1 : 0;
-    b.shade = (b.shade || 0) + (to - (b.shade || 0)) * Math.min(1, 9 * dt);
+    const to = !napDam && !b.down && (b.amb || (b.mark && b.stabT == null) || b.homing) ? 1 : 0;
+    b.shade = (b.shade || 0) + (to - (b.shade || 0)) * Math.min(1, (to ? 9 : 16) * dt); // (out of it faster than into it)
     if (napDam && (b.mark || b.homing)) stalkOff(b);
   }
   if ((scoutT -= dt) <= 0) { scoutT = 0.2; scout(all.filter(b => !b.amb && !napDam && !b.down && !b.exiting && !inSafeZone(b.x, b.y))); }
@@ -5910,26 +5910,28 @@ function stalkerAI(b, dt) {
     b.x = b.p0[0] + (b.p1[0] - b.p0[0]) * k; b.y = b.p0[1] + (b.p1[1] - b.p0[1]) * k; b.lash = 1;
     return;
   }
-  if (f && (b.at || b.jabCd <= 0)) {
-    const T = f.target || player, sp = shadowSpot(f.x, f.y, Math.atan2(f.y - T.y, f.x - T.x) + [0, 0.8, -0.8][b.slot % 3], 44 + bigOf(f));
-    if (!sp) { b.mark = null; b.homing = b.at; b.at = false; b.stabT = null; b.jabCd = 1; return; }
-    if (!b.at) { puff(b.x, b.y, 20); b.x = sp[0]; b.y = sp[1]; b.nav = null; b.at = true; }
-    b.moving = false;
-    if (b.stabT == null && b.jabCd <= 0) { b.stabT = 0; b.struck = false; puff(b.x, b.y, 22); }
-    if (b.stabT == null) { // between stabs: it keeps to the shadows behind its enemy
-      if (Math.hypot(sp[0] - b.x, sp[1] - b.y) > 14) kitWalk(b, sp[0], sp[1], fast, dt, 4);
-      b.a += angTo(b.a, Math.atan2(f.y - b.y, f.x - b.x)) * Math.min(1, 12 * dt);
+  if (f) { // an ordinary fight: it runs in as a shadow, steps out of it to stab, and is a shadow again until the next
+    const T = f.target || player, back = Math.atan2(f.y - T.y, f.x - T.x) + [0, 0.8, -0.8][b.slot % 3], R = 44 + bigOf(f), sp = shadowSpot(f.x, f.y, back, R);
+    if (!sp || (b.runT = b.at ? 0 : b.runT + dt) > STALK_RUN) { b.mark = null; b.at = false; b.stabT = null; b.homing = true; b.missT = 3; return; } // no way there: leave it be for a while
+    const d = Math.hypot(sp[0] - b.x, sp[1] - b.y);
+    if (b.stabT == null) {
+      b.at = d < (b.at ? 30 : 14);
+      if (d > (b.moving ? 3 : 12)) { // round the enemy, not through it
+        const a0 = Math.atan2(b.y - f.y, b.x - f.x), off = angTo(a0, back), by = Math.hypot(b.x - f.x, b.y - f.y) < R + 60 && Math.abs(off) > 0.8 ? shadowSpot(f.x, f.y, a0 + Math.sign(off) * 0.7, R + 14) : null, to = by || sp;
+        kitWalk(b, to[0], to[1], fast, dt, 2);
+      } else { b.moving = false; b.a += angTo(b.a, Math.atan2(f.y - b.y, f.x - b.x)) * Math.min(1, 12 * dt); }
+      if (b.at && b.jabCd <= 0) { b.stabT = 0; b.struck = false; }
       return;
     }
-    b.stabT += dt; b.a = Math.atan2(f.y - b.y, f.x - b.x);
-    if (!b.struck && b.stabT >= 0.2) {
+    b.moving = false; b.stabT += dt; b.a = Math.atan2(f.y - b.y, f.x - b.x);
+    if (!b.struck && b.stabT >= STAB_WIND) {
       b.struck = true; b.lash = 1; b.jabCd = STAB_CD;
       if (Math.hypot(f.x - b.x, f.y - b.y) < 90 + bigOf(f)) {
-        slashes.push({ x: f.x - Math.cos(b.a) * 6, y: f.y - 8, a: b.a + 1.2, t0: now, L: 30 });
+        slashes.push({ x: f.x - Math.cos(b.a) * 8, y: f.y - 8, a: b.a + 1.2, t0: now, L: 42 });
         bloodSpray(f, b); hitFoe(f, stabDmg() * ageX(b), b);
         if (foeAlive(f) && f.target === b) { b.seenT = SEEN_T; b.mark = null; b.at = false; b.stabT = null; return; } // it turned on the stalker
       }
-    } else if (b.stabT >= 0.45) b.stabT = null;
+    } else if (b.stabT >= STAB_OUT) b.stabT = null;
     return;
   }
   if (b.homing) { // scurrying back
@@ -5954,7 +5956,20 @@ function drawStalker(b, sc) {
     for (let i = 3; i > 0; i--) { const q = i * 0.22; if (g.t < AMB_WIND + AMB_DASH + 0.12) one(b.x + (b.p0[0] - b.x) * q, b.y + (b.p0[1] - b.y) * q, 0.16 * (4 - i), sc, '#7a3fd0'); } // what the dash leaves behind it
     one(b.x, b.y, 1, sc * 1.08, '#3a2456'); return;
   }
-  one(b.x, b.y, 1 - 0.55 * k, sc, k > 0.4 ? '#3a2456' : fur);
+  const st = b.stabT, lean = st == null ? 0 : b.struck ? (b.lash || 0) * 18 : -7 * Math.min(1, st / STAB_WIND), x = b.x + Math.cos(b.a) * lean, y = b.y + Math.sin(b.a) * lean; // a stab: it draws back, then lunges
+  if (k < 0.97) one(x, y, 1 - k, sc, fur);
+  if (k > 0.03) drawShade(b, sc, k);
+}
+// a stalker as a shadow (the owner's: semi transparent dark purple): the whole beaver as one shape, dyed and then faded, with only its eyes alight
+const shadeCv = document.createElement('canvas'), shadeC = shadeCv.getContext('2d'), SHADE_H = 75, SHADE_Q = 2; shadeCv.width = shadeCv.height = SHADE_H * 2 * SHADE_Q;
+function drawShade(b, sc, k) {
+  const main = ctx, X = b.x, Y = b.y, H2 = SHADE_H * 2;
+  shadeC.setTransform(1, 0, 0, 1, 0, 0); shadeC.globalCompositeOperation = 'source-over'; shadeC.globalAlpha = 1; shadeC.clearRect(0, 0, shadeCv.width, shadeCv.height);
+  shadeC.setTransform(SHADE_Q, 0, 0, SHADE_Q, 0, 0);
+  b.x = b.y = SHADE_H; ctx = shadeC;
+  try { drawBeaver(b, sc, '#3a2456'); } finally { ctx = main; b.x = X; b.y = Y; }
+  shadeC.setTransform(SHADE_Q, 0, 0, SHADE_Q, 0, 0); shadeC.globalCompositeOperation = 'source-atop'; shadeC.globalAlpha = 0.78; shadeC.fillStyle = '#45127d'; shadeC.fillRect(0, 0, H2, H2);
+  ctx.save(); ctx.globalAlpha *= 0.66 * k; ctx.shadowColor = '#a45cff'; ctx.shadowBlur = 9; ctx.drawImage(shadeCv, X - SHADE_H, Y - SHADE_H, H2, H2); ctx.restore();
 }
 // under the sprites: a broken purple ring round what they are off to ambush, a light on it for each one in place
 function drawAmbushMarks() {
