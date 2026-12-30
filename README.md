@@ -8,6 +8,7 @@ This began as a rework of the first version of the game, which is still at https
 
 This page describes the game as it plays today. Where it's headed (more units, buildings, enemies and things to find out in the wild) is in [DESIGN.md](DESIGN.md), and a good deal here will change on the way.
 
+- Run left or right and the view slides that way, so you see more of what's ahead. In Retreat it stays centred on you.
 - Desktop: WASD / arrows to walk, 1 / 2 to buy Chop / Haul, 3 Blast, 4 / 5 the warriors' Weapon / Armor, 6 Grow the Dam, 7 / 8 the archers' Weapon / Armor, 9 Your Health, 0 the workers' Health, Q / E / R / T / Y / H to make a free kit a worker / warrior / archer / demolition beaver / healer / stalker, F to change strategy, U (or Esc to close) for the upgrades panel, B for the build menu (C toggles canal digging, V new dam). Tap the little ? in the bottom-right corner for help.
 - Phone: hold & drag anywhere to steer.
 - 🦫 **Family at a glance**: beside the 🦫 count (family / room) a small black bar shows how many beavers are on a job, then how many are workers, demolition beavers, warriors and archers, each number in the colour that job wears in the field (workers blue, demolition yellow, warriors red, archers green). It's there wherever you are.
