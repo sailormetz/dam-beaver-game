@@ -73,6 +73,13 @@ The body `#7d58b8`, one head band `#54368a` in the other jobs' place, and nothin
 - With 0 / 4 stalkers: predators 300 / 240px, snakes 200 / 160, moose and warthog 120 / 96, guard wolves 330 / 264; fox or jaguar with the shadow item too 168.
 - Checked in the game, farthest that notices with 0 / 4 stalkers: fox and jaguar 296 / 236px, warthog 116 / 92, moose 116 / 96 or so, hawk 296 / 240 or so, hunter 300 / 240, none beyond 20% at 7; a night wolf locks on at the same moment either way. Not checked: snakes, eagles, guard wolves and dragons (the same one-line change), the shadow item with it, real play, a phone.
 
+## EAGLES HIT ONLY WHAT THEY LAND ON, AND A MISS STUNS THEM (2026-12-30, the owner's: Retreat and run was hit all the same). Where any entry gives a 1s dive, `eagleR` as `SOLO_AREA` + `big`, or dodge measurements, this wins.
+
+- **The owner's:** a more precise hit area, a dive a little longer, 1.5s stunned on the ground when it hits nobody (`e.stun`, `EAGLE_STUN`). **Mine:** `EAGLE_R` 50px at threat 2 (was 128), growing only as the bird's drawn size does; `EAGLE_WARN` 1.3s (was 1), `EAGLE_WIND` 0.9; the stars and spread wings; the duck counts as a hit. Damage, health, hits a dive and a dive every 3s are unchanged (after a miss the next starts about 3.7s on). Offered, not taken up: longer on the ground after every dive, a dive every 5s, at most 4 hits.
+- Beavers lost to the first dive, 8 workers + 8 fighters, threat 2 (2 hits), reacting 0.4 / 0.6 / 0.8s after the dive starts, 12 dives each, before > now. Standing in Natural, Retreat and run: 2 / 2 / 2 > 0 / 0 / 0.4. Already running in Retreat: sideways 1.2 / 1 / 1 > 0, straight on 0.3 > 0, **turning straight back 1.3 / 1.3 / 1.1 > 2 / 0.5 / 0: a quick U-turn still leads the family over the spot.** The same at threat 4 with 28 beavers (4 hits; U-turn 3.7 / 1.5 / 0).
+- **Fights where nobody dodges are no easier**: level 1 eagle, new kits, 16 each, lost: 4 warriors + 4 archers 3.1 > 3.1, 6 + 6 2.6 > 2.8, never a miss; 8 warriors alone still lose everyone.
+- Not checked: a real phone, real play, the duck, whistle and frost with it.
+
 ## UNIT HELP PAGES (2026-12-30, the owner's; `// ---------- unit help`)
 
 - **The owner's:** a tap on a job's bar on the Family page, anywhere but − and +, opens a small page (`#unit`): a looping scene of the unit at work, a brief explanation, and the player's action if there is one (demolition, stalkers); a small line under Free kits says to tap a bar. Mine: wording, scenes, the action having a scene of its own, a tap left of − only (so a near miss or a greyed button opens nothing), ✕ / Esc / a tap outside to close, other keys held off while it is open. The game goes on behind it, as behind the Family page.

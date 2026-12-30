@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798666580;
+const BUILD = 1798668316;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -4511,14 +4511,18 @@ let eagleScanT = 0;
 // longer homes: as it starts, the eagle picks the SPOT its prey stands on (e.spot) and lands there EAGLE_WARN secs later,
 // hitting whoever is still within eagleR of it; its shadow shrinks on the spot all the while (drawBirdShadow). It hovers EAGLE_WIND of that, then swoops.
 // Hawks still home in on their one beaver.
-const EAGLE_WARN = 1, /* the owner's (0.9, then 1.5 before) */ EAGLE_WIND = 0.6;
-const eagleR = e => SOLO_AREA + bigOf(e); // how far from the spot its landing hits
+// The owner's, 2026-12-30: it hits only what it lands on (it reached 128px and more, far past the bird, so beavers running
+// clear were hit all the same), dives a little longer, and one that hits nobody lies stunned EAGLE_STUN secs on the ground.
+const EAGLE_WARN = 1.3, /* the owner: "just by a little" (1 before) */ EAGLE_WIND = 0.9, EAGLE_PERCH = 0.45, EAGLE_STUN = 1.5;
+const EAGLE_R = 50; // px, about its wings on the ground, at threat 2; it grows only as the bird does
+const eagleR = e => EAGLE_R * (e.sc || 1) / SOLO_SC; // how far from the spot its landing hits
 function eagleLand(e, dmg) {
   const { x, y } = e.spot, R = eagleR(e), D = o => Math.hypot(o.x - x, o.y - y);
   swipes.push({ x, y, r: R, a: 0, t0: now, id: 'eagle' });
-  if (e.target && e.target.duck) { hurtBeaver(e.target, dmg); return; } // the duck takes it all
+  if (e.target && e.target.duck) { hurtBeaver(e.target, dmg); return true; } // the duck takes it all
   const near = inTheOpen().filter(o => D(o) < R).sort((a, b) => (b === e.target) - (a === e.target) || D(a) - D(b)); // its prey first, then the nearest
   for (const o of near.slice(0, e.hits)) hurtBeaver(o, dmg);
+  return near.length > 0; // did it hit anybody?
 }
 // A bird's shadow on the ground (e.sh) runs after a goal: the prey as it locks on, from the screen's edge when the bird
 // is out of view; the spot or the prey in a dive; else the ground under the bird.
@@ -4570,9 +4574,9 @@ function updateEagles(dt) {
     let gx, gy, sp = 170;
     const lu = !feared(e) && lured(e); // (the duck; the death whistle just below)
     if (lu) { if (e.st === 'circle') { e.st = 'hunt'; e.cd = Math.max(e.cd, 0.7); } e.target = duck; }
-    else if (e.target && (!targets.includes(e.target) || Math.hypot(e.target.x - e.hx, e.target.y - e.hy) > B.leash * shadeX()) && !(e.st === 'dive' && e.spot)) { // (a dive at a spot goes on though its prey got away)
+    else if (e.target && (!targets.includes(e.target) || Math.hypot(e.target.x - e.hx, e.target.y - e.hy) > B.leash * shadeX()) && !(e.st === 'dive' && e.spot) && !(e.st === 'perch' && e.stun)) { // (a dive at a spot goes on though its prey got away, and a stunned eagle stays down)
       e.target = null; e.st = 'circle'; }
-    if (feared(e)) { e.target = null; e.st = 'circle'; e.t = 0; [gx, gy] = fleeFrom(e); sp = 230; e.alt = Math.min(1, e.alt + dt * 1.5); }
+    if (feared(e)) { e.target = null; e.stun = false; e.st = 'circle'; e.t = 0; [gx, gy] = fleeFrom(e); sp = 230; e.alt = Math.min(1, e.alt + dt * 1.5); }
     else if (e.st === 'circle') {
       e.ang += dt * 0.55;
       gx = e.hx + Math.cos(e.ang) * B.ring; gy = e.hy + Math.sin(e.ang) * B.ring;
@@ -4594,7 +4598,7 @@ function updateEagles(dt) {
       e.alt = Math.min(1, d / 140);
       if (e.t >= EAGLE_WARN) {
         e.x = S.x; e.y = S.y; e.alt = 0; sp = 0;
-        eagleLand(e, Math.round(B.dmg * lvMul(e.k || 0)));
+        e.stun = !eagleLand(e, Math.round(B.dmg * lvMul(e.k || 0))); // a miss stuns it
         shake = Math.max(shake, 6);
         e.st = 'perch'; e.t = 0; e.vx *= 0.1; e.vy *= 0.1; e.spot = null; // on the ground for a moment
       }
@@ -4611,7 +4615,7 @@ function updateEagles(dt) {
     }
     if (e.st === 'perch') {
       gx = e.x; gy = e.y; sp = 0; e.alt = 0;
-      if (e.t > 0.45) { e.st = 'climb'; e.t = 0; }
+      if (e.t > (e.stun ? EAGLE_STUN : EAGLE_PERCH)) { e.st = 'climb'; e.t = 0; e.stun = false; }
     }
     if (e.st === 'climb') {
       // swoop on through and back up: low and spearable for a moment
@@ -8212,7 +8216,7 @@ function drawEagle(e) {
   ctx.rotate(e.a); ctx.scale(sc, sc);
   // wings: wide and slow when soaring, flapping when hunting, tucked in a dive
   const tuck = e.st === 'dive' ? 0.45 : 1;
-  const flap = e.st === 'circle' ? Math.sin(e.flap * 1.5) * 0.12 : Math.sin(e.flap * 11) * 0.35;
+  const flap = e.stun ? Math.sin(e.flap * 5) * 0.05 : e.st === 'circle' ? Math.sin(e.flap * 1.5) * 0.12 : Math.sin(e.flap * 11) * 0.35;
   const body = e.hurt > 0 ? K.hurt : K.body, span = 34 * tuck;
   for (const side of [-1, 1]) {
     const tip = side * span * (1 - flap), rear = side * span * 0.95 * (1 - flap); // the wing's leading and trailing tips
@@ -8232,6 +8236,17 @@ function drawEagle(e) {
   ctx.fillStyle = '#f2c230'; ctx.beginPath(); ctx.moveTo(15, -2.5); ctx.lineTo(22, 0.5); ctx.lineTo(15, 2.5); ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(13, -2.2, 1.1, 0, 7); ctx.arc(13, 2.2, 1.1, 0, 7); ctx.fill();
   ctx.restore();
+  if (e.stun) { // stars going round its head
+    const r = 17 * sc, x = e.x + Math.cos(e.a) * 11 * sc, y = e.y + Math.sin(e.a) * 11 * sc - 13 * sc;
+    ctx.save(); ctx.fillStyle = '#ffd93b'; ctx.strokeStyle = '#5a3b1f'; ctx.lineWidth = 2; ctx.lineJoin = 'round';
+    for (let i = 0; i < 3; i++) {
+      const a = e.flap * 5 + i * Math.PI * 2 / 3, sx = x + Math.cos(a) * r, sy = y + Math.sin(a) * r * 0.4;
+      ctx.beginPath();
+      for (let j = 0; j < 10; j++) { const q = j * Math.PI / 5 - Math.PI / 2, R = j % 2 ? 3 : 7; ctx.lineTo(sx + Math.cos(q) * R, sy + Math.sin(q) * R); }
+      ctx.closePath(); ctx.stroke(); ctx.fill();
+    }
+    ctx.restore();
+  }
   foeBar(e, e.y - lift - 38 * K.sc * (e.sc || 1), e.bird === 'hawk' ? 26 : 36 * (e.sc || 1), 4, '#ffb347');
 }
 
