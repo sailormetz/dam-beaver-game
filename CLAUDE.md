@@ -58,6 +58,10 @@ The entries further down were written for `dam-beaver` and describe ladders, tre
 - Mine: `SCOUT_R` 747px (40 m; a phone shows about 13 m to each side, 28 m up and down); **`AMB_REACH` stays 560 (30 m from you)**; an enemy past it has a smaller, faded icon and answers "Too far"; `MARK_TAP` 27px. A mark stays over the same head while it can and marks sit 40px apart, so they can be tapped.
 - Measured, farthest place in Natural / Defensive / Retreat: 13 beavers 95 / 95 / 67px, 46 beavers 132 / 169 / 95, 67 beavers with 16 stalkers 160 / 234 / 123 (before: about 144 / 144 / 107 with a small family, 181 / 218 / 107 to 144 with 46). Facing sideways that is 137 of a phone's 195px with 46 beavers, 192 with 67 in Defensive. Nearest pair 28px. Real double taps on a moose's icon: refused at 760px, sent three at 500px. Not checked: a real phone, real play.
 
+### LIGHTER PURPLE OUTFIT, BARE FACE (2026-12-30, the owner's: out of shadow form they were "too dark"; "don't make the face purple, just their outfit")
+
+Cloak and hood `#7d58b8` (was near black), a paler hem on the hood behind the eyes, no band across the eyes; the face is an ordinary beaver's. Shades mine. The shadow form is unchanged. Looked at by day in the south, north and east and at night in the west, all three ages; not on a phone.
+
 ## GREEN +N OVER HEALED BEAVERS (2026-12-30, the owner's: "little green numbers... Simple"). Adds to HEALERS; where any entry says no healing numbers, this wins for healers.
 
 `updateHealers` puts one small green +N over each beaver healed (you too): the health it really got from all healers together, so less than the full sum when it fills up. It is a `texts` entry with `on: beaver`, which goes along with it (`x`, `y` from it). Mine: 12px, the short rise, dam healing shows none. Checked by day and night at 375x812 on a staged heal. Not checked: a phone, a big fight.

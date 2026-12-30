@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798605318;
+const BUILD = 1798605478;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -8403,13 +8403,13 @@ function drawBeaver(b, scale, tint) {
     band('#ffffff'); ctx.strokeRect(hx - 5.5, -10, BAND_W, 20);
     drawWand(LOOK_T(tierOf('bless')), prayX(b));
   }
-  if (b.job === 'stalker') { // a dark cloak and hood, the purple band over the eyes, and a dagger in each paw
-    const T = LOOK_T(tierOf('stab')), out = b.lash || 0, dk = '#2b1f3d';
-    ctx.fillStyle = dk; ctx.strokeStyle = '#120b1c'; ctx.lineWidth = 1;
+  if (b.job === 'stalker') { // a purple cloak and hood, the face left bare (the owner's: not too dark, only the outfit purple), and a dagger in each paw
+    const T = LOOK_T(tierOf('stab')), out = b.lash || 0, dk = '#7d58b8';
+    ctx.fillStyle = dk; ctx.strokeStyle = '#432b6b'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(7, -9); ctx.quadraticCurveTo(-6, -15, -22, -12); ctx.lineTo(-17, -5); ctx.lineTo(-23, 0); ctx.lineTo(-17, 5); ctx.lineTo(-22, 12); ctx.quadraticCurveTo(-6, 15, 7, 9); ctx.closePath(); ctx.fill(); ctx.stroke(); // the hem is ragged
     ctx.beginPath(); ctx.arc(hx - 2, 0, 10.4, Math.PI * 0.42, Math.PI * 1.58); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#9a4dff'; ctx.fillRect(hx + 0.6, -9.4, 4.6, 18.8);
-    ctx.fillStyle = b.shade > 0.4 ? '#ffffff' : '#f0e4ff'; blob(hx + 3, -4.6, 1.9, 1.5); blob(hx + 3, 4.6, 1.9, 1.5);
+    ctx.strokeStyle = '#a583dd'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(hx, -9); ctx.lineTo(hx, 9); ctx.stroke(); // the hood's hem, behind the eyes
+    if (b.shade > 0.4) { ctx.fillStyle = '#ffffff'; blob(hx + 3, -4.6, 1.9, 1.5); blob(hx + 3, 4.6, 1.9, 1.5); } // eyes alight in the shadow
     const L = [9, 11, 13, 15, 16, 18, 20][T], col = ['#efe6cf', '#6d6d78', '#d99a4a', '#c9d2dc', '#eaf0f6', '#dfe6ee', '#c79bff'][T];
     for (const sd of [-1, 1]) { ctx.save(); ctx.translate(10 + out * 9, sd * 13); ctx.rotate(-sd * (0.5 - out * 0.85)); // held out to the sides, crossed in front on a stab
       ctx.fillStyle = '#4a2f1c'; ctx.fillRect(-4, -1.6, 6, 3.2);
