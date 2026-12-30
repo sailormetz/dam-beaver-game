@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798614577;
+const BUILD = 1798614761;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -905,6 +905,7 @@ function workRings(n, sz) {
   return rs;
 }
 function workFan(dt) {
+  youStep(dt);
   // the fan swings round to your heading rather than snapping
   if (fanA === null) fanA = player.a;
   const turn = angTo(fanA, player.a), step = 5 * dt;
@@ -5651,28 +5652,44 @@ function followTo(b, tx, ty, sp, dt) {
 // into it at GLIDE_EASE, `top` x your speed at most), and faces a mix of the family's way (ha when you stand still) and
 // its own. With a cliff or a shut dam in between it walks round as before.
 const GLIDE_CATCH = 5, GLIDE_EASE = 20, GLIDE_FACE = 0.6;
+// When you start, stop or turn, a beaver whose place does the same does it with you, at once (youStep: the change in
+// your own pace this frame). Eased like the rest, everyone coasted 3px on as you stopped and slid 7px back (the owner saw it).
+const youPace = { x: 0, y: 0, px: 0, py: 0, dx: 0, dy: 0 };
+function youStep(dt) {
+  if (dt <= 0) return;
+  let vx = (player.x - youPace.px) / dt, vy = (player.y - youPace.py) / dt;
+  if (Math.hypot(vx, vy) > SPEED * 6) vx = vy = 0; // (you were moved, not running)
+  Object.assign(youPace, { dx: vx - youPace.x, dy: vy - youPace.y, x: vx, y: vy, px: player.x, py: player.y });
+}
 function glide(b, tx, ty, ha, dt, top) {
   if (dt <= 0) return;
-  if (!(now - b.glT < dt * 2.5)) { b.glX = tx; b.glY = ty; b.gvx = b.gvy = 0; } // it was doing something else
+  if (!(now - b.glT < dt * 2.5)) { b.glX = tx; b.glY = ty; b.gvx = b.gvy = b.gpx = b.gpy = b.gfx = b.gfy = 0; } // it was doing something else
   let px = (tx - b.glX) / dt, py = (ty - b.glY) / dt;
   if (Math.hypot(px, py) > SPEED * 6) px = py = 0; // it was given another place
-  b.glT = now; b.glX = tx; b.glY = ty;
+  const ax = px - b.gpx, ay = py - b.gpy; // how its place's pace changed
+  b.glT = now; b.glX = tx; b.glY = ty; b.gpx = px; b.gpy = py;
   const x0 = b.x, y0 = b.y, dx = tx - x0, dy = ty - y0, d = Math.hypot(dx, dy);
   if (!canStand(tx, ty) || isCliff(Math.floor(x0 / CELL), Math.floor(y0 / CELL)) || (shutTo(b) && (outOfDams({ x: tx, y: ty }, 8) || damDetour(b, tx, ty))) || (d > 14 && !clearLine(x0, y0, tx, ty))) {
     followTo(b, tx, ty, SPEED * top * (1 + 0.7 * Math.min(1, d / 100)) / 1.7, dt);
-    b.gvx = (b.x - x0) / dt; b.gvy = (b.y - y0) / dt;
+    b.gfx = b.gvx = (b.x - x0) / dt; b.gfy = b.gvy = (b.y - y0) / dt;
     if (!b.moving) b.a += angTo(b.a, ha) * Math.min(1, 6 * dt);
     return;
   }
-  let wx = px + dx * GLIDE_CATCH, wy = py + dy * GLIDE_CATCH;
+  let wx = px + (dx - px * dt) * GLIDE_CATCH, wy = py + (dy - py * dt) * GLIDE_CATCH; // (px * dt: the step it is about to take)
   const w = Math.hypot(wx, wy), cap = SPEED * top * swim(x0, y0), e = 1 - Math.exp(-GLIDE_EASE * dt);
   if (w > cap) { wx *= cap / w; wy *= cap / w; }
+  const yd = Math.hypot(youPace.dx, youPace.dy);
+  if (yd > 1) { // the part of your change its place shares, never past the pace it wants
+    const ux = youPace.dx / yd, uy = youPace.dy / yd, st = Math.min(yd, ax * ux + ay * uy, (wx - b.gvx) * ux + (wy - b.gvy) * uy);
+    if (st > 0) { b.gvx += ux * st; b.gvy += uy * st; }
+  }
   b.gvx += (wx - b.gvx) * e; b.gvy += (wy - b.gvy) * e;
+  b.gfx += (b.gvx - b.gfx) * e; b.gfy += (b.gvy - b.gfy) * e; // it turns by its eased pace, or it would snap round as you turn
   b.x += b.gvx * dt; b.y += b.gvy * dt;
   windPush(b, dt); cliffPush(b, BODY);
   const v = Math.hypot(b.gvx, b.gvy), f = player.moving ? heading() : ha;
   b.moving = v > 6; if (b.moving) b.walk += v * dt * 0.08;
-  b.a += angTo(b.a, Math.atan2(Math.sin(f) * GLIDE_FACE + b.gvy / SPEED, Math.cos(f) * GLIDE_FACE + b.gvx / SPEED)) * (1 - Math.exp(-8 * dt));
+  b.a += angTo(b.a, Math.atan2(Math.sin(f) * GLIDE_FACE + b.gfy / SPEED, Math.cos(f) * GLIDE_FACE + b.gfx / SPEED)) * (1 - Math.exp(-8 * dt));
 }
 function holdRank(b, dt, far) {
   const [ex, ey, ha] = escortSpot(b), [tx, ty] = placeAt(ex, ey);
