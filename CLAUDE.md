@@ -73,6 +73,13 @@ The body `#7d58b8`, one head band `#54368a` in the other jobs' place, and nothin
 - With 0 / 4 stalkers: predators 300 / 240px, snakes 200 / 160, moose and warthog 120 / 96, guard wolves 330 / 264; fox or jaguar with the shadow item too 168.
 - Checked in the game, farthest that notices with 0 / 4 stalkers: fox and jaguar 296 / 236px, warthog 116 / 92, moose 116 / 96 or so, hawk 296 / 240 or so, hunter 300 / 240, none beyond 20% at 7; a night wolf locks on at the same moment either way. Not checked: snakes, eagles, guard wolves and dragons (the same one-line change), the shadow item with it, real play, a phone.
 
+## GENERAL ICONS ON THE MAP (2026-12-30, the owner's; `// ---------- the marks on the map`). Where any entry gives another map mark (the ? for a treasure, an animal's head, an event's emoji), this wins.
+
+- **The owner's:** small icons, one general one a kind of place, never which one it is (which animal, item or event). **A new kind of place goes in `mapMarks()` and `mapMark()`**, the one list for the map, the minimap and what the biome names keep clear of.
+- Bird = raven, paw = animal friend, chest = treasure, ! = event, crossed swords = mercenary camp (off). Looks, sizes (`MARK_SC`, `MARK_MINI`) and events on the minimap mine. The banner, edge arrows and `?godview` still name the thing.
+- **Ravens are on the map now, once seen, until fed (when is mine, the friends' rule):** `hunt.seen`, saved as `s` in `db3_hunt`; an older save has seen none.
+- Checked at 375x812: every kind but the camps' on both maps, a raven fed, a reload. Not checked: a real phone.
+
 ## BADGERS DRAWN SMALLER (2026-12-30, the owner's: "just very large")
 
 `BADGER_SC` 0.8 (was 0.95; mine), about an adult beaver's size. Looks only: health, reach and spacing (`BADGER_ROOM`) are unchanged. Looked at beside kits, a teen and an adult by day on desktop; not on a phone.

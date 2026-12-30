@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798672981;
+const BUILD = 1798673344;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -327,10 +327,10 @@ let mateDebt = [];                 // seconds left on each of those waits (decla
 // reach threat 1). Night wolves come as usual, and so do events. state.grace is the seconds left, saved as gr.
 const GRACE_T = 360;
 function graced(cx, cy) { return state.grace > 0 && foeThreat(cx, cy) < 2; }
-// Ravens and treasures (see their section): the ravens fed, the treasures marked on the map, the items owned and the one
+// Ravens and treasures (see their section): the ravens fed, the ones seen (they go on the map until fed), the treasures marked on the map, the items owned and the one
 // equipped. Up here because save() and treeAt() read them; huntCells is null until huntSetup() runs on the last lines.
 const BASKET_X = 2; // Giant's basket: a worker's load (up here with what capOf reads)
-const hunt = { fed: new Set(), found: [], have: [], item: '', cd: {} };
+const hunt = { fed: new Set(), seen: new Set(), found: [], have: [], item: '', cd: {} };
 let huntCells = null;
 // Animals you have helped (see animal friends): the monkeys' cages opened, and those seen (they go on the map)
 // dug, seenH: the same for the giraffes' waterholes; at: where each hole is ([cx, cy]); pal: the kind that travels with you
@@ -9739,10 +9739,7 @@ function drawMapBiomes(w, h, rings) {
     const q = at[biomeOf(cx, cy)] ||= [0, 0, 0]; q[0]++; q[1] += x; q[2] += y;
   }
   for (const d of allDams()) { const [x, y] = mapToScreen(d.x, d.y, w, h), rr = Math.max(9, d.r / CELL * mapScale); busy.push([x, y - 8, Math.max(60, rr), rr + 16]); } // half width, half height
-  for (const t of hunt.found) if (!t.open) busy.push(mapToScreen(t.x, t.y, w, h).concat(16, 16));
-  for (const q of MERCS) if (q.x) busy.push(mapToScreen(q.x, q.y, w, h).concat(16, 16));
-  for (const q of cagesSeen()) busy.push(mapToScreen(q.x, q.y, w, h).concat(16, 16));
-  { const mk = eventMark(); if (mk) busy.push(mapToScreen(mk.x, mk.y, w, h).concat(16, 16)); }
+  for (const q of mapMarks()) busy.push(mapToScreen(q.x, q.y, w, h).concat(12, 12));
   mctx.save(); mctx.font = '800 11px Rubik, Trebuchet MS, sans-serif'; mctx.textAlign = 'center'; mctx.textBaseline = 'middle'; mctx.lineJoin = 'round';
   for (const k in at) {
     const [n, sx, sy] = at[k]; if (n < NX * NY * 0.04) continue;
@@ -9801,13 +9798,11 @@ function drawMap() {
     mctx.font = '900 12px Trebuchet MS, sans-serif'; mctx.textAlign = 'center'; mctx.lineWidth = 3; mctx.strokeStyle = '#3b2412'; mctx.fillStyle = '#fff3dc';
     mctx.strokeText(lbl, x, y - Math.max(rr, 9) - 5); mctx.fillText(lbl, x, y - Math.max(rr, 9) - 5);
   }
-  { const mk = eventMark(); if (mk) { // the running event's place
-    const [x, y] = mapToScreen(mk.x, mk.y, w, h);
-    mctx.font = '900 16px Trebuchet MS, sans-serif'; mctx.textAlign = 'center'; mctx.fillText(mk.ic, x, y + 5);
-  } }
-  for (const t of hunt.found) if (!t.open) { const [x, y] = mapToScreen(t.x, t.y, w, h); treasureMark(mctx, x, y, 0.85); } // marked treasures
-  for (const q of cagesSeen()) { const [x, y] = mapToScreen(q.x, q.y, w, h); cageMark(mctx, x, y, 0.85, q); }
-  for (const q of MERCS) if (q.x) { const [x, y] = mapToScreen(q.x, q.y, w, h); mercMark(mctx, Math.max(20, Math.min(w - 20, x)), Math.max(76, Math.min(h - 20, y)), x < 0 || y < 0 || x > w || y > h ? 0.75 : 0.95, band.have.includes(q.id)); } // one out of view sits at the map's edge toward it, clear of the buttons
+  for (const q of mapMarks()) {
+    const [x, y] = mapToScreen(q.x, q.y, w, h);
+    if (q.kind === 'merc') mapMark(mctx, Math.max(14, Math.min(w - 14, x)), Math.max(70, Math.min(h - 14, y)), MARK_SC, q); // (a camp out of view sits at the map's edge toward it, clear of the buttons)
+    else mapMark(mctx, x, y, MARK_SC, q);
+  }
   drawMapBiomes(w, h, rings);
   // you: a pulsing dot with a heading arrow (pinned to the edge if you're off the map view)
   let [px, py] = mapToScreen(player.x, player.y, w, h);
@@ -9909,17 +9904,9 @@ function drawMini() {
     mini.fillStyle = 'rgba(127,255,160,.35)'; mini.beginPath(); mini.arc(x, y, Math.max(3, dm.r / CELL * k), 0, 7); mini.fill();
     mini.fillStyle = '#8b5a2b'; mini.strokeStyle = '#3b2412'; mini.lineWidth = 1; mini.beginPath(); mini.arc(x, y, 2.5, 0, 7); mini.fill(); mini.stroke();
   }
-  for (const t of hunt.found) if (!t.open) { // marked treasures, only while they are in its reach (no pointer to one outside it)
-    const x = S / 2 + (t.x - player.x) / CELL * k, y = S / 2 + (t.y - player.y) / CELL * k;
-    if (x > -6 && y > -6 && x < S + 6 && y < S + 6) treasureMark(mini, x, y, 0.55);
-  }
-  for (const q of MERCS) if (q.x) {
+  for (const q of mapMarks()) { // only while they are in its reach (no pointer to one outside it)
     const x = S / 2 + (q.x - player.x) / CELL * k, y = S / 2 + (q.y - player.y) / CELL * k;
-    if (x > -6 && y > -6 && x < S + 6 && y < S + 6) mercMark(mini, x, y, 0.6, band.have.includes(q.id));
-  }
-  for (const q of cagesSeen()) {
-    const x = S / 2 + (q.x - player.x) / CELL * k, y = S / 2 + (q.y - player.y) / CELL * k;
-    if (x > -6 && y > -6 && x < S + 6 && y < S + 6) cageMark(mini, x, y, 0.55, q);
+    if (x > -6 && y > -6 && x < S + 6 && y < S + 6) mapMark(mini, x, y, MARK_MINI, q);
   }
   mini.save(); mini.translate(S / 2, S / 2); mini.rotate(player.a);
   mini.fillStyle = '#ffd98a'; mini.strokeStyle = '#3b2412'; mini.lineWidth = 1.5;
@@ -9941,7 +9928,7 @@ function drawMini() {
 // (OLD_T), so that none of them moved; then come the deeper ravens, and the treasures last of all, clear of everything.
 // Places are the same for every player: a pure function of the world, then moved to the nearest good ground when a dam
 // or canal of this save is in the way (huntNear). A new dam or canal can't take their ground, so they never move again.
-// NOTHING IS SAID ON SCREEN about where a treasure is but the ? on the map and minimap (the owner's: no edge arrow).
+// NOTHING IS SAID ON SCREEN about where a treasure is but the chest on the map and minimap (the owner's: no edge arrow).
 const RAVENS = [[1, 'N'], [1, 'S'], [2, 'E'], [2, 'W'], [3, 'N'], [3, 'S'], [4, 'E'], [4, 'W'], [5, 'N'], [5, 'S'], [6, 'E'], [6, 'W']].map(([th, bi], i) => ({ i, th, bi, x: 0, y: 0, cx: 0, cy: 0, armed: true, fly: -1 }));
 const RAVEN_MEAT = [0, 5, 10, 15, 20, 25, 30];   // the price by the raven's threat (it rises with where he sits, the owner's; the numbers mine)
 const RAVEN_FAR = 1;                     // (the owner's, 2026-12-30; 2 before) threats from a raven out to what he shows
@@ -10129,6 +10116,7 @@ function updateHunt(dt) {
   let by = null;
   for (const r of RAVENS) {
     if (ravenGone(r)) continue;
+    if (!hunt.seen.has(r.i) && onScreen(r.x, r.y, 0)) { hunt.seen.add(r.i); save(); }
     const d = Math.hypot(player.x - r.x, player.y - r.y);
     if (d > RAVEN_REARM) { r.armed = true; continue; }
     if (offerR === r) { if (foesNear(player.x, player.y, RAVEN_FOES).length) { setOffer(null); r.armed = true; } else by = r; } // (he asks again once they're gone)
@@ -10163,7 +10151,7 @@ function equipItem(id) {
 }
 function saveHunt() {
   try {
-    localStorage.setItem('db3_hunt', JSON.stringify({ f: [...hunt.fed], h: hunt.have, i: hunt.item, c: hunt.cd,
+    localStorage.setItem('db3_hunt', JSON.stringify({ f: [...hunt.fed], s: [...hunt.seen], h: hunt.have, i: hunt.item, c: hunt.cd,
       t: hunt.found.map(t => [ITEMS[t.i].id, t.cx, t.cy, t.open ? 2 : t.done ? 1 : 0, t.out ? guardsOf(t) : t.g || 0]) }));
   } catch (e) {}
 }
@@ -10173,6 +10161,7 @@ function loadHunt() {
   try {
     const d = JSON.parse(localStorage.getItem('db3_hunt') || 'null'); if (!d) return;
     for (const i of d.f || []) if (RAVENS[i]) hunt.fed.add(i);
+    for (const i of d.s || []) if (RAVENS[i]) hunt.seen.add(i);
     hunt.have = (d.h || []).filter(id => itemOf(id));
     hunt.item = hunt.have.includes(d.i) ? d.i : '';
     for (const id of hunt.have) if (d.c && d.c[id] > 0) hunt.cd[id] = Math.min(d.c[id], itemOf(id).cd);
@@ -10789,7 +10778,7 @@ function friendSprites(sprites) {
   for (const m of monkeys) if (!inTops(m) && m.st !== 'free' && onScreen(m.x, m.y)) sprites.push({ y: m.y + 0.5, f: () => drawMonkeyOf(m) });
 }
 const friendsOver = () => { for (const m of monkeys) if ((inTops(m) || m.st === 'free') && onScreen(m.x, m.y)) drawMonkeyOf(m); };
-function cageMark(c, x, y, s, q) { // on the map and minimap, from when you first see it until it is open
+function cageMark(c, x, y, s, q) { // in the god's-eye view, by its animal (the map's marks are general: mapMark)
   c.save(); c.translate(x, y); c.scale(s, s); c.beginPath(); c.arc(0, 0, 14, 0, 7); c.fillStyle = q.hole ? '#7cc4e0' : q.sett ? '#c98a4a' : q.roost ? '#a9c6e8' : '#7fbf6a'; c.fill(); c.strokeStyle = '#3b2412'; c.lineWidth = 2.6; c.stroke(); if (q.hole) { c.scale(0.72, 0.72); giraffeHead(c, -4, 5); } else if (q.sett) { c.scale(0.95, 0.95); badgerHead(c, 0, 0.5); } else if (q.roost) { c.scale(0.95, 0.95); chickHead(c, 0, 0.5); } else { c.scale(0.95, 0.95); monkeyHead(c, 0, 0.5); } c.restore();
 }
 function drawCageArrow() {
@@ -11689,10 +11678,40 @@ function drawRavenArrow() {
   drawRaven(-16, 40, 0.42, ravenPose(0, 'still')); ctx.font = '800 13px Rubik, sans-serif'; ctx.textAlign = 'left'; ctx.lineWidth = 3.5; ctx.strokeStyle = '#241c38'; outText(tx, 2, 37, '#fff3dc');
   ctx.restore();
 }
-// a marked treasure on the map or minimap (c: its context), gone once it is opened
-function treasureMark(c, x, y, s) {
-  c.save(); c.translate(x, y); c.scale(s, s); c.beginPath(); c.arc(0, 0, 13, 0, 7); c.fillStyle = '#1d1848'; c.fill(); c.strokeStyle = '#ffd98a'; c.lineWidth = 2.6; c.stroke();
-  c.fillStyle = '#ffd98a'; c.font = '800 20px Rubik, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('?', 0, 1.5); c.restore();
+// ---------- the marks on the map ----------
+// The owner's, 2026-12-30: small, and general, one icon a kind of place, never which one it is (which animal, which
+// item, which event). The same list on the map and the minimap: ravens and animal friends' places once you have seen
+// them, until they are fed or freed; treasures a raven marked, until opened; the mercenaries' camps; the event under way.
+const MARK_SC = 0.62, MARK_MINI = 0.4; // of a disc 14 px round
+function mapMarks() {
+  const out = [];
+  for (const q of MERCS) if (q.x) out.push({ kind: 'merc', x: q.x, y: q.y, done: band.have.includes(q.id) });
+  for (const r of RAVENS) if (hunt.seen.has(r.i) && !ravenGone(r)) out.push({ kind: 'raven', x: r.x, y: r.y });
+  for (const q of cagesSeen()) out.push({ kind: 'friend', x: q.x, y: q.y });
+  for (const t of hunt.found) if (!t.open) out.push({ kind: 'treasure', x: t.x, y: t.y });
+  const e = eventMark(); if (e) out.push({ kind: 'event', x: e.x, y: e.y });
+  return out;
+}
+const MARK_BG = { raven: '#cfc8ff', friend: '#7fbf6a', treasure: '#1d1848', event: '#e8662e' };
+function mapMark(c, x, y, s, q) { // c: the map's or the minimap's context
+  if (q.kind === 'merc') { mercMark(c, x, y, s, q.done); return; }
+  const oval = (px, py, rx, ry, a = 0) => { c.beginPath(); c.ellipse(px, py, rx, ry, a, 0, 7); c.fill(); };
+  c.save(); c.translate(x, y); c.scale(s, s); c.lineJoin = 'round';
+  c.beginPath(); c.arc(0, 0, 14, 0, 7); c.fillStyle = MARK_BG[q.kind]; c.fill(); c.strokeStyle = '#3b2412'; c.lineWidth = 2.6; c.stroke();
+  if (q.kind === 'raven') { // a black bird, side on
+    c.fillStyle = '#1b1626';
+    c.beginPath(); c.moveTo(-11, 7); c.lineTo(-3, -3); c.quadraticCurveTo(0, -9, 5, -8.5); c.quadraticCurveTo(8, -8, 8.4, -5.4); c.lineTo(12, -3.4); c.lineTo(7.6, -2.6); c.quadraticCurveTo(7.6, 6, -1, 6.4); c.closePath(); c.fill();
+    c.fillRect(0, 5, 1.8, 5); c.fillRect(3.4, 4, 1.8, 6);
+  } else if (q.kind === 'friend') { // a paw print
+    c.fillStyle = '#fffbe8'; oval(0, 4.2, 5.8, 4.8);
+    oval(-7.6, -0.6, 2.4, 3.2, -0.5); oval(-2.9, -5.6, 2.5, 3.5, -0.15); oval(2.9, -5.6, 2.5, 3.5, 0.15); oval(7.6, -0.6, 2.4, 3.2, 0.5);
+  } else if (q.kind === 'treasure') { // a chest
+    c.fillStyle = '#ffd98a'; c.beginPath(); c.roundRect(-8.5, -7.5, 17, 6.5, [5, 5, 0, 0]); c.fill(); c.fillRect(-8.5, 0.6, 17, 7.4);
+    c.fillStyle = '#1d1848'; c.fillRect(-2.6, -2.6, 5.2, 6.4); c.fillStyle = '#ffd98a'; c.fillRect(-1.2, -1.2, 2.4, 3.4);
+  } else { // an event: !
+    c.fillStyle = '#fffbe8'; c.beginPath(); c.moveTo(-3, -9.5); c.lineTo(3, -9.5); c.lineTo(1.8, 2.6); c.lineTo(-1.8, 2.6); c.closePath(); c.fill(); oval(0, 7, 2.6, 2.6);
+  }
+  c.restore();
 }
 
 // ---------- the god's-eye view ----------
@@ -12572,7 +12591,7 @@ window.__beaver = {
   GRACE_T, graced, dropSpot, atStore, exitSpot, STORE_PAD, get napDamNow() { return napDam; }, wolves, WOLF_KINDS, clearingAt, gladeAt, bareCell, CLEARINGS, packSize, packGrow, soloStats, SOLO, swipes, HUNTER_KINDS, kindRoll, wildMix, popNest, wolfMix, kindShares, KIND_X, lvMul, LV_PACK, LV_SOLO, LV_STEP, LV_GROW, mainLevel, LV_FROM, LV_EARLY, EAGLE_KINDS, EAGLE_HP, EAGLE_DMG, BIRD, EAGLE_WARN, eagleR, HAWK_HP, HAWK_DMG, birdTerritory, hawkTerritory, spawnPack, zombies, spawnZombie, spawnHorde, eagles, eagleTerritory,
   hunters, camps, shots, huntCamp, campClearing, hitHunter, hitEagle, fireMusket, razeCamp,
   // ravens and treasures
-  flights, dragonComes, dragonsLeave, drakesAt, soloStats, RAVENS, ITEMS, hunt, feedRaven, treasureSite, ravenSite, friendSites, oldTreasures, ghosts, hornX, useItem, huntSpots, huntBlocks, openChest, equipItem, setBag, setOffer, get offerR() { return offerR; }, updateHunt, saveHunt, useItem, updateItems, guardWasps, burning, eating, feared, lured, frostX, get duck() { return duck; },
+  mapMarks, mapMark, flights, dragonComes, dragonsLeave, drakesAt, soloStats, RAVENS, ITEMS, hunt, feedRaven, treasureSite, ravenSite, friendSites, oldTreasures, ghosts, hornX, useItem, huntSpots, huntBlocks, openChest, equipItem, setBag, setOffer, get offerR() { return offerR; }, updateHunt, saveHunt, useItem, updateItems, guardWasps, burning, eating, feared, lured, frostX, get duck() { return duck; },
   // animal friends
   ROOSTS, ROOST_BIRDS, roostSite, chicks, chickN, freeRoost, flockOf, SETTS, settSite, updateBadgers, badgerN, freeSett, HOLES, holeSite, holeCells, giraffes, setPal, palsHelped, PALS, updateGiraffes,
   CAGES, cageSite, cageAt, friends, monkeys, openCage, updateFriends,

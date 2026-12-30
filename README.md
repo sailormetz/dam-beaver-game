@@ -14,6 +14,7 @@ This page describes the game as it plays today. Where it's headed (more units, b
 - 🦫 **Family at a glance**: beside the 🦫 count (family / room) a small black bar shows how many beavers are on a job, then how many are workers, demolition beavers, warriors and archers, each number in the colour that job wears in the field (workers blue, demolition yellow, warriors red, archers green). It's there wherever you are.
 - 📊 **Tallies**: under the tree and family counts, the HUD keeps a running count of ☠️ enemies killed (wolves, hunters, eagles, storm beasts and wasps, by anyone: fighters or lightning) and 🪦 beavers lost (every kit that dies). They're saved with your game.
 - 🗺️ **Map**: the round dam button above the ? (or M) opens a big overhead map: the river, your canals and ponds, every dam with its level, cliffs, and where the forest still stands versus where you've cleared it. Open ground is coloured by biome (white north, tan east, rust west, dark green south) and each biome has its name on it. Drag to pan, pinch (or scroll) or use −/+ to zoom, 🎯 to jump back to yourself. The game pauses while it's open.
+- **Small general icons on the map and minimap** say what kind of place it is, never which one: a bird for a raven and a paw for an animal friend (both once you've seen them, until fed or freed), a chest for a treasure a raven marked, a ! for tonight's event.
 - ⚙️ **View settings** (beside the ? on the map): zoom the game in or out 5% at a time, and set how far and how fast the view shifts as you run. They're remembered on your device.
 
 ## You only lead
@@ -164,7 +165,7 @@ A kit with teeth bites for 10 about twice a second, so two kits fell a Sapling i
 ## Ravens and treasures
 
 - **Twelve wise ravens** sit in tall, dead trees, two in each of threats 1 to 6 and spread over the biomes. The trees can't be chopped. A small dark arrow points to a raven once you're within 40 m.
-- **Walk up to one and he makes an offer**: feed him 🥩 (**5 / 10 / 15 / 20 / 25 / 30** by the threat he sits in) and he marks a hidden treasure with a **?** on your map and minimap, then flies off for good. Ignore him and he asks again when you come back. He won't talk with enemies close by.
+- **Walk up to one and he makes an offer**: feed him 🥩 (**5 / 10 / 15 / 20 / 25 / 30** by the threat he sits in) and he marks a hidden treasure with a small chest on your map and minimap, then flies off for good. Ignore him and he asks again when you come back. He won't talk with enemies close by.
 - **The treasure is always one threat farther out than the raven and in another biome**, so in threats 2 to 7. There's no arrow to it: read the map.
 - **One red dragon guards every treasure.** Come within 5 m and he drops out of the sky with his small orange dragons. He is as strong as a lone beast there, and they grow in number like a pack. Beat him and they all fly away, and the chest opens. He never dies: he'll be at the next one. Run off and he leaves too, but comes back as beaten as you left him.
 - **Each chest holds one of twelve items.** It goes in your stash, which you can only open at a dam (🎒 under the map, or I). **One item is equipped at a time.** With fire-tipped arrows on, a small ember burns on each archer's quiver.
