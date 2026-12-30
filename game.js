@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798653140;
+const BUILD = 1798653149;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -8436,7 +8436,7 @@ function drawBeaver(b, scale, tint) {
   ctx.beginPath(); ctx.ellipse(-6 + st, -12, 5, 3.5, 0, 0, 7); ctx.ellipse(-6 - st, 12, 5, 3.5, 0, 0, 7); ctx.fill();
   ctx.beginPath(); ctx.ellipse(8 - st, -11, 4, 3, 0, 0, 7); ctx.ellipse(8 + st, 11, 4, 3, 0, 0, 7); ctx.fill();
   // body
-  ctx.fillStyle = body;
+  ctx.fillStyle = b.job === 'stalker' ? '#7d58b8' : body;
   ctx.beginPath(); ctx.ellipse(-2, 0, 18, 13, 0, 0, 7); ctx.fill();
   for (let i = 0; i < b.logs; i++) { // a worker's load: up to 4 logs on its back (b.logs)
     const lx = -8 + (i % 2) * 6, ly = -9 + i * 5.5;
@@ -8447,6 +8447,7 @@ function drawBeaver(b, scale, tint) {
   }
   // head
   const hx = 15 + b.chomp * 3;
+  if (b.job === 'stalker') ctx.fillStyle = body; // (its face is an ordinary beaver's)
   ctx.beginPath(); ctx.arc(hx, 0, 10, 0, 7); ctx.fill();
   // ears
   ctx.fillStyle = dark;
@@ -8578,12 +8579,10 @@ function drawBeaver(b, scale, tint) {
     band('#ffffff'); ctx.strokeRect(hx - 5.5, -10, BAND_W, 20);
     drawWand(LOOK_T(tierOf('bless')), prayX(b));
   }
-  if (b.job === 'stalker') { // a purple cloak and hood, the face left bare (the owner's: not too dark, only the outfit purple), and a dagger in each paw
-    const T = LOOK_T(tierOf('stab')), out = b.lash || 0, dk = '#7d58b8';
-    ctx.fillStyle = dk; ctx.strokeStyle = '#432b6b'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(7, -9); ctx.quadraticCurveTo(-6, -15, -22, -12); ctx.lineTo(-17, -5); ctx.lineTo(-23, 0); ctx.lineTo(-17, 5); ctx.lineTo(-22, 12); ctx.quadraticCurveTo(-6, 15, 7, 9); ctx.closePath(); ctx.fill(); ctx.stroke(); // the hem is ragged
-    ctx.beginPath(); ctx.arc(hx - 2, 0, 10.4, Math.PI * 0.42, Math.PI * 1.58); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = '#a583dd'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(hx, -9); ctx.lineTo(hx, 9); ctx.stroke(); // the hood's hem, behind the eyes
+  if (b.job === 'stalker') { // a solid purple body (above) and one deeper purple head band, nothing more (the owner's); a dagger in each paw
+    const T = LOOK_T(tierOf('stab')), out = b.lash || 0;
+    ctx.fillStyle = '#7d58b8'; ctx.beginPath(); ctx.arc(hx, 0, 11, Math.PI * 0.67, Math.PI * 1.33); ctx.closePath(); ctx.fill(); // purple right up to the band: no strip of fur behind it
+    band('#54368a');
     if (b.shade > 0.4) { ctx.fillStyle = '#ffffff'; blob(hx + 3, -4.6, 1.9, 1.5); blob(hx + 3, 4.6, 1.9, 1.5); } // eyes alight in the shadow
     const L = [9, 11, 13, 15, 16, 18, 20][T], col = ['#efe6cf', '#6d6d78', '#d99a4a', '#c9d2dc', '#eaf0f6', '#dfe6ee', '#c79bff'][T];
     for (const sd of [-1, 1]) { ctx.save(); ctx.translate(10 + out * 9, sd * 13); ctx.rotate(-sd * (0.5 - out * 0.85)); // held out to the sides, crossed in front on a stab

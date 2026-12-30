@@ -62,6 +62,10 @@ The entries further down were written for `dam-beaver` and describe ladders, tre
 
 Cloak and hood `#7d58b8` (was near black), a paler hem on the hood behind the eyes, no band across the eyes; the face is an ordinary beaver's. Shades mine. The shadow form is unchanged. Looked at by day in the south, north and east and at night in the west, all three ages; not on a phone.
 
+### A SOLID PURPLE BODY AND ONE HEADBAND (2026-12-30, the owner's: the cloaks "look like vampire capes", and a ninja suit with belt, sleeves, ears and head wrap was "still so much unnecessary detail"). Where the entry above gives a cloak or hood, this wins.
+
+The body `#7d58b8`, one head band `#54368a` in the other jobs' place, and nothing else: face and feet are an ordinary beaver's, no outlines, and the purple runs right up to the band (a strip of fur between them read as one more stripe). **Don't add detail back.** The daggers are kept (they show the ladder's tier). Shades mine. Looked at in all four lands, one at night, all three ages; not on a phone.
+
 ### STALKERS HIDE THE FAMILY: 5% EACH, 20% AT MOST (2026-12-30, the owner's). Where the entries above say no detection nerf, this wins.
 
 - **The owner's:** each stalker takes a flat 5% off how far enemies detect you from, 20% at most, not tied to upgrades. (Passed over: 10% for having any; 1% each with a ladder.)
