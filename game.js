@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798675945;
+const BUILD = 1798676991;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -9924,15 +9924,14 @@ function drawMini() {
 // So each raven has two treasures he could show and there is never a dead end. From threat 2 on a threat's ravens and
 // treasures share its two biomes, so a treasure keeps RAVEN_OFF from every raven (the owner's: a tree beside a treasure
 // he doesn't tell of looks odd; the distance mine).
-// WHERE THE FIRST EIGHT RAVENS, the friends' places and the camps stand still goes by where the treasures were at first
-// (OLD_T), so that none of them moved; then come the deeper ravens, and the treasures last of all, clear of everything.
+// WHERE THEY STAND, the animal friends' places too, is one plan (huntPlan) that spreads them over each biome.
 // Places are the same for every player: a pure function of the world, then moved to the nearest good ground when a dam
-// or canal of this save is in the way (huntNear). A new dam or canal can't take their ground, so they never move again.
+// or canal of this save is in the way (huntNear). A new dam or canal can't take their ground, so nothing moves in play.
 // NOTHING IS SAID ON SCREEN about where a treasure is but the chest on the map and minimap (the owner's: no edge arrow).
 const RAVENS = [[1, 'N'], [1, 'S'], [2, 'E'], [2, 'W'], [3, 'N'], [3, 'S'], [4, 'E'], [4, 'W'], [5, 'N'], [5, 'S'], [6, 'E'], [6, 'W']].map(([th, bi], i) => ({ i, th, bi, x: 0, y: 0, cx: 0, cy: 0, armed: true, fly: -1 }));
 const RAVEN_MEAT = [0, 5, 10, 15, 20, 25, 30];   // the price by the raven's threat (it rises with where he sits, the owner's; the numbers mine)
 const RAVEN_FAR = 1;                     // (the owner's, 2026-12-30; 2 before) threats from a raven out to what he shows
-const RAVEN_OFF = 300, RAVEN_APART = 220, FRIEND_OFF = 120; // m between a raven and every treasure, between two ravens, and from either to an animal friend's place or a mercenary's camp
+const RAVEN_OFF = 300, PLACE_OFF = 200;  // m between a raven and every treasure, and between any other two places (less where a ring is crowded: huntPlan)
 const RAVEN_SEE = 40;                    // m: his arrow shows from here ("not too far", the owner's)
 const RAVEN_NEAR = 105, RAVEN_REARM = 230, RAVEN_FOES = 380; // px: he speaks; he may speak again; not with enemies this near
 const HUNT_CLEAR = 460;                  // px kept between any raven's tree or marked treasure and a dam you build (a full one's water reaches about 400)
@@ -9961,45 +9960,54 @@ function huntGround(cx, cy, th, bi, R = 2) {
   for (let y = cy - R; y <= cy + R; y++) for (let x = cx - R; x <= cx + R; x++) if (rawCliff(x, y) >= 0) return false;
   return true;
 }
-const farOff = (list, cx, cy, m) => list.every(([x, y]) => Math.hypot(x - cx, y - cy) * M_PER_CELL >= m);
-// where the first eight treasures lay while a raven's was two threats out: only what is placed around them reads it
-const OLD_T = [[3, 'E'], [3, 'W'], [4, 'N'], [4, 'S'], [5, 'E'], [5, 'W'], [6, 'N'], [6, 'S']], oldSpots = [];
-function oldTreasures() {
-  if (!oldSpots.length) OLD_T.forEach(([th, bi], i) => {
-    const lo = threatR(th) / CELL + 20, hi = threatR(th + 1) / CELL - 20;
-    for (let k = 0; k < 600; k++) {
-      const a = BIOME_AT[bi] + (hash(i, k, 401) - 0.5) * 1.1, r = lo + (hi - lo) * hash(i, k, 402), cx = Math.round(Math.cos(a) * r), cy = Math.round(Math.sin(a) * r);
-      if (huntGround(cx, cy, th, bi)) { oldSpots.push([cx, cy]); return; }
+// THE PLAN (the owner's ask, 2026-12-30: places lined up down the middle of a biome, and should stretch it and make you
+// explore; the rule and numbers mine, shown on a picture first). Every raven, treasure and animal friend's place in all
+// four biomes, from the lowest threat out, the waterholes first in each since they must be by the river. Each looks at
+// PLAN_TRY good spots over nearly its biome's whole width (PLAN_HALF to each side of its middle) and takes the one
+// farthest from everything placed before: mostly by direction from home, against the threats either side of its own
+// (PLAN_TH: a threat apart counts as this many radians), and in metres. The same for everyone.
+// CHANGING ANYTHING HERE, OR ADDING A PLACE, MOVES PLACES IN EVERY SAVE. PLAN_SEED was picked out of ten: check again.
+const PLAN_SEED = 706, PLAN_TRY = 80, PLAN_HALF = 0.72, PLAN_TH = 0.2;
+let plan = null; // the raven, item or rescue -> [cx, cy]
+function huntPlan() {
+  plan = new Map();
+  const L = [...ITEMS.map((q, i) => ({ q, i, t: 1, bi: q.bi, o: 3 })), ...RAVENS.map((q, i) => ({ q, i: 20 + i, r: 1, bi: q.bi, o: 2 })),
+    ...RESCUES.map((q, i) => ({ q, i: 40 + i, bi: rescueBiome(q), o: q.hole ? 0 : 1 }))].sort((a, b) => a.q.th - b.q.th || a.o - b.o || a.i - b.i), done = [];
+  for (const p of L) {
+    const th = p.q.th, hole = p.q.hole, [lo, hi] = th === 1 ? [125 / M_PER_CELL, 185 / M_PER_CELL] : [threatR(th) / CELL + 14, threatR(th + 1) / CELL - 14]; // (threat 1's ravens: out of sight of the safe zone's wall)
+    let best = null, top = -1;
+    for (const ease of [1, 0.85, 0.7]) { // (threat 2 is crowded)
+      if (best) break;
+      for (let k = 0, n = 0; k < (hole ? 9000 : 3000) && n < PLAN_TRY; k++) {
+        const a = BIOME_AT[p.bi] + (hash(p.i, k, PLAN_SEED) - 0.5) * 2 * PLAN_HALF, d = lo + (hi - lo) * hash(p.i, k, PLAN_SEED + 1), cx = Math.round(Math.cos(a) * d), cy = Math.round(Math.sin(a) * d);
+        if (!huntGround(cx, cy, th, p.bi, p.o < 2 ? 4 : 2) || (hole && !holeGround(cx, cy))) continue;
+        n++;
+        let s = 9;
+        for (const q of done) {
+          const m = Math.hypot(q.cx - cx, q.cy - cy) * M_PER_CELL;
+          if (m < ((p.r && q.t) || (p.t && q.r) ? RAVEN_OFF : PLACE_OFF) * ease) { s = -1; break; }
+          s = Math.min(s, Math.hypot(angDiff(a, q.a), (th - q.th) * PLAN_TH), m / 700);
+        }
+        if (s > top) { top = s; best = { ...p, th, a, cx, cy }; }
+      }
     }
-    oldSpots.push([Math.round(Math.cos(BIOME_AT[bi]) * (lo + 20)), Math.round(Math.sin(BIOME_AT[bi]) * (lo + 20))]); // (never seen: the sweep finds one within a few tries)
-  });
-  return oldSpots;
-}
-const oldRavens = () => RAVENS.slice(0, 8).map(ravenSite); // the ones the friends' places keep clear of
-const friendSites = () => [...RESCUES.map(r => r.hole ? holeSite(r) : r.sett ? settSite(r) : r.roost ? roostSite(r) : cageSite(r)), ...MERCS.map(mercSite)];
-// where treasure i lies, before this save's dams and canals: somewhere in its biome's part of its threat's ring
-const treasureSites = [];
-function treasureSite(i) {
-  if (treasureSites[i]) return treasureSites[i];
-  const { th, bi } = ITEMS[i], lo = threatR(th) / CELL + 10, hi = threatR(th + 1) / CELL - 10, R = RAVENS.map(ravenSite), F = friendSites();
-  for (const near of [1, 0.9, 0.8, 0.7]) for (let k = 0; k < 6000; k++) { // (threat 2 is crowded: the west one takes a little less room when it must)
-    const a = BIOME_AT[bi] + (hash(i, k, 401) - 0.5) * 1.6, r = lo + (hi - lo) * hash(i, k, 402), cx = Math.round(Math.cos(a) * r), cy = Math.round(Math.sin(a) * r);
-    if (huntGround(cx, cy, th, bi) && farOff(R, cx, cy, RAVEN_OFF * near) && farOff(F, cx, cy, FRIEND_OFF * near)) return treasureSites[i] = [cx, cy];
+    if (!best) { const d = (lo + hi) / 2, a = BIOME_AT[p.bi]; best = { ...p, th, a, cx: Math.round(Math.cos(a) * d), cy: Math.round(Math.sin(a) * d) }; } // (never seen)
+    done.push(best); plan.set(p.q, [best.cx, best.cy]);
   }
-  return treasureSites[i] = [Math.round(Math.cos(BIOME_AT[bi]) * (lo + 20)), Math.round(Math.sin(BIOME_AT[bi]) * (lo + 20))]; // (never seen)
 }
-const ravenSites = []; // worked out once, in order: each keeps clear of the old treasures and of the ravens before him
-function ravenSite(rv) {
-  const { i, th, bi } = rv; if (ravenSites[i]) return ravenSites[i];
-  // threat 1's are 125 to 185 m from the start (out of sight of the safe zone's wall), the rest anywhere in their ring
-  const [lo, hi] = th === 1 ? [125 / M_PER_CELL, 185 / M_PER_CELL] : [threatR(th) / CELL + 12, threatR(th + 1) / CELL - 12];
-  const T = oldTreasures(), R = RAVENS.slice(0, i).map(ravenSite), F = i < 8 ? [] : friendSites(); // (theirs were placed round the first eight)
-  for (let k = 0; k < 900; k++) {
-    const a = BIOME_AT[bi] + (hash(i, k, 411) - 0.5) * 1.1, r = lo + (hi - lo) * hash(i, k, 412), cx = Math.round(Math.cos(a) * r), cy = Math.round(Math.sin(a) * r);
-    if (huntGround(cx, cy, th, bi) && farOff(T, cx, cy, RAVEN_OFF) && farOff(R, cx, cy, RAVEN_APART) && farOff(F, cx, cy, FRIEND_OFF)) return ravenSites[i] = [cx, cy];
-  }
-  return ravenSites[i] = [Math.round(Math.cos(BIOME_AT[bi]) * (lo + hi) / 2), Math.round(Math.sin(BIOME_AT[bi]) * (lo + hi) / 2)]; // (never seen)
+// The plan takes about 170 ms, so what it gave is kept here, in the order ITEMS, RAVENS, RESCUES. If any no longer stands on
+// good ground of its threat and biome (the land's rules changed, a ?span= in the address), it is worked out afresh.
+// After changing the plan or the land: put __beaver.planText() here.
+const PLAN = '82,-17 -103,45 131,-176 151,174 247,-154 -250,190 -121,-367 -39,399 -412,181 441,99 -43,-557 77,580 -26,-42 23,57 127,40 -114,-86 -54,-226 -12,223 287,2 -306,47 62,-376 128,372 376,328 -402,-298 -86,112 -130,268 -311,376 127,-66 281,137 434,-135 -143,-14 -267,-107 -506,-53 28,-140 -182,-225 299,-380';
+const planned = () => [...ITEMS, ...RAVENS, ...RESCUES], rescueBiome = q => q.hole ? 'E' : q.sett ? 'W' : q.roost ? 'N' : 'S';
+const planText = () => { huntPlan(); return planned().map(q => plan.get(q).join()).join(' '); };
+function readPlan() {
+  const at = PLAN.split(' ').map(s => s.split(',').map(Number)), L = planned();
+  if (at.length === L.length && L.every((q, i) => huntGround(...at[i], q.th, q.bi || rescueBiome(q), q.bi ? 2 : 4) && (!q.hole || holeGround(...at[i])))) plan = new Map(L.map((q, i) => [q, at[i]]));
+  else huntPlan();
 }
+const siteOf = q => { if (!plan) readPlan(); return plan.get(q); }; // before this save's dams and canals (huntNear)
+const treasureSite = i => siteOf(ITEMS[i]);
 // the nearest good ground to (cx, cy) in this save: no water of yours, no dam within HUNT_CLEAR, no other raven or treasure close by
 function huntNear(cx, cy, th, bi, R0 = 2) { // (R0: how many cells round it must be clear; past 2, dry too)
   const wet = R0 > 2 ? R0 : 1;
@@ -10027,11 +10035,11 @@ function huntClear() {
 }
 const huntSoil = new Set(); // the cells nothing may be dug in: the trunk's and the chest's, and those round them
 function huntSetup() {
-  for (const r of RAVENS) { const [cx, cy] = huntNear(...ravenSite(r), r.th, r.bi); Object.assign(r, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); }
-  for (const q of CAGES) { const [cx, cy] = huntNear(...cageSite(q), q.th, 'S', 3); Object.assign(q, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); }
+  for (const r of RAVENS) { const [cx, cy] = huntNear(...siteOf(r), r.th, r.bi); Object.assign(r, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); }
+  for (const q of CAGES) { const [cx, cy] = huntNear(...siteOf(q), q.th, 'S', 3); Object.assign(q, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); }
   for (const q of HOLES) placeHole(q);
-  for (const q of SETTS) { const [cx, cy] = huntNear(...settSite(q), q.th, 'W', 4); Object.assign(q, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); }
-  for (const q of ROOSTS) { const [cx, cy] = huntNear(...roostSite(q), q.th, 'N', 3); Object.assign(q, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); }
+  for (const q of SETTS) { const [cx, cy] = huntNear(...siteOf(q), q.th, 'W', 4); Object.assign(q, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); }
+  for (const q of ROOSTS) { const [cx, cy] = huntNear(...siteOf(q), q.th, 'N', 3); Object.assign(q, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); }
   if (MERCS_ON) for (const q of MERCS) { const [cx, cy] = huntNear(...mercSite(q), q.th, q.bi, 3); Object.assign(q, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); } // (last, so no older place moves)
   huntGrounds();
 }
@@ -10552,7 +10560,7 @@ function itemOver() {
 // through the treetops, over cliffs and water, and come back. The logger never stops chopping; one that fills up first
 // hauls its own as always. Nothing attacks them and they use no beaver room.
 // In Defensive and Retreat they take nothing new (loggers aren't chopping) and stay by you; a load on its way still goes home.
-// A camp's place works as a raven's does (cageSite, then huntNear), so no dam or canal can take its ground.
+// A camp's place works as a raven's does (huntPlan, then huntNear), so no dam or canal can take its ground.
 const CAGES = [2, 4, 6].map((th, i) => ({ i, th, cage: true, x: 0, y: 0, cx: 0, cy: 0, openT: -99 }));
 const CAGE_N = 2;                  // monkeys to a cage
 const CAGE_SEE = 40;               // m: its arrow shows from here, as a raven's does
@@ -10563,17 +10571,6 @@ const PERCH = 120, PERCH_FAR = 170; // px from its place among the workers: wher
 const MONKEY_UP = 78, SWING = 170, HOPS = 90; // px: how high its hand is in the treetops; one swing; one bound on open ground
 const monkeys = [];                // { x, y, st: 'free' | 'wait' | 'fetch' | 'take' | 'home', carry, from, tree, run, a, dir, up, ... }
 const cageAt = q => ({ x: q.x + 114, y: q.y + 10, rad: 36 }); // the cage itself, beside the fire
-const cageSites = [];
-function cageSite(q) {
-  const { i, th } = q; if (cageSites[i]) return cageSites[i];
-  const lo = threatR(th) / CELL + 14, hi = threatR(th + 1) / CELL - 14, far = (list, cx, cy, m) => list.every(([x, y]) => Math.hypot(x - cx, y - cy) * M_PER_CELL >= m);
-  const T = oldTreasures(), R = oldRavens();
-  for (let k = 0; k < 900; k++) {
-    const a = BIOME_AT.S + (hash(i, k, 441) - 0.5) * 1.1, r = lo + (hi - lo) * hash(i, k, 442), cx = Math.round(Math.cos(a) * r), cy = Math.round(Math.sin(a) * r);
-    if (huntGround(cx, cy, th, 'S', 3) && far(T, cx, cy, 200) && far(R, cx, cy, 200)) return cageSites[i] = [cx, cy];
-  }
-  return cageSites[i] = [0, Math.round((lo + hi) / 2)]; // (never seen)
-}
 function newMonkey(x, y, st) {
   const m = { x, y, st, t: 0, carry: 0, from: null, tree: null, pick: 0, run: monkeys.length * 65, a: 0, dir: 1, up: 0, ph: monkeys.length * 2.1, moving: false };
   monkeys.push(m); return m;
@@ -10683,7 +10680,7 @@ function meetMonkeys(m) {
   if (friends.free.size > 1) { floatText(m.x, m.y - 90, '🐒 +' + CAGE_N + ' monkeys', '#ffd98a', 18); save(); return; }
   showFriend('Two monkeys', 'They carry your loggers\u2019 wood to the dam through the treetops.', palsHelped().length > 1 ? 'One kind travels at a time. Swap at a dam: 🎒' : 'More are caged deeper in the Painforest.', PALS[0].head);
 }
-function saveFriends() { try { localStorage.setItem('db3_friends', JSON.stringify({ m: [...friends.free], h: [...friends.dug], at: HOLES.map(q => q.x ? [q.cx, q.cy] : friends.at[q.i] || 0), b: [...friends.sett], r: friends.rest.map(s => Math.ceil(s)), c: [...friends.roost], p: friends.pal })); } catch (e) {} }
+function saveFriends() { try { localStorage.setItem('db3_friends', JSON.stringify({ m: [...friends.free], h: [...friends.dug], at: HOLES.map(q => q.x ? [q.cx, q.cy] : friends.at[q.i] || 0), b: [...friends.sett], r: friends.rest.map(s => Math.ceil(s)), c: [...friends.roost], p: friends.pal, pv: 1 })); } catch (e) {} }
 function loadFriends() { // (on the script's last lines, before huntSetup)
   if (NOSAVE || !getCookie('db3_save')) return;
   try {
@@ -10693,7 +10690,10 @@ function loadFriends() { // (on the script's last lines, before huntSetup)
     for (const i of d.b || []) if (SETTS[i]) { friends.sett.add(i); SETTS[i].joined = true; }
     for (const i of d.c || []) if (ROOSTS[i]) { friends.roost.add(i); ROOSTS[i].joined = true; }
     friends.rest = (d.r || []).filter(s => s > 0).slice(0, friends.sett.size * SETT_N);
-    friends.at = d.at || []; friends.pal = d.p || (friends.free.size ? 'monkey' : friends.dug.size ? 'giraffe' : ''); // (a save from when there were only monkeys)
+    friends.at = d.at || [];
+    // a save from before the places were spread out (2026-12-30): a hole moves with the rest, unless you have dug close to it
+    if (!d.pv) friends.at = friends.at.map((s, i) => s && (friends.dug.has(i) || [...canals].some(c => { const [x, y] = c.split(',').map(Number); return Math.hypot(x - s[0], y - s[1]) < DUG_NEAR; })) ? s : 0);
+    friends.pal = d.p || (friends.free.size ? 'monkey' : friends.dug.size ? 'giraffe' : ''); // (a save from when there were only monkeys)
   } catch (e) {}
 }
 // The art. A capuchin, side on: 'swing' hangs by a hand at (x, y), 'sit' has its seat there. o.log: carrying wood
@@ -10800,6 +10800,7 @@ const RIDE_DMG = 1.2, RIDE_HURT = 0.5; // the owner's
 const RIDER = [-25, 0, 25];        // px along its back
 const SADDLE = 97;                 // px: how high the riders sit
 const HOLE_RX = 128, HOLE_RY = 80, FILL_T = 1.6, SIP_T = 5.2; // the bed; secs for the water to run in; until it has drunk and joins you
+const DUG_NEAR = 14;                // cells: a canal of yours this near a hole kept it in place when the places were spread
 const HOLE_RIVER = [13, 27];       // cells from a hole to the river: 40 to 80 m of digging
 const holeCells = q => { const out = []; for (let y = -1; y <= 1; y++) for (let x = -2; x <= 2; x++) if (Math.abs(x) < 2 || !y) out.push([q.cx + x, q.cy + y]); return out; };
 const SETTS = [2, 4, 6].map((th, i) => ({ i, th, sett: true, x: 0, y: 0, cx: 0, cy: 0, openT: -99, left: 0, joined: false, mad: false })); // the badgers' (see below)
@@ -10808,24 +10809,15 @@ const RESCUES = [...CAGES, ...HOLES, ...SETTS, ...ROOSTS];
 const helped = q => (q.hole ? friends.dug : q.sett ? friends.sett : q.roost ? friends.roost : friends.free).has(q.i);
 const giraffes = [];               // { x, y, a, dir, moving, walk, nav, closing, bye }
 const giraffeN = () => HOLES.filter(q => friends.dug.has(q.i) && q.joined).length;
-const holeSites = [];
-function holeSite(q) { // near the river, with a straight, cliff-free way to it three cells wide
-  const { i, th } = q; if (holeSites[i]) return holeSites[i];
-  const lo = threatR(th) / CELL + 8, hi = threatR(th + 1) / CELL - 8, far = (list, cx, cy, m) => list.every(([x, y]) => Math.hypot(x - cx, y - cy) * M_PER_CELL >= m);
-  const T = oldTreasures(), R = oldRavens();
-  for (let k = 0; k < 6000; k++) {
-    const a = BIOME_AT.E + (hash(i, k, 451) - 0.5) * 1.5, r = lo + (hi - lo) * hash(i, k, 452), cx = Math.round(Math.cos(a) * r), cy = Math.round(Math.sin(a) * r), d = riverD(cx, cy);
-    if (d < HOLE_RIVER[0] || d > HOLE_RIVER[1] || !huntGround(cx, cy, th, 'E', 4) || !far(T, cx, cy, 160) || !far(R, cx, cy, 160)) continue;
-    const n = riverNear(cx + 0.5, cy + 0.5); if (!n) continue;
-    let ok = true;
-    for (let s = 0; s <= n[0] && ok; s++) { const x = Math.floor(cx + 0.5 + (n[1] - cx - 0.5) * s / n[0]), y = Math.floor(cy + 0.5 + (n[2] - cy - 0.5) * s / n[0]); for (let v = -1; v <= 1 && ok; v++) for (let u = -1; u <= 1 && ok; u++) ok = rawCliff(x + u, y + v) < 0; }
-    if (ok) return holeSites[i] = [cx, cy];
-  }
-  return holeSites[i] = [Math.round((lo + hi) / 2), 0]; // (never seen)
+function holeGround(cx, cy) { // near the river, with a straight, cliff-free way to it three cells wide
+  const d = riverD(cx, cy); if (d < HOLE_RIVER[0] || d > HOLE_RIVER[1]) return false;
+  const n = riverNear(cx + 0.5, cy + 0.5); if (!n) return false;
+  for (let s = 0; s <= n[0]; s++) { const x = Math.floor(cx + 0.5 + (n[1] - cx - 0.5) * s / n[0]), y = Math.floor(cy + 0.5 + (n[2] - cy - 0.5) * s / n[0]); for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) if (rawCliff(x + u, y + v) >= 0) return false; }
+  return true;
 }
 function placeHole(q) { // the saved place, while it is still good ground
   const s = friends.at[q.i], dug = friends.dug.has(q.i);
-  const [cx, cy] = s && (dug || huntGround(s[0], s[1], q.th, 'E', 3)) ? s : huntNear(...holeSite(q), q.th, 'E', 3);
+  const [cx, cy] = s && (dug || huntGround(s[0], s[1], q.th, 'E', 3)) ? s : huntNear(...siteOf(q), q.th, 'E', 3);
   Object.assign(q, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL });
   if (dug) { q.joined = true; for (const [x, y] of holeCells(q)) canals.add(x + ',' + y); }
 }
@@ -11086,17 +11078,6 @@ const SETT_N = 2, BADGER_HP = 1.5, BADGER_DMG = 5, BADGER_ROOM = 1.45, REST_T = 
 const SETT_OUT = 1.6;              // secs: from the last fox falling until they join you
 const badgersOff = [];             // the ones walking off, only drawn: { ..., t, hurt }
 const badgerN = () => SETTS.filter(q => q.joined).length * SETT_N;
-const settSites = [];
-function settSite(q) {
-  const { i, th } = q; if (settSites[i]) return settSites[i];
-  const lo = threatR(th) / CELL + 16, hi = threatR(th + 1) / CELL - 16, far = (list, cx, cy, m) => list.every(([x, y]) => Math.hypot(x - cx, y - cy) * M_PER_CELL >= m);
-  const T = oldTreasures(), R = oldRavens();
-  for (let k = 0; k < 2000; k++) {
-    const a = BIOME_AT.W + (hash(i, k, 461) - 0.5) * 1.1, r = lo + (hi - lo) * hash(i, k, 462), cx = Math.round(Math.cos(a) * r), cy = Math.round(Math.sin(a) * r);
-    if (huntGround(cx, cy, th, 'W', 4) && far(T, cx, cy, 200) && far(R, cx, cy, 200)) return settSites[i] = [cx, cy];
-  }
-  return settSites[i] = [-Math.round((lo + hi) / 2), 0]; // (never seen)
-}
 function updateBadgers(dt) {
   if (NOSAVE) return;
   for (const q of SETTS) {
@@ -11230,17 +11211,6 @@ const flockOf = [];
 const chickN = () => ROOSTS.filter(q => q.joined).length * FLOCK;
 const nearRoost = h => ROOSTS.some(q => q.x && !q.joined && Math.hypot(q.x - h.x, q.y - h.y) < 600); // (no other bird lives by one until it is won)
 const pester = e => { let n = 0; for (const f of flockOf) if (f.e === e && f.on) n++; return n * PESTER; };
-const roostSites = [];
-function roostSite(q) {
-  const { i, th } = q; if (roostSites[i]) return roostSites[i];
-  const lo = threatR(th) / CELL + 16, hi = threatR(th + 1) / CELL - 16, far = (list, cx, cy, m) => list.every(([x, y]) => Math.hypot(x - cx, y - cy) * M_PER_CELL >= m);
-  const T = oldTreasures(), R = oldRavens();
-  for (let k = 0; k < 2000; k++) {
-    const a = BIOME_AT.N + (hash(i, k, 471) - 0.5) * 1.1, r = lo + (hi - lo) * hash(i, k, 472), cx = Math.round(Math.cos(a) * r), cy = Math.round(Math.sin(a) * r);
-    if (huntGround(cx, cy, th, 'N', 3) && far(T, cx, cy, 200) && far(R, cx, cy, 200)) return roostSites[i] = [cx, cy];
-  }
-  return roostSites[i] = [0, -Math.round((lo + hi) / 2)]; // (never seen)
-}
 function newChick(x, y, alt = 40) { const n = chicks.filter(c => !c.bye).length; const c = { x, y, vx: 0, vy: 0, a: 0, alt, g: Math.floor(n / FLOCK), i: n % FLOCK, ph: n * 2.4, land: 0, wasp: null, eat: 0, bye: 0 }; chicks.push(c); return c; }
 function updateChicks(dt) {
   if (NOSAVE) return;
@@ -11901,8 +11871,7 @@ const fightSp = b => b.job === 'walrus' ? SLOW_SP : b.job === 'raccoon' ? FAST_S
 const mercSites = [];
 function mercSite(q) {
   if (mercSites[q.i]) return mercSites[q.i];
-  const site = r => r.hole ? holeSite(r) : r.sett ? settSite(r) : r.roost ? roostSite(r) : cageSite(r), lo = CAMP_M[0] / M_PER_CELL, hi = CAMP_M[1] / M_PER_CELL;
-  const off = [...oldRavens(), ...RESCUES.filter(r => r.th === 2).map(site)];
+  const lo = CAMP_M[0] / M_PER_CELL, hi = CAMP_M[1] / M_PER_CELL, off = [...RAVENS, ...RESCUES, ...ITEMS].map(siteOf); // (last, clear of the plan)
   for (let k = 0; k < 2000; k++) {
     const a = BIOME_AT[q.bi] + (hash(q.i, k, 482) - 0.5) * 1.1, r = lo + (hi - lo) * hash(q.i, k, 483), cx = Math.round(Math.cos(a) * r), cy = Math.round(Math.sin(a) * r);
     if (huntGround(cx, cy, 2, q.bi, 3) && off.every(([x, y]) => Math.hypot(x - cx, y - cy) * M_PER_CELL > 90)) return mercSites[q.i] = [cx, cy];
@@ -12581,10 +12550,10 @@ window.__beaver = {
   GRACE_T, graced, dropSpot, atStore, exitSpot, STORE_PAD, get napDamNow() { return napDam; }, wolves, WOLF_KINDS, clearingAt, gladeAt, bareCell, CLEARINGS, packSize, packGrow, soloStats, SOLO, swipes, HUNTER_KINDS, kindRoll, wildMix, popNest, wolfMix, kindShares, KIND_X, lvMul, LV_PACK, LV_SOLO, LV_STEP, LV_GROW, mainLevel, LV_FROM, LV_EARLY, EAGLE_KINDS, EAGLE_HP, EAGLE_DMG, BIRD, EAGLE_WARN, eagleR, HAWK_HP, HAWK_DMG, birdTerritory, hawkTerritory, spawnPack, zombies, spawnZombie, spawnHorde, eagles, eagleTerritory,
   hunters, camps, shots, huntCamp, campClearing, hitHunter, hitEagle, fireMusket, razeCamp,
   // ravens and treasures
-  mapMarks, mapMark, flights, dragonComes, dragonsLeave, drakesAt, soloStats, RAVENS, ITEMS, hunt, feedRaven, treasureSite, ravenSite, friendSites, oldTreasures, ghosts, hornX, useItem, huntSpots, huntBlocks, openChest, equipItem, setBag, setOffer, get offerR() { return offerR; }, updateHunt, saveHunt, useItem, updateItems, guardWasps, burning, eating, feared, lured, frostX, get duck() { return duck; },
+  mapMarks, mapMark, flights, dragonComes, dragonsLeave, drakesAt, soloStats, RAVENS, ITEMS, hunt, feedRaven, treasureSite, siteOf, huntPlan, planText, RESCUES, ghosts, hornX, useItem, huntSpots, huntBlocks, openChest, equipItem, setBag, setOffer, get offerR() { return offerR; }, updateHunt, saveHunt, useItem, updateItems, guardWasps, burning, eating, feared, lured, frostX, get duck() { return duck; },
   // animal friends
-  ROOSTS, ROOST_BIRDS, roostSite, chicks, chickN, freeRoost, flockOf, SETTS, settSite, updateBadgers, badgerN, freeSett, HOLES, holeSite, holeCells, giraffes, setPal, palsHelped, PALS, updateGiraffes,
-  CAGES, cageSite, cageAt, friends, monkeys, openCage, updateFriends,
+  ROOSTS, ROOST_BIRDS, chicks, chickN, freeRoost, flockOf, SETTS, updateBadgers, badgerN, freeSett, HOLES, holeCells, giraffes, setPal, palsHelped, PALS, updateGiraffes,
+  CAGES, cageAt, friends, monkeys, openCage, updateFriends,
   // stranded beavers
   startRescue: () => startEvent('rescue'), endRescue: endEvent, get rescue() { return rescue; }, RESCUE_AGGRO,
   eventSpot, eventWood, get grove() { return grove; }, get vein() { return vein; }, get bloodMoon() { return bloodMoon; }, get lostF() { return lostF; }, get alphaEv() { return alphaEv; }, cliffLv,
