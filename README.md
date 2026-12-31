@@ -165,7 +165,7 @@ A kit with teeth bites for 10 about twice a second, so two kits fell a Sapling i
 
 ## Ravens and treasures
 
-- **Twelve wise ravens** sit in tall, dead trees, two in each of threats 1 to 6 and spread over the biomes. The trees can't be chopped. A small dark arrow points to a raven once you're within 40 m.
+- **Twelve wise ravens** sit in tall, dead trees, two in each of threats 1 to 6. They, the treasures and the animal friends are spread over the whole width of each biome, so no one straight walk finds them all. The trees can't be chopped. A small dark arrow points to a raven once you're within 40 m.
 - **Walk up to one and he makes an offer**: feed him 🥩 (**5 / 10 / 15 / 20 / 25 / 30** by the threat he sits in) and he marks a hidden treasure with a small chest on your map and minimap, then flies off for good. Ignore him and he asks again when you come back. He won't talk with enemies close by.
 - **The treasure is always one threat farther out than the raven and in another biome**, so in threats 2 to 7. There's no arrow to it: read the map.
 - **One red dragon guards every treasure.** Come within 5 m and he drops out of the sky with his small orange dragons. He is as strong as a lone beast there, and they grow in number like a pack. Beat him and they all fly away, and the chest opens. He never dies: he'll be at the next one. Run off and he leaves too, but comes back as beaten as you left him.

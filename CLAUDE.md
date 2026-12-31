@@ -82,6 +82,15 @@ The body `#7d58b8`, one head band `#54368a` in the other jobs' place, and nothin
 - At a full run the time between an ambush being in reach and the fighters setting off is about 1s (the scouts' mark shows about 1s before that); stopping, or Natural, gives as long as you like.
 - Checked in the game at 420 and 320px: moose left alone in Natural and Retreat, attacked only at 320 in Defensive; warthogs, snakes and a hunter attacked first; hawk and eagle fought; ambushes on moose, warthogs, foxes and a jaguar struck in full with nobody jumping ahead, ordered at 29 m while walking in or with the fighters already on their way; Defensive to Natural calls them back. Not checked: a phone, real play, dragons, burrows, night.
 
+## PLACES SPREAD OVER EACH BIOME (2026-12-30, the owner's: threats 3 to 6 stood in a line due south; places should stretch the biome and make you explore). Where any entry gives a raven's, treasure's or animal friend's place, its distance from others, or how it was placed (`ravenSite`, `cageSite`, `oldTreasures`, "nothing older moved"), this wins.
+
+- **One plan for all 36** (`huntPlan`; the rule and numbers mine, the picture of now beside proposed approved by the owner): lowest threat first, each takes the best of 80 good spots over 41 degrees to each side of its biome's middle, farthest from everything placed before, mostly by direction from home, across borders too. The places are the same for every player: there is no seed.
+- **The result is kept in the table `PLAN`** (the plan takes 170 ms), used while every spot is still good ground, else worked out afresh. **After changing the plan, the land, or adding a place: `__beaver.planText()` into `PLAN`, and look at them all in `?godview`.** Any change moves places in every save.
+- Before > now: pairs of a biome within 2 threats under 12 degrees apart 20 > 6 of 98; nearest two places 132 > 200 m; a raven to the nearest treasure 218 m (300 asked for; threat 2's rings are crowded), to one he can show 284 to 3,000 m. All reachable on foot.
+- **Older saves** (`db3_friends` without `pv`): unfed ravens and unfreed friends moved once. A waterhole with a canal of yours within `DUG_NEAR` 14 cells stays where it was. Marked treasures, opened chests, fed ravens and freed friends are kept, though an emptied tree or cage stands at the new place.
+- Mercenary camps (off) are placed after, 98 m or more from every place.
+- Checked: an old save with a half-dug canal, a marked and an opened treasure, a freed badger and fed ravens, over a reload. Not checked: a phone, real play, the rescues' fights on their new ground.
+
 ## GENERAL ICONS ON THE MAP (2026-12-30, the owner's; `// ---------- the marks on the map`). Where any entry gives another map mark (the ? for a treasure, an animal's head, an event's emoji), this wins.
 
 - **The owner's:** small icons, one general one a kind of place, never which one it is (which animal, item or event). **A new kind of place goes in `mapMarks()` and `mapMark()`**, the one list for the map, the minimap and what the biome names keep clear of.
