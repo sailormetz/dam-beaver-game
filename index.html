@@ -583,8 +583,8 @@
       <li><i class="em">🧨</i><span>Only <b>demolition</b> beavers get through cliffs: they blast any cliff near you. Tap a block to aim them.</span></li>
     </ul></section>
     <section><h3><i class="em">🌿</i>Strategy</h3><ul>
-      <li><i class="em">🌿</i><span><b>Natural:</b> work and fight.</span></li>
-      <li><i class="em">🛡️</i><span><b>Defensive:</b> workers pack in behind you; fighters fight.</span></li>
+      <li><i class="em">🌿</i><span><b>Natural:</b> work, and only fight back.</span></li>
+      <li><i class="em">🛡️</i><span><b>Defensive:</b> workers pack in behind you; fighters attack any enemy that comes near.</span></li>
       <li><i class="em">🏃</i><span><b>Retreat:</b> everyone to you, no fighting.</span></li>
     </ul></section>
     <section><h3><i class="em">🏠</i>At a dam</h3><ul>
@@ -632,7 +632,7 @@
 // then keeps that pair for ten minutes and through tab restores. If they differ: reload fresh (a new address, so the
 // phone's cache is skipped), every few seconds, up to MAX times; after that run whatever came (__pageV = 0).
 (function () {
-  var V = 1798675945, KEY = 'db3_vtry', MAX = 8, tries = 0;
+  var V = 1798676958, KEY = 'db3_vtry', MAX = 8, tries = 0;
   try { tries = +sessionStorage.getItem(KEY) || 0; } catch (e) {}
   window.__pageV = tries < MAX ? V : 0;
   function ok() {

@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798675945;
+const BUILD = 1798676958;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -788,13 +788,13 @@ function backByWater(b, gx, gy, sp, dt) {
 
 // ---------- strategy ----------
 // How the family behaves. One button at the bottom centre of the screen (or F) cycles through these on a tap:
-//   natural:   workers forage in the fan, fighters fight whatever turns up (the game as it was)
+//   natural:   workers forage in the fan, fighters only fight back (engaged)
 //   defensive: workers stop foraging (no chopping, no hauling) and pack into a tight block right behind
-//              you, so you can thread them past cliffs and out of danger; fighters still fight
+//              you, so you can thread them past cliffs and out of danger; fighters go for any enemy that comes near (goFor)
 //   retreat:   as defensive, and the fighters stop fighting too: everyone comes back to you and stays in formation
 const STANCES = [
-  { id: 'natural',   ic: '🌿', nm: 'Natural',   ds: 'work and fight' },
-  { id: 'defensive', ic: '🛡️', nm: 'Defensive', ds: 'workers stay close' },
+  { id: 'natural',   ic: '🌿', nm: 'Natural',   ds: 'work, fight back' },
+  { id: 'defensive', ic: '🛡️', nm: 'Defensive', ds: 'workers stay close, fighters attack first' },
   { id: 'retreat',   ic: '🏃', nm: 'Retreat',   ds: 'everyone to you' },
 ];
 const herding = () => state.stance !== 'natural';  // workers hold formation instead of working
@@ -5491,7 +5491,7 @@ const ESCORT_BACK = 60 * KIT_SZ, ESCORT_GAP = 32; // fighters with nothing to fi
 // so they have no such limit.
 const CHASE_OFF = 150;
 // ---------- who fights what ----------
-// THE FAMILY NEVER STARTS A FIGHT (the owner's, 2026-12-28): a fighter leaves an enemy alone until that enemy has
+// NATURAL ONLY RETALIATES (the owner's, 2026-12-28; until 2026-12-30 it was every stance's rule): a fighter leaves an enemy alone until that enemy has
 // noticed the family and is after somebody (you included), so you can walk round a moose. It goes in the moment the
 // enemy picks its prey, not when the first bite lands; once the enemy gives up, so do the fighters. Night wolves and
 // zombies come for the family, so they always count. One that has just killed its prey and sees nobody else is still in
@@ -5504,7 +5504,18 @@ function engaged(f) {
   const p = f.prey;
   return !!p && p !== player && !p.duck && !buddies.includes(p) && now - f.preyT < GRUDGE;
 }
-// Every enemy a fighter b could go for, shown to see(foe, kind, how far). Only ones that are engaged.
+// DEFENSIVE GOES FOR THEM FIRST (the owner's, 2026-12-30): any enemy within GO_R px of you, whether it has noticed anybody
+// or not, and until it is GO_LEAVE away. "Take care that this range doesn't jump ahead of the stalkers' ambush" (the
+// owner's): GO_R stays well inside AMB_REACH, and from the double tap until the blades land nobody else goes for that
+// enemy or its pack (holdOff). The numbers are mine. The scouts' marks and Natural go by engaged alone.
+const GO_R = 336, GO_LEAVE = 430; // 18 and 23 m
+let holdOff = new Set();
+function goFor(f) {
+  if (state.stance !== 'defensive' || holdOff.has(f)) return f.going = false;
+  return f.going = Math.hypot(f.x - player.x, f.y - player.y) - bigOf(f) < (f.going ? GO_LEAVE : GO_R);
+}
+const fairGame = f => engaged(f) || goFor(f);
+// Every enemy a fighter b could go for, shown to see(foe, kind, how far). Only fair game.
 function foeScan(b, see) {
   const war = isWar(b), dist = f => Math.hypot(f.x - b.x, f.y - b.y);
   // a warrior doesn't chase past CHASE_OFF px beyond the edge of the screen: it lets that foe go and comes back
@@ -5516,17 +5527,18 @@ function foeScan(b, see) {
   // AN ARCHER SPOTS FROM RANGE (the owner: they ran at things instead of shooting from where they stood). It shoots
   // anything inside its range, and only walks toward a foe that is already on somebody (within ARCHER_HELP px of
   // its prey, to back that fight up) or is shooting (a hunter). A foe still on its way it waits for, in its rank,
-  // and one minding its own business out of range (a coiled snake, a hunter on watch, a guard wolf) it leaves alone.
+  // and one minding its own business out of range (a coiled snake, a hunter on watch, a guard wolf) it leaves alone,
+  // unless Defensive sends it (goFor): then it walks into range.
   const arch = isArch(b);
-  const idleFar = (f, d) => arch && d > BOW_RANGE + 12 && !(hunters.includes(f) ? shooting(f) : f.throwing || f.target && Math.hypot(f.target.x - f.x, f.target.y - f.y) < ARCHER_HELP); // (a rodent throwing at someone is in a fight)
-  const ground = (f, kind) => { if (!engaged(f) || far(f) || idleFar(f, dist(f))) return; const d = dist(f); if (d < 520 && (d < 300 || Math.hypot(f.x - player.x, f.y - player.y) < 600)) see(f, kind, d); };
+  const idleFar = (f, d) => arch && d > BOW_RANGE + 12 && !(f.going && !engaged(f)) && !(hunters.includes(f) ? shooting(f) : f.throwing || f.target && Math.hypot(f.target.x - f.x, f.target.y - f.y) < ARCHER_HELP); // (a rodent throwing at someone is in a fight)
+  const ground = (f, kind) => { if (!fairGame(f) || far(f) || idleFar(f, dist(f))) return; const d = dist(f); if (d < 520 && (d < 300 || Math.hypot(f.x - player.x, f.y - player.y) < 600)) see(f, kind, d); };
   for (const w of wolves) if (!w.leaving) ground(w, 'wolf');
   for (const n of snakes) ground(n, 'snake');
   for (const n of wilds) ground(n, 'wild');
   for (const z of zombies) if (z.rise >= 1) ground(z, 'zombie');
   for (const e of beasts) if (!e.leaving && !lurking(e)) ground(e, 'beast');
-  for (const h of hunters) { if (!engaged(h) || far(h)) continue; const d = dist(h); if (d < 460 && !idleFar(h, d)) see(h, 'hunter', d); }
-  for (const e of eagles) { if (!engaged(e) || (war && e.alt >= 0.5) || far(e)) continue; const d = dist(e); if (d < 380) see(e, 'eagle', d); }
+  for (const h of hunters) { if (!fairGame(h) || far(h)) continue; const d = dist(h); if (d < 460 && !idleFar(h, d)) see(h, 'hunter', d); }
+  for (const e of eagles) { if (!fairGame(e) || (war && e.alt >= 0.5) || far(e)) continue; const d = dist(e); if (d < 380) see(e, 'eagle', d); }
 }
 // ONE PASS HANDS OUT EVERY FIGHTER'S ENEMY, once a frame. It used to be each fighter on its own going for the
 // nearest, with a separate "take the aggro" rule in Defensive only, so twelve warriors could all pick one wolf while
@@ -5542,6 +5554,7 @@ function foeScan(b, see) {
 // place. Wasps only for a fighter with nothing bigger. Retreat: nobody.
 const FOE_STICK = 60;
 function assignFighters() {
+  holdOff = new Set(ambs.filter(g => !g.done && foeAlive(g.f)).flatMap(g => packOf(g.f)));
   const F = [];
   for (const b of buddies) if (isFighter(b)) {
     b.lastFoe = b.foe; b.foe = null; b.foeKind = null; b.reserve = false;
@@ -5889,7 +5902,7 @@ function drawGlowUnder(b) {
 //              then they wait there in the shadows for the next. AMB_N at most on one enemy, never a bird, not in Retreat.
 //   Ambush     DOUBLE TAP AN ENEMY: the AMB_N nearest free ones walk to it as shadows at AMB_SP x your speed, spread
 //              round it, and once all are in place dash through it together, AMB_X times a stab each. Then a purple
-//              cloud and they scurry back. This is the one way the family starts a fight, always on the player's word.
+//              cloud and they scurry back. In Natural this is the one way the family starts a fight; Defensive's fighters start them too, but hold off for it (holdOff).
 // Whatever is ambushed and its pack come for the nearest beaver they can see with no leash for RAGE_T secs (rouse), or a
 // moose could be stabbed to death from beyond its leash for nothing.
 const AMB_N = 3, AMB_SP = 1.25, AMB_REACH = 560, AMB_LOSE = 800, AMB_WAIT = 4, SEEN_T = 4, RAGE_T = 15, SCOUT_R = 747; // (40 m: past every edge of a phone's screen)
@@ -6451,6 +6464,9 @@ const aggroRank = t => !t || !(t === player || buddies.includes(t)) ? -1 : t ===
 function hitFoe(f, amt, from, air) {
   amt = Math.max(1, Math.round(amt * 64) / 64); // not to whole numbers: a Weapon level is half a point (2026-12-29). In 64ths, which add up exactly, so no foe is left on a hair of health
   if (buddies.includes(from) && !inSafeZone(from.x, from.y) && !wasps.includes(f)) {
+    // Defensive's first blow wakes the whole pack and lets it off its leash, as an ambush does: a moose shot from beyond
+    // its leash would otherwise stand there and die (birds and hunters see to that themselves)
+    if (state.stance === 'defensive' && !eagles.includes(f) && !hunters.includes(f) && !engaged(f)) rouse(packOf(f));
     if (f.target !== from && aggroRank(from) > aggroRank(f.target)) {
       const gator = beasts.includes(f) && f.kind === 'gator', hunter = hunters.includes(f);
       const ok = gator ? !f.hold && wetAt(from.x, from.y) : hunter ? shooting(f) && !f.locked : true;
@@ -10329,7 +10345,7 @@ function ghostRises(b) {
 function updateGhosts(dt) {
   for (let i = ghosts.length - 1; i >= 0; i--) {
     const g = ghosts[i]; if (now >= g.end) { ghosts.splice(i, 1); continue; }
-    const bow = g.job === 'archer', ok = f => foeAlive(f) && FOE_UP(f) && engaged(f) && (bow || !eagles.includes(f) || f.alt < 0.5);
+    const bow = g.job === 'archer', ok = f => foeAlive(f) && FOE_UP(f) && fairGame(f) && (bow || !eagles.includes(f) || f.alt < 0.5);
     g.jab = Math.max(0, g.jab - dt * 4); g.jabCd -= dt * hornX(g); g.moving = false;
     if (!g.foe || !ok(g.foe) || Math.hypot(g.foe.x - g.x, g.foe.y - g.y) > GHOST_SEE) g.foe = nearestTarget(foesUp(), g.x, g.y, GHOST_SEE, ok);
     const f = g.foe; if (!f) continue;
@@ -12560,7 +12576,7 @@ window.__beaver = {
   fightsOff, edgePulse, pulses, cries, hurtBeaver, PULSE_WOLF, PULSE_HORDE, growUp, ageN, setAge: a => { selAge = a; refreshUI(); }, ageSpd, AGE_X, AGE_HP, AGE_LOAD, AGE_SPD, GROW_N, GROW_MEAT, GROW_T, meats, MEAT_DROP, MEAT_SPOIL, MEAT_CAP, meatCap, dropMeat, putMeat, updateMeat, growing, grownUp,
   lead, viewX, updateLead, onScreen, draw, view, setView, get ZOOM() { return ZOOM; }, KIT_SZ, YOU_SZ, AGE_SC, kitScale, escortSpot, defRings, napSpots, treeRing, workFan, fan: () => ({ a: fanA }), get napDam() { return napDam; }, setStance, cycleStance, STANCES,
   // fighters
-  FIGHT_SZ, MELEE, FIGHT_ROOM, hogPick, foxPick, wolfPick, newWolf, bloods, bloodSpray, jabExt, JAB_REACH, JAB_LUNGE, pickFoe, assignFighters, foeScan, engaged, CHASE_OFF, jabDmg, spearDmg, armorHp, bowDmg, garbHp, archerAI, arrows, foesNear, hitFoe,
+  FIGHT_SZ, MELEE, FIGHT_ROOM, hogPick, foxPick, wolfPick, newWolf, bloods, bloodSpray, jabExt, JAB_REACH, JAB_LUNGE, pickFoe, assignFighters, foeScan, engaged, goFor, GO_R, GO_LEAVE, holdOff: () => holdOff, CHASE_OFF, jabDmg, spearDmg, armorHp, bowDmg, garbHp, archerAI, arrows, foesNear, hitFoe,
   // demolition and cliffs
   demoAI, demoFocus, demoPick, tapBlock, blockAt, demoSlot, demoFan, get demoPin() { return demoPin; }, DEMO_LEAVE_M: 20, BOOM_R, demoDmg, blastBlocks, BLAST_DMG, BLAST_NEAR, blastAt, dynas, blastPend, DEMO_RANGE, DEMO_CD, DEMO_SEEK, DEMO_LEAVE, DEMO_LEASH, CLIFF_HP, cliffHp, cliffLv, rawCliff, CLIFF_HIGH, chewCliff, cliffDmg, openCliff, blasted,
   // females and births

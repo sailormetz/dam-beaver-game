@@ -73,6 +73,15 @@ The body `#7d58b8`, one head band `#54368a` in the other jobs' place, and nothin
 - With 0 / 4 stalkers: predators 300 / 240px, snakes 200 / 160, moose and warthog 120 / 96, guard wolves 330 / 264; fox or jaguar with the shadow item too 168.
 - Checked in the game, farthest that notices with 0 / 4 stalkers: fox and jaguar 296 / 236px, warthog 116 / 92, moose 116 / 96 or so, hawk 296 / 240 or so, hunter 300 / 240, none beyond 20% at 7; a night wolf locks on at the same moment either way. Not checked: snakes, eagles, guard wolves and dragons (the same one-line change), the shadow item with it, real play, a phone.
 
+## DEFENSIVE FIGHTERS ATTACK FIRST, NATURAL ONLY FIGHTS BACK (2026-12-30, the owner's; built on the branch `defensive-engages`, merged to `main` the same day; `goFor`, `fairGame`). Where any entry says the family never starts a fight in every stance, this wins.
+
+- **The owner's:** in Natural fighters only retaliate (unchanged: from the moment an enemy goes after somebody); in Defensive they go for enemies first, at a range that must not get ahead of the stalkers' ambush.
+- **Mine:** `GO_R` 336px, 18 m from YOU (ambushes reach 30 m), kept until `GO_LEAVE` 430; from the double tap until the blades land no fighter goes first for that enemy or its pack (`holdOff`; they still fight back if it notices somebody); all enemies count, birds too; an archer walks into range for one that hasn't noticed anybody; the first blow wakes the whole pack and lets it off its leash (`rouse`), or a moose could be shot for nothing.
+- **Three tests, don't mix them:** `engaged(f)` = in a fight with us (Natural, the scouts' marks, the whistle); `goFor(f)` = Defensive wants it; `fairGame(f)` = either, what picks an enemy for a fighter (`foeScan`, ghosts).
+- To walk round a moose, use Natural or Retreat.
+- At a full run the time between an ambush being in reach and the fighters setting off is about 1s (the scouts' mark shows about 1s before that); stopping, or Natural, gives as long as you like.
+- Checked in the game at 420 and 320px: moose left alone in Natural and Retreat, attacked only at 320 in Defensive; warthogs, snakes and a hunter attacked first; hawk and eagle fought; ambushes on moose, warthogs, foxes and a jaguar struck in full with nobody jumping ahead, ordered at 29 m while walking in or with the fighters already on their way; Defensive to Natural calls them back. Not checked: a phone, real play, dragons, burrows, night.
+
 ## GENERAL ICONS ON THE MAP (2026-12-30, the owner's; `// ---------- the marks on the map`). Where any entry gives another map mark (the ? for a treasure, an animal's head, an event's emoji), this wins.
 
 - **The owner's:** small icons, one general one a kind of place, never which one it is (which animal, item or event). **A new kind of place goes in `mapMarks()` and `mapMark()`**, the one list for the map, the minimap and what the biome names keep clear of.
