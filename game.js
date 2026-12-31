@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798673344;
+const BUILD = 1798675945;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -327,14 +327,14 @@ let mateDebt = [];                 // seconds left on each of those waits (decla
 // reach threat 1). Night wolves come as usual, and so do events. state.grace is the seconds left, saved as gr.
 const GRACE_T = 360;
 function graced(cx, cy) { return state.grace > 0 && foeThreat(cx, cy) < 2; }
-// Ravens and treasures (see their section): the ravens fed, the ones seen (they go on the map until fed), the treasures marked on the map, the items owned and the one
+// Ravens and treasures (see their section): the ravens fed, the treasures marked on the map, the items owned and the one
 // equipped. Up here because save() and treeAt() read them; huntCells is null until huntSetup() runs on the last lines.
 const BASKET_X = 2; // Giant's basket: a worker's load (up here with what capOf reads)
-const hunt = { fed: new Set(), seen: new Set(), found: [], have: [], item: '', cd: {} };
+const hunt = { fed: new Set(), found: [], have: [], item: '', cd: {} };
 let huntCells = null;
-// Animals you have helped (see animal friends): the monkeys' cages opened, and those seen (they go on the map)
-// dug, seenH: the same for the giraffes' waterholes; at: where each hole is ([cx, cy]); pal: the kind that travels with you
-const friends = { free: new Set(), seen: new Set(), dug: new Set(), seenH: new Set(), at: [], pal: '', sett: new Set(), seenS: new Set(), rest: [], roost: new Set(), seenR: new Set() }; // sett, seenS: the badgers' setts; rest: secs until each beaten badger is back; roost, seenR: the chickadees' trees
+// Animals you have helped (see animal friends): the monkeys' cages opened
+// dug: the same for the giraffes' waterholes; at: where each hole is ([cx, cy]); pal: the kind that travels with you
+const friends = { free: new Set(), dug: new Set(), at: [], pal: '', sett: new Set(), rest: [], roost: new Set() }; // sett: the badgers' setts; rest: secs until each beaten badger is back; roost: the chickadees' trees
 // MERCS_ON false: the mercenaries are switched off until they are reworked (the owner's, 2026-12-28). Their camps get no place
 // (huntSetup), so nothing draws, marks or offers them, and what a save holds (db3_band) is neither read nor written, so it is kept.
 const MERCS_ON = false;
@@ -10116,7 +10116,6 @@ function updateHunt(dt) {
   let by = null;
   for (const r of RAVENS) {
     if (ravenGone(r)) continue;
-    if (!hunt.seen.has(r.i) && onScreen(r.x, r.y, 0)) { hunt.seen.add(r.i); save(); }
     const d = Math.hypot(player.x - r.x, player.y - r.y);
     if (d > RAVEN_REARM) { r.armed = true; continue; }
     if (offerR === r) { if (foesNear(player.x, player.y, RAVEN_FOES).length) { setOffer(null); r.armed = true; } else by = r; } // (he asks again once they're gone)
@@ -10151,7 +10150,7 @@ function equipItem(id) {
 }
 function saveHunt() {
   try {
-    localStorage.setItem('db3_hunt', JSON.stringify({ f: [...hunt.fed], s: [...hunt.seen], h: hunt.have, i: hunt.item, c: hunt.cd,
+    localStorage.setItem('db3_hunt', JSON.stringify({ f: [...hunt.fed], h: hunt.have, i: hunt.item, c: hunt.cd,
       t: hunt.found.map(t => [ITEMS[t.i].id, t.cx, t.cy, t.open ? 2 : t.done ? 1 : 0, t.out ? guardsOf(t) : t.g || 0]) }));
   } catch (e) {}
 }
@@ -10161,7 +10160,6 @@ function loadHunt() {
   try {
     const d = JSON.parse(localStorage.getItem('db3_hunt') || 'null'); if (!d) return;
     for (const i of d.f || []) if (RAVENS[i]) hunt.fed.add(i);
-    for (const i of d.s || []) if (RAVENS[i]) hunt.seen.add(i);
     hunt.have = (d.h || []).filter(id => itemOf(id));
     hunt.item = hunt.have.includes(d.i) ? d.i : '';
     for (const id of hunt.have) if (d.c && d.c[id] > 0) hunt.cd[id] = Math.min(d.c[id], itemOf(id).cd);
@@ -10565,7 +10563,6 @@ const PERCH = 120, PERCH_FAR = 170; // px from its place among the workers: wher
 const MONKEY_UP = 78, SWING = 170, HOPS = 90; // px: how high its hand is in the treetops; one swing; one bound on open ground
 const monkeys = [];                // { x, y, st: 'free' | 'wait' | 'fetch' | 'take' | 'home', carry, from, tree, run, a, dir, up, ... }
 const cageAt = q => ({ x: q.x + 114, y: q.y + 10, rad: 36 }); // the cage itself, beside the fire
-const cagesSeen = () => RESCUES.filter(q => q.x && (q.hole ? friends.seenH : q.sett ? friends.seenS : q.roost ? friends.seenR : friends.seen).has(q.i) && !helped(q)); // (the waterholes and setts too)
 const cageSites = [];
 function cageSite(q) {
   const { i, th } = q; if (cageSites[i]) return cageSites[i];
@@ -10584,7 +10581,7 @@ function newMonkey(x, y, st) {
 // the hunter is beaten: the front falls open and they climb out
 function openCage(q) {
   if (friends.free.has(q.i)) return;
-  const c = cageAt(q); q.openT = now; friends.free.add(q.i); friends.seen.add(q.i);
+  const c = cageAt(q); q.openT = now; friends.free.add(q.i);
   setPal('monkey');
   for (let i = 0; i < CAGE_N; i++) { const m = newMonkey(c.x - 18 + i * 36, c.y - 11, 'free'); m.i = i; m.q = q; }
 }
@@ -10611,7 +10608,6 @@ function updateFriends(dt) {
       const c = { key: 'cage' + q.i, cx: q.cx, cy: q.cy, x: q.x, y: q.y, cage: q, hunters: [], k: kindRoll(foeThreat(q.cx, q.cy), hash(q.cx, q.cy, 127)) };
       camps.push(c); const h = newHunter(c, 0); c.hunters.push(h); hunters.push(h);
     }
-    if (!friends.seen.has(q.i) && onScreen(q.x, q.y, 0)) { friends.seen.add(q.i); save(); }
   }
   updateHoles();
   for (let i = monkeys.length - 1; i >= 0; i--) { // the ones another kind took over from run off
@@ -10687,19 +10683,15 @@ function meetMonkeys(m) {
   if (friends.free.size > 1) { floatText(m.x, m.y - 90, '🐒 +' + CAGE_N + ' monkeys', '#ffd98a', 18); save(); return; }
   showFriend('Two monkeys', 'They carry your loggers\u2019 wood to the dam through the treetops.', palsHelped().length > 1 ? 'One kind travels at a time. Swap at a dam: 🎒' : 'More are caged deeper in the Painforest.', PALS[0].head);
 }
-function saveFriends() { try { localStorage.setItem('db3_friends', JSON.stringify({ m: [...friends.free], s: [...friends.seen], h: [...friends.dug], hs: [...friends.seenH], at: HOLES.map(q => q.x ? [q.cx, q.cy] : friends.at[q.i] || 0), b: [...friends.sett], bs: [...friends.seenS], r: friends.rest.map(s => Math.ceil(s)), c: [...friends.roost], cs: [...friends.seenR], p: friends.pal })); } catch (e) {} }
+function saveFriends() { try { localStorage.setItem('db3_friends', JSON.stringify({ m: [...friends.free], h: [...friends.dug], at: HOLES.map(q => q.x ? [q.cx, q.cy] : friends.at[q.i] || 0), b: [...friends.sett], r: friends.rest.map(s => Math.ceil(s)), c: [...friends.roost], p: friends.pal })); } catch (e) {} }
 function loadFriends() { // (on the script's last lines, before huntSetup)
   if (NOSAVE || !getCookie('db3_save')) return;
   try {
     const d = JSON.parse(localStorage.getItem('db3_friends') || 'null'); if (!d) return;
     for (const i of d.m || []) if (CAGES[i]) friends.free.add(i);
-    for (const i of d.s || []) if (CAGES[i]) friends.seen.add(i);
     for (const i of d.h || []) if (HOLES[i]) friends.dug.add(i);
-    for (const i of d.hs || []) if (HOLES[i]) friends.seenH.add(i);
     for (const i of d.b || []) if (SETTS[i]) { friends.sett.add(i); SETTS[i].joined = true; }
-    for (const i of d.bs || []) if (SETTS[i]) friends.seenS.add(i);
     for (const i of d.c || []) if (ROOSTS[i]) { friends.roost.add(i); ROOSTS[i].joined = true; }
-    for (const i of d.cs || []) if (ROOSTS[i]) friends.seenR.add(i);
     friends.rest = (d.r || []).filter(s => s > 0).slice(0, friends.sett.size * SETT_N);
     friends.at = d.at || []; friends.pal = d.p || (friends.free.size ? 'monkey' : friends.dug.size ? 'giraffe' : ''); // (a save from when there were only monkeys)
   } catch (e) {}
@@ -10874,10 +10866,9 @@ function updateHoles() {
       continue;
     }
     if (Math.hypot(q.x - player.x, q.y - player.y) > 2000) continue;
-    if (!friends.seenH.has(q.i) && onScreen(q.x, q.y, 0)) { friends.seenH.add(q.i); save(); }
     const C = holeCells(q), own = new Set(C.map(c => c + ''));
     for (const [x, y] of C) for (const [u, v] of NEAR4) if (!own.has((x + u) + ',' + (y + v)) && isWater(x + u, y + v) && !q.from) q.from = [(x + u + 0.5) * CELL, (y + v + 0.5) * CELL];
-    if (q.from) { q.openT = now; q.full = false; friends.dug.add(q.i); friends.seenH.add(q.i); if (digging) setDigging(false); setBuild(false); save(); }
+    if (q.from) { q.openT = now; q.full = false; friends.dug.add(q.i); if (digging) setDigging(false); setBuild(false); save(); }
   }
 }
 function meetGiraffe(g) {
@@ -11133,7 +11124,6 @@ function updateBadgers(dt) {
       eagles.push({ ...solo, bird: 'eagle', k, key: 'sett' + q.i, sett: q, hx: q.x, hy: q.y, x: q.x + B.ring, y: q.y, ang: 0, a: 0, alt: 1, st: 'circle', target: null, cd: 0, hp, mhp: hp, hurt: 0, t: 0, vx: 0, vy: 0, flap: 0 });
       q.left = n + 1;
     }
-    if (!friends.seenS.has(q.i) && onScreen(q.x, q.y, 0)) { friends.seenS.add(q.i); save(); }
   }
   for (let i = friends.rest.length - 1; i >= 0; i--) if ((friends.rest[i] -= dt) <= 0) { friends.rest.splice(i, 1); palIn = palIn || friends.pal === 'badger'; }
   if (friends.pal === 'badger') {
@@ -11165,7 +11155,7 @@ function settSnap(w, dt) {
 }
 function freeSett(q) {
   if (friends.sett.has(q.i)) return;
-  friends.sett.add(q.i); friends.seenS.add(q.i); q.openT = now; save();
+  friends.sett.add(q.i); q.openT = now; save();
 }
 function meetBadgers(q) {
   if (friends.sett.size > 1) { floatText(q.x, q.y - 40, '🦡 +' + SETT_N + ' badgers', '#ffd98a', 18); save(); return; }
@@ -11273,7 +11263,6 @@ function updateChicks(dt) {
           st: 'circle', target: null, cd: j * 0.35, hp: h, mhp: h, hurt: 0, t: 0, vx: 0, vy: 0, flap: j * 1.3 });
       }
     }
-    if (!friends.seenR.has(q.i) && onScreen(q.x, q.y, 0)) { friends.seenR.add(q.i); save(); }
   }
   if (friends.pal === 'chick') {
     const want = chickN();
@@ -11328,7 +11317,7 @@ function chickFly(c, dt) { // true once it has gone
 }
 function freeRoost(q) {
   if (friends.roost.has(q.i)) return;
-  friends.roost.add(q.i); friends.seenR.add(q.i); q.openT = now; save();
+  friends.roost.add(q.i); q.openT = now; save();
 }
 function meetChicks(q) {
   if (friends.roost.size > 1) { floatText(q.x, q.y - 150, '🐦 +' + FLOCK + ' chickadees', '#ffd98a', 18); save(); return; }
@@ -11680,14 +11669,15 @@ function drawRavenArrow() {
 }
 // ---------- the marks on the map ----------
 // The owner's, 2026-12-30: small, and general, one icon a kind of place, never which one it is (which animal, which
-// item, which event). The same list on the map and the minimap: ravens and animal friends' places once you have seen
-// them, until they are fed or freed; treasures a raven marked, until opened; the mercenaries' camps; the event under way.
+// item, which event). The same list on the map and the minimap: every raven and animal friend's place from
+// the moment you venture forth (the owner's), until fed or freed; treasures a raven marked, until opened; the mercenaries' camps; the event under way.
 const MARK_SC = 0.62, MARK_MINI = 0.4; // of a disc 14 px round
 function mapMarks() {
   const out = [];
+  if (!state.ventured) return out; // (a clean map while the safe zone stands)
   for (const q of MERCS) if (q.x) out.push({ kind: 'merc', x: q.x, y: q.y, done: band.have.includes(q.id) });
-  for (const r of RAVENS) if (hunt.seen.has(r.i) && !ravenGone(r)) out.push({ kind: 'raven', x: r.x, y: r.y });
-  for (const q of cagesSeen()) out.push({ kind: 'friend', x: q.x, y: q.y });
+  for (const r of RAVENS) if (r.x && !ravenGone(r)) out.push({ kind: 'raven', x: r.x, y: r.y });
+  for (const q of RESCUES) if (q.x && !helped(q)) out.push({ kind: 'friend', x: q.x, y: q.y });
   for (const t of hunt.found) if (!t.open) out.push({ kind: 'treasure', x: t.x, y: t.y });
   const e = eventMark(); if (e) out.push({ kind: 'event', x: e.x, y: e.y });
   return out;

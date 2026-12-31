@@ -14,7 +14,7 @@ This page describes the game as it plays today. Where it's headed (more units, b
 - 🦫 **Family at a glance**: beside the 🦫 count (family / room) a small black bar shows how many beavers are on a job, then how many are workers, demolition beavers, warriors and archers, each number in the colour that job wears in the field (workers blue, demolition yellow, warriors red, archers green). It's there wherever you are.
 - 📊 **Tallies**: under the tree and family counts, the HUD keeps a running count of ☠️ enemies killed (wolves, hunters, eagles, storm beasts and wasps, by anyone: fighters or lightning) and 🪦 beavers lost (every kit that dies). They're saved with your game.
 - 🗺️ **Map**: the round dam button above the ? (or M) opens a big overhead map: the river, your canals and ponds, every dam with its level, cliffs, and where the forest still stands versus where you've cleared it. Open ground is coloured by biome (white north, tan east, rust west, dark green south) and each biome has its name on it. Drag to pan, pinch (or scroll) or use −/+ to zoom, 🎯 to jump back to yourself. The game pauses while it's open.
-- **Small general icons on the map and minimap** say what kind of place it is, never which one: a bird for a raven and a paw for an animal friend (both once you've seen them, until fed or freed), a chest for a treasure a raven marked, a ! for tonight's event.
+- **Small general icons on the map and minimap** say what kind of place it is, never which one: a bird for a raven and a paw for an animal friend (all of them from the moment you venture forth, until fed or freed), a chest for a treasure a raven marked, a ! for tonight's event.
 - ⚙️ **View settings** (beside the ? on the map): zoom the game in or out 5% at a time, and set how far and how fast the view shifts as you run. They're remembered on your device.
 
 ## You only lead
@@ -189,14 +189,14 @@ A tap item has its own button between Build and the strategy (or X). Its recharg
 
 ## Animal friends: the monkeys
 
-- **Three pairs of monkeys are caged in the Painforest** (south), one pair each in threats 2, 4 and 6, in a hunter's camp. A small brown arrow points to one once you're within 40 m, and it stays on your map from when you first see it.
+- **Three pairs of monkeys are caged in the Painforest** (south), one pair each in threats 2, 4 and 6, in a hunter's camp. A small brown arrow points to one once you're within 40 m, and its place is on your map until you free them.
 - **Beat the hunter and the cage opens.** The two monkeys join you for good; that camp never comes back.
 - **They carry your loggers' wood.** They wait in the trees near you, take the wood of any logger at least half full, top up from others close by and swing it to the nearest dam, straight over trees, cliffs and water. The logger never stops chopping; one that fills up first hauls its own as always.
 - Each carries a kit's full load, so they get stronger with your Haul. Nothing attacks them and they take no beaver room. When they have nothing to carry they stand with your workers. In Defensive and Retreat they stay in the workers' formation and take nothing new.
 
 ## Animal friends: the giraffes
 
-- **Three giraffes are stranded in Tuskland** (east), one each in threats 2, 4 and 6, each at a dried-up waterhole about 40 m from the river. They show up the same way as the monkeys: an arrow from 40 m, and a mark on the map once seen.
+- **Three giraffes are stranded in Tuskland** (east), one each in threats 2, 4 and 6, each at a dried-up waterhole about 40 m from the river. They show up the same way as the monkeys: an arrow from 40 m, and a mark on the map.
 - **Dig a canal to the waterhole** and it fills, the giraffe drinks and joins you for good. You'll need loggers to clear the way, since canals need open ground.
 - **Three archers ride on each giraffe.** They climb up by themselves, deal **20% more damage** and take **half damage**. They don't shoot any farther. The giraffes walk at the sides of your archers' formation. Nothing attacks the giraffe itself; if a rider dies, the nearest archer takes the seat. At a dam they climb down and nap with everyone else.
 - **One kind of animal travels with you at a time.** New friends come along at once; swap at a dam in the 🎒 menu.

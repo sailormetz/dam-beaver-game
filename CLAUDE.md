@@ -77,7 +77,7 @@ The body `#7d58b8`, one head band `#54368a` in the other jobs' place, and nothin
 
 - **The owner's:** small icons, one general one a kind of place, never which one it is (which animal, item or event). **A new kind of place goes in `mapMarks()` and `mapMark()`**, the one list for the map, the minimap and what the biome names keep clear of.
 - Bird = raven, paw = animal friend, chest = treasure, ! = event, crossed swords = mercenary camp (off). Looks, sizes (`MARK_SC`, `MARK_MINI`) and events on the minimap mine. The banner, edge arrows and `?godview` still name the thing.
-- **Ravens are on the map now, once seen, until fed (when is mine, the friends' rule):** `hunt.seen`, saved as `s` in `db3_hunt`; an older save has seen none.
+- **Every raven and animal friend is on the map from the moment you venture forth, until fed or freed; treasures still only once a raven marks one (the owner's, later the same day).** Nothing tracks what you have seen any more: `hunt.seen`, `friends.seen*` and `cagesSeen` are gone, and those fields in older saves (`s`, `hs`, `bs`, `cs`) are ignored. Where any entry says a place goes on the map once seen, this wins. A clean map before venturing is mine, accepted.
 - Checked at 375x812: every kind but the camps' on both maps, a raven fed, a reload. Not checked: a real phone.
 
 ## BADGERS DRAWN SMALLER (2026-12-30, the owner's: "just very large")
