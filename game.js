@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798761585;
+const BUILD = 1798762087;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -495,10 +495,12 @@ function lakeLine(P) {
 function lakeRibbon(L, half) {
   const n = L.length, H = L.map((p, i) => half(i / (n - 1))), nm = L.map((p, i) => { const a = L[Math.max(0, i - 1)], b = L[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(a[1] - b[1]) / l, (b[0] - a[0]) / l]; });
   const m = Math.max(...H), X = L.map(p => p[0]), Y = L.map(p => p[1]);
+  const chunks = []; for (let i = 0; i < n - 1; i += 16) { const x = X.slice(i, i + 17), y = Y.slice(i, i + 17), k = m + 14; chunks.push([Math.min(...x) - k, Math.min(...y) - k, Math.max(...x) + k, Math.max(...y) + k]); }
   return { L, H, nm, box: [Math.min(...X) - m, Math.min(...Y) - m, Math.max(...X) + m, Math.max(...Y) + m],
     sd(u, v) {
       let best = 1e9;
       for (let i = 0; i < n - 1; i++) {
+        if (i % 16 === 0) { const c = chunks[i / 16]; if (u < c[0] || v < c[1] || u > c[2] || v > c[3]) { i += 15; continue; } } // (a stretch too far off to matter)
         const ax = X[i], ay = Y[i], ex = X[i + 1] - ax, ey = Y[i + 1] - ay, t = Math.max(0, Math.min(1, ((u - ax) * ex + (v - ay) * ey) / (ex * ex + ey * ey || 1)));
         const d = Math.hypot(u - ax - ex * t, v - ay - ey * t) - (H[i] + (H[i + 1] - H[i]) * t); if (d < best) best = d;
       }
@@ -547,47 +549,97 @@ function tangle(out, P, s) {
   }
   out.push(lakeBody('tangle', 'S', arms, { nm: 'Tangle ' + s }));
 }
-// The west: every so often along the river a stream wanders off and ends in a small pool, many forking to two.
-// Each is tried a few ways and kept only where it stays in the west and clear of the river and of the others.
-const SPUR_GAP = [26, 62], SPUR_LEN = [15, 80], SPUR_POOL = [2, 4.4], SPUR_TO = 850; // cells along the river between them; long; a pool's half width; how far out
-function riverSpurs(out) {
+// The west's middle, which the river only goes round: links join its U bends across it, each winding as the river does
+// and widening into lakes on the way (the owner's: "connect the U segments of the main river in the west and put a body
+// of water along that connecting segment"). Ends are [x, y] on the river, or the lake another link made. lakes: [how
+// far along, half width, how stretched], in cells.
+const WEST_LINKS = [
+  { at: [[-240, -79], [-268, -40], [-250, 0], [-205, 26], [-155, 62]], lakes: [[0.5, 12, 1.25]] },                                   // the near north bend to the near south one
+  { at: [0, [-318, -24], [-372, 22], [-408, 70], [-438, 140], [-505, 190], [-532, 286]], lakes: [[0.4, 19, 1.1], [0.72, 8, 1.3]] },  // on to the far south bend
+  { at: [1, [-452, 0], [-500, -84], [-560, -180], [-618, -262], [-662, -362]], lakes: [[0.36, 14, 1.35], [0.7, 6.5, 1.1]] },         // and to the far north one
+];
+function windLine(L, amp, wave, seed) { // push a line out sideways in uneven waves, its two ends left where they are
+  const n = L.length; let ph = hash(seed, 1, 354) * 6.283;
+  return lakeLine(L.map((p, i) => {
+    const a = L[Math.max(0, i - 3)], b = L[Math.min(n - 1, i + 3)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    ph += 6.283 / (wave * (0.6 + 0.9 * vnoise(i / wave, seed, 355)));
+    const u = amp * (0.3 + 1.1 * vnoise(i / wave / 1.3, seed, 356)) * Math.min(1, i / 30, (n - 1 - i) / 30) * Math.sin(ph);
+    return [p[0] - (b[1] - a[1]) / l * u, p[1] + (b[0] - a[0]) / l * u];
+  }).filter((p, i) => i % 3 === 0 || i === n - 1));
+}
+function westLinks(out) {
+  const big = [], on = p => { if (typeof p === 'number') return [big[p].x, big[p].y]; const q = riverNear(p[0], p[1]); return q ? [q[1], q[2]] : p; };
+  const arms = [], lakes = []; // (one body, or a link would be drawn over the lake it starts from)
+  const made = WEST_LINKS.map((K, k) => {
+    const L = windLine(windLine(lakeLine([on(K.at[0]), ...K.at.slice(1, -1), on(K.at[K.at.length - 1])]), 22, 95, k * 2 + 1), 7, 46, k * 2 + 2);
+    const pools = K.lakes.map(([t, R, sx], i) => { const p = L[Math.round(t * (L.length - 1))]; return lakeBlob(p[0], p[1], R, hash(k, i, 357), sx, 0.95, 1.25); });
+    big.push(pools[0]);
+    arms.push(lakeRibbon(L, t => 1.35 + 0.5 * lakeNoise(t, 60 + k, L.length / 14))); lakes.push(...pools);
+    return { L, pools };
+  });
+  out.push(lakeBody('spur', 'W', [...arms, ...lakes], { pools: lakes, nm: 'The west links' })); return made;
+}
+// Offshoots of the river and of the links, ending in small pools, no two alike (the owner's: they were "all the same
+// length basically" and should "pursue more deep into the middle"): a third are stubs, a third middling, and a third
+// set out for the emptiest ground they can reach and throw side streams on the way. Each is tried a few ways and kept
+// only where it stays in the west and clear of all other water.
+const SPUR_TO = 850; // how far out, cells
+function riverSpurs(out, links) {
   riverReach(SPUR_TO, 0);
-  const near = (x, y) => { const q = riverNear(x, y); return q ? q[0] : RIVER_FAR; }, taken = [], west = (x, y) => biome(Math.floor(x), Math.floor(y)).W > 0.98;
-  const walk = (x, y, a, len, r) => { // a wandering line, or null where it runs into something
-    const L = [[x, y]], ph = r() * 6.28, bend = 0.6 + r() * 0.7, wl = 8 + r() * 8; let d = a;
+  const taken = [], all = []; // all: other water, [x, y, its half width]
+  for (const P of riverPts) for (let i = 0; i < P.length; i += 12) if (Math.hypot(P[i], P[i + 1]) < SPUR_TO + 60) all.push([P[i], P[i + 1], 1.5]);
+  const lk = []; for (const K of links) { K.L.forEach((p, i) => { if (i % 2 === 0) { lk.push([p[0], p[1], 0]); if (i % 6 === 0) all.push(lk[lk.length - 1]); } }); for (const b of K.pools) { lk.push([b.x, b.y, b.r * 1.3]); all.push(lk[lk.length - 1]); } }
+  const gap = (L, x, y) => { let m = 1e9; for (const q of L) { const d = Math.hypot(q[0] - x, q[1] - y) - (q[2] || 0); if (d < m) m = d; } return m; };
+  const near = (x, y) => { const q = riverNear(x, y); return Math.min(q ? q[0] : RIVER_FAR, gap(lk, x, y)); }, west = (x, y) => biome(Math.floor(x), Math.floor(y)).W > 0.98;
+  // a wandering line len cells long, or to `to`; null where it runs into something. own: the stream it leaves
+  const walk = (x, y, a, len, r, to, own = []) => {
+    const L = [[x, y]], ph = r() * 6.28, bend = 0.4 + r() * 0.6, wl = 7 + r() * 9, slow = 0.35 + r() * 0.4, sl = 24 + r() * 24; // two waves, quick and slow
+    let d = a;
     for (let l = 3; l <= len; l += 3) {
-      d += (r() - 0.5) * 0.35; const q = d + bend * Math.sin(ph + l / wl * 3.14) - bend * Math.sin(ph) * Math.max(0, 1 - l / 9);
+      if (to) { const e = Math.atan2(to[1] - y, to[0] - x) - d; d += Math.atan2(Math.sin(e), Math.cos(e)) * Math.min(0.3, l / 60); if (Math.hypot(to[0] - x, to[1] - y) < 6) return L; }
+      d += (r() - 0.5) * 0.35; const q = d + bend * Math.sin(ph + l / wl * 3.14) - bend * Math.sin(ph) * Math.max(0, 1 - l / 9) + slow * Math.sin(l / sl * 3.14);
       x += Math.cos(q) * 3; y += Math.sin(q) * 3;
-      if (!west(x, y) || near(x, y) < Math.min(8, l * 0.6)) return null;
-      if (taken.some(t => Math.hypot(t[0] - x, t[1] - y) < 13)) return null;
+      const off = Math.min(7, l * 0.6);
+      if (!west(x, y) || near(x, y) < off || gap(taken, x, y) < 11 || (own.length && gap(own, x, y) < off)) return null;
       L.push([x, y]);
     }
-    return L;
+    return to ? null : L;
   };
-  riverPts.forEach((P, h) => {
-    let next = 12;
-    for (let i = 20; i < P.length - 20; i += 2) {
-      if (i / 2 < next) continue;
-      const x = P[i], y = P[i + 1]; if (Math.hypot(x, y) > SPUR_TO) break;
-      if (!west(x, y)) continue;
-      let n = 0; const r = () => hash(i, h * 1000 + n++, 353), along = Math.atan2(P[i + 7] - P[i - 5], P[i + 6] - P[i - 6]);
-      let made = null;
-      for (let t = 0; t < 16 && !made; t++) {
-        const len = SPUR_LEN[0] + (SPUR_LEN[1] - SPUR_LEN[0]) * r() ** 1.4 * (1 - t * 0.05), L = walk(x, y, along + (r() < 0.5 ? 1 : -1) * (0.9 + r() * 0.7), len, r);
-        if (L) made = [L];
-      }
-      if (!made) { next = i / 2 + 5; continue; }
-      const L = made[0], m = Math.floor(L.length * (0.4 + 0.2 * r()));
-      if (L.length > 7 && r() < 0.7) { const [u, v] = [L[m], L[m + 1]], q = walk(u[0], u[1], Math.atan2(v[1] - u[1], v[0] - u[0]) + (r() < 0.5 ? 1 : -1) * 1.1, 10 + r() * 22, r); if (q && Math.hypot(q[q.length - 1][0] - L[L.length - 1][0], q[q.length - 1][1] - L[L.length - 1][1]) > 14) made.push(q); }
-      const shapes = [], pools = [];
-      made.forEach((l, k) => {
-        shapes.push(lakeRibbon(lakeLine(l), t => (k ? 1 : 1.35 - 0.35 * t) + 0.3 * lakeNoise(t, i, 9)));
-        const [u, v] = l[l.length - 1], R = SPUR_POOL[0] + (SPUR_POOL[1] - SPUR_POOL[0]) * r() * (k ? 0.6 : 1); pools.push(lakeBlob(u, v, R, r(), 1 + 0.4 * r(), 0.95, 1.2));
-        taken.push(...l);
-      });
-      out.push(lakeBody('spur', 'W', [...shapes, ...pools], { pools })); next = i / 2 + SPUR_GAP[0] + (SPUR_GAP[1] - SPUR_GAP[0]) * r();
+  const lines = [...riverPts, ...links.map(K => K.L.flat())];
+  const starts = []; // places to set out from, unevenly spaced, the long ones first so they have the room
+  lines.forEach((P, h) => {
+    for (let i = 24, n = 0; i < P.length - 24; n++) {
+      const x = P[i], y = P[i + 1], r = Math.hypot(x, y); if (h < 2 && r > SPUR_TO) break;
+      if (!west(x, y) || links.some(K => K.pools.some(b => Math.hypot(b.x - x, b.y - y) < b.r * 1.5 + 3))) { i += 10; continue; }
+      const roll = hash(n, h, 358); starts.push({ x, y, h, i, kind: roll < 0.34 ? 0 : roll < 0.66 ? 1 : 2, a: Math.atan2(P[i + 7] - P[i - 5], P[i + 6] - P[i - 6]) });
+      i += 2 * Math.round((9 + 62 * hash(n, h, 359) ** 1.6) * (r < 75 ? 2.6 : 1)); // (few by the home woods)
     }
   });
+  for (const s of starts.sort((a, b) => b.kind - a.kind)) {
+    let n = 0; const r = () => hash(s.i, s.h * 1000 + n++, 353), made = [], pools = [], shapes = [];
+    const pool = (p, lo, hi) => pools.push(lakeBlob(p[0], p[1], lo + (hi - lo) * r(), r(), 1 + 0.5 * r(), 0.95, 1.25));
+    for (let t = 0; t < 14 && !made.length; t++) {
+      let L = null;
+      if (s.kind === 2) {
+        let to = null, best = 14;
+        for (let k = 0; k < 30; k++) { const q = r() * 6.283, l = 45 + 150 * r(), u = s.x + Math.cos(q) * l, v = s.y + Math.sin(q) * l; if (!west(u, v)) continue; const g = Math.min(gap(all, u, v), gap(taken, u, v)); if (g > best) { best = g; to = [u, v]; } }
+        if (to) { const e = Math.atan2(to[1] - s.y, to[0] - s.x) - s.a; L = walk(s.x, s.y, s.a + (Math.sin(e) > 0 ? 1 : -1) * 1.3, 420, r, to); }
+      }
+      if (!L && (s.kind < 2 || t > 9)) L = walk(s.x, s.y, s.a + (r() < 0.5 ? 1 : -1) * (0.9 + r() * 0.7), s.kind ? 18 + 62 * r() * (1 - t * 0.05) : 9 + 12 * r(), r);
+      if (L) made.push(L);
+    }
+    if (!made.length) continue;
+    const L = made[0], long = L.length > 20; pool(L[L.length - 1], ...(long ? [3.4, 7.5] : s.kind ? [2.1, 4.4] : [1.7, 2.7]));
+    if (long && r() < 0.6) pool(L[Math.round(L.length * (0.35 + 0.35 * r()))], 2.2, 4.8); // one it runs through
+    for (let m = 5 + Math.floor(r() * 6); m < L.length - 5; m += 4 + Math.floor(r() * 16)) { // side streams
+      if (!long && r() < 0.5) break;
+      const a = Math.atan2(L[m + 1][1] - L[m][1], L[m + 1][0] - L[m][0]);
+      for (let t = 0; t < 5; t++) { const q = walk(L[m][0], L[m][1], a + (r() < 0.5 ? 1 : -1) * (0.9 + 0.5 * r()), 8 + 48 * r() ** 2, r, null, made.flat()); if (q && pools.every(b => Math.hypot(b.x - q[q.length - 1][0], b.y - q[q.length - 1][1]) > b.r + 7)) { made.push(q); pool(q[q.length - 1], 1.7, 4); break; } }
+    }
+    made.forEach((l, k) => { shapes.push(lakeRibbon(lakeLine(l), t => (k ? 1.05 : 1.4 - 0.35 * t) + 0.35 * lakeNoise(t, s.i + k, l.length / 4))); taken.push(...l); });
+    for (const b of pools) taken.push([b.x, b.y, b.r]);
+    out.push(lakeBody('spur', 'W', [...shapes, ...pools], { pools, len: made.map(l => l.length * 3 - 3) }));
+  }
 }
 function greatWaters() {
   if (greatMemo) return greatMemo;
@@ -595,7 +647,7 @@ function greatWaters() {
   // N: the Long Ice runs away from home through threats 3 and 4; the Far Ice, bigger, lies across the way in 6 and 7
   alpineLake(out, 'The Long Ice', [[70, -172], [96, -200], [93, -236], [110, -272], [94, -312]], 13, [[0.2, -0.97, 0.5, 3], [0.36, -0.3, 0.97, 5], [0.55, -0.97, 0.35, 7], [0.7, -0.5, 0.97, 9], [0.86, -0.97, 0.6, 11]]);
   alpineLake(out, 'The Far Ice', [[-222, -428], [-186, -462], [-146, -470], [-104, -500], [-62, -494], [-20, -524]], 16, [[0.13, -0.3, 0.97, 13], [0.28, -0.97, 0.3, 15], [0.44, -0.2, 0.97, 17], [0.58, -0.97, 0.45, 19], [0.74, -0.4, 0.97, 21], [0.88, -0.97, 0.3, 23]]);
-  riverSpurs(out);
+  riverSpurs(out, westLinks(out));
   // E: three Big Drinks, near, middle and far, spread over the biome
   out.push(lakeBody('drink', 'E', [lakeBlob(196, -10, 12.5, 0.31, 1.3, 0.95), lakeBlob(210, -3, 7.5, 0.7, 1.1)], { nm: 'Big Drink 1' }));
   out.push(lakeBody('drink', 'E', [lakeBlob(360, 150, 12, 0.83, 1, 1.15), lakeBlob(350, 137, 8, 0.45, 1.15)], { nm: 'Big Drink 2' }));
@@ -9026,7 +9078,7 @@ const SHORE = { // [cells past the edge, colour], the widest first; below 0 is i
   sink: [[0.75, '#83866f'], [0.55, '#bdbca6'], [0, '#0c3b4b'], [-0.28, '#2bb0c6'], [-0.75, '#1583ae'], [-1.3, '#0b568c']],
   ice: [[0.6, '#f8fbfd'], [0, '#cfe8f1'], [-1.2, '#b9dcea'], [-5, '#a6d0e2']],
   lead: [[0.28, '#eaf7fb'], [0, '#2d6b88'], [-0.45, '#1b4a63']],
-  spur: [[0.13, 'rgb(201,178,122)'], [0, 'rgb(61,143,196)'], [-1.25, '#3a7ea9'], [-2.1, '#346d92']], // (the river's own colours)
+  spur: [[0.13, 'rgb(201,178,122)'], [0, 'rgb(61,143,196)'], [-1.25, '#3a7ea9'], [-2.1, '#346d92'], [-4.5, '#2f6184'], [-8, '#2a5676']], // (the river's own colours)
   drink: [[3.2, '#c6a064'], [1.5, '#a98250'], [0, '#bba872'], [-0.8, '#a5a880'], [-1.9, '#8ea690'], [-3.4, '#7ba29b'], [-5.5, '#6a9b9f'], [-8.5, '#5b92a0'], [-12, '#5089a0']],
   tangle: [[0.13, 'rgb(92,80,54)'], [0, 'rgb(52,150,140)']],
 };
@@ -9041,8 +9093,8 @@ function lakeBits(b) {
   const trail = (x, y, q, len) => { for (let i = 0, a = q; i < len; i++) { x += Math.cos(a) * 0.42; y += Math.sin(a) * 0.42; a += (rnd() - 0.5) * 0.35; const o = i % 2 ? 0.1 : -0.1; put('hoof', x - Math.sin(a) * o, y + Math.cos(a) * o, 1, a); } };
   if (b.kind === 'spur') for (const p of b.pools) { // leaves drifted into the pool, now and then a drowned trunk
     const inside = (many, lo, hi, f) => { for (let i = 0; i < many; i++) { const q = rnd() * 6.283, l = p.R(q) * (lo + (hi - lo) * rnd()); f(p.x + Math.cos(q) * l, p.y + Math.sin(q) * l); } };
-    inside(Math.round(9 * p.r), 0.55, 0.97, (x, y) => put('leaf', x, y, 4.5 + rnd() * 2.5, rnd() * 6, AUTUMN[Math.floor(rnd() * 5)][0]));
-    if (p.r > 3) inside(1 + Math.floor(rnd() * 3), 0.2, 0.7, (x, y) => put('snag', x, y, 26 + rnd() * 24, rnd()));
+    inside(Math.round(9 * p.r), p.r > 6 ? 0.8 : 0.55, 0.97, (x, y) => put('leaf', x, y, 4.5 + rnd() * 2.5, rnd() * 6, AUTUMN[Math.floor(rnd() * 5)][0]));
+    if (p.r > 3) inside(1 + Math.floor(rnd() * p.r * 0.9), 0.2, 0.85, (x, y) => put('snag', x, y, 26 + rnd() * 24, rnd()));
   }
   if (b.kind === 'drink') {
     spots(190, 0.15, 3, (x, y) => put('crack', x, y, 9 + rnd() * 11, rnd() * 6));
