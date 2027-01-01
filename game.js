@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798834280;
+const BUILD = 1798836675;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -2145,7 +2145,7 @@ function treeAt(cx, cy) {
 
 // ---------- hills ----------
 // The owner's, 2027-01-01: hills for looks only, whatever stands on one is drawn higher; nothing in the rules asks for
-// them. South very few, large and gentle; west small and frequent; north big; east and the home woods none. In
+// them. West small and frequent; north big; south (it had a few, they never read as hills), east and the home woods none. In
 // ?godview only for now (&hills=0 there shows the land without them). Numbers, looks and places are proposals.
 // A land is cut into squares of `tile` cells; `some` of them hold one hill, `R` cells from its middle to its foot and
 // `H` px high. It lies wholly inside its square, land and open ground (no cliff, river or lake under any of it), on the spot of
@@ -2154,7 +2154,6 @@ const HILLS = !/[?&]hills=0\b/.test(location.search);
 const HILL = { // shade: the shadow round its edge (rgb, and how strong at its darkest); light: what makes it lighter than the ground (rgb, and how much more of it this land needs: snow is nearly white already); tint: the same for the flat look
   N: { tile: 20, some: 0.75, R: [4.2, 5.8], H: [66, 92], sd: 400, shade: [84, 112, 150, 0.5], light: [255, 255, 255, 2.1], tint: [255, 255, 255] },
   W: { tile: 9, some: 0.8, R: [1.5, 2.3], H: [20, 31], sd: 420, shade: [48, 62, 20, 0.42], light: [226, 236, 140, 1], tint: [184, 222, 108] },
-  S: { tile: 36, some: 0.7, R: [4.8, 5.4], H: [40, 54], sd: 440, shade: [2, 20, 14, 0.62], light: [126, 204, 138, 0.8], tint: [104, 190, 128] },
 };
 const HILL_TRIES = 14, HILL_FROM = 40, HILL_PX = 2; // none nearer the start than HILL_FROM cells; HILL_PX: world px to a pixel of its shading, at least (hillArt: more on a big hill, or working one out takes 150 ms and the game hitches)
 const hillMemo = new Map();
@@ -12703,7 +12702,7 @@ function walkStart() {
 #walkUi button.on { background: #a33a2a; }`;
   document.head.appendChild(st);
   const ui = document.createElement('div'); ui.id = 'walkUi';
-  ui.innerHTML = '<button data-h="N" aria-label="A hill in the north">⛰️N</button><button data-h="W" aria-label="A hill in the west">⛰️W</button><button data-h="S" aria-label="A hill in the south">⛰️S</button>' +
+  ui.innerHTML = '<button data-h="N" aria-label="A hill in the north">⛰️N</button><button data-h="W" aria-label="A hill in the west">⛰️W</button>' +
     '<button data-w aria-label="Enemies on or off">🐺</button><button data-g aria-label="Back to god view">👁️</button>';
   document.body.appendChild(ui);
   ui.querySelectorAll('[data-h]').forEach(b => { b.onclick = () => { walkHill(b.dataset.h); b.blur(); }; });
