@@ -37,9 +37,13 @@ The entries further down were written for `dam-beaver` and describe ladders, tre
 - Cliffs with the water, threat 2 to 1.8 km: W 9% fewer blocks, S 5, N 4, E 1 (before the fourth round); ground walled in by cliffs W 338 > 150 cells. Scraps in the west 159 without water, 194 with it, 118 now.
 - `greatWaters()`: the Long Ice (476 x 95 m, threats 3 and 4) and the Far Ice (713 x 103 m, 6 and 7), frozen, walked on, their cracks water; five drinks; the west's links and offshoots, out to 850 cells; six tangles (three of about 600 m between the river's first and second stretch across the south, three of about 1.2 km on to the third). `pondIn` gives the sinkholes, one to a square of 198 m.
 - `lakeAt(cx, cy)`: 1 water, 2 ice, 3 bank with no trees or cliffs. A body is blobs and ribbons, each with its distance to the edge (`sd`) and outline (`path`).
-- Trees with today's thinner forest (87%), before > with the water, threats 1 to 8: W 75 / 76 / 74 / 72 / 70 / 70 / 72 / 71 > 74 / 67 / 68 / 63 / 65 / 62 / 66 / 65, N threats 3 to 6 73 / 73 / 70 / 70 > 69 / 70 / 68 / 63, E 3 to 7 at most 3.5 lower, S 2 to 8 1 to 6 lower. 3 of the 36 places would move.
+- Trees at 90% thick forest, before > with the water, threats 1 to 8: W 76 / 78 / 76 / 74 / 73 / 73 / 75 / 74 > 75 / 69 / 70 / 65 / 67 / 64 / 68 / 67, N threats 3 to 6 75 / 75 / 73 / 73 > 71 / 72 / 71 / 65, E 3 to 7 77 / 74 / 73 / 74 / 72 > 73 / 73 / 71 / 72 / 71, S 2 to 8 79 / 78 / 79 / 78 / 80 / 80 / 81 > 77 / 74 / 73 / 75 / 76 / 76 / 77; the owner is fine with it. 3 of the 36 places would move.
 - A hidden browser pane hardly fills in the far zoom: that is not a slow game.
 - Not done: any effect on play (healing, gatherings, dams on a shore), old saves, enemies' homes, `PLAN`.
+
+## THICK FOREST IS 90% TREES (2026-12-31, the owner's, on the branch `biome-waters`; "whatever average density with water that comes out to is fine"). Where any entry gives other `clump`, or says a biome must hold at least 75% trees, this wins.
+
+`clump` 0.9 in all four biomes (87% in the entry below). Shares by threat are in THE BIOMES' OWN WATER above. `PLAN` is unchanged without the water. Not played.
 
 ## THICK FOREST IS 87% TREES (2026-12-31, the owner's). Where any entry gives other `clump`, or says every biome holds at least 75% trees, this wins.
 
