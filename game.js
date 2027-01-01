@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798837807;
+const BUILD = 1798841548;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -2164,7 +2164,10 @@ const hillMemo = new Map();
 // much less so on the dark side (below 0: on the other side, so it is brightest along the crest); soft: how gently the slope starts (0 a dome, steepest at its foot; 1 a swell); deep: its depth up the screen, of its width
 // tall: times its height. Each land has its own
 const HILL_LOOK = {}; for (const k in HILL) HILL_LOOK[k] = { rim: 0.4, top: 0.18, back: 0.22, fade: 2, dark: 1, cast: 0, soft: 0, deep: 1, glow: 0, full: 0.6, lean: 0.4, dir: 60, tall: 1,
-  flat: 0, edge: -0.3, body: 0.35, lip: 0.1, cap: 0.25, capAt: 0.5, line1: 0, drop1: 0.05, wrap: 0.7, grad: 0, peak: 0.25, fall: 1.6, bare: 0, lit: 0, tsDark: 0.18, tsSize: 1, tsLong: 0 }; // flat 1: drawn as the trees are, see hillFlat
+  flat: 0, edge: -0.3, body: 0.35, lip: 0.1, cap: 0.25, capAt: 0.5, line1: 0, drop1: 0.05, wrap: 0.7, grad: 0, peak: 0.25, fall: 1.6, bare: 0, lit: 0, stump: 0, kit: 0, tsDark: 0.18, tsSize: 1, tsLong: 0 }; // flat 1: drawn as the trees are, see hillFlat
+// the owner's, 2027-01-01 (kit is mine: what the trees on a slope wear. At 0.66 a beaver on top lost its job's colour)
+Object.assign(HILL_LOOK.W, { flat: 1, cast: 2, bare: 1.3, lit: 0.66, stump: 0.66, kit: 0.4, tsDark: 0.18, tsSize: 0.6, tsLong: 1.1, line1: 0.2, drop1: 0.08, peak: 0.79, fall: 0.9, wrap: 0.55, body: 0.45, cap: 0.5, capAt: 0.6, edge: 0.15, lip: 0.19, dir: 70, deep: 0.5, tall: 1.3, soft: 0.3, grad: 0 });
+Object.assign(HILL_LOOK.N, { flat: 1, cast: 2, bare: 0.5, lit: 0.7, stump: 0.7, kit: 0.4, tsDark: 0.18, tsSize: 0.6, tsLong: 1.1, line1: 0.26, drop1: 0.07, peak: 0.25, fall: 1.6, wrap: 0.55, body: 0.54, cap: 1, capAt: 0.6, edge: 0.1, lip: 0.19, dir: 70, deep: 0.5, tall: 1.15, soft: 0.4, grad: 0 });
 const hillTop = h => h.H * HILL_LOOK[h.land].tall;
 function hillLook(land, o) { Object.assign(HILL_LOOK[land], o); for (const h of hillMemo.values()) if (h && h.land === land) h.cv = null; godTiles.clear(); godTilePx = 0; }
 // how far out from a hill's middle a place is: 1 at its foot
@@ -2293,6 +2296,7 @@ function hillFlat(h) {
 // `bare`: no tree stands on its light top, nor in front of it with its crown over it (1 the top as drawn, more: wider). The one
 // thing about a hill that touches play: those trees' wood is gone.
 // `lit`: trees grow lighter up it, in the steps its ground does.
+// `stump`: their stumps, the same way; `kit`: beavers, evenly as they climb rather than in steps, or they would blink.
 // `tsDark`, `tsSize`, `tsLong`: their shadows there: how dark, how big (1 as on flat ground), and how far they stretch down the hill, to its dark side
 // (in crown widths). All only with the flat look
 function hillAt(x, y) {
@@ -2323,15 +2327,27 @@ function treeShadow(t, R) {
   ctx.fill();
 }
 const HILL_SUN = { N: '#ffffff', W: '#fff3b0' }, litMemo = new WeakMap(); // what a tree lightens toward
-function hillLit(t, T) {
+function hillLit(t, T, what = 'lit') {
   const h = hillAt(t.x, t.y), K = h && HILL_LOOK[h.land];
-  if (!h || !K.lit) return T;
+  if (!h || !K[what]) return T;
   const r = hillRise(h, t.x, t.y); if (!r) return T;
-  const f = h.cv || (h.cv = hillFlat(h)), y = t.y - r, v = Math.round(K.lit * (f.inCap(t.x, y) ? 1 : f.inBody(t.x, y) ? 0.6 : 0.25) * hillK(h) * 50) / 50;
+  const f = h.cv || (h.cv = hillFlat(h)), y = t.y - r, v = Math.round(K[what] * (f.inCap(t.x, y) ? 1 : f.inBody(t.x, y) ? 0.6 : 0.25) * hillK(h) * 50) / 50;
   if (!v) return T;
   let m = litMemo.get(T); if (!m) litMemo.set(T, m = {});
   const k = h.land + v, c = HILL_SUN[h.land];
-  return m[k] || (m[k] = { ...T, leaf: mixHex(T.leaf, c, v), dark: mixHex(T.dark, c, v), mid: mixHex(T.mid || mixHex(T.dark, T.leaf, 0.5), c, v), bark: mixHex(T.bark || '#6b4423', c, v * 0.5) });
+  return m[k] || (m[k] = { ...T, leaf: mixHex(T.leaf, c, v), dark: mixHex(T.dark, c, v), mid: mixHex(T.mid || mixHex(T.dark, T.leaf, 0.5), c, v), bark: mixHex(T.bark || '#6b4423', c, v * 0.5), cut: mixHex('#e8c48a', c, v) });
+}
+// A beaver on a hill is drawn on a small canvas first and lightened there as one, its shadow left as it is
+const LIT_H = 110, litCv = document.createElement('canvas'), litC = litCv.getContext('2d'); litCv.width = litCv.height = LIT_H * 4;
+function kitLight(b) { const h = hillAt(b.x, b.y), v = h ? HILL_LOOK[h.land].kit : 0; return v ? v * hillRise(h, b.x, b.y) / hillTop(h) * hillK(h) : 0; }
+function drawLitBeaver(b, scale, tint, v) {
+  const main = ctx, X = b.x, Y = b.y, c = HILL_SUN[hillAt(X, Y).land];
+  shadow(X, Y + 6, 20 * scale, 9 * scale, 0.25);
+  litC.setTransform(1, 0, 0, 1, 0, 0); litC.globalCompositeOperation = 'source-over'; litC.globalAlpha = 1; litC.clearRect(0, 0, litCv.width, litCv.height); litC.setTransform(2, 0, 0, 2, 0, 0);
+  b.x = b.y = LIT_H; ctx = litC;
+  try { drawBeaver(b, scale, tint); } finally { ctx = main; b.x = X; b.y = Y; }
+  litC.setTransform(1, 0, 0, 1, 0, 0); litC.globalCompositeOperation = 'source-atop'; litC.globalAlpha = v; litC.fillStyle = c; litC.fillRect(0, 0, litCv.width, litCv.height);
+  ctx.drawImage(litCv, X - LIT_H, Y - LIT_H, LIT_H * 2, LIT_H * 2);
 }
 function drawHillFlat(h, k) {
   const K = HILL_LOOK[h.land], { shade: q, tint: lt } = HILL[h.land], rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`, f = h.cv, fill = (p, c, a) => { if (a > 0) { ctx.globalAlpha = Math.min(1, a) * k; ctx.fillStyle = c; ctx.fill(p); } };
@@ -7942,7 +7958,7 @@ const WILD_N = 3, MATE_NEAR = 15, MATE_FAR = 65 / 3, MATE_DROP = 4.6;
 // runs long before this line.)
 const mateFar = () => MATE_FAR;
 const mateSide = f => Math.floor(((Math.atan2(f.y - player.y, f.x - player.x) + Math.PI * 2.25) % (Math.PI * 2)) / (Math.PI / 2)); // 0 E, 1 S, 2 W, 3 N
-const HILL_MAX = 92; // px: the tallest hill
+const HILL_MAX = 110; // px: the tallest hill
 const onScreen = (x, y, pad = 120) => {
   if (Math.abs(x - viewX()) >= VW() / 2 + pad) return false;
   const d = y - player.y, v = VH() / 2 + pad;
@@ -9248,9 +9264,11 @@ function drawWandGlow(b, scale, a) {
   ctx.fillStyle = g; blob(x, y, R, R); ctx.restore();
 }
 function drawBeaver(b, scale, tint) {
+  const light = ctx === litC ? 0 : kitLight(b);
+  if (light > 0.01) { drawLitBeaver(b, scale, tint, light); return; }
   ctx.save();
   ctx.translate(b.x, b.y);
-  shadow(0, 6, 20 * scale, 9 * scale, 0.25);
+  if (ctx !== litC) shadow(0, 6, 20 * scale, 9 * scale, 0.25);
   const bob = b.moving ? Math.sin(b.walk) * 1.5 : b.eat ? Math.sin(now * 3 + b.x * 0.05) * 1.6 : 0; // a beaver growing up in the pond bobs in the water
   ctx.translate(0, bob - 4);
   ctx.rotate(b.a);
@@ -9818,10 +9836,10 @@ function draw() {
     const x = (cx + 0.2 + hash(cx, cy, 2) * 0.6) * CELL, gy = (cy + 0.2 + hash(cx, cy, 3) * 0.6) * CELL, y = gy - hillH(x, gy);
     if (dammed(x, gy)) continue; // no stumps in a pond either
     const t = treeKind(cx, cy);
-    const tw = TYPES[t].tw;
-    ctx.fillStyle = TYPES[t].bark || '#6b4423';
+    const tw = TYPES[t].tw, L = hillLit({ x, y: gy }, TYPES[t], 'stump');
+    ctx.fillStyle = L.bark || '#6b4423';
     ctx.beginPath(); ctx.ellipse(x, y - 2, tw / 2 + 1, tw / 3 + 1, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = '#e8c48a';
+    ctx.fillStyle = L.cut || '#e8c48a';
     ctx.beginPath(); ctx.ellipse(x, y - 4, tw / 2 - 0.5, tw / 3 - 0.5, 0, 0, 7); ctx.fill();
   }
 
