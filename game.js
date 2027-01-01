@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798822133;
+const BUILD = 1798826371;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -330,7 +330,7 @@ const canals = new Set();          // 'cx,cy'
 const outposts = [];               // built dams: { cx, cy, x, y, lv, pd: [dx, dy] pond direction }
 // Home areas the player has cleared (see enemy density): per kind, 'kx,ky' -> { g: times cleared, t: secs until it
 // is lived in again, at: the place it picked then { cx, cy }, old: a camp's earlier places }. Declared up here because load() fills it. Saved in localStorage `db3_homes`.
-const homes = { eagle: new Map(), hawk: new Map(), snake: new Map(), hunter: new Map(), wild: new Map(), rodent: new Map() };
+const homes = { eagle: new Map(), hawk: new Map(), snake: new Map(), hunter: new Map(), wild: new Map(), rodent: new Map(), herd: new Map() };
 let homesDirty = false;
 // the running event, the last one's id and the days whose night and day rolls are done (see events). Up here because save() reads them.
 let event = null, eventLast = '', eventRolled = { n: -1, d: -1 };
@@ -1371,7 +1371,7 @@ const MEAT_IC = '🥩', MEAT_SPOIL = 60, MEAT_CAP = 4;
 const MEAT_LATE = 4, MEAT_LATE_X = 4 / 3;
 const MEAT_DROP = { // pack / small: the chance of 1 piece; big: pieces at level 1
   snake: { pack: 0.25 }, fox: { pack: 0.25 }, wolf: { pack: 0.25 }, hog: { pack: 0.5 },
-  hawk: { small: 0.5 }, rodent: { small: 0.5 },
+  hawk: { small: 0.5 }, rodent: { small: 0.5 }, herd: { small: 1 }, // (a hunted animal: 1 piece, always; the herd grows)
   eagle: { big: 2 }, jaguar: { big: 3 }, moose: { big: 3 }, alpha: { big: 5 },
 };
 const meats = []; // piles on the ground: {x, y, n pieces, t secs left, by: the logger coming for it, no: loggers that can't reach it}
@@ -2427,9 +2427,9 @@ function meleeStep(e, dt, C, tx, ty, sp) {
   }
   if (!C.ok || C.ok(e)) { // the death whistle and the duck (see what the items do)
     if (feared(e)) { e.target = null; [tx, ty] = fleeFrom(e); sp = Math.max(sp, C.run); }
-    else if (lured(e)) { e.target = duck; sp = Math.max(sp, C.run); }
+    else if (!C.calm && lured(e)) { e.target = duck; sp = Math.max(sp, C.run); }
   }
-  sp *= C === ZOMBIE_STEP ? frostX(e) : frenzy(e);
+  sp *= C === ZOMBIE_STEP || C.calm ? frostX(e) : frenzy(e);
   const t = C.ok && !C.ok(e) ? null : e.target; // (a leaving wolf is after nobody)
   if (t) {
     tx = t.x; ty = t.y;
@@ -2695,6 +2695,7 @@ const THREAT = {
   HAWK: 1,       // threat where hawk territories start: threat 1, once you've ventured (the owner's hawk, 2026-12-20)
   EAGLE: 2,      // threat where eagle territories start (the owner's, 2026-12-20; they were from PEACE_EAGLE, 138 m, inside threat 1)
   WILD: 2,       // threat where the biome animals start (foxes, warthogs, jaguars, moose: the owner's)
+  HERD: 2,       // threat where the herds to hunt start (the owner's)
   RODENT: 1,     // threat where the rock-throwing rodents start: threat 1, so anywhere once you've ventured (the owner's)
 };
 try {
@@ -2790,8 +2791,8 @@ const KIND_X = 1.5, KIND_AT = [null, 'GRAY', 'WHITE'], kindX = k => Math.pow(KIN
 // Changing a DENSITY_KM2 number or an enemy's level is safe at any time: it re-cuts that enemy's squares, so its
 // places all move once and its saved records point at other squares (harmless: at worst something comes back early).
 const DENSITY_KM2 = [0, 20, 40, 70, 120, 200, 400, 800];
-const DENSITY = { hunter: 1, /* rare, the owner's, 2026-12-22 (uncommon, 2, before) */ eagle: 2, hawk: 4, snake: 4, wasp: 5, wild: 3, rodent: 3 }; // rare-ish camps, eagles here and there, snakes in many places, wasps all over; the rock-throwing rodents common
-const HOME_SEED = { hunter: 80, eagle: 70, hawk: 75, snake: 90, wasp: 30, wild: 110, rodent: 120 };
+const DENSITY = { hunter: 1, /* rare, the owner's, 2026-12-22 (uncommon, 2, before) */ eagle: 2, hawk: 4, snake: 4, wasp: 5, wild: 3, rodent: 3, herd: 1 /* the owner's: rare */ }; // rare-ish camps, eagles here and there, snakes in many places, wasps all over; the rock-throwing rodents common
+const HOME_SEED = { hunter: 80, eagle: 70, hawk: 75, snake: 90, wasp: 30, wild: 110, rodent: 120, herd: 700 };
 const homeSize = kind => Math.sqrt(1e6 / DENSITY_KM2[DENSITY[kind]]) / M_PER_CELL; // a home area's side, in cells
 const homeGen = (kind, key) => { const r = homes[kind].get(key); return r ? r.g : 0; };
 const homeResting = (kind, key) => { const r = homes[kind].get(key); return !!r && r.t > 0; };
@@ -2820,13 +2821,14 @@ function tickHomes(dt) { for (const k in homes) for (const r of homes[k].values(
 // that has been cleared picks its next place among everyone's PRESENT places, and that place is kept in its record
 // (r.at, saved), so one home moving never moves another. Wasp nests aren't in it: they are hidden in their trees.
 const STACK_M = 24; // about a phone screen's width (mine)
-const HOME_ORDER = ['hunter', 'eagle', 'wild', 'snake', 'hawk', 'rodent'];
+const HOME_ORDER = ['hunter', 'eagle', 'wild', 'snake', 'hawk', 'rodent', 'herd']; // (a new kind goes last, or the first places of those after it move)
 const HOME_OK = { // may this kind live on this cell?
   hunter: (cx, cy) => campOk(cx, cy),
   eagle: (cx, cy) => foeThreat(cx, cy) >= BIRD.eagle.from(),
   hawk: (cx, cy) => foeThreat(cx, cy) >= BIRD.hawk.from(),
   snake: (cx, cy) => !isCliff(cx, cy) && !isWater(cx, cy) && !lakeIn(cx, cy, 1),
   wild: (cx, cy) => foeThreat(cx, cy) >= THREAT.WILD && !isCliff(cx, cy) && !isWater(cx, cy) && !lakeIn(cx, cy, 1),
+  herd: (cx, cy) => foeThreat(cx, cy) >= THREAT.HERD && !isCliff(cx, cy) && !isWater(cx, cy) && !lakeIn(cx, cy, 1),
   rodent: (cx, cy) => foeThreat(cx, cy) >= THREAT.RODENT && !isCliff(cx, cy) && !isWater(cx, cy) && !lakeIn(cx, cy, 1),
 };
 const homeTurn = (kx, ky) => (kx & 1) + 2 * (ky & 1); // neighbouring squares never share a turn
@@ -4942,12 +4944,13 @@ function updateEagles(dt) {
     let gx, gy, sp = 170;
     const lu = !feared(e) && lured(e); // (the duck; the death whistle just below)
     if (lu) { if (e.st === 'circle') { e.st = 'hunt'; e.cd = Math.max(e.cd, 0.7); } e.target = duck; }
-    else if (e.target && (!targets.includes(e.target) || Math.hypot(e.target.x - e.hx, e.target.y - e.hy) > B.leash * shadeX()) && !(e.st === 'dive' && e.spot) && !(e.st === 'perch' && e.stun)) { // (a dive at a spot goes on though its prey got away, and a stunned eagle stays down)
+    else if (e.target && (!targets.includes(e.target) || leashTo(e, e.target, e.hx, e.hy) > B.leash * shadeX()) && !(e.st === 'dive' && e.spot) && !(e.st === 'perch' && e.stun)) { // (a dive at a spot goes on though its prey got away, and a stunned eagle stays down)
       e.target = null; e.st = 'circle'; }
     if (feared(e)) { e.target = null; e.stun = false; e.st = 'circle'; e.t = 0; [gx, gy] = fleeFrom(e); sp = 230; e.alt = Math.min(1, e.alt + dt * 1.5); }
     else if (e.st === 'circle') {
       e.ang += dt * 0.55;
-      gx = e.hx + Math.cos(e.ang) * B.ring; gy = e.hy + Math.sin(e.ang) * B.ring;
+      const c = callOf(e); // (wheels over a hunted animal's cry for a while)
+      gx = (c ? c.x : e.hx) + Math.cos(e.ang) * B.ring; gy = (c ? c.y : e.hy) + Math.sin(e.ang) * B.ring;
       e.alt = Math.min(1, e.alt + dt);
       e.target = nearestTarget(targets, e.x, e.y, (e.sett && e.sett.mad ? B.leash : B.aggro * hushX()) * shadeX()); // (a circling eagle has no target)
       if (e.target) { e.st = 'hunt'; e.cd = Math.max(e.cd, 0.7); e.lockT = now; }
@@ -5068,11 +5071,12 @@ function updateSnakes(dt) {
     s.biteCd -= dt * frenzy(s); s.bite = Math.max(0, s.bite - dt * 4); s.hurt = Math.max(0, s.hurt - dt);
     const D = s.den;
     const lash = roused(s) ? Infinity : SNAKE_LEASH;
-    if (s.target && (!targets.includes(s.target) || Math.hypot(s.target.x - D.x, s.target.y - D.y) > lash)) s.target = null;
-    if (!s.target) s.target = nearestTarget(targets, s.x, s.y, roused(s) ? Infinity : SNAKE_AGGRO * hushX(), t => Math.hypot(t.x - D.x, t.y - D.y) < lash);
+    if (s.target && (!targets.includes(s.target) || leashTo(s, s.target, D.x, D.y) > lash)) s.target = null;
+    if (!s.target) s.target = nearestTarget(targets, s.x, s.y, roused(s) ? Infinity : SNAKE_AGGRO * hushX(), t => leashTo(s, t, D.x, D.y) < lash);
     // with a target meleeStep goes after it; with none it lies coiled round the den
-    const tx = D.x + Math.cos(s.ph) * 26 * (s.r || 1), ty = D.y + Math.sin(s.ph) * 20 * (s.r || 1);
-    meleeStep(s, dt, SNAKE_STEP, tx, ty, s.target ? SNAKE_SPEED : Math.hypot(tx - s.x, ty - s.y) > 6 ? SNAKE_SPEED * 0.5 : 0);
+    let tx = D.x + Math.cos(s.ph) * 26 * (s.r || 1), ty = D.y + Math.sin(s.ph) * 20 * (s.r || 1);
+    const called = callOf(s); if (called) [tx, ty] = callSpot(s); // (to a hunted animal's cry)
+    meleeStep(s, dt, SNAKE_STEP, tx, ty, s.target || called && Math.hypot(tx - s.x, ty - s.y) > 12 ? SNAKE_SPEED : Math.hypot(tx - s.x, ty - s.y) > 6 ? SNAKE_SPEED * 0.5 : 0);
   }
 }
 function hitSnake(s, amt) {
@@ -5339,8 +5343,8 @@ function updateWilds(dt) {
     const S = WILD[w.sp], H = w.home;
     w.biteCd -= dt * frenzy(w); w.bite = Math.max(0, w.bite - dt * 4); w.hurt = Math.max(0, w.hurt - dt);
     const sh = S.leash === SENSE.predator.leash ? shadeX() : 1, leash = roused(w) ? Infinity : S.leash * sh;
-    if (w.target && (!targets.includes(w.target) || Math.hypot(w.target.x - H.x, w.target.y - H.y) > leash)) w.target = null;
-    const ok = t => Math.hypot(t.x - H.x, t.y - H.y) < leash;
+    if (w.target && (!targets.includes(w.target) || leashTo(w, w.target, H.x, H.y) > leash)) w.target = null;
+    const ok = t => leashTo(w, t, H.x, H.y) < leash;
     if (w.sp === 'hog' && w.target) { const t = herdTurn(w, targets, ok); if (t) { w.target = t; w.charge = true; } }
     if (!w.target) {
       const see = roused(w) || H.set && H.set.mad ? Infinity : S.aggro * sh * hushX();
@@ -5349,6 +5353,7 @@ function updateWilds(dt) {
     }
     let tx = w.x, ty = w.y, sp = S.speed;
     if (!w.target && H.set) [tx, ty, sp] = settRing(w); // round the badgers' burrow
+    else if (callOf(w) && !w.target) { [tx, ty] = callSpot(w); if (Math.hypot(tx - w.x, ty - w.y) < 12) sp = 0; } // to a hunted animal's cry
     else if (!w.target) { // at home: amble from spot to spot around it
       w.roamT -= dt;
       if (w.roamT <= 0) { w.roamT = 5 + Math.random() * 7; w.ph += 1.5 + Math.random() * 3; w.pr = S.roam * (w.room || 1) * (0.4 + Math.random() * 0.8); }
@@ -5674,6 +5679,202 @@ function hitWolf(w, amt) {
   shake = Math.max(shake, 5);
 }
 
+// ---------- herds ----------
+// THE OWNER'S (2027-01-01): plant eaters to hunt for meat, one kind to a biome, rare, in herds of 3 from threat
+// THREAT.HERD 2. Capybaras in the south, Dall sheep in the north, white-tailed deer in the west, zebras in the east.
+// They never fight. Hit one and the whole herd runs at half your speed (HERD_RUN), away from the nearest beaver, until
+// nobody has been within HERD_NEAR of it for HERD_CALM secs; then it grazes where it ended up.
+// Killing one makes it CRY: every enemy within CRY_R of it comes to look (bleat).
+// They are NOT enemies, so they have a list of their own (herd) and foesNear, foesUp and the rest leave them out. Only
+// Defensive's fighters, with nothing else to fight, and a double tap's stalkers go for them. The numbers are mine but
+// for those above: 1 more animal each threat after 2, HERD_HP x the enemy levels' multiple, 1 piece of meat each, always.
+const HERD_RUN = SPEED / 2, HERD_HP = 150, HERD_N = 3, HERD_NEAR = 300, HERD_CALM = 4;
+const CRY_R = 467, CALL_T = 12, CALL_STAY = 3; // 25 m; secs an enemy gives it to get there, and looks round once it has
+const HERD_OF = { S: 'capybara', N: 'sheep', W: 'deer', E: 'zebra' };
+const HERD = {
+  capybara: { icon: '🐹', draw: drawCapybara, coat: '#c98f55', tip: '#e3bd8a', bar: 30 },
+  sheep: { icon: '🐏', draw: drawSheep, coat: '#f3ead6', tip: '#c98d3e', bar: 32 },
+  deer: { icon: '🦌', draw: drawDeer, coat: '#b67a48', tip: '#ffffff', bar: 34 },
+  zebra: { icon: '🦓', draw: drawZebra, coat: '#f3ecdf', tip: '#3b3436', bar: 36 },
+};
+const herd = [], bleats = []; // the animals; { x, y, t0, n: groups of enemies that heard it }
+const herdSize = th => HERD_N + Math.max(0, Math.floor(th) - 2);
+function herdHome(kx, ky) { const t = homeSite('herd', kx, ky); if (t) { t.kind = 'herd'; t.sp = HERD_OF[biomeOf(t.cx, t.cy)]; } return t; }
+function newGrazer(H, k, i) {
+  const a = i * 2.4 + hash(H.kx, H.ky, 704) * 7, r = 30 + 22 * Math.sqrt(i), hp = Math.round(HERD_HP * lvMul(k));
+  return { sp: H.sp, k, i, home: H, x: H.x + Math.cos(a) * r, y: H.y + Math.sin(a) * r, a: Math.random() * 7, vx: 0, vy: 0, walk: Math.random() * 7, hp, mhp: hp, hurt: 0, target: null, ph: a, pr: r, roamT: Math.random() * 6 };
+}
+const HERD_STEP = { calm: true, list: herd, run: HERD_RUN, gap: 44, rad: 10, pad: 14, push: 30, acc: 6, wade: WOLF_WADE, turn: 8, stride: 0.07 };
+let herdScanT = 0;
+function updateHerds(dt) {
+  for (let i = bleats.length - 1; i >= 0; i--) if (now - bleats[i].t0 > BLEAT_T) bleats.splice(i, 1);
+  if ((herdScanT -= dt) <= 0 && state.ventured) {
+    herdScanT = 1;
+    homesNear('herd', HOME_IN, (kx, ky) => {
+      const H = herdHome(kx, ky);
+      if (!H || nearCamp(H) || herd.some(w => w.home.key === H.key) || !homeReady('herd', H, HOME_IN) || damWithin(H.x, H.y, 260)) return;
+      const th = foeThreat(H.cx, H.cy); let i = 0;
+      wolfMix(herdSize(th), th).forEach((n, k) => { for (let j = 0; j < n; j++) herd.push(newGrazer(H, k, i++)); });
+    });
+    // (one chased far from its home stays while you are near it)
+    for (let i = herd.length - 1; i >= 0; i--) { const w = herd[i], H = w.home; if (Math.hypot(H.x - player.x, H.y - player.y) > HOME_OUT && Math.hypot(w.x - player.x, w.y - player.y) > HOME_OUT / 2) herd.splice(i, 1); }
+  }
+  if (!herd.length) return;
+  for (const H of new Set(herd.map(w => w.home))) if (H.run) { // on the run
+    const all = herd.filter(w => w.home === H), x = all.reduce((a, w) => a + w.x, 0) / all.length, y = all.reduce((a, w) => a + w.y, 0) / all.length;
+    const by = nearestTarget([...beaverTargets(), ...buddies.filter(unseen)], x, y, HERD_NEAR);
+    if (by) { H.run = Math.max(H.run, now + HERD_CALM); H.fx = by.x; H.fy = by.y; }
+    if (now > H.run) { H.run = 0; H.x = x; H.y = y; for (const w of all) { w.fearT = 0; w.roamT = 0; } }
+    else for (const w of all) { w.fearT = now + 0.5; w.fx = H.fx; w.fy = H.fy; w.thru = now + 0.5; } // (feared: meleeStep runs it away; thru: past the trunks, as beavers go)
+  }
+  for (const w of herd) {
+    const H = w.home;
+    w.hurt = Math.max(0, w.hurt - dt);
+    // grazing: a few steps, then head down for a while
+    if ((w.roamT -= dt) <= 0) { w.roamT = 5 + Math.random() * 8; w.ph += 0.6 + Math.random() * 1.4; w.pr = (34 + 20 * Math.sqrt(w.i)) * (0.6 + Math.random() * 0.7); }
+    const tx = H.x + Math.cos(w.ph) * w.pr, ty = H.y + Math.sin(w.ph) * w.pr * 0.8;
+    meleeStep(w, dt, HERD_STEP, tx, ty, Math.hypot(tx - w.x, ty - w.y) > 8 ? 40 : 0);
+    w.graze = (w.graze || 0) + ((w.moving || H.run ? 0 : 1) - (w.graze || 0)) * Math.min(1, dt * 4);
+  }
+}
+function hitHerd(w, amt, from) {
+  const S = HERD[w.sp], H = w.home, by = from || nearestTarget([player, ...buddies], w.x, w.y, Infinity);
+  w.hp -= amt; w.hurt = 0.18;
+  for (let i = 0; i < 3; i++) chip(w.x, w.y - 8, S.coat);
+  H.run = now + HERD_CALM; if (by) { H.fx = by.x; H.fy = by.y; }
+  if (w.hp > 0) return;
+  herd.splice(herd.indexOf(w), 1); dropMeat('herd', w.x, w.y);
+  for (let i = 0; i < 12; i++) chip(w.x + (Math.random() - .5) * 30, w.y - Math.random() * 14, i % 2 ? S.coat : S.tip);
+  if (!herd.some(o => o.home === H)) homeCleared('herd', H.key);
+  bleat(w.x, w.y);
+}
+// THE CRY. Whatever lives within CRY_R of it comes to the spot, its whole pack with it, noticing beavers on the way and there
+// as it always does; its leash is measured from the spot too until it goes home (callOf, leashTo). Not called: what
+// guards something (burrows, chickadee trees, cages, treasures, events), what is already after somebody, and the
+// night's wolves and zombies, who are coming anyway. A new enemy that lives in one place needs its line here.
+function bleat(x, y) {
+  const got = new Map(), near = e => Math.hypot(e.x - x, e.y - y) < CRY_R;
+  const hear = (e, key) => { e.call = { x, y, t: now + CALL_T }; e.heardT = now; if (!got.has(key)) got.set(key, e); };
+  for (const e of wilds) if (!e.home.t && !e.home.set && near(e)) for (const o of packOf(e)) if (!o.target) hear(o, o.home);
+  for (const e of snakes) if (!e.den.ev && near(e)) for (const o of packOf(e)) if (!o.target) hear(o, o.den);
+  for (const e of eagles) if (!e.sett && !e.roost && e.st === 'circle' && near(e)) hear(e, e);
+  for (const h of hunters) if (!h.camp.cage && (h.st === 'watch' || h.st === 'return') && !feared(h) && near(h)) { h.st = 'search'; h.t = 0; h.lx = x; h.ly = y; h.heard = true; h.heardT = now; got.set(h.camp, h); }
+  for (const e of got.values()) edgePulse(e.x, e.y, PULSE_CALL, foeIc(e), 0.7); // (only one out of view)
+  bleats.push({ x, y, t0: now, n: got.size });
+}
+// the cry an enemy is answering, or null; over once it has looked round with nobody to go for
+function callOf(e) {
+  const c = e.call;
+  if (!c) return null;
+  if (e.target) c.t = Math.max(c.t, now + CALL_STAY);
+  else if (now > c.t || feared(e)) return e.call = null;
+  else if (Math.hypot(e.x - c.x, e.y - c.y) < 110) c.t = Math.min(c.t, now + CALL_STAY);
+  return c;
+}
+const leashTo = (e, t, x, y) => { const d = Math.hypot(t.x - x, t.y - y); return e.call ? Math.min(d, Math.hypot(t.x - e.call.x, t.y - e.call.y)) : d; };
+const callSpot = e => [e.call.x + Math.cos(e.ph) * 34, e.call.y + Math.sin(e.ph) * 26];
+// On screen, over the night: the cry's ring runs out to just how far it is heard, pale when nobody heard it and red when
+// somebody did; whoever did has a ! over it.
+const PULSE_CALL = '255,90,70', BLEAT_T = 1.5;
+function drawBleats() {
+  for (const b of bleats) for (const lag of [0, 0.14, 0.28]) {
+    const u = (now - b.t0 - lag) / (BLEAT_T - 0.28); if (u <= 0 || u >= 1) continue;
+    ctx.strokeStyle = `rgba(${b.n ? PULSE_CALL : '255,248,225'},${0.75 * (1 - u) ** 0.7})`; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(b.x, b.y, CRY_R * (1 - (1 - u) ** 2.2), 0, 7); ctx.stroke();
+  }
+  ctx.font = '900 24px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#000b';
+  for (const l of [wilds, snakes, eagles, hunters]) for (const e of l) { const u = now - (e.heardT ?? -9); if (u < 1.2) outText('!', e.x, e.y - 52 - (e.alt || 0) * 70 - 8 * Math.min(1, u * 5), '#ff6a50'); }
+}
+// Drawing: from above, facing +x, as the biome animals. st the stride; g 0 to 1, how far the head is down to graze.
+function drawGrazer(w) {
+  const S = HERD[w.sp];
+  ctx.save(); ctx.translate(w.x, w.y);
+  S.draw(w, Math.sin(w.walk) * 5, w.graze || 0, w.hurt > 0 ? '#ffb3a6' : S.coat);
+  ctx.restore();
+  if (w.hp < w.mhp) hpBar(w.x - S.bar / 2, w.y - 34, S.bar, 4, S.bar * Math.max(0, w.hp) / w.mhp, '#ffb347'); // (no level tag: it is no enemy)
+}
+const legs = (x0, x1, y, st, l, h) => { for (const s of [-1, 1]) { ctx.fillRect(x0 + st * s, s < 0 ? -y - h : y, l, h); ctx.fillRect(x1 - st * s, s < 0 ? -y - h : y, l, h); } };
+function oval(x, y, a, b, rot = 0) { ctx.beginPath(); ctx.ellipse(x, y, a, b, rot, 0, 7); ctx.fill(); ctx.stroke(); }
+// a capybara: a barrel with no tail, and a big blunt box of a head with tiny ears set far back
+function drawCapybara(w, st, g, coat) {
+  ctx.scale(1.15, 1.15); shadow(0, 5, 23, 10, 0.24);
+  ctx.translate(0, -5); ctx.rotate(w.a);
+  ctx.fillStyle = '#4b2f1b'; legs(-13, 7, 9, st * 0.7, 6, 4);
+  ctx.strokeStyle = '#4b2f1b'; ctx.lineWidth = 1.5;
+  ctx.fillStyle = coat; oval(-3, 0, 19, 12);
+  ctx.fillStyle = 'rgba(110,66,32,0.3)'; blob(-6, 0, 14, 5.5);
+  const hx = 15 - g * 2;
+  ctx.fillStyle = '#5d3b22'; blob(hx - 4, -7.5, 2.8, 2.2); blob(hx - 4, 7.5, 2.8, 2.2);
+  ctx.fillStyle = coat; ctx.beginPath(); ctx.roundRect(hx - 6, -7.5, 20, 15, 5); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#7d5230'; ctx.beginPath(); ctx.roundRect(hx + 7, -6.5, 7, 13, 3.5); ctx.fill();
+  ctx.fillStyle = '#17100b'; blob(hx + 1, -5.6, 1.5, 1.3); blob(hx + 1, 5.6, 1.5, 1.3); blob(hx + 12.5, -2.3, 1.1, 1); blob(hx + 12.5, 2.3, 1.1, 1);
+}
+// a Dall sheep: a woolly cream body, outlined dark so that it shows on snow, and great amber horns curled round the cheeks
+function drawSheep(w, st, g, coat) {
+  shadow(0, 6, 23, 11, 0.28);
+  ctx.translate(0, -7); ctx.rotate(w.a);
+  ctx.fillStyle = '#4a3d33'; legs(-14, 6, 10, st, 6, 3.6);
+  ctx.strokeStyle = '#6b5a49'; ctx.lineWidth = 2;
+  ctx.fillStyle = coat; ctx.beginPath(); // the wool, scalloped
+  for (let i = 0; i <= 12; i++) { const a = i / 12 * Math.PI * 2, x = -3 + Math.cos(a) * 18, y = Math.sin(a) * 11.5, p = a - Math.PI / 12; if (i) ctx.quadraticCurveTo(-3 + Math.cos(p) * 22.5, Math.sin(p) * 15, x, y); else ctx.moveTo(x, y); }
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#dccfb6'; blob(-5, 0, 13, 4.5);
+  const hx = 19 - g * 3;
+  ctx.fillStyle = '#fffaf0'; ctx.lineWidth = 1.6; oval(hx + 3, 0, 9, 5.5);
+  ctx.fillStyle = '#8d7a6b'; blob(hx + 10, 0, 2.6, 3);
+  for (const s of [-1, 1]) { // back from the brow, out and round to the front
+    ctx.lineCap = 'round';
+    for (const [c, lw] of [['#5d3b17', 7.5], ['#d0933f', 4.8]]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(hx + 1, s * 3.5); ctx.bezierCurveTo(hx - 9, s * 5, hx - 9, s * 16, hx + 1, s * 15); ctx.quadraticCurveTo(hx + 6, s * 14, hx + 7, s * 10.5); ctx.stroke(); }
+  }
+  ctx.fillStyle = '#17100b'; blob(hx + 4, -4, 1.3, 1.2); blob(hx + 4, 4, 1.3, 1.2);
+}
+// a white-tailed deer: slim, tan, a paler back end; the tail goes up as a white flag when it runs. The first of a herd is a buck,
+// with thin branching antlers
+function drawDeer(w, st, g, coat) {
+  shadow(0, 6, 22, 8, 0.24);
+  ctx.translate(0, -8); ctx.rotate(w.a);
+  const run = w.home.run > 0;
+  ctx.fillStyle = '#5f3d24'; legs(-15, 8, 7.5, st * 1.3, 7, 2.8);
+  ctx.strokeStyle = '#5f3d24'; ctx.lineWidth = 1.4;
+  ctx.fillStyle = coat; oval(-3, 0, 18, 8.5);
+  ctx.fillStyle = '#8f5b33'; blob(-3, 0, 13, 2.6);
+  const wag = run ? Math.sin(now * 16) * 2.5 : 0;
+  ctx.fillStyle = '#fff'; if (run) oval(-24, wag, 8, 5.2, wag * 0.05); else oval(-21, 0, 4.5, 3);
+  const hx = 23 - g * 4;
+  ctx.fillStyle = coat; ctx.beginPath(); ctx.moveTo(10, -5.5); ctx.lineTo(hx, -3.2); ctx.lineTo(hx, 3.2); ctx.lineTo(10, 5.5); ctx.fill(); // the neck
+  for (const s of [-1, 1]) { ctx.fillStyle = '#8f5b33'; blob(hx - 3, s * 7, 5.2, 2.5, -s * 0.9); }
+  if (!w.i) for (const s of [-1, 1]) for (const [c, lw] of [['#5f4a30', 3.6], ['#e9d8b4', 2]]) {
+    ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.beginPath();
+    ctx.moveTo(hx, s * 2.5); ctx.quadraticCurveTo(hx - 9, s * 12, hx + 5, s * 17); // the beam, sweeping back then forward
+    ctx.moveTo(hx - 3.5, s * 9); ctx.lineTo(hx + 4, s * 9); ctx.moveTo(hx - 2, s * 13.2); ctx.lineTo(hx - 7, s * 18); ctx.stroke();
+  }
+  ctx.strokeStyle = '#5f3d24'; ctx.lineWidth = 1.3; ctx.fillStyle = coat; oval(hx + 4, 0, 8.5, 4.6);
+  ctx.fillStyle = '#fbeedb'; blob(hx + 9, 0, 3, 3);
+  ctx.fillStyle = '#17100b'; blob(hx + 12, 0, 1.6, 1.8); blob(hx + 3, -3.6, 1.4, 1.2); blob(hx + 3, 3.6, 1.4, 1.2);
+}
+// a zebra: a plain cream coat with a few short tapering stripes in from each flank (never bands right across: the owner saw a
+// prison outfit), a dark mane, a plain face with a dark muzzle
+function drawZebra(w, st, g, coat) {
+  shadow(0, 7, 26, 10, 0.25);
+  ctx.translate(0, -8); ctx.rotate(w.a);
+  const D = '#3b3436', hx = 25 - g * 4, tw = Math.sin(w.walk * 0.5 + now) * 3;
+  ctx.fillStyle = D; legs(-16, 8, 9, st * 1.2, 6, 3.4);
+  ctx.strokeStyle = D; ctx.lineWidth = 2; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-22, 0); ctx.lineTo(-29, tw); ctx.stroke(); blob(-31, tw, 3.6, 2.2);
+  ctx.lineWidth = 1.5; ctx.fillStyle = coat;
+  ctx.beginPath(); ctx.moveTo(10, -7.5); ctx.lineTo(hx, -4.4); ctx.lineTo(hx, 4.4); ctx.lineTo(10, 7.5); ctx.fill(); ctx.stroke(); // the neck
+  oval(-3, 0, 20, 11.5);
+  ctx.fillStyle = D;
+  for (const s of [-1, 1]) for (const [x, l] of [[-14, 5], [-5, 6.5], [4, 6]]) { // the stripes: broad at the flank, to a point
+    const y = s * 11.5 * Math.sqrt(1 - ((x + 3) / 20) ** 2);
+    ctx.beginPath(); ctx.moveTo(x - 2.2, y); ctx.quadraticCurveTo(x - 1, y - s * l * 0.5, x - 3, y - s * l); ctx.quadraticCurveTo(x + 2, y - s * l * 0.5, x + 2.2, y); ctx.fill();
+  }
+  ctx.beginPath(); ctx.roundRect(6, -1.8, hx - 5, 3.6, 1.8); ctx.fill(); // the mane
+  for (const s of [-1, 1]) { ctx.fillStyle = coat; ctx.lineWidth = 1.3; oval(hx, s * 6, 3.8, 2, -s * 0.8); }
+  ctx.lineWidth = 1.5; ctx.fillStyle = coat; oval(hx + 5, 0, 9.5, 5.4);
+  ctx.fillStyle = D; blob(hx + 11.5, 0, 3.6, 4); blob(hx + 4.5, -3.7, 1.4, 1.2); blob(hx + 4.5, 3.7, 1.4, 1.2);
+}
+
 // ---------- hunters ----------
 // The hardest foes: humans with muskets, 2 per camp, far from home. They sit around their fire and
 // scan with a vision cone (drawn on the ground, so you can sneak around it). Spot a beaver and the
@@ -5756,7 +5957,7 @@ function hunterSees(h, t, wide) {
 function alertCamp(h, t) {
   for (const m of h.camp.hunters) {
     if (shooting(m) || feared(m)) continue;
-    m.st = 'aim'; m.t = m === h ? 0 : -0.5; m.target = t; m.locked = false; m.lx = t.x; m.ly = t.y;
+    m.heard = false; m.st = 'aim'; m.t = m === h ? 0 : -0.5; m.target = t; m.locked = false; m.lx = t.x; m.ly = t.y;
     floatText(m.x, m.y - 50, '❗', '#ff5a4a', 22);
   }
 }
@@ -5867,7 +6068,7 @@ const CHASE_OFF = 150;
 const GRUDGE = 5;
 function engaged(f) {
   if (wolves.includes(f) ? !f.guard : zombies.includes(f) || beasts.includes(f)) return true;
-  if (hunters.includes(f) ? shooting(f) || f.st === 'search' : eagles.includes(f) ? f.st !== 'circle' : f.target) { f.prey = f.target; f.preyT = now; return true; }
+  if (hunters.includes(f) ? shooting(f) || f.st === 'search' && !f.heard : /* (not one only looking into a hunted animal's cry) */ eagles.includes(f) ? f.st !== 'circle' : f.target) { f.prey = f.target; f.preyT = now; return true; }
   if (feared(f)) return !!f.fearOn;
   const p = f.prey;
   return !!p && p !== player && !p.duck && !buddies.includes(p) && now - f.preyT < GRUDGE;
@@ -5903,6 +6104,7 @@ function foeScan(b, see) {
   for (const w of wolves) if (!w.leaving) ground(w, 'wolf');
   for (const n of snakes) ground(n, 'snake');
   for (const n of wilds) ground(n, 'wild');
+  for (const n of herd) ground(n, 'herd'); // (only Defensive: see fairGame)
   for (const z of zombies) if (z.rise >= 1) ground(z, 'zombie');
   for (const e of beasts) if (!e.leaving && !lurking(e)) ground(e, 'beast');
   for (const h of hunters) { if (!fairGame(h) || far(h)) continue; const d = dist(h); if (d < 460 && !idleFar(h, d)) see(h, 'hunter', d); }
@@ -5934,8 +6136,9 @@ function assignFighters() {
   const room = (b, f) => !isWar(b) || ((claims.get(f) || {}).war || 0) < RING_FIT(ageGap(WAR_GAP, b, b), bigOf(f));
   let left = [];
   for (const b of F) {
-    const opts = [];
+    let opts = [];
     foeScan(b, (f, kind, d) => opts.push({ f, kind, d }));
+    if (opts.some(o => o.kind !== 'herd')) opts = opts.filter(o => o.kind !== 'herd'); // enemies before the hunt
     b.opts = opts;
     const keep = isWar(b) && b.inReach && opts.find(o => o.f === b.lastFoe);
     if (keep) { b.foe = keep.f; b.foeKind = keep.kind; claim(b, keep.f); }
@@ -6190,7 +6393,7 @@ function warriorAI(b, dt) {
 // (never away from the family), then turns and shoots again.
 const ARCHER_BACK = 0.9, ARCHER_IN = 0.95, ARCHER_HELP = 90 * FIGHT_SZ;
 const arrows = []; // { x, y, tx, ty, foe, dmg, by, a, t, stone }
-const foeAlive = f => zombies.includes(f) || wolves.includes(f) || snakes.includes(f) || wilds.includes(f) || hunters.includes(f) || eagles.includes(f) || beasts.includes(f) || wasps.includes(f);
+const foeAlive = f => zombies.includes(f) || wolves.includes(f) || snakes.includes(f) || wilds.includes(f) || herd.includes(f) || hunters.includes(f) || eagles.includes(f) || beasts.includes(f) || wasps.includes(f);
 // Archers in a fight never stand on top of each other (the owner's rule: they used to end up in one heap, since
 // each walks to the same foe and stops at the same range, and all fall back to the same place when hit). Each one
 // is pushed away from any other fighting archer nearer than ARCHER_GAP px (for kits; wider for teens and adults),
@@ -6300,7 +6503,7 @@ let stalkTap = null; // the first of the two: { t, x, y, f }
 function foeAtTap(sx, sy) {
   const x = viewX() + (sx - W / 2) / ZOOM, y = player.y + (sy - H / 2) / ZOOM;
   let best = null, bs = 1e9;
-  for (const f of new Set([...foesNear(x, y, 160), ...eagles])) {
+  for (const f of new Set([...foesNear(x, y, 160), ...eagles, ...herd])) {
     const d = Math.hypot(f.x - x, f.y - 8 - (f.alt || 0) * 70 - y) - bigOf(f);
     if (d < 46 && d < bs) { bs = d; best = f; }
   }
@@ -6347,11 +6550,11 @@ const ambR = f => 50 + bigOf(f);
 // Everything one ambush or stab sets off: the struck and its pack forget their homes and come for who they can see
 function packOf(f) {
   return wilds.includes(f) ? wilds.filter(o => o.home === f.home || f.home.set && o.home.set === f.home.set) : snakes.includes(f) ? snakes.filter(o => o.den === f.den)
-    : wolves.includes(f) && f.guard ? wolves.filter(o => o.guard === f.guard) : [f]; // (a hunter's camp wakes by itself, alertCamp)
+    : herd.includes(f) ? herd.filter(o => o.home === f.home) : wolves.includes(f) && f.guard ? wolves.filter(o => o.guard === f.guard) : [f]; // (a hunter's camp wakes by itself, alertCamp)
 }
 function rouse(pack) {
   const targets = beaverTargets();
-  for (const o of pack) if (foeAlive(o) && !hunters.includes(o)) {
+  for (const o of pack) if (foeAlive(o) && !hunters.includes(o) && !herd.includes(o)) {
     o.rage = now + RAGE_T;
     if (!o.target) { o.target = nearestTarget(targets, o.x, o.y, Infinity); if (o.sp === 'hog') o.charge = !!o.target; }
   }
@@ -6831,6 +7034,7 @@ const aggroRank = t => !t || !(t === player || buddies.includes(t)) ? -1 : t ===
 // air: an arrow can hit an eagle at any height
 function hitFoe(f, amt, from, air) {
   amt = Math.max(1, Math.round(amt * 64) / 64); // not to whole numbers: a Weapon level is half a point (2026-12-29). In 64ths, which add up exactly, so no foe is left on a hair of health
+  if (herd.includes(f)) { hitHerd(f, amt, from); return; } // (it fights nobody)
   if (buddies.includes(from) && !inSafeZone(from.x, from.y) && !wasps.includes(f)) {
     // Defensive's first blow wakes the whole pack and lets it off its leash, as an ambush does: a moose shot from beyond
     // its leash would otherwise stand there and die (birds and hunters see to that themselves)
@@ -8138,6 +8342,7 @@ function update(dt) {
   updateChicks(dt);
   updateSnakes(dt);
   updateWilds(dt);
+  updateHerds(dt);
   spreadFights(dt);
   updateHunters(dt);
   updateMate(dt);
@@ -9460,6 +9665,7 @@ function draw() {
   for (const w of wolves) sprites.push({ y: w.y, f: () => { ctx.globalAlpha = wolfFade(w); drawWolf(w); ctx.globalAlpha = 1; } });
   for (const n of snakes) if (Math.abs(n.x - viewX()) < VW() / 2 + 80 && Math.abs(n.y - player.y) < VH() / 2 + 80) sprites.push({ y: n.y, f: () => drawSnake(n) });
   for (const n of wilds) if (Math.abs(n.x - viewX()) < VW() / 2 + 110 && Math.abs(n.y - player.y) < VH() / 2 + 110) sprites.push({ y: n.y, f: () => drawWild(n) });
+  for (const n of herd) if (onScreen(n.x, n.y, 80)) sprites.push({ y: n.y, f: () => drawGrazer(n) });
   for (const z of zombies) if (Math.abs(z.x - viewX()) < VW() / 2 + 60 && Math.abs(z.y - player.y) < VH() / 2 + 60) sprites.push({ y: z.y, f: () => drawZombie(z) });
   for (const w of wasps) sprites.push({ y: w.y + 30, f: () => drawWasp(w) });
   for (const e of beasts) if (Math.abs(e.x - viewX()) < VW() / 2 + 80 && Math.abs(e.y - player.y) < VH() / 2 + 80) sprites.push({ y: lurking(e) ? e.y - 40 : e.y, f: () => drawBeast(e) });
@@ -9524,6 +9730,7 @@ function draw() {
   const wandDk = darkness(); if (wandDk > 0) for (const b of buddies) if (b.job === 'healer' && onScreen(b.x, b.y, 40)) drawWandGlow(b, kitScale(b), wandDk); // the healers' wands too
   if (isNight()) for (let cy = c0y; cy <= c1y; cy++) for (let cx = c0x; cx <= c1x; cx++) if (isCliff(cx, cy)) drawGemGlint(cx, cy, 0.8); // at night the glints shine through the dark
   drawHunterSight();
+  drawBleats();
   drawStormSky();
   drawDayWx();
 
@@ -12997,6 +13204,7 @@ window.__beaver = {
   // day and night
   DAY_LEN, NIGHT_LEN, CYCLE, sleepNight,
   // enemies
+  herd, HERD, herdHome, herdSize, newGrazer, updateHerds, hitHerd, bleat, bleats, CRY_R, HERD_RUN, homesNear,
   wilds, WILD, wildAt, wildHome, newWild, updateWilds, hitWild, rocks, RODENT_OF, rodentHome, throwRock, updateRocks, RODENT_HP, RODENT_DMG, ROCK_RANGE,
   snakes, SNAKE_KINDS, SNAKE_HP, SNAKE_DMG, snakeDen, snakeGroup, updateSnakes, hitSnake,
   GRACE_T, graced, dropSpot, atStore, exitSpot, STORE_PAD, get napDamNow() { return napDam; }, wolves, WOLF_KINDS, clearingAt, gladeAt, bareCell, CLEARINGS, packSize, packGrow, soloStats, SOLO, swipes, HUNTER_KINDS, kindRoll, wildMix, popNest, wolfMix, kindShares, KIND_X, lvMul, LV_PACK, LV_SOLO, LV_STEP, LV_GROW, mainLevel, LV_FROM, LV_EARLY, EAGLE_KINDS, EAGLE_HP, EAGLE_DMG, BIRD, EAGLE_WARN, eagleR, HAWK_HP, HAWK_DMG, birdTerritory, hawkTerritory, spawnPack, zombies, spawnZombie, spawnHorde, eagles, eagleTerritory,
