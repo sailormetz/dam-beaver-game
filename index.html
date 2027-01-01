@@ -560,7 +560,7 @@
     <span id="mapCtl"><button id="mapIn" aria-label="Zoom in">+</button><button id="mapOut" aria-label="Zoom out">−</button><button id="mapMe" aria-label="Center on me"><i class="em">🎯</i></button></span>
     <div id="set" class="hidden" role="group" aria-label="View settings"><div class="sRow" data-set="z"><span>Game zoom</span><button aria-label="Game zoom: less">−</button><b></b><button aria-label="Game zoom: more">+</button></div><div class="sRow" data-set="m"><span>Shift distance</span><button aria-label="Shift distance: less">−</button><b></b><button aria-label="Shift distance: more">+</button></div><div class="sRow" data-set="t"><span>Time to shift</span><button aria-label="Time to shift: less">−</button><b></b><button aria-label="Time to shift: more">+</button></div><button id="setReset">Reset</button></div>
   </div>
-  <div id="mapKey"><span><i style="background:#2f7d44"></i>Trees</span><span><i style="background:conic-gradient(#e2c47c 0 25%,#18483e 0 50%,#cc8e48 0 75%,#f0f6fa 0)"></i>Open ground</span><span><i style="background:#96623e"></i>Cleared by you</span><span><i style="background:#4a9fd8"></i>Water</span><span><i style="background:#8d8d92"></i>Cliffs</span></div>
+  <div id="mapKey"><span><i style="background:#2f7d44"></i>Trees</span><span><i style="background:conic-gradient(#e2c47c 0 25%,#18483e 0 50%,#cc8e48 0 75%,#f0f6fa 0)"></i>Open ground</span><span><i style="background:#96623e"></i>Cleared by you</span><span><i style="background:#4a9fd8"></i>Water</span><span><i style="background:#b0d6e8"></i>Ice</span><span><i style="background:#8d8d92"></i>Cliffs</span></div>
 </div>
 <div id="unit" class="hidden" role="dialog" aria-modal="true" aria-labelledby="unitT">
   <div id="unitBox">
@@ -632,7 +632,7 @@
 // then keeps that pair for ten minutes and through tab restores. If they differ: reload fresh (a new address, so the
 // phone's cache is skipped), every few seconds, up to MAX times; after that run whatever came (__pageV = 0).
 (function () {
-  var V = 1798767864, KEY = 'db3_vtry', MAX = 8, tries = 0;
+  var V = 1798768779, KEY = 'db3_vtry', MAX = 8, tries = 0;
   try { tries = +sessionStorage.getItem(KEY) || 0; } catch (e) {}
   window.__pageV = tries < MAX ? V : 0;
   function ok() {

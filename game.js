@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798767864;
+const BUILD = 1798768779;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -462,14 +462,13 @@ function pondDir(cx, cy) {
 }
 
 // ---------- the biomes' own water ----------
-// ON TRIAL, IN THE GOD'S-EYE VIEW ONLY (?godview; &water=0 there shows the land without it): the game itself has none
-// of it. The owner's, 2026-12-31: water that reflects the biome and may span threats. Their second round: "North should
+// The owner's, 2026-12-31, drawn up in ?godview and then made real (&water=0 there shows the land without it): water that reflects the biome and may span threats. Their second round: "North should
 // have no small bodies. Just two large alpine lakes", the east only "big drinks, about 3 of them", smaller; the west no
 // chain of ponds (too regular) but offshoots of the river that end in small pools; the south its sinkholes and more
 // "tangles" joining the river's main stretches. Places, sizes and looks are proposals.
 // A body of water is made of shapes, blobs (an uneven round) and ribbons (a line with a width). A shape knows how far
 // a place is from its edge (sd: cells, below 0 inside) and its outline, grown or shrunk by k cells (path).
-const WATERS = GODVIEW && !/[?&]water=0\b/.test(location.search);
+const WATERS = !(NOSAVE && /[?&]water=0\b/.test(location.search)); // (?godview&water=0 and ?formtest&water=0 show the land without them)
 const LAKE_T = 16, POND_T = 66; // cells a side: the squares answers are kept for; the squares that hold one small pond each
 const POND_FROM = 110 / 3;      // cells from the start: none in the home woods
 const SINK = [3.6, 5.2];        // a sinkhole across, in cells
@@ -492,11 +491,11 @@ function lakeLine(P) {
   out.push(P[P.length - 1]); return out;
 }
 // half(t): half its width at t, 0 to 1 along it
-function lakeRibbon(L, half) {
+function lakeRibbon(L, half, reach = 14) { // (reach: cells past its edge that sd still answers for; the west's many streams need only their banks)
   const n = L.length, H = L.map((p, i) => half(i / (n - 1))), nm = L.map((p, i) => { const a = L[Math.max(0, i - 1)], b = L[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(a[1] - b[1]) / l, (b[0] - a[0]) / l]; });
   const m = Math.max(...H), X = L.map(p => p[0]), Y = L.map(p => p[1]);
-  const chunks = []; for (let i = 0; i < n - 1; i += 16) { const x = X.slice(i, i + 17), y = Y.slice(i, i + 17), k = m + 14; chunks.push([Math.min(...x) - k, Math.min(...y) - k, Math.max(...x) + k, Math.max(...y) + k]); }
-  return { L, H, nm, box: [Math.min(...X) - m, Math.min(...Y) - m, Math.max(...X) + m, Math.max(...Y) + m],
+  const chunks = []; for (let i = 0; i < n - 1; i += 16) { const x = X.slice(i, i + 17), y = Y.slice(i, i + 17), k = m + reach; chunks.push([Math.min(...x) - k, Math.min(...y) - k, Math.max(...x) + k, Math.max(...y) + k]); }
+  return { L, H, nm, chunks, box: [Math.min(...X) - m, Math.min(...Y) - m, Math.max(...X) + m, Math.max(...Y) + m],
     sd(u, v) {
       let best = 1e9;
       for (let i = 0; i < n - 1; i++) {
@@ -518,9 +517,10 @@ function lakeRibbon(L, half) {
 }
 function lakeBody(kind, bi, shapes, more) {
   const B = shapes.map(s => s.box), art = new Map();
+  const far = kind === 'spur' ? 3 : 13;
   return { kind, bi, shapes, wet: kind !== 'ice', ...more,
     box: [Math.min(...B.map(b => b[0])), Math.min(...B.map(b => b[1])), Math.max(...B.map(b => b[2])), Math.max(...B.map(b => b[3]))],
-    sd(u, v) { let d = 1e9; for (const s of shapes) { const b = s.box; if (u < b[0] - 13 || v < b[1] - 13 || u > b[2] + 13 || v > b[3] + 13) continue; d = Math.min(d, s.sd(u, v)); } return d; },
+    sd(u, v) { let d = 1e9; for (const s of shapes) { const b = s.box; if (u < b[0] - far || v < b[1] - far || u > b[2] + far || v > b[3] + far) continue; d = Math.min(d, s.sd(u, v)); } return d; },
     at(k) { let p = art.get(k); if (!p) { p = shapes.map(s => { const q = new Path2D(); s.path(q, k); return q; }); art.set(k, p); } return p; } }; // (one each: in a single path, shapes that turn opposite ways cut holes in one another)
 }
 let greatMemo = null;
@@ -574,7 +574,7 @@ function westLinks(out) {
     const L = windLine(windLine(lakeLine([on(K.at[0]), ...K.at.slice(1, -1), on(K.at[K.at.length - 1])]), 22, 95, k * 2 + 1), 7, 46, k * 2 + 2);
     const pools = K.lakes.map(([t, R, sx], i) => { const p = L[Math.round(t * (L.length - 1))]; return lakeBlob(p[0], p[1], R, hash(k, i, 357), sx, 0.95, 1.25); });
     big.push(pools[0]);
-    arms.push(lakeRibbon(L, t => 1.35 + 0.5 * lakeNoise(t, 60 + k, L.length / 14))); lakes.push(...pools);
+    arms.push(lakeRibbon(L, t => 1.35 + 0.5 * lakeNoise(t, 60 + k, L.length / 14), 3)); lakes.push(...pools);
     return { L, pools };
   });
   out.push(lakeBody('spur', 'W', [...arms, ...lakes], { pools: lakes, nm: 'The west links' })); return made;
@@ -589,8 +589,17 @@ function riverSpurs(out, links) {
   const taken = [], all = []; // all: other water, [x, y, its half width]
   for (const P of riverPts) for (let i = 0; i < P.length; i += 12) if (Math.hypot(P[i], P[i + 1]) < SPUR_TO + 60) all.push([P[i], P[i + 1], 1.5]);
   const lk = []; for (const K of links) { K.L.forEach((p, i) => { if (i % 2 === 0) { lk.push([p[0], p[1], 0]); if (i % 6 === 0) all.push(lk[lk.length - 1]); } }); for (const b of K.pools) { lk.push([b.x, b.y, b.r * 1.3]); all.push(lk[lk.length - 1]); } }
-  const gap = (L, x, y) => { let m = 1e9; for (const q of L) { const d = Math.hypot(q[0] - x, q[1] - y) - (q[2] || 0); if (d < m) m = d; } return m; };
-  const near = (x, y) => { const q = riverNear(x, y); return Math.min(q ? q[0] : RIVER_FAR, gap(lk, x, y)); }, west = (x, y) => biome(Math.floor(x), Math.floor(y)).W > 0.98;
+  // how far from everything in L. Loading the game waits for this, so: lo, the answer no longer matters once it is this
+  // low, and far, nor how far past this it is (what lies farther off than that along x or y is skipped unmeasured)
+  const gap = (L, x, y, lo = -1e9, far = 1e9) => {
+    let m = 1e9;
+    for (let i = 0; i < L.length; i++) {
+      const q = L[i], w = q[2] || 0, u = q[0] - x, v = q[1] - y, c = (m < far ? m : far) + w; if (u > c || -u > c || v > c || -v > c) continue;
+      const d = Math.sqrt(u * u + v * v) - w; if (d < m) { m = d; if (m <= lo) return m; }
+    }
+    return m;
+  };
+  const near = (x, y) => { const q = riverNear(x, y); return Math.min(q ? q[0] : RIVER_FAR, gap(lk, x, y, -1e9, RIVER_FAR)); }, west = (x, y) => biome(Math.floor(x), Math.floor(y)).W > 0.98;
   // a wandering line len cells long, or to `to`; null where it runs into something. own: the stream it leaves
   const walk = (x, y, a, len, r, to, own = []) => {
     const L = [[x, y]], ph = r() * 6.28, bend = 0.4 + r() * 0.6, wl = 7 + r() * 9, slow = 0.35 + r() * 0.4, sl = 24 + r() * 24; // two waves, quick and slow
@@ -600,7 +609,7 @@ function riverSpurs(out, links) {
       d += (r() - 0.5) * 0.35; const q = d + bend * Math.sin(ph + l / wl * 3.14) - bend * Math.sin(ph) * Math.max(0, 1 - l / 9) + slow * Math.sin(l / sl * 3.14);
       x += Math.cos(q) * 3; y += Math.sin(q) * 3;
       const off = Math.min(7, l * 0.6);
-      if (!west(x, y) || near(x, y) < off || gap(taken, x, y) < 11 || (own.length && gap(own, x, y) < off)) return null;
+      if (!west(x, y) || near(x, y) < off || gap(taken, x, y, -1e9, 11) < 11 || (own.length && gap(own, x, y, -1e9, 8) < off)) return null;
       L.push([x, y]);
     }
     return to ? null : L;
@@ -622,7 +631,7 @@ function riverSpurs(out, links) {
       let L = null;
       if (s.kind === 2) {
         let to = null, best = 14;
-        for (let k = 0; k < 30; k++) { const q = r() * 6.283, l = 45 + 150 * r(), u = s.x + Math.cos(q) * l, v = s.y + Math.sin(q) * l; if (!west(u, v)) continue; const g = Math.min(gap(all, u, v), gap(taken, u, v)); if (g > best) { best = g; to = [u, v]; } }
+        for (let k = 0; k < 30; k++) { const q = r() * 6.283, l = 45 + 150 * r(), u = s.x + Math.cos(q) * l, v = s.y + Math.sin(q) * l; if (!west(u, v)) continue; const a1 = gap(all, u, v, best), g = a1 > best ? Math.min(a1, gap(taken, u, v, best)) : 0; if (g > best) { best = g; to = [u, v]; } }
         if (to) { const e = Math.atan2(to[1] - s.y, to[0] - s.x) - s.a; L = walk(s.x, s.y, s.a + (Math.sin(e) > 0 ? 1 : -1) * 1.3, 420, r, to); }
       }
       if (!L && (s.kind < 2 || t > 9)) L = walk(s.x, s.y, s.a + (r() < 0.5 ? 1 : -1) * (0.9 + r() * 0.7), s.kind ? 18 + 62 * r() * (1 - t * 0.05) : 9 + 12 * r(), r);
@@ -636,7 +645,7 @@ function riverSpurs(out, links) {
       const a = Math.atan2(L[m + 1][1] - L[m][1], L[m + 1][0] - L[m][0]);
       for (let t = 0; t < 5; t++) { const q = walk(L[m][0], L[m][1], a + (r() < 0.5 ? 1 : -1) * (0.9 + 0.5 * r()), 8 + 48 * r() ** 2, r, null, made.flat()); if (q && pools.every(b => Math.hypot(b.x - q[q.length - 1][0], b.y - q[q.length - 1][1]) > b.r + 7)) { made.push(q); pool(q[q.length - 1], 1.7, 4); break; } }
     }
-    made.forEach((l, k) => { shapes.push(lakeRibbon(lakeLine(l), t => (k ? 1.05 : 1.4 - 0.35 * t) + 0.35 * lakeNoise(t, s.i + k, l.length / 4))); taken.push(...l); });
+    made.forEach((l, k) => { shapes.push(lakeRibbon(lakeLine(l), t => (k ? 1.05 : 1.4 - 0.35 * t) + 0.35 * lakeNoise(t, s.i + k, l.length / 4), 3)); taken.push(...l); });
     for (const b of pools) taken.push([b.x, b.y, b.r]);
     out.push(lakeBody('spur', 'W', [...shapes, ...pools], { pools, len: made.map(l => l.length * 3 - 3) }));
   }
@@ -673,8 +682,7 @@ function pondIn(tx, ty) {
   p = null; let best = -1;
   for (let i = 0; i < 12; i++) {
     const x = (tx + 0.12 + 0.76 * hash(tx * 13 + i, ty, 345)) * POND_T, y = (ty + 0.12 + 0.76 * hash(tx * 13 + i, ty, 346)) * POND_T, cx = Math.floor(x), cy = Math.floor(y);
-    if (Math.hypot(x, y) < POND_FROM || riverD(cx, cy) < 9) continue;
-    const bi = biomeOf(cx, cy); if (bi !== 'S' || [[7, 0], [-7, 0], [0, 7], [0, -7]].some(([u, v]) => biomeOf(cx + u, cy + v) !== bi) || greatWaters().some(g => g.sd(x, y) < 14)) continue;
+    const bi = biomeOf(cx, cy); if (bi !== 'S' || Math.hypot(x, y) < POND_FROM || riverD(cx, cy) < 9 || [[7, 0], [-7, 0], [0, 7], [0, -7]].some(([u, v]) => biomeOf(cx + u, cy + v) !== bi) || greatWaters().some(g => g.sd(x, y) < 14)) continue;
     const v = 0.05 * hash(i, tx, 347) + clearingAt(cx, cy) + (gladeAt(cx, cy) ? 0.5 : 0);
     if (v > best) { best = v; p = [x, y]; }
   }
@@ -695,12 +703,13 @@ function lakeAt(cx, cy) {
   if (!WATERS) return 0;
   const tx = Math.floor(cx / LAKE_T), ty = Math.floor(cy / LAKE_T), k = riverKey(tx, ty); let t = lakeTiles.get(k);
   if (t === undefined) {
-    const x0 = tx * LAKE_T, y0 = ty * LAKE_T, L = lakesIn(x0 - 13, y0 - 13, x0 + LAKE_T + 13, y0 + LAKE_T + 13);
+    const x0 = tx * LAKE_T, y0 = ty * LAKE_T, L = []; // the shapes that reach into the square, each with its body
+    for (const b of lakesIn(x0 - 7, y0 - 7, x0 + LAKE_T + 7, y0 + LAKE_T + 7)) for (const q of b.shapes) if ((q.chunks || [q.box]).some(c => c[0] - 7 < x0 + LAKE_T && c[2] + 7 > x0 && c[1] - 7 < y0 + LAKE_T && c[3] + 7 > y0)) L.push([b, q]);
     t = L.length ? new Uint8Array(LAKE_T * LAKE_T) : null;
     if (t) for (let j = 0; j < LAKE_T; j++) for (let i = 0; i < LAKE_T; i++) {
       let v = 0;
-      for (const b of L) {
-        const d = b.sd(x0 + i + 0.5, y0 + j + 0.5), [bare, thin] = LAKE_BARE[b.kind];
+      for (const [b, q] of L) {
+        const d = q.sd(x0 + i + 0.5, y0 + j + 0.5), [bare, thin] = LAKE_BARE[b.kind];
         if (d <= 0 && b.wet) { v = 1; break; }
         if (d <= 0) v = 2; else if (!v && d < bare + thin * hash(x0 + i, y0 + j, 351)) v = 3;
       }
@@ -710,6 +719,12 @@ function lakeAt(cx, cy) {
     lakeTiles.set(k, t);
   }
   return t ? t[(cy - ty * LAKE_T) * LAKE_T + cx - tx * LAKE_T] : 0;
+}
+
+// is there a lake's water or ice within R cells? Whatever stands on the ground for good (homes, camps, treasures) asks this
+function lakeIn(cx, cy, R = 0) {
+  if (WATERS) for (let y = cy - R; y <= cy + R; y++) for (let x = cx - R; x <= cx + R; x++) { const v = lakeAt(x, y); if (v === 1 || v === 2) return true; }
+  return false;
 }
 
 // ---------- terrain: cliffs (impassable) ----------
@@ -881,32 +896,48 @@ function swimSteps(cx, cy, has, f) {
   }
 }
 let waterMap = new Map(), waterKey = '', openWater = new Set(); // openWater: the same cells less the dams' ponds and coves, which are shut to the family
+let waterOrg = new Map(), waterDams = '', waterDug = 0; // each cell's dam; the dams and the number of canal cells the map was made for
 function waterDist() {
-  const dams = allDams(), key = canals.size + '|' + dams.map(d => d.cx + ',' + d.cy + ',' + d.lv).join(';');
+  const dams = allDams(), dk = dams.map(d => d.cx + ',' + d.cy + ',' + d.lv).join(';'), key = canals.size + '|' + dk;
   if (key === waterKey) return waterMap;
-  waterKey = key; waterMap = new Map(); openWater = new Set();
-  const h = [], org = new Map(), shut = (x, y) => shutNear((x + 0.5) * CELL, (y + 0.5) * CELL, 10);
-  for (const d of dams) { // every pond and cove cell of each dam is home
-    const c = coveOf(d), R = Math.ceil((d.r + c.r * 2 + 80) / CELL);
-    for (let y = d.cy - R; y <= d.cy + R; y++) for (let x = d.cx - R; x <= d.cx + R; x++) {
-      const px = (x + 0.5) * CELL, py = (y + 0.5) * CELL, k = x + ',' + y;
-      if (waterMap.has(k) || !isWater(x, y) || !(Math.hypot(px - d.x, py - d.y) < d.r + 10 || inCove(d, px, py, 10))) continue;
-      waterMap.set(k, 0); org.set(k, d); heapPush(h, [0, x, y]);
+  waterKey = key;
+  const h = [], shut = (x, y) => shutNear((x + 0.5) * CELL, (y + 0.5) * CELL, 10), open = k => { const [x, y] = k.split(',').map(Number); if (!shut(x, y)) openWater.add(k); };
+  // Only canals dug since (they are only ever added to): the map grows from the water round them. Making it afresh
+  // takes 70 ms where there are lakes, and digging would do so at every step.
+  const more = dk === waterDams && canals.size > waterDug;
+  if (more) {
+    let n = 0;
+    for (const k of canals) {
+      if (n++ < waterDug) continue;
+      const [cx, cy] = k.split(',').map(Number);
+      for (const [u, v] of NEAR8) { const w = waterMap.get((cx + u) + ',' + (cy + v)); if (w !== undefined) heapPush(h, [w, cx + u, cy + v]); }
+    }
+  } else {
+    waterMap = new Map(); openWater = new Set(); waterOrg = new Map();
+    for (const d of dams) { // every pond and cove cell of each dam is home
+      const c = coveOf(d), R = Math.ceil((d.r + c.r * 2 + 80) / CELL);
+      for (let y = d.cy - R; y <= d.cy + R; y++) for (let x = d.cx - R; x <= d.cx + R; x++) {
+        const px = (x + 0.5) * CELL, py = (y + 0.5) * CELL, k = x + ',' + y;
+        if (waterMap.has(k) || !isWater(x, y) || !(Math.hypot(px - d.x, py - d.y) < d.r + 10 || inCove(d, px, py, 10))) continue;
+        waterMap.set(k, 0); waterOrg.set(k, d); heapPush(h, [0, x, y]);
+      }
     }
   }
+  waterDams = dk; waterDug = canals.size;
   const wet = (x, y) => isWater(x, y); // (a water cell is never a cliff: see terrain)
   while (h.length) {
     const [c, cx, cy] = heapPop(h), k0 = cx + ',' + cy;
     if (c > waterMap.get(k0)) continue;
-    const o = org.get(k0);
+    const o = waterOrg.get(k0);
     swimSteps(cx, cy, wet, (x, y, w) => {
       if (Math.abs(x - o.cx) > WATER_MAX || Math.abs(y - o.cy) > WATER_MAX) return;
       const k = x + ',' + y, n = c + w, was = waterMap.get(k);
       if (was !== undefined && was <= n) return;
-      waterMap.set(k, n); org.set(k, o); heapPush(h, [n, x, y]);
+      if (more && was === undefined) open(k);
+      waterMap.set(k, n); waterOrg.set(k, o); heapPush(h, [n, x, y]);
     });
   }
-  for (const k of waterMap.keys()) { const [x, y] = k.split(',').map(Number); if (!shut(x, y)) openWater.add(k); }
+  if (!more) for (const k of waterMap.keys()) open(k);
   return waterMap;
 }
 // the nearest point of cell (cx, cy) to (x, y), WATER_IN px inside it
@@ -2720,9 +2751,9 @@ const HOME_OK = { // may this kind live on this cell?
   hunter: (cx, cy) => campOk(cx, cy),
   eagle: (cx, cy) => foeThreat(cx, cy) >= BIRD.eagle.from(),
   hawk: (cx, cy) => foeThreat(cx, cy) >= BIRD.hawk.from(),
-  snake: (cx, cy) => !isCliff(cx, cy) && !isWater(cx, cy),
-  wild: (cx, cy) => foeThreat(cx, cy) >= THREAT.WILD && !isCliff(cx, cy) && !isWater(cx, cy),
-  rodent: (cx, cy) => foeThreat(cx, cy) >= THREAT.RODENT && !isCliff(cx, cy) && !isWater(cx, cy),
+  snake: (cx, cy) => !isCliff(cx, cy) && !isWater(cx, cy) && !lakeIn(cx, cy, 1),
+  wild: (cx, cy) => foeThreat(cx, cy) >= THREAT.WILD && !isCliff(cx, cy) && !isWater(cx, cy) && !lakeIn(cx, cy, 1),
+  rodent: (cx, cy) => foeThreat(cx, cy) >= THREAT.RODENT && !isCliff(cx, cy) && !isWater(cx, cy) && !lakeIn(cx, cy, 1),
 };
 const homeTurn = (kx, ky) => (kx & 1) + 2 * (ky & 1); // neighbouring squares never share a turn
 // the places of every home that could matter to one in this square: all of them as they are now, or (now false) the
@@ -2967,7 +2998,7 @@ function load() {
       const hm = JSON.parse(localStorage.getItem('db3_homes') || 'null');
       if (hm) for (const k in homes) for (const [key, g, t, at, old] of hm[k] || []) if (typeof key === 'string' && g > 0) {
         const cell = c => Array.isArray(c) && Number.isFinite(c[0]) && Number.isFinite(c[1]) ? { cx: c[0], cy: c[1] } : null, r = { g: g | 0, t: Math.max(0, +t || 0) };
-        if (cell(at) && (k === 'eagle' || k === 'hawk' || riverD(at[0], at[1]) > 3)) r.at = cell(at); // (one the river runs through now goes back to its first place) (none in an older save: it is at its first place)
+        if (cell(at) && (k === 'eagle' || k === 'hawk' || (riverD(at[0], at[1]) > 3 && !lakeIn(at[0], at[1], k === 'hunter' ? 3 : 1)))) r.at = cell(at); // (one the river or a lake runs through now goes back to its first place) (none in an older save: it is at its first place)
         if (Array.isArray(old)) r.old = old.map(cell).filter(Boolean);
         homes[k].set(key, r);
       }
@@ -4352,7 +4383,7 @@ const RESCUE_M = 100, RESCUE_KITS = 2, RESCUE_AGGRO = 330, RESCUE_LEASH = 700;
 let rescue = null; // { x, y, kits: [{x, y, a, ...}] }
 // A place for an event about m metres from the player, never near a dam: by default 3×3 cells clear of cliff and
 // water; ok(cx, cy), when given, decides instead. Null when the sweep finds none.
-const clear3 = (cx, cy) => { for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) if (isCliff(cx + ox, cy + oy) || isWater(cx + ox, cy + oy)) return false; return true; };
+const clear3 = (cx, cy) => { for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) if (isCliff(cx + ox, cy + oy) || isWater(cx + ox, cy + oy) || lakeIn(cx + ox, cy + oy)) return false; return true; };
 function eventSpot(m, ok = clear3) {
   const dist = m / M_PER_CELL * CELL, a0 = Math.random() * Math.PI * 2;
   for (let i = 0; i < 48; i++) { // sweep the compass from a random start, a little nearer or farther each lap
@@ -5597,7 +5628,7 @@ const shots = [];   // musket tracers
 // area rests (homeRest), then there is a camp at another place in it. (It used to be razed for good,
 // with a new camp founded near wherever the player then stood: camps followed the player and piled up round them.)
 const campMemo = new Map(); // 'kx,ky' -> { g, c, old }: the camp for the home's present place, and its earlier places
-const campOk = (cx, cy) => Math.hypot(cx, cy) >= HUNTER_MIN_D && riverD(cx, cy) >= 5 && campFits(cx, cy);
+const campOk = (cx, cy) => Math.hypot(cx, cy) >= HUNTER_MIN_D && riverD(cx, cy) >= 5 && campFits(cx, cy) && !lakeIn(cx, cy, 3);
 const CAMP_KEEP = 3; // how many earlier places stay cleared of trees (old campsites)
 function campHome(kx, ky) {
   const key = kx + ',' + ky, g = homeGen('hunter', key);
@@ -9086,7 +9117,7 @@ function drawShot(s) {
   ctx.lineTo(s.x - cx * 2 - nx * 4, s.y - cy * 2 - ny * 4); ctx.closePath(); ctx.fill(); ctx.stroke();
 }
 // ---------- drawing the biomes' own water ----------
-// Two passes, as for the river: 0 the banks, 1 the water and what lies on it. The looks are proposals.
+// Two passes, as for the river: 0 the banks, 1 the water and what lies on it.
 const SHORE = { // [cells past the edge, colour], the widest first; below 0 is inside the water
   sink: [[0.75, '#83866f'], [0.55, '#bdbca6'], [0, '#0c3b4b'], [-0.28, '#2bb0c6'], [-0.75, '#1583ae'], [-1.3, '#0b568c']],
   ice: [[0.6, '#f8fbfd'], [0, '#cfe8f1'], [-1.2, '#b9dcea'], [-5, '#a6d0e2']],
@@ -9262,6 +9293,11 @@ function draw() {
     const x = (P[i] + (P[j] - P[i]) * t + (hash(1 + h, i, 6) - 0.5) * 1.8) * CELL, y = (P[i + 1] + (P[j + 1] - P[i + 1]) * t + (hash(3 + h, i, 6) - 0.5) * 1.8) * CELL;
     ctx.beginPath(); ctx.moveTo(x - 8, y); ctx.lineTo(x + 8, y); ctx.stroke();
   }
+  if (WATERS) { ctx.beginPath(); for (let cy = c0y; cy <= c1y; cy++) for (let cx = c0x; cx <= c1x; cx++) { // the lakes' and streams': a glint here and there that comes and goes
+    if (hash(cx, cy, 353) > 0.16 || lakeAt(cx, cy) !== 1) continue;
+    const l = 8 * Math.sin(now * 1.1 + hash(cx, cy, 354) * 6.3), x = (cx + 0.3 + 0.4 * hash(cx, cy, 355)) * CELL, y = (cy + 0.5) * CELL;
+    if (l > 1) { ctx.moveTo(x - l, y); ctx.lineTo(x + l, y); }
+  } ctx.stroke(); }
   for (const d of nearDams) drawCove(d);
   for (const d of nearDams) drawDam(d);
   drawStormGround(c0x, c1x, c0y, c1y);
@@ -10294,7 +10330,7 @@ const itemOf = id => ITEMS.find(q => q.id === id);
 const BIOME_AT = { E: 0, S: Math.PI / 2, W: Math.PI, N: -Math.PI / 2 };
 // dry, cliff-free ground R cells round, by the world's own rules (nothing the player did changes the answer)
 function huntGround(cx, cy, th, bi, R = 2) {
-  if (Math.floor(foeThreat(cx, cy)) !== th || biomeOf(cx, cy) !== bi || riverD(cx, cy) < 6) return false;
+  if (Math.floor(foeThreat(cx, cy)) !== th || biomeOf(cx, cy) !== bi || riverD(cx, cy) < 6 || lakeIn(cx, cy, R)) return false;
   for (let y = cy - R; y <= cy + R; y++) for (let x = cx - R; x <= cx + R; x++) if (rawCliff(x, y) >= 0) return false;
   return true;
 }
@@ -10335,8 +10371,9 @@ function huntPlan() {
 }
 // The plan takes about 170 ms, so what it gave is kept here, in the order ITEMS, RAVENS, RESCUES. If any no longer stands on
 // good ground of its threat and biome (the land's rules changed, a ?span= in the address), it is worked out afresh.
-// After changing the plan or the land: put __beaver.planText() here.
-const PLAN = '82,-17 -103,45 131,-176 151,174 247,-154 -250,190 -121,-367 -39,399 -412,181 441,99 -43,-557 77,580 -26,-42 23,57 127,40 -114,-86 -54,-226 -12,223 287,2 -306,47 62,-376 128,372 376,328 -402,-298 -86,112 -130,268 -311,376 127,-66 281,137 434,-135 -143,-14 -267,-107 -506,-53 28,-140 -182,-225 299,-380';
+// After changing the plan or the land: put __beaver.planText() here. (When the lakes came, 2026-12-31, the four places too
+// near one were moved 1 to 3 cells by hand instead, so nothing else did: planText() gives other places now.)
+const PLAN = '82,-17 -103,45 131,-176 152,173 247,-154 -250,190 -121,-367 -39,399 -412,181 441,99 -43,-557 77,580 -26,-42 23,57 127,40 -114,-86 -54,-226 -12,223 287,2 -306,47 62,-376 128,372 376,328 -402,-298 -86,112 -132,266 -311,376 127,-66 281,137 434,-135 -145,-12 -267,-107 -507,-52 28,-140 -182,-225 299,-380';
 const planned = () => [...ITEMS, ...RAVENS, ...RESCUES], rescueBiome = q => q.hole ? 'E' : q.sett ? 'W' : q.roost ? 'N' : 'S';
 const planText = () => { huntPlan(); return planned().map(q => plan.get(q).join()).join(' '); };
 function readPlan() {
@@ -10521,8 +10558,8 @@ function loadHunt() {
       const [cx, cy] = huntNear(...treasureSite(t.i), ITEMS[t.i].th, ITEMS[t.i].bi);
       Object.assign(t, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL, g: null }); hunt.found.push(t);
     }
-    // one marked before the river snaked, and now in it, moves to the nearest good ground
-    for (const t of [...hunt.found]) if (riverD(t.cx, t.cy) < 4) {
+    // one marked before the river snaked or the lakes came, and now in one, moves to the nearest good ground
+    for (const t of [...hunt.found]) if (riverD(t.cx, t.cy) < 4 || lakeIn(t.cx, t.cy, 1)) {
       hunt.found.splice(hunt.found.indexOf(t), 1);
       const [cx, cy] = huntNear(t.cx, t.cy, Math.floor(foeThreat(t.cx, t.cy)), biomeOf(t.cx, t.cy));
       Object.assign(t, { cx, cy, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL }); hunt.found.push(t);
@@ -12869,12 +12906,12 @@ window.__beaver = {
   // fighters
   FIGHT_SZ, MELEE, FIGHT_ROOM, hogPick, foxPick, wolfPick, newWolf, bloods, bloodSpray, jabExt, JAB_REACH, JAB_LUNGE, pickFoe, assignFighters, foeScan, engaged, goFor, GO_R, GO_LEAVE, holdOff: () => holdOff, CHASE_OFF, jabDmg, spearDmg, armorHp, bowDmg, garbHp, archerAI, arrows, foesNear, hitFoe,
   // demolition and cliffs
-  demoAI, demoFocus, demoPick, tapBlock, blockAt, demoSlot, demoFan, get demoPin() { return demoPin; }, DEMO_LEAVE_M: 20, BOOM_R, demoDmg, blastBlocks, BLAST_DMG, BLAST_NEAR, blastAt, dynas, blastPend, DEMO_RANGE, DEMO_CD, DEMO_SEEK, DEMO_LEAVE, DEMO_LEASH, CLIFF_HP, cliffHp, cliffLv, rawCliff, CLIFF_HIGH, chewCliff, cliffDmg, openCliff, blasted,
+  demoAI, demoFocus, demoPick, tapBlock, blockAt, demoSlot, demoFan, get demoPin() { return demoPin; }, DEMO_LEAVE_M: 20, BOOM_R, demoDmg, blastBlocks, BLAST_DMG, BLAST_NEAR, blastAt, dynas, blastPend, DEMO_RANGE, DEMO_CD, DEMO_SEEK, DEMO_LEAVE, DEMO_LEASH, CLIFF_HP, cliffHp, cliffLv, rawCliff, huntGround, holeGround, lakeIn, CLIFF_HIGH, chewCliff, cliffDmg, openCliff, blasted,
   // females and births
   spawnMate, mateFar, MATE_RESPAWN, get mateDebt() { return mateDebt; }, byState, nestRoom, nestHasRoom, LITTER, birth, leavers,
   // dams, canals, water routes
   allDams, outposts, restDam, damAt, damZone, inSafeZone, damGrowCost, damBuildCost, outpostCost, outpostSpot, placeOutpost, damNames, damName, nameDam,
-  canals, canalSpot, digCanal, setDigging, canalArt, DIG_R, CANAL_SEEK, waterDist, haulRoute, backRoute,
+  canals, canalSpot, digCanal, setDigging, canalArt, DIG_R, CANAL_SEEK, waterDist, get openWater() { return openWater; }, waterAfresh() { waterKey = waterDams = ''; }, haulRoute, backRoute,
 
   // lily ponds (where beavers grow up)
   ponds, pondOf, coveOf, inCove, lilyC, pondSize, updatePonds,
