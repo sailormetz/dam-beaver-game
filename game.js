@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798769087;
+const BUILD = 1798769468;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -584,6 +584,7 @@ function westLinks(out) {
 // set out for the emptiest ground they can reach and throw side streams on the way. Each is tried a few ways and kept
 // only where it stays in the west and clear of all other water.
 const SPUR_TO = 850; // how far out, cells
+const SPUR_CUT = [0.36, 0.28]; // the share left out, of the stubs and middling ones and of the long ones (the owner's: 30% fewer in all, "more special", but reaching as far)
 function riverSpurs(out, links) {
   riverReach(SPUR_TO, 0);
   const taken = [], all = []; // all: other water, [x, y, its half width]
@@ -620,7 +621,7 @@ function riverSpurs(out, links) {
     for (let i = 24, n = 0; i < P.length - 24; n++) {
       const x = P[i], y = P[i + 1], r = Math.hypot(x, y); if (h < 2 && r > SPUR_TO) break;
       if (!west(x, y) || links.some(K => K.pools.some(b => Math.hypot(b.x - x, b.y - y) < b.r * 1.5 + 3))) { i += 10; continue; }
-      const roll = hash(n, h, 358); starts.push({ x, y, h, i, kind: roll < 0.34 ? 0 : roll < 0.66 ? 1 : 2, a: Math.atan2(P[i + 7] - P[i - 5], P[i + 6] - P[i - 6]) });
+      const roll = hash(n, h, 358); if (hash(n, h, 360) > SPUR_CUT[roll < 0.66 ? 0 : 1]) starts.push({ x, y, h, i, kind: roll < 0.34 ? 0 : roll < 0.66 ? 1 : 2, a: Math.atan2(P[i + 7] - P[i - 5], P[i + 6] - P[i - 6]) });
       i += 2 * Math.round((9 + 62 * hash(n, h, 359) ** 1.6) * (r < 75 ? 2.6 : 1)); // (few by the home woods)
     }
   });
@@ -640,7 +641,7 @@ function riverSpurs(out, links) {
     if (!made.length) continue;
     const L = made[0], long = L.length > 20; pool(L[L.length - 1], ...(long ? [3.4, 7.5] : s.kind ? [2.1, 4.4] : [1.7, 2.7]));
     if (long && r() < 0.6) pool(L[Math.round(L.length * (0.35 + 0.35 * r()))], 2.2, 4.8); // one it runs through
-    for (let m = 5 + Math.floor(r() * 6); m < L.length - 5; m += 4 + Math.floor(r() * 16)) { // side streams
+    for (let m = 5 + Math.floor(r() * 6); m < L.length - 5; m += 6 + Math.floor(r() * 22)) { // side streams
       if (!long && r() < 0.5) break;
       const a = Math.atan2(L[m + 1][1] - L[m][1], L[m + 1][0] - L[m][0]);
       for (let t = 0; t < 5; t++) { const q = walk(L[m][0], L[m][1], a + (r() < 0.5 ? 1 : -1) * (0.9 + 0.5 * r()), 8 + 48 * r() ** 2, r, null, made.flat()); if (q && pools.every(b => Math.hypot(b.x - q[q.length - 1][0], b.y - q[q.length - 1][1]) > b.r + 7)) { made.push(q); pool(q[q.length - 1], 1.7, 4); break; } }
