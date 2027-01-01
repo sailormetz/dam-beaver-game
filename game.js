@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798844530;
+const BUILD = 1798844549;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -5416,7 +5416,7 @@ function updateRocks(dt) {
 // THE OWNER'S (2027-01-01): a common enemy of the south only, in pairs and one more a threat; they hop quickly to beavers
 // and hit 2 at once for FROG_DMG 5, and a hit POISONS: VENOM 50 damage over VENOM_T 20s, which never stacks. Once it has run
 // its course the beaver is SICK, 25% less action damage (SICK_X), until healed in a dam. Base health 150.
-// Mine: they start in threat 2, as the other biome animals do (so 2, 3, 4, 5 ...); the level multiplies the poison too;
+// Mine: they start in threat 2, as the other biome animals do (so 2, 3, 4, 5 ...); the level multiplies the poison too (the owner kept it over a flat 50);
 // a poisoned beaver bitten again only takes the bite (the poison neither restarts nor grows); in a dam the poison
 // does no damage; full health in a dam by day, the morning there, or Sleep cures both; you can be poisoned but not sick (you do no
 // damage); the poison can kill; the second beaver hit is one not yet poisoned where there is one, within FROG_R.
