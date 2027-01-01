@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798842009;
+const BUILD = 1798842818;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -2300,7 +2300,7 @@ function hillFlat(h) {
 }
 // TREES ON A HILL (the owner saw that a wooded one looks flat): its crowns hide the shades that make it a hill.
 // `bare`: no tree stands on its light top, nor in front of it with its crown over it (1 the top as drawn, more: wider). 
-// `gap`: nor does a trunk stand on its edge or within this many px outside it (the owner's: no stumps on the shadow ring, a
+// `gap`: nor does a trunk stand within this many px outside its edge, or half as many inside it (the owner's: no stumps on the shadow ring, a
 // kit's length, 39 px from nose to tail), nor on the ground hidden right behind it, where it would look stuck on the hill.
 // These two are the one thing about a hill that touches play: those trees' wood is gone.
 // `lit`: trees grow lighter up it, in the steps its ground does.
@@ -2316,7 +2316,7 @@ function hillAt(x, y) {
   }
   return null;
 }
-const bareMemo = new Map(), GAP_MAX = 110;
+const bareMemo = new Map(), GAP_MAX = 110, GAP_IN = 0.5; // GAP_IN: how far in from the edge too, of `gap`: a tree just inside it stood in the dark rim, its own shadow on the ring
 function hillBare(cx, cy) {
   if (!HILLS || Math.hypot(cx, cy) < HILL_FROM - 10) return false;
   const key = cx * 100003 + cy; let v = bareMemo.get(key);
@@ -2332,7 +2332,7 @@ function bareRule(cx, cy) {
       const h = hillIn(land, tx, ty); if (!h || Math.abs(x - h.x) > h.R * 1.4 + GAP_MAX || Math.abs(y - h.y) > h.R * 1.4 + GAP_MAX) continue;
       const f = h.cv || (h.cv = hillFlat(h)), P = TYPES[treeKind(cx, cy)], rise = hillRise(h, x, y), up = y - rise;
       if (K.bare && (f.inCap(x, up, K.bare) || f.inCap(x, up - P.r * 1.7, K.bare))) return true; // (its trunk, the middle of its crown)
-      if (K.gap) { const d = f.away(x, up); if (d < K.gap + P.tw / 2 && (d > -P.tw / 2 - 2 || !rise)) return true; }
+      if (K.gap) { const d = f.away(x, up); if (d < K.gap + P.tw / 2 && (d > -K.gap * GAP_IN - P.tw / 2 || !rise)) return true; }
     }
   }
   return false;
