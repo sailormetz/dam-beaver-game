@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798825514;
+const BUILD = 1798826304;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -5695,7 +5695,7 @@ const HERD = {
   capybara: { icon: '🐹', draw: drawCapybara, coat: '#c98f55', tip: '#e3bd8a', bar: 30 },
   sheep: { icon: '🐏', draw: drawSheep, coat: '#f3ead6', tip: '#c98d3e', bar: 32 },
   deer: { icon: '🦌', draw: drawDeer, coat: '#b67a48', tip: '#ffffff', bar: 34 },
-  zebra: { icon: '🦓', draw: drawZebra, coat: '#f5f3ee', tip: '#26242a', bar: 36 },
+  zebra: { icon: '🦓', draw: drawZebra, coat: '#f3ecdf', tip: '#3b3436', bar: 36 },
 };
 const herd = [], bleats = []; // the animals; { x, y, t0, n: groups of enemies that heard it }
 const herdSize = th => HERD_N + Math.max(0, Math.floor(th) - 2);
@@ -5852,27 +5852,27 @@ function drawDeer(w, st, g, coat) {
   ctx.fillStyle = '#fbeedb'; blob(hx + 9, 0, 3, 3);
   ctx.fillStyle = '#17100b'; blob(hx + 12, 0, 1.6, 1.8); blob(hx + 3, -3.6, 1.4, 1.2); blob(hx + 3, 3.6, 1.4, 1.2);
 }
-// a zebra: white with black bands across the back and neck, a bristling mane, a dark muzzle and a tufted tail
+// a zebra: a plain cream coat with a few short tapering stripes in from each flank (never bands right across: the owner saw a
+// prison outfit), a dark mane, a plain face with a dark muzzle
 function drawZebra(w, st, g, coat) {
-  shadow(0, 7, 27, 10, 0.25);
+  shadow(0, 7, 26, 10, 0.25);
   ctx.translate(0, -8); ctx.rotate(w.a);
-  const D = '#26242a', tw = Math.sin(w.walk * 0.5 + now) * 3;
-  ctx.fillStyle = D; legs(-18, 9, 9.5, st * 1.2, 7, 3.6);
+  const D = '#3b3436', hx = 25 - g * 4, tw = Math.sin(w.walk * 0.5 + now) * 3;
+  ctx.fillStyle = D; legs(-16, 8, 9, st * 1.2, 6, 3.4);
   ctx.strokeStyle = D; ctx.lineWidth = 2; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(-23, 0); ctx.lineTo(-32, tw); ctx.stroke(); blob(-34, tw, 4, 2.3);
-  ctx.lineWidth = 1.5;
-  const hx = 26 - g * 4, body = new Path2D();
-  body.ellipse(-3, 0, 22, 11.5, 0, 0, 7);
-  const neck = new Path2D(); neck.moveTo(12, -7.5); neck.lineTo(hx, -4.2); neck.lineTo(hx, 4.2); neck.lineTo(12, 7.5); neck.closePath();
-  ctx.fillStyle = coat; ctx.stroke(neck); ctx.fill(neck); ctx.fill(body); ctx.stroke(body);
-  const bands = (P, xs, h, lw) => { ctx.save(); ctx.clip(P); ctx.lineWidth = lw; ctx.beginPath(); for (const x of xs) { ctx.moveTo(x - 3, -h); ctx.quadraticCurveTo(x + 3, 0, x - 3, h); } ctx.stroke(); ctx.restore(); };
-  ctx.lineCap = 'butt';
-  bands(body, [-20, -14, -8, -2, 4, 10, 16], 13, 2.6); bands(neck, [17, 21.5, 26], 9, 2.2);
-  ctx.fillStyle = D; ctx.fillRect(8, -1.6, hx - 8, 3.2); // the mane
-  blob(hx - 1, -5.5, 3.6, 2, -0.7); blob(hx - 1, 5.5, 3.6, 2, 0.7);
-  ctx.lineWidth = 1.5; ctx.fillStyle = coat; oval(hx + 5, 0, 10, 5.4);
-  ctx.lineWidth = 1.5; ctx.beginPath(); for (const x of [0, 4]) { ctx.moveTo(hx + x, -5); ctx.lineTo(hx + x + 2.5, 0); ctx.lineTo(hx + x, 5); } ctx.stroke();
-  ctx.fillStyle = D; blob(hx + 12.5, 0, 3.8, 4); blob(hx + 6, -4, 1.4, 1.2); blob(hx + 6, 4, 1.4, 1.2);
+  ctx.beginPath(); ctx.moveTo(-22, 0); ctx.lineTo(-29, tw); ctx.stroke(); blob(-31, tw, 3.6, 2.2);
+  ctx.lineWidth = 1.5; ctx.fillStyle = coat;
+  ctx.beginPath(); ctx.moveTo(10, -7.5); ctx.lineTo(hx, -4.4); ctx.lineTo(hx, 4.4); ctx.lineTo(10, 7.5); ctx.fill(); ctx.stroke(); // the neck
+  oval(-3, 0, 20, 11.5);
+  ctx.fillStyle = D;
+  for (const s of [-1, 1]) for (const [x, l] of [[-14, 5], [-5, 6.5], [4, 6]]) { // the stripes: broad at the flank, to a point
+    const y = s * 11.5 * Math.sqrt(1 - ((x + 3) / 20) ** 2);
+    ctx.beginPath(); ctx.moveTo(x - 2.2, y); ctx.quadraticCurveTo(x - 1, y - s * l * 0.5, x - 3, y - s * l); ctx.quadraticCurveTo(x + 2, y - s * l * 0.5, x + 2.2, y); ctx.fill();
+  }
+  ctx.beginPath(); ctx.roundRect(6, -1.8, hx - 5, 3.6, 1.8); ctx.fill(); // the mane
+  for (const s of [-1, 1]) { ctx.fillStyle = coat; ctx.lineWidth = 1.3; oval(hx, s * 6, 3.8, 2, -s * 0.8); }
+  ctx.lineWidth = 1.5; ctx.fillStyle = coat; oval(hx + 5, 0, 9.5, 5.4);
+  ctx.fillStyle = D; blob(hx + 11.5, 0, 3.6, 4); blob(hx + 4.5, -3.7, 1.4, 1.2); blob(hx + 4.5, 3.7, 1.4, 1.2);
 }
 
 // ---------- hunters ----------
