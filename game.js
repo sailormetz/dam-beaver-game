@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798844549;
+const BUILD = 1798844650;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -5465,7 +5465,7 @@ function updateVenom(dt) {
     b.venT -= s;
     if (!inSafeZone(b.x, b.y)) {
       b.hp -= VENOM / VENOM_T * b.venX * s;
-      if (b === player) { hurtT = now; if (b.hp <= 0) { faint(); continue; } }
+      if (b === player) { if (b.hp <= 0) { faint(); continue; } } // (not hurtT: that would flash you red for all 20s)
       else if (b.hp <= 0) { b.venT = 0; killKit(b); continue; }
     }
     if (b.venT <= 0 && b !== player) b.sick = true;
