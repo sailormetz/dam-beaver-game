@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798837135;
+const BUILD = 1798837807;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -2164,7 +2164,7 @@ const hillMemo = new Map();
 // much less so on the dark side (below 0: on the other side, so it is brightest along the crest); soft: how gently the slope starts (0 a dome, steepest at its foot; 1 a swell); deep: its depth up the screen, of its width
 // tall: times its height. Each land has its own
 const HILL_LOOK = {}; for (const k in HILL) HILL_LOOK[k] = { rim: 0.4, top: 0.18, back: 0.22, fade: 2, dark: 1, cast: 0, soft: 0, deep: 1, glow: 0, full: 0.6, lean: 0.4, dir: 60, tall: 1,
-  flat: 0, edge: -0.3, body: 0.35, lip: 0.1, cap: 0.25, capAt: 0.5, line1: 0, drop1: 0.05, wrap: 0.7, grad: 0, peak: 0.25, fall: 1.6, bare: 0, lit: 0 }; // flat 1: drawn as the trees are, see hillFlat
+  flat: 0, edge: -0.3, body: 0.35, lip: 0.1, cap: 0.25, capAt: 0.5, line1: 0, drop1: 0.05, wrap: 0.7, grad: 0, peak: 0.25, fall: 1.6, bare: 0, lit: 0, tsDark: 0.18, tsSize: 1, tsLong: 0 }; // flat 1: drawn as the trees are, see hillFlat
 const hillTop = h => h.H * HILL_LOOK[h.land].tall;
 function hillLook(land, o) { Object.assign(HILL_LOOK[land], o); for (const h of hillMemo.values()) if (h && h.land === land) h.cv = null; godTiles.clear(); godTilePx = 0; }
 // how far out from a hill's middle a place is: 1 at its foot
@@ -2292,11 +2292,13 @@ function hillFlat(h) {
 // TREES ON A HILL (the owner saw that a wooded one looks flat): its crowns hide the shades that make it a hill.
 // `bare`: no tree stands on its light top, nor in front of it with its crown over it (1 the top as drawn, more: wider). The one
 // thing about a hill that touches play: those trees' wood is gone.
-// `lit`: trees grow lighter up it, in the steps its ground does. Both only with the flat look
+// `lit`: trees grow lighter up it, in the steps its ground does.
+// `tsDark`, `tsSize`, `tsLong`: their shadows there: how dark, how big (1 as on flat ground), and how far they stretch down the hill, to its dark side
+// (in crown widths). All only with the flat look
 function hillAt(x, y) {
   if (!HILLS || Math.hypot(x, y) < (HILL_FROM - 8) * CELL) return null;
   for (const land in HILL) {
-    const K = HILL_LOOK[land]; if (!K.flat || !(K.bare || K.lit)) continue;
+    const K = HILL_LOOK[land]; if (!K.flat) continue;
     const T = HILL[land].tile * CELL, h = hillIn(land, Math.floor(x / T), Math.floor(y / T));
     if (h && Math.abs(x - h.x) < h.R * 1.4 && Math.abs(y - h.y) < h.R * 1.4) return h;
   }
@@ -2307,6 +2309,18 @@ function hillBare(cx, cy) {
   if (!h || !K.bare) return false;
   const f = h.cv || (h.cv = hillFlat(h)), up = y - hillRise(h, x, y);
   return f.inCap(x, up, K.bare) || f.inCap(x, up - TYPES[treeKind(cx, cy)].r * 1.7, K.bare); // (its trunk, the middle of its crown)
+}
+function treeShadow(t, R) {
+  const h = hillAt(t.x, t.y), K = h && HILL_LOOK[h.land], k = h && hillRise(h, t.x, t.y) ? hillK(h) : 0;
+  if (!k) { shadow(t.x + 4, t.y, R * 0.8, R * 0.35, 0.18); return; }
+  const z = lerp(1, K.tsSize, k), q = K.dir * Math.PI / 180, far = K.tsLong * k * R, a = Math.cos(q) * far, b = Math.sin(q) * far * 0.6, w = R * 0.8 * z, v = R * 0.35 * z; // (0.6: the ground is seen at a slant)
+  ctx.fillStyle = `rgba(0,0,0,${lerp(0.18, K.tsDark, k)})`; ctx.beginPath();
+  if (!far) ctx.ellipse(t.x + 4, t.y, w, v, 0, 0, 7);
+  else { // the same oval drawn out from the trunk: its two halves and the sides between them
+    const g = Math.atan2(b / v, a / w); // where the sides touch the oval
+    ctx.ellipse(t.x + 4, t.y, w, v, 0, g + Math.PI / 2, g + Math.PI * 1.5); ctx.ellipse(t.x + 4 + a, t.y + b, w, v, 0, g - Math.PI / 2, g + Math.PI / 2);
+  }
+  ctx.fill();
 }
 const HILL_SUN = { N: '#ffffff', W: '#fff3b0' }, litMemo = new WeakMap(); // what a tree lightens toward
 function hillLit(t, T) {
@@ -9839,7 +9853,7 @@ function draw() {
     if (t) sprites.push({ x: t.x, y: t.y, f: () => {
       if (eating.has(t.key)) { drawEaten(t, eating.get(t.key)); return; }
       const R = TYPES[t.t].r;
-      shadow(t.x + 4, t.y, R * 0.8, R * 0.35, 0.18);
+      treeShadow(t, R);
       drawTree(t, 1, hitT.has(t.key) ? now - hitT.get(t.key) : 9);
     } });
   }
