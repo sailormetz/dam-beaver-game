@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798842818;
+const BUILD = 1798843143;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -2166,8 +2166,8 @@ const hillMemo = new Map();
 const HILL_LOOK = {}; for (const k in HILL) HILL_LOOK[k] = { rim: 0.4, top: 0.18, back: 0.22, fade: 2, dark: 1, cast: 0, soft: 0, deep: 1, glow: 0, full: 0.6, lean: 0.4, dir: 60, tall: 1,
   flat: 0, edge: -0.3, body: 0.35, lip: 0.1, cap: 0.25, capAt: 0.5, line1: 0, drop1: 0.05, wrap: 0.7, grad: 0, peak: 0.25, fall: 1.6, bare: 0, gap: 0, lit: 0, stump: 0, kit: 0, tsDark: 0.18, tsSize: 1, tsLong: 0 }; // flat 1: drawn as the trees are, see hillFlat
 // the owner's, 2027-01-01 (kit is mine: what the trees on a slope wear. At 0.66 a beaver on top lost its job's colour)
-Object.assign(HILL_LOOK.W, { flat: 1, cast: 2, bare: 1.3, gap: 40, lit: 0.66, stump: 0.66, kit: 0.4, tsDark: 0.18, tsSize: 0.6, tsLong: 1.1, line1: 0.2, drop1: 0.08, peak: 0.79, fall: 0.9, wrap: 0.55, body: 0.45, cap: 0.5, capAt: 0.6, edge: 0.15, lip: 0.19, dir: 70, deep: 0.5, tall: 1.3, soft: 0.3, grad: 0 });
-Object.assign(HILL_LOOK.N, { flat: 1, cast: 2, bare: 0.5, gap: 40, lit: 0.7, stump: 0.7, kit: 0.4, tsDark: 0.18, tsSize: 0.6, tsLong: 1.1, line1: 0.26, drop1: 0.07, peak: 0.25, fall: 1.6, wrap: 0.55, body: 0.54, cap: 1, capAt: 0.6, edge: 0.1, lip: 0.19, dir: 70, deep: 0.5, tall: 1.15, soft: 0.4, grad: 0 });
+Object.assign(HILL_LOOK.W, { flat: 1, cast: 2, bare: 1.3, gap: 4, lit: 0.66, stump: 0.66, kit: 0.4, tsDark: 0.18, tsSize: 0.6, tsLong: 1.1, line1: 0.2, drop1: 0.08, peak: 0.79, fall: 0.9, wrap: 0.55, body: 0.45, cap: 0.5, capAt: 0.6, edge: 0.15, lip: 0.19, dir: 70, deep: 0.5, tall: 1.3, soft: 0.3, grad: 0 });
+Object.assign(HILL_LOOK.N, { flat: 1, cast: 2, bare: 0.5, gap: 4, lit: 0.7, stump: 0.7, kit: 0.4, tsDark: 0.18, tsSize: 0.6, tsLong: 1.1, line1: 0.26, drop1: 0.07, peak: 0.25, fall: 1.6, wrap: 0.55, body: 0.54, cap: 1, capAt: 0.6, edge: 0.1, lip: 0.19, dir: 70, deep: 0.5, tall: 1.15, soft: 0.4, grad: 0 });
 const hillTop = h => h.H * HILL_LOOK[h.land].tall;
 function hillLook(land, o) { Object.assign(HILL_LOOK[land], o); for (const h of hillMemo.values()) if (h && h.land === land) h.cv = null; bareMemo.clear(); godTiles.clear(); godTilePx = 0; }
 // how far out from a hill's middle a place is: 1 at its foot
@@ -2290,18 +2290,19 @@ function hillFlat(h) {
   // is a place on the screen (raised already) inside one of them: its size, and where its middle is
   const has = (k, o, x, y) => { const dx = x - h.x - o[0], dy = y - h.y + mid - o[1], i = Math.round((Math.atan2(dy, dx) / (2 * Math.PI) + 1) * N) % N, p = at(i, k, [0, 0]); return Math.hypot(dx, dy) < Math.hypot(p[0], p[1]); };
   const oB = to(K.lip * 0.9), oC = to((1 - k2) * 0.72);
-  const rim = []; for (let i = 0; i <= N; i++) rim.push(at(i, 1, [0, 0]));
-  const away = (x, y) => { // px from its edge as seen, below 0 inside it
+  const line = d => Array.from({ length: N + 1 }, (_, i) => at(i, 1, [0, 0], d)), rims = [line(0), line(K.drop1 * (K.grad ? 2 : 1))];
+  const away = (x, y, out) => { // px from its edge as seen (out: from its shadow's outer one), below 0 inside it
+    const rim = rims[out ? 1 : 0], r = (Math.atan2(y - h.y + mid, x - h.x) / (2 * Math.PI) + 1) * N % N, a = rim[Math.floor(r)], b = rim[Math.floor(r) + 1];
     const u = x - h.x, w = y - h.y + mid; let d = 1e9;
     for (let i = 0; i < N; i++) { const [ax, ay] = rim[i], bx = rim[i + 1][0] - ax, by = rim[i + 1][1] - ay, k = Math.max(0, Math.min(1, ((u - ax) * bx + (w - ay) * by) / (bx * bx + by * by))); d = Math.min(d, Math.hypot(u - ax - bx * k, w - ay - by * k)); }
-    return has(1, [0, 0], x, y) ? -d : d;
+    return Math.hypot(u, w) < lerp(Math.hypot(...a), Math.hypot(...b), r % 1) ? -d : d;
   };
   return { away, inCap: (x, y, s = 1) => has(k2 * s, oC, x, y), inBody: (x, y) => has(in1, oB, x, y), y: h.y - mid, out, line1: shape(1, [0, 0], K.drop1), fade: K.grad ? Array.from({ length: HILL_FADE }, (_, i) => shape(1, [0, 0], K.drop1 * 2 * (1 - i / HILL_FADE))) : null, edge: shape(1, [0, 0]), body: shape(in1, to(K.lip * 0.9)), cap: shape(k2, to((1 - k2) * 0.72)) };
 }
 // TREES ON A HILL (the owner saw that a wooded one looks flat): its crowns hide the shades that make it a hill.
 // `bare`: no tree stands on its light top, nor in front of it with its crown over it (1 the top as drawn, more: wider). 
-// `gap`: nor does a trunk stand within this many px outside its edge, or half as many inside it (the owner's: no stumps on the shadow ring, a
-// kit's length, 39 px from nose to tail), nor on the ground hidden right behind it, where it would look stuck on the hill.
+// `gap`: nor does a trunk grow out of its ring of shadow, or within this many px of it on either side (the owner's; a crown may
+// well overlap it. 40 px, a kit's length, was too large), nor on the ground hidden right behind it, where it would look stuck on the hill.
 // These two are the one thing about a hill that touches play: those trees' wood is gone.
 // `lit`: trees grow lighter up it, in the steps its ground does.
 // `stump`: their stumps, the same way; `kit`: beavers, evenly as they climb rather than in steps, or they would blink.
@@ -2316,7 +2317,7 @@ function hillAt(x, y) {
   }
   return null;
 }
-const bareMemo = new Map(), GAP_MAX = 110, GAP_IN = 0.5; // GAP_IN: how far in from the edge too, of `gap`: a tree just inside it stood in the dark rim, its own shadow on the ring
+const bareMemo = new Map(), GAP_MAX = 110;
 function hillBare(cx, cy) {
   if (!HILLS || Math.hypot(cx, cy) < HILL_FROM - 10) return false;
   const key = cx * 100003 + cy; let v = bareMemo.get(key);
@@ -2326,13 +2327,13 @@ function hillBare(cx, cy) {
 function bareRule(cx, cy) {
   const x = (cx + 0.2 + hash(cx, cy, 2) * 0.6) * CELL, y = (cy + 0.2 + hash(cx, cy, 3) * 0.6) * CELL;
   for (const land in HILL) {
-    const K = HILL_LOOK[land], T = HILL[land].tile * CELL; if (!K.flat || !(K.bare || K.gap)) continue;
+    const K = HILL_LOOK[land], T = HILL[land].tile * CELL; if (!K.flat) continue;
     // (a hill's ring may reach into the next square)
     for (let ty = Math.floor((y - GAP_MAX) / T); ty * T < y + GAP_MAX; ty++) for (let tx = Math.floor((x - GAP_MAX) / T); tx * T < x + GAP_MAX; tx++) {
       const h = hillIn(land, tx, ty); if (!h || Math.abs(x - h.x) > h.R * 1.4 + GAP_MAX || Math.abs(y - h.y) > h.R * 1.4 + GAP_MAX) continue;
       const f = h.cv || (h.cv = hillFlat(h)), P = TYPES[treeKind(cx, cy)], rise = hillRise(h, x, y), up = y - rise;
       if (K.bare && (f.inCap(x, up, K.bare) || f.inCap(x, up - P.r * 1.7, K.bare))) return true; // (its trunk, the middle of its crown)
-      if (K.gap) { const d = f.away(x, up); if (d < K.gap + P.tw / 2 && (d > -K.gap * GAP_IN - P.tw / 2 || !rise)) return true; }
+      const room = K.gap + P.tw / 2; if (f.away(x, up, true) < room && (f.away(x, up) > -room || !rise)) return true;
     }
   }
   return false;
