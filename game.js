@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798830556;
+const BUILD = 1798832286;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -2151,10 +2151,10 @@ function treeAt(cx, cy) {
 // `H` px high. It lies wholly inside its square, land and open ground (no cliff, river or lake under any of it), on the spot of
 // HILL_TRIES with the fewest trees, as a forest's crowns hide the ground.
 const HILLS = !/[?&]hills=0\b/.test(location.search);
-const HILL = { // shade: the shadow round its edge (rgb, and how strong at its darkest); light: what makes it lighter than the ground (rgb, and how much more of it this land needs: snow is nearly white already)
-  N: { tile: 20, some: 0.75, R: [4.2, 5.8], H: [66, 92], sd: 400, shade: [84, 112, 150, 0.5], light: [255, 255, 255, 2.1] },
-  W: { tile: 9, some: 0.8, R: [1.5, 2.3], H: [20, 31], sd: 420, shade: [48, 62, 20, 0.42], light: [226, 236, 140, 1] },
-  S: { tile: 36, some: 0.7, R: [4.8, 5.4], H: [40, 54], sd: 440, shade: [2, 20, 14, 0.62], light: [126, 204, 138, 0.8] },
+const HILL = { // shade: the shadow round its edge (rgb, and how strong at its darkest); light: what makes it lighter than the ground (rgb, and how much more of it this land needs: snow is nearly white already); tint: the same for the flat look
+  N: { tile: 20, some: 0.75, R: [4.2, 5.8], H: [66, 92], sd: 400, shade: [84, 112, 150, 0.5], light: [255, 255, 255, 2.1], tint: [255, 255, 255] },
+  W: { tile: 9, some: 0.8, R: [1.5, 2.3], H: [20, 31], sd: 420, shade: [48, 62, 20, 0.42], light: [226, 236, 140, 1], tint: [184, 222, 108] },
+  S: { tile: 36, some: 0.7, R: [4.8, 5.4], H: [40, 54], sd: 440, shade: [2, 20, 14, 0.62], light: [126, 204, 138, 0.8], tint: [104, 190, 128] },
 };
 const HILL_TRIES = 14, HILL_FROM = 40, HILL_PX = 2; // none nearer the start than HILL_FROM cells; HILL_PX: world px to a pixel of its shading, at least (hillArt: more on a big hill, or working one out takes 150 ms and the game hitches)
 const hillMemo = new Map();
@@ -2164,7 +2164,8 @@ const hillMemo = new Map();
 // foot on the dark side; dir: which side is dark (degrees: 0 right, 90 the bottom, -90 the top); glow: how much lighter than the ground the hill is; full: how near its foot it is fully so; lean: how
 // much less so on the dark side (below 0: on the other side, so it is brightest along the crest); soft: how gently the slope starts (0 a dome, steepest at its foot; 1 a swell); deep: its depth up the screen, of its width
 // tall: times its height. Each land has its own
-const HILL_LOOK = {}; for (const k in HILL) HILL_LOOK[k] = { rim: 0.4, top: 0.18, back: 0.22, fade: 2, dark: 1, cast: 0, soft: 0, deep: 1, glow: 0, full: 0.6, lean: 0.4, dir: 60, tall: 1 };
+const HILL_LOOK = {}; for (const k in HILL) HILL_LOOK[k] = { rim: 0.4, top: 0.18, back: 0.22, fade: 2, dark: 1, cast: 0, soft: 0, deep: 1, glow: 0, full: 0.6, lean: 0.4, dir: 60, tall: 1,
+  flat: 0, edge: -0.3, body: 0.35, lip: 0.1, cap: 0.25, capAt: 0.5 }; // flat 1: drawn as the trees are, see hillFlat
 const hillTop = h => h.H * HILL_LOOK[h.land].tall;
 function hillLook(land, o) { Object.assign(HILL_LOOK[land], o); for (const h of hillMemo.values()) if (h && h.land === land) h.cv = null; godTiles.clear(); godTilePx = 0; }
 // how far out from a hill's middle a place is: 1 at its foot
@@ -2245,7 +2246,7 @@ function hillArt(h) {
     for (let k = 0; k < 8; k++) { const m = (y + hi) / 2; if (m - hillRise(h, x, m) < Y) y = m; else hi = m; }
     const r = hillR(h, x, y), d = Math.hypot(x - h.x, y - h.y) || 1, away = ((x - h.x) * ax + (y - h.y) * ay) / d; // away: 1 straight away from the light, -1 toward it
     const side = smooth((away + 0.5) / 1.4), px = (1 - r) * h.R; // px: how far inside the foot
-    const spill = K.cast * lerp(0.25, 1, side); // (little on the lit side, or it shows as a halo)
+    const spill = K.cast && Math.max(P, K.cast * lerp(0.25, 1, side)); // (little on the lit side, or it shows as a halo)
     const a = r < 1 ? clamp01(1 - (1 - r) / lerp(K.top, K.rim, side)) ** K.fade * (spill ? 1 : clamp01(px / 3)) : spill ? clamp01(1 + px / spill) ** 2 : 0;
     const dark = Math.min(1, q[3] * K.dark) * lerp(K.back, 1, side) * a; // the shadow lies over the light
     const s1 = smooth((away * r + 0.5) / 1.4), even = K.lean < 0 ? 1 + K.lean * (1 - s1) : 1 - K.lean * s1;
@@ -2256,6 +2257,36 @@ function hillArt(h) {
   g.putImageData(img, 0, 0);
   return c;
 }
+// The same hill drawn as the trees are (the owner's, 2027-01-01: shadows and gradients look too real beside them): three
+// flat shapes with crisp edges, in shades of the ground. The whole hill (`edge`: below 0 darker than the ground, above
+// lighter), the body, smaller by `lip` and pushed away from the dark side (`body`: how light), and a cap `capAt` its size (`cap`)
+function hillFlat(h) {
+  const K = HILL_LOOK[h.land], N = 64, mid = hillTop(h) * 0.4, far = new Array(N).fill(0), c = Math.cos(h.turn), s = Math.sin(h.turn);
+  // its outline as seen, raised: the farthest any of its ground is drawn, each way from its middle
+  for (let i = 0; i < 360; i++) {
+    const q = i * Math.PI / 180, R = h.R * (1 + 0.07 * Math.sin(2 * q + h.a) + 0.05 * Math.sin(3 * q + h.b)), u = Math.cos(q) * R * h.st, w = Math.sin(q) * R / h.st, X = u * c - w * s, Y = (u * s + w * c) * K.deep;
+    for (let r = 1; r > 0.1; r -= 0.04) {
+      const x = X * r, y = Y * r - hillTop(h) * (1 - r * r) ** (1 + K.soft) + mid, b = Math.round((Math.atan2(y, x) / (2 * Math.PI) + 1) * N) % N;
+      far[b] = Math.max(far[b], Math.hypot(x, y));
+    }
+  }
+  const at = (i, k, o) => { const q = i * 2 * Math.PI / N, f = (far[(i + N - 1) % N] + 2 * far[i % N] + far[(i + 1) % N]) / 4; return [o[0] + Math.cos(q) * f * k, o[1] + Math.sin(q) * f * k]; };
+  const shape = (k, o) => { // rounded through the middles of its sides
+    const p = new Path2D(); let a = at(0, k, o), b = at(1, k, o); p.moveTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+    for (let i = 1; i <= N; i++) { a = b; b = at(i + 1, k, o); p.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); }
+    return p;
+  };
+  // smaller ones sit toward the edge facing the light: the body against it, the cap a little in from it
+  const q = (K.dir + 180) * Math.PI / 180, lit = at(Math.round((q / (2 * Math.PI) + 1) * N) % N, 1, [0, 0]), in1 = 1 - K.lip, k2 = in1 * K.capAt, to = k => [lit[0] * k, lit[1] * k];
+  return { y: h.y - mid, edge: shape(1, [0, 0]), body: shape(in1, to(K.lip * 0.9)), cap: shape(k2, to((1 - k2) * 0.72)) };
+}
+function drawHillFlat(h, k) {
+  const K = HILL_LOOK[h.land], { shade: q, tint: lt } = HILL[h.land], rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`, f = h.cv, fill = (p, c, a) => { if (a > 0) { ctx.globalAlpha = Math.min(1, a) * k; ctx.fillStyle = c; ctx.fill(p); } };
+  ctx.save(); ctx.translate(h.x, f.y);
+  fill(f.edge, rgb(K.edge < 0 ? q : lt), K.edge < 0 ? -K.edge : K.edge);
+  fill(f.body, rgb(lt), K.body); fill(f.cap, rgb(lt), K.cap);
+  ctx.restore();
+}
 function drawHills(x0, y0, x1, y1) { // world px
   if (!HILLS) return;
   for (const land in HILL) {
@@ -2264,6 +2295,7 @@ function drawHills(x0, y0, x1, y1) { // world px
       const h = hillIn(land, tx, ty), out = h && h.R * 1.3 + HILL_LOOK[land].cast;
       if (!h || h.x + out < x0 || h.x - out > x1 || h.y + out < y0 || h.y - out - hillTop(h) > y1) continue;
       const k = hillK(h); if (k <= 0) continue;
+      if (HILL_LOOK[land].flat) { h.cv = h.cv || hillFlat(h); drawHillFlat(h, k); continue; }
       h.cv = h.cv || hillArt(h);
       ctx.globalAlpha = k; ctx.drawImage(h.cv, h.x - h.out, h.y - h.out - hillTop(h), h.cv.width * h.px, h.cv.height * h.px);
     }
