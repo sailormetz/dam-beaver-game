@@ -165,8 +165,8 @@ A kit with teeth bites for 10 about twice a second, so two kits fell a Sapling i
 - **Every biome has water of its own**, and beavers swim in all of it, haul wood along it and can dig canals and build dams off it, just as with the river:
   - **North:** three long frozen lakes. Everyone walks on the ice; the dark cracks in it are open water.
   - **East:** five Big Drinks, wide pools with cracked mud round them.
-  - **South:** sinkholes, and tangles of side channels that join the river's bends.
-  - **West:** waterways through lakes that link the river's bends, with winding streams that end in pools.
+  - **South:** a few sinkholes, and tangles of side channels that join the river's bends.
+  - **West:** the river itself, and more of it: a long branch leaves each of its bends and winds on through the woods.
 
 ## Ravens and treasures
 
