@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798762087;
+const BUILD = 1798767587;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -644,14 +644,18 @@ function riverSpurs(out, links) {
 function greatWaters() {
   if (greatMemo) return greatMemo;
   const out = greatMemo = [];
-  // N: the Long Ice runs away from home through threats 3 and 4; the Far Ice, bigger, lies across the way in 6 and 7
+  // N: the Long Ice runs away from home through threats 3 and 4; the Crooked Ice, a little smaller, in 5 and 6 to the
+  // east; the Far Ice, the biggest, lies across the way in 6 and 7
   alpineLake(out, 'The Long Ice', [[70, -172], [96, -200], [93, -236], [110, -272], [94, -312]], 13, [[0.2, -0.97, 0.5, 3], [0.36, -0.3, 0.97, 5], [0.55, -0.97, 0.35, 7], [0.7, -0.5, 0.97, 9], [0.86, -0.97, 0.6, 11]]);
   alpineLake(out, 'The Far Ice', [[-222, -428], [-186, -462], [-146, -470], [-104, -500], [-62, -494], [-20, -524]], 16, [[0.13, -0.3, 0.97, 13], [0.28, -0.97, 0.3, 15], [0.44, -0.2, 0.97, 17], [0.58, -0.97, 0.45, 19], [0.74, -0.4, 0.97, 21], [0.88, -0.97, 0.3, 23]]);
+  alpineLake(out, 'The Crooked Ice', [[256, -334], [228, -345], [201, -364], [188, -394], [190, -430]], 11.5, [[0.18, -0.97, 0.4, 25], [0.37, -0.3, 0.97, 27], [0.6, -0.97, 0.35, 29], [0.82, -0.4, 0.97, 31]]);
   riverSpurs(out, westLinks(out));
-  // E: three Big Drinks, near, middle and far, spread over the biome
+  // E: five Big Drinks spread over the biome, one to a threat from 3 to 7
   out.push(lakeBody('drink', 'E', [lakeBlob(196, -10, 12.5, 0.31, 1.3, 0.95), lakeBlob(210, -3, 7.5, 0.7, 1.1)], { nm: 'Big Drink 1' }));
   out.push(lakeBody('drink', 'E', [lakeBlob(360, 150, 12, 0.83, 1, 1.15), lakeBlob(350, 137, 8, 0.45, 1.15)], { nm: 'Big Drink 2' }));
   out.push(lakeBody('drink', 'E', [lakeBlob(540, -190, 14, 0.12, 1.25, 0.9), lakeBlob(524, -181, 8.5, 0.6, 1.1), lakeBlob(557, -196, 6.5, 0.9)], { nm: 'Big Drink 3' }));
+  out.push(lakeBody('drink', 'E', [lakeBlob(290, -128, 11.5, 0.53, 1.1, 1.1), lakeBlob(301, -117, 7.5, 0.21, 1, 1.15)], { nm: 'Big Drink 4' }));
+  out.push(lakeBody('drink', 'E', [lakeBlob(468, 34, 12, 0.67, 0.95, 1.25), lakeBlob(478, 48, 8, 0.38, 1.15), lakeBlob(461, 18, 6.5, 0.77)], { nm: 'Big Drink 5' }));
   // S: three tangles between the river's first stretch across the south and its second, three on to its third
   tangle(out, [[-22, 200], [-40, 224], [-14, 256], [-38, 292], [-4, 330], [10, 366]], 1);
   tangle(out, [[78, 208], [106, 246], [94, 292], [134, 336], [144, 388]], 2);
@@ -776,7 +780,16 @@ function northRidge(cx, cy, th) {
   return best;
 }
 // the world's own cliffs, before water and blasting: -1 open ground, else the block's height level 0, 1 or 2
-function rawCliff(cx, cy) {
+function rawCliff(cx, cy) { const v = cliffRule(cx, cy); return v >= 0 && WATERS && waterCrumb(cx, cy) ? -1 : v; }
+// the west's streams cut ridges up: a scrap of one or two blocks left within 3 cells of the water goes
+function waterCrumb(cx, cy) {
+  if (Math.hypot(cx, cy) < CLIFF_FROM || biome(cx, cy).dir.W < 0.5) return false;
+  const next = (x, y) => NEAR8.filter(([u, v]) => cliffRule(x + u, y + v) >= 0), a = next(cx, cy);
+  if (a.length > 1 || (a.length && next(cx + a[0][0], cy + a[0][1]).length > 1)) return false;
+  for (let v = -3; v <= 3; v++) for (let u = -3; u <= 3; u++) if (lakeAt(cx + u, cy + v) === 1) return true;
+  return false;
+}
+function cliffRule(cx, cy) {
   const d = Math.hypot(cx, cy);
   if (d < 10) return -1;
   if (riverD(cx, cy) < 3.5) return -1; // keep river banks clear
