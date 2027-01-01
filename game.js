@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798836675;
+const BUILD = 1798837135;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -2136,7 +2136,7 @@ function treeAt(cx, cy) {
   if (isCliff(cx, cy)) return null;
   if (campClearing(cx, cy)) return null;
   const key = cx + ',' + cy;
-  if (state.felled.has(key)) return null;
+  if (state.felled.has(key) || hillBare(cx, cy)) return null;
   const x = (cx + 0.2 + hash(cx, cy, 2) * 0.6) * CELL;
   const y = (cy + 0.2 + hash(cx, cy, 3) * 0.6) * CELL;
   if (dammed(x, y)) return null;
@@ -2164,7 +2164,7 @@ const hillMemo = new Map();
 // much less so on the dark side (below 0: on the other side, so it is brightest along the crest); soft: how gently the slope starts (0 a dome, steepest at its foot; 1 a swell); deep: its depth up the screen, of its width
 // tall: times its height. Each land has its own
 const HILL_LOOK = {}; for (const k in HILL) HILL_LOOK[k] = { rim: 0.4, top: 0.18, back: 0.22, fade: 2, dark: 1, cast: 0, soft: 0, deep: 1, glow: 0, full: 0.6, lean: 0.4, dir: 60, tall: 1,
-  flat: 0, edge: -0.3, body: 0.35, lip: 0.1, cap: 0.25, capAt: 0.5, line1: 0, drop1: 0.05, wrap: 0.7, grad: 0, peak: 0.25, fall: 1.6 }; // flat 1: drawn as the trees are, see hillFlat
+  flat: 0, edge: -0.3, body: 0.35, lip: 0.1, cap: 0.25, capAt: 0.5, line1: 0, drop1: 0.05, wrap: 0.7, grad: 0, peak: 0.25, fall: 1.6, bare: 0, lit: 0 }; // flat 1: drawn as the trees are, see hillFlat
 const hillTop = h => h.H * HILL_LOOK[h.land].tall;
 function hillLook(land, o) { Object.assign(HILL_LOOK[land], o); for (const h of hillMemo.values()) if (h && h.land === land) h.cv = null; godTiles.clear(); godTilePx = 0; }
 // how far out from a hill's middle a place is: 1 at its foot
@@ -2284,7 +2284,40 @@ function hillFlat(h) {
   // smaller ones sit toward the edge facing the light: the body against it, the cap a little in from it
   const q = (K.dir + 180) * Math.PI / 180, lit = at(Math.round((q / (2 * Math.PI) + 1) * N) % N, 1, [0, 0]), in1 = 1 - K.lip, k2 = in1 * K.capAt, to = k => [lit[0] * k, lit[1] * k];
   const e = shape(1, [0, 0]), out = new Path2D(); out.rect(-h.R * 2, -h.R * 2, h.R * 4, h.R * 4); out.addPath(e);
-  return { y: h.y - mid, out, line1: shape(1, [0, 0], K.drop1), fade: K.grad ? Array.from({ length: HILL_FADE }, (_, i) => shape(1, [0, 0], K.drop1 * 2 * (1 - i / HILL_FADE))) : null, edge: shape(1, [0, 0]), body: shape(in1, to(K.lip * 0.9)), cap: shape(k2, to((1 - k2) * 0.72)) };
+  // is a place on the screen (raised already) inside one of them: its size, and where its middle is
+  const has = (k, o, x, y) => { const dx = x - h.x - o[0], dy = y - h.y + mid - o[1], i = Math.round((Math.atan2(dy, dx) / (2 * Math.PI) + 1) * N) % N, p = at(i, k, [0, 0]); return Math.hypot(dx, dy) < Math.hypot(p[0], p[1]); };
+  const oB = to(K.lip * 0.9), oC = to((1 - k2) * 0.72);
+  return { inCap: (x, y, s = 1) => has(k2 * s, oC, x, y), inBody: (x, y) => has(in1, oB, x, y), y: h.y - mid, out, line1: shape(1, [0, 0], K.drop1), fade: K.grad ? Array.from({ length: HILL_FADE }, (_, i) => shape(1, [0, 0], K.drop1 * 2 * (1 - i / HILL_FADE))) : null, edge: shape(1, [0, 0]), body: shape(in1, to(K.lip * 0.9)), cap: shape(k2, to((1 - k2) * 0.72)) };
+}
+// TREES ON A HILL (the owner saw that a wooded one looks flat): its crowns hide the shades that make it a hill.
+// `bare`: no tree stands on its light top, nor in front of it with its crown over it (1 the top as drawn, more: wider). The one
+// thing about a hill that touches play: those trees' wood is gone.
+// `lit`: trees grow lighter up it, in the steps its ground does. Both only with the flat look
+function hillAt(x, y) {
+  if (!HILLS || Math.hypot(x, y) < (HILL_FROM - 8) * CELL) return null;
+  for (const land in HILL) {
+    const K = HILL_LOOK[land]; if (!K.flat || !(K.bare || K.lit)) continue;
+    const T = HILL[land].tile * CELL, h = hillIn(land, Math.floor(x / T), Math.floor(y / T));
+    if (h && Math.abs(x - h.x) < h.R * 1.4 && Math.abs(y - h.y) < h.R * 1.4) return h;
+  }
+  return null;
+}
+function hillBare(cx, cy) {
+  const x = (cx + 0.2 + hash(cx, cy, 2) * 0.6) * CELL, y = (cy + 0.2 + hash(cx, cy, 3) * 0.6) * CELL, h = hillAt(x, y), K = h && HILL_LOOK[h.land];
+  if (!h || !K.bare) return false;
+  const f = h.cv || (h.cv = hillFlat(h)), up = y - hillRise(h, x, y);
+  return f.inCap(x, up, K.bare) || f.inCap(x, up - TYPES[treeKind(cx, cy)].r * 1.7, K.bare); // (its trunk, the middle of its crown)
+}
+const HILL_SUN = { N: '#ffffff', W: '#fff3b0' }, litMemo = new WeakMap(); // what a tree lightens toward
+function hillLit(t, T) {
+  const h = hillAt(t.x, t.y), K = h && HILL_LOOK[h.land];
+  if (!h || !K.lit) return T;
+  const r = hillRise(h, t.x, t.y); if (!r) return T;
+  const f = h.cv || (h.cv = hillFlat(h)), y = t.y - r, v = Math.round(K.lit * (f.inCap(t.x, y) ? 1 : f.inBody(t.x, y) ? 0.6 : 0.25) * hillK(h) * 50) / 50;
+  if (!v) return T;
+  let m = litMemo.get(T); if (!m) litMemo.set(T, m = {});
+  const k = h.land + v, c = HILL_SUN[h.land];
+  return m[k] || (m[k] = { ...T, leaf: mixHex(T.leaf, c, v), dark: mixHex(T.dark, c, v), mid: mixHex(T.mid || mixHex(T.dark, T.leaf, 0.5), c, v), bark: mixHex(T.bark || '#6b4423', c, v * 0.5) });
 }
 function drawHillFlat(h, k) {
   const K = HILL_LOOK[h.land], { shade: q, tint: lt } = HILL[h.land], rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`, f = h.cv, fill = (p, c, a) => { if (a > 0) { ctx.globalAlpha = Math.min(1, a) * k; ctx.fillStyle = c; ctx.fill(p); } };
@@ -3148,7 +3181,7 @@ function nestCell(kx, ky) {
   const B = homeSize('wasp'); let key = null;
   for (let i = 0; i < 40 && !key; i++) {
     const cx = Math.floor((kx + hash(kx * 31 + i, ky, 31)) * B), cy = Math.floor((ky + hash(kx, ky * 31 + i, 32)) * B);
-    if (!bareCell(cx, cy) && treeKind(cx, cy) > 0 && !isWater(cx, cy) && !riverTree(cx, cy) && !isCliff(cx, cy)) key = cx + ',' + cy;
+    if (!bareCell(cx, cy) && treeKind(cx, cy) > 0 && !isWater(cx, cy) && !riverTree(cx, cy) && !isCliff(cx, cy) && !hillBare(cx, cy)) key = cx + ',' + cy;
   }
   if (nestMemo.size > 20000) nestMemo.clear();
   nestMemo.set(mk, key);
@@ -8590,7 +8623,7 @@ function moss(tw, th) {
 }
 
 function drawTree(t, alpha, hitAgo) {
-  const T = treeLook(t), r = T.r, x = t.x, y = t.y;
+  const T = hillLit(t, treeLook(t)), r = T.r, x = t.x, y = t.y;
   let wob = 0;
   if (hitAgo < 0.15) wob = Math.sin(hitAgo * 80) * 2.5 * (1 - hitAgo / 0.15);
   ctx.save();
@@ -8605,7 +8638,7 @@ function drawTree(t, alpha, hitAgo) {
     const out = S === 'kapok' ? tw * 1.25 : tw * 0.95, up = th * (S === 'kapok' ? 0.55 : 0.5), k = S === 'kapok' ? 0.5 : 0.56; // k: where the curve's corner sits, as a share of tw
     ctx.beginPath(); ctx.moveTo(-out, 0); ctx.quadraticCurveTo(-tw * k, -up * 0.2, -tw / 2, -up); ctx.lineTo(-tw / 2, -th); ctx.lineTo(tw / 2, -th); ctx.lineTo(tw / 2, -up); ctx.quadraticCurveTo(tw * k, -up * 0.2, out, 0); ctx.closePath(); ctx.fill();
   } else ctx.fillRect(-tw / 2, -th, tw, th);
-  if (T.bark === '#e9e4d6' || T.stripes) { ctx.fillStyle = T.stripes || '#333'; ctx.fillRect(-tw / 2, -th * 0.6, tw * 0.6, 2); ctx.fillRect(0, -th * 0.3, tw / 2, 2); }
+  if (treeLook(t).bark === '#e9e4d6' || T.stripes) { ctx.fillStyle = T.stripes || '#333'; ctx.fillRect(-tw / 2, -th * 0.6, tw * 0.6, 2); ctx.fillRect(0, -th * 0.3, tw / 2, 2); }
   if (T.moss) moss(tw, th);
   if (T.mossFoot) { // a sprinkle of moss where the bark meets the ground
     for (const [fx, fw, fh, c] of [[-0.58, 0.26, 0.2, '#7aa83e'], [-0.2, 0.2, 0.13, '#5d8a34'], [0.22, 0.18, 0.1, '#7aa83e'], [0.56, 0.24, 0.17, '#5d8a34']]) {
@@ -9767,7 +9800,7 @@ function draw() {
   for (let cy = c0y; cy <= c1y; cy++) for (let cx = c0x; cx <= c1x; cx++) {
     const key = cx + ',' + cy;
     if (!state.felled.has(key)) continue;
-    if (bareCell(cx, cy) || isWater(cx, cy) || riverTree(cx, cy)) continue;
+    if (bareCell(cx, cy) || isWater(cx, cy) || riverTree(cx, cy) || hillBare(cx, cy)) continue;
     const x = (cx + 0.2 + hash(cx, cy, 2) * 0.6) * CELL, gy = (cy + 0.2 + hash(cx, cy, 3) * 0.6) * CELL, y = gy - hillH(x, gy);
     if (dammed(x, gy)) continue; // no stumps in a pond either
     const t = treeKind(cx, cy);
@@ -10532,7 +10565,7 @@ function mapCell(cx, cy) {
   const k = cx + ',' + cy, bl = blasted.size && blasted.has(k);
   const lv = bl ? -1 : rawCliff(cx, cy); // the raw rule: skip the memo so a big map doesn't flush it
   if (lv >= 0) return M_COL.cliff[lv];
-  if ((Math.abs(cx - START_CX) <= 1 && Math.abs(cy) <= 1) || bareCell(cx, cy) || riverTree(cx, cy) || campClearing(cx, cy)) return bl ? M_COL.cleared : mapGround(cx, cy);
+  if ((Math.abs(cx - START_CX) <= 1 && Math.abs(cy) <= 1) || bareCell(cx, cy) || riverTree(cx, cy) || campClearing(cx, cy) || hillBare(cx, cy)) return bl ? M_COL.cleared : mapGround(cx, cy);
   if (bl || state.felled.has(k)) return M_COL.cleared;
   return M_COL.tree[treeKind(cx, cy)];
 }
@@ -13399,7 +13432,7 @@ refreshStance();
 
 // ---------- debug hook ----------
 // Tests drive the game from the console through window.__beaver (see CLAUDE.md, Running and testing locally).
-window.__beaver = { HILL, HILL_LOOK, hillLook, WALK, walkHill, walkTo, drawAll: draw, hillK, hillIn, hillH, hillMemo,
+window.__beaver = { HILL, hillBare, bareCell, HILL_LOOK, hillLook, WALK, walkHill, walkTo, drawAll: draw, hillK, hillIn, hillH, hillMemo,
   MERCS_ON,
   updateMercs, giraffeN,
   // the mercenaries
