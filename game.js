@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798841548;
+const BUILD = 1798842009;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -2164,12 +2164,12 @@ const hillMemo = new Map();
 // much less so on the dark side (below 0: on the other side, so it is brightest along the crest); soft: how gently the slope starts (0 a dome, steepest at its foot; 1 a swell); deep: its depth up the screen, of its width
 // tall: times its height. Each land has its own
 const HILL_LOOK = {}; for (const k in HILL) HILL_LOOK[k] = { rim: 0.4, top: 0.18, back: 0.22, fade: 2, dark: 1, cast: 0, soft: 0, deep: 1, glow: 0, full: 0.6, lean: 0.4, dir: 60, tall: 1,
-  flat: 0, edge: -0.3, body: 0.35, lip: 0.1, cap: 0.25, capAt: 0.5, line1: 0, drop1: 0.05, wrap: 0.7, grad: 0, peak: 0.25, fall: 1.6, bare: 0, lit: 0, stump: 0, kit: 0, tsDark: 0.18, tsSize: 1, tsLong: 0 }; // flat 1: drawn as the trees are, see hillFlat
+  flat: 0, edge: -0.3, body: 0.35, lip: 0.1, cap: 0.25, capAt: 0.5, line1: 0, drop1: 0.05, wrap: 0.7, grad: 0, peak: 0.25, fall: 1.6, bare: 0, gap: 0, lit: 0, stump: 0, kit: 0, tsDark: 0.18, tsSize: 1, tsLong: 0 }; // flat 1: drawn as the trees are, see hillFlat
 // the owner's, 2027-01-01 (kit is mine: what the trees on a slope wear. At 0.66 a beaver on top lost its job's colour)
-Object.assign(HILL_LOOK.W, { flat: 1, cast: 2, bare: 1.3, lit: 0.66, stump: 0.66, kit: 0.4, tsDark: 0.18, tsSize: 0.6, tsLong: 1.1, line1: 0.2, drop1: 0.08, peak: 0.79, fall: 0.9, wrap: 0.55, body: 0.45, cap: 0.5, capAt: 0.6, edge: 0.15, lip: 0.19, dir: 70, deep: 0.5, tall: 1.3, soft: 0.3, grad: 0 });
-Object.assign(HILL_LOOK.N, { flat: 1, cast: 2, bare: 0.5, lit: 0.7, stump: 0.7, kit: 0.4, tsDark: 0.18, tsSize: 0.6, tsLong: 1.1, line1: 0.26, drop1: 0.07, peak: 0.25, fall: 1.6, wrap: 0.55, body: 0.54, cap: 1, capAt: 0.6, edge: 0.1, lip: 0.19, dir: 70, deep: 0.5, tall: 1.15, soft: 0.4, grad: 0 });
+Object.assign(HILL_LOOK.W, { flat: 1, cast: 2, bare: 1.3, gap: 40, lit: 0.66, stump: 0.66, kit: 0.4, tsDark: 0.18, tsSize: 0.6, tsLong: 1.1, line1: 0.2, drop1: 0.08, peak: 0.79, fall: 0.9, wrap: 0.55, body: 0.45, cap: 0.5, capAt: 0.6, edge: 0.15, lip: 0.19, dir: 70, deep: 0.5, tall: 1.3, soft: 0.3, grad: 0 });
+Object.assign(HILL_LOOK.N, { flat: 1, cast: 2, bare: 0.5, gap: 40, lit: 0.7, stump: 0.7, kit: 0.4, tsDark: 0.18, tsSize: 0.6, tsLong: 1.1, line1: 0.26, drop1: 0.07, peak: 0.25, fall: 1.6, wrap: 0.55, body: 0.54, cap: 1, capAt: 0.6, edge: 0.1, lip: 0.19, dir: 70, deep: 0.5, tall: 1.15, soft: 0.4, grad: 0 });
 const hillTop = h => h.H * HILL_LOOK[h.land].tall;
-function hillLook(land, o) { Object.assign(HILL_LOOK[land], o); for (const h of hillMemo.values()) if (h && h.land === land) h.cv = null; godTiles.clear(); godTilePx = 0; }
+function hillLook(land, o) { Object.assign(HILL_LOOK[land], o); for (const h of hillMemo.values()) if (h && h.land === land) h.cv = null; bareMemo.clear(); godTiles.clear(); godTilePx = 0; }
 // how far out from a hill's middle a place is: 1 at its foot
 function hillR(h, x, y) {
   const dx = x - h.x, dy = (y - h.y) / HILL_LOOK[h.land].deep, c = Math.cos(h.turn), s = Math.sin(h.turn), u = (dx * c + dy * s) / h.st, w = (dy * c - dx * s) * h.st, q = Math.atan2(w, u);
@@ -2290,11 +2290,19 @@ function hillFlat(h) {
   // is a place on the screen (raised already) inside one of them: its size, and where its middle is
   const has = (k, o, x, y) => { const dx = x - h.x - o[0], dy = y - h.y + mid - o[1], i = Math.round((Math.atan2(dy, dx) / (2 * Math.PI) + 1) * N) % N, p = at(i, k, [0, 0]); return Math.hypot(dx, dy) < Math.hypot(p[0], p[1]); };
   const oB = to(K.lip * 0.9), oC = to((1 - k2) * 0.72);
-  return { inCap: (x, y, s = 1) => has(k2 * s, oC, x, y), inBody: (x, y) => has(in1, oB, x, y), y: h.y - mid, out, line1: shape(1, [0, 0], K.drop1), fade: K.grad ? Array.from({ length: HILL_FADE }, (_, i) => shape(1, [0, 0], K.drop1 * 2 * (1 - i / HILL_FADE))) : null, edge: shape(1, [0, 0]), body: shape(in1, to(K.lip * 0.9)), cap: shape(k2, to((1 - k2) * 0.72)) };
+  const rim = []; for (let i = 0; i <= N; i++) rim.push(at(i, 1, [0, 0]));
+  const away = (x, y) => { // px from its edge as seen, below 0 inside it
+    const u = x - h.x, w = y - h.y + mid; let d = 1e9;
+    for (let i = 0; i < N; i++) { const [ax, ay] = rim[i], bx = rim[i + 1][0] - ax, by = rim[i + 1][1] - ay, k = Math.max(0, Math.min(1, ((u - ax) * bx + (w - ay) * by) / (bx * bx + by * by))); d = Math.min(d, Math.hypot(u - ax - bx * k, w - ay - by * k)); }
+    return has(1, [0, 0], x, y) ? -d : d;
+  };
+  return { away, inCap: (x, y, s = 1) => has(k2 * s, oC, x, y), inBody: (x, y) => has(in1, oB, x, y), y: h.y - mid, out, line1: shape(1, [0, 0], K.drop1), fade: K.grad ? Array.from({ length: HILL_FADE }, (_, i) => shape(1, [0, 0], K.drop1 * 2 * (1 - i / HILL_FADE))) : null, edge: shape(1, [0, 0]), body: shape(in1, to(K.lip * 0.9)), cap: shape(k2, to((1 - k2) * 0.72)) };
 }
 // TREES ON A HILL (the owner saw that a wooded one looks flat): its crowns hide the shades that make it a hill.
-// `bare`: no tree stands on its light top, nor in front of it with its crown over it (1 the top as drawn, more: wider). The one
-// thing about a hill that touches play: those trees' wood is gone.
+// `bare`: no tree stands on its light top, nor in front of it with its crown over it (1 the top as drawn, more: wider). 
+// `gap`: nor does a trunk stand on its edge or within this many px outside it (the owner's: no stumps on the shadow ring, a
+// kit's length, 39 px from nose to tail), nor on the ground hidden right behind it, where it would look stuck on the hill.
+// These two are the one thing about a hill that touches play: those trees' wood is gone.
 // `lit`: trees grow lighter up it, in the steps its ground does.
 // `stump`: their stumps, the same way; `kit`: beavers, evenly as they climb rather than in steps, or they would blink.
 // `tsDark`, `tsSize`, `tsLong`: their shadows there: how dark, how big (1 as on flat ground), and how far they stretch down the hill, to its dark side
@@ -2308,11 +2316,26 @@ function hillAt(x, y) {
   }
   return null;
 }
+const bareMemo = new Map(), GAP_MAX = 110;
 function hillBare(cx, cy) {
-  const x = (cx + 0.2 + hash(cx, cy, 2) * 0.6) * CELL, y = (cy + 0.2 + hash(cx, cy, 3) * 0.6) * CELL, h = hillAt(x, y), K = h && HILL_LOOK[h.land];
-  if (!h || !K.bare) return false;
-  const f = h.cv || (h.cv = hillFlat(h)), up = y - hillRise(h, x, y);
-  return f.inCap(x, up, K.bare) || f.inCap(x, up - TYPES[treeKind(cx, cy)].r * 1.7, K.bare); // (its trunk, the middle of its crown)
+  if (!HILLS || Math.hypot(cx, cy) < HILL_FROM - 10) return false;
+  const key = cx * 100003 + cy; let v = bareMemo.get(key);
+  if (v === undefined) { if (bareMemo.size > 60000) bareMemo.clear(); bareMemo.set(key, v = bareRule(cx, cy)); }
+  return v;
+}
+function bareRule(cx, cy) {
+  const x = (cx + 0.2 + hash(cx, cy, 2) * 0.6) * CELL, y = (cy + 0.2 + hash(cx, cy, 3) * 0.6) * CELL;
+  for (const land in HILL) {
+    const K = HILL_LOOK[land], T = HILL[land].tile * CELL; if (!K.flat || !(K.bare || K.gap)) continue;
+    // (a hill's ring may reach into the next square)
+    for (let ty = Math.floor((y - GAP_MAX) / T); ty * T < y + GAP_MAX; ty++) for (let tx = Math.floor((x - GAP_MAX) / T); tx * T < x + GAP_MAX; tx++) {
+      const h = hillIn(land, tx, ty); if (!h || Math.abs(x - h.x) > h.R * 1.4 + GAP_MAX || Math.abs(y - h.y) > h.R * 1.4 + GAP_MAX) continue;
+      const f = h.cv || (h.cv = hillFlat(h)), P = TYPES[treeKind(cx, cy)], rise = hillRise(h, x, y), up = y - rise;
+      if (K.bare && (f.inCap(x, up, K.bare) || f.inCap(x, up - P.r * 1.7, K.bare))) return true; // (its trunk, the middle of its crown)
+      if (K.gap) { const d = f.away(x, up); if (d < K.gap + P.tw / 2 && (d > -P.tw / 2 - 2 || !rise)) return true; }
+    }
+  }
+  return false;
 }
 function treeShadow(t, R) {
   const h = hillAt(t.x, t.y), K = h && HILL_LOOK[h.land], k = h && hillRise(h, t.x, t.y) ? hillK(h) : 0;
@@ -2337,17 +2360,22 @@ function hillLit(t, T, what = 'lit') {
   const k = h.land + v, c = HILL_SUN[h.land];
   return m[k] || (m[k] = { ...T, leaf: mixHex(T.leaf, c, v), dark: mixHex(T.dark, c, v), mid: mixHex(T.mid || mixHex(T.dark, T.leaf, 0.5), c, v), bark: mixHex(T.bark || '#6b4423', c, v * 0.5), cut: mixHex('#e8c48a', c, v) });
 }
-// A beaver on a hill is drawn on a small canvas first and lightened there as one, its shadow left as it is
-const LIT_H = 110, litCv = document.createElement('canvas'), litC = litCv.getContext('2d'); litCv.width = litCv.height = LIT_H * 4;
+// A body on a hill (beaver, enemy, animal) is drawn on a small canvas first and lightened there as one. Its shadow (shadow())
+// goes straight onto the ground, and its health bar and level (hpBar, foeBar) over it after, so neither is lightened.
+// `H`: room for it, px each way from its feet. Whatever flies is left as it is
+const LIT_MAX = 300, litCv = document.createElement('canvas'), litC = litCv.getContext('2d'); litCv.width = litCv.height = LIT_MAX * 4;
+let litMain = null, litBack = null, litAfter = [];
 function kitLight(b) { const h = hillAt(b.x, b.y), v = h ? HILL_LOOK[h.land].kit : 0; return v ? v * hillRise(h, b.x, b.y) / hillTop(h) * hillK(h) : 0; }
-function drawLitBeaver(b, scale, tint, v) {
-  const main = ctx, X = b.x, Y = b.y, c = HILL_SUN[hillAt(X, Y).land];
-  shadow(X, Y + 6, 20 * scale, 9 * scale, 0.25);
-  litC.setTransform(1, 0, 0, 1, 0, 0); litC.globalCompositeOperation = 'source-over'; litC.globalAlpha = 1; litC.clearRect(0, 0, litCv.width, litCv.height); litC.setTransform(2, 0, 0, 2, 0, 0);
-  b.x = b.y = LIT_H; ctx = litC;
-  try { drawBeaver(b, scale, tint); } finally { ctx = main; b.x = X; b.y = Y; }
-  litC.setTransform(1, 0, 0, 1, 0, 0); litC.globalCompositeOperation = 'source-atop'; litC.globalAlpha = v; litC.fillStyle = c; litC.fillRect(0, 0, litCv.width, litCv.height);
-  ctx.drawImage(litCv, X - LIT_H, Y - LIT_H, LIT_H * 2, LIT_H * 2);
+function onHill(e, H, f) {
+  const v = ctx === litC ? 0 : kitLight(e);
+  if (v < 0.01) { f(); return; }
+  const main = ctx, { x, y } = e, c = HILL_SUN[hillAt(x, y).land], px = H * 4;
+  litC.setTransform(1, 0, 0, 1, 0, 0); litC.globalCompositeOperation = 'source-over'; litC.globalAlpha = 1; litC.clearRect(0, 0, px, px); litC.setTransform(2, 0, 0, 2, (H - x) * 2, (H - y) * 2);
+  litMain = main; litBack = litC.getTransform().inverse(); litAfter = []; ctx = litC;
+  try { f(); } finally { ctx = main; }
+  litC.setTransform(1, 0, 0, 1, 0, 0); litC.globalCompositeOperation = 'source-atop'; litC.globalAlpha = v; litC.fillStyle = c; litC.fillRect(0, 0, px, px);
+  ctx.drawImage(litCv, 0, 0, px, px, x - H, y - H, H * 2, H * 2);
+  for (const g of litAfter) g();
 }
 function drawHillFlat(h, k) {
   const K = HILL_LOOK[h.land], { shade: q, tint: lt } = HILL[h.land], rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`, f = h.cv, fill = (p, c, a) => { if (a > 0) { ctx.globalAlpha = Math.min(1, a) * k; ctx.fillStyle = c; ctx.fill(p); } };
@@ -8615,11 +8643,16 @@ function update(dt) {
 
 // ---------- drawing ----------
 // Shapes that many sprites share. A soft shadow on the ground:
-function shadow(x, y, rx, ry, a) { ctx.fillStyle = `rgba(0,0,0,${a})`; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 7); ctx.fill(); }
+function shadow(x, y, rx, ry, a) {
+  if (ctx !== litC) { shadowOn(ctx, x, y, rx, ry, a); return; }
+  litMain.save(); litMain.setTransform(litMain.getTransform().multiply(litBack).multiply(litC.getTransform())); litMain.globalAlpha *= litC.globalAlpha; shadowOn(litMain, x, y, rx, ry, a); litMain.restore(); // (see onHill)
+}
+function shadowOn(ctx, x, y, rx, ry, a) { ctx.fillStyle = `rgba(0,0,0,${a})`; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 7); ctx.fill(); }
 // a health bar: a dark back w wide with `fill` px of it in col over it
-function hpBar(x, y, w, h, fill, col, back = '#0008') { ctx.fillStyle = back; ctx.fillRect(x, y, w, h); ctx.fillStyle = col; ctx.fillRect(x, y, fill, h); }
+function hpBar(x, y, w, h, fill, col, back = '#0008') { if (ctx === litC) { litAfter.push(() => hpBar(x, y, w, h, fill, col, back)); return; } ctx.fillStyle = back; ctx.fillRect(x, y, w, h); ctx.fillStyle = col; ctx.fillRect(x, y, fill, h); }
 // a foe's health bar, w wide and centred on it with its top at y; hidden until the foe is hurt
 function foeBar(f, y, w, h, col) {
+  if (ctx === litC) { litAfter.push(() => foeBar(f, y, w, h, col)); return; }
   if (f.hp < f.mhp) hpBar(f.x - w / 2, y, w, h, w * Math.max(0, f.hp) / f.mhp, col);
   if (f.k !== undefined && !f.alpha) { // its level, so a level 3 wolf doesn't pass for the level 1 you just beat
     ctx.font = '900 15px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#000b';
@@ -9264,11 +9297,10 @@ function drawWandGlow(b, scale, a) {
   ctx.fillStyle = g; blob(x, y, R, R); ctx.restore();
 }
 function drawBeaver(b, scale, tint) {
-  const light = ctx === litC ? 0 : kitLight(b);
-  if (light > 0.01) { drawLitBeaver(b, scale, tint, light); return; }
+  if (ctx !== litC && kitLight(b) >= 0.01) { onHill(b, 110, () => drawBeaver(b, scale, tint)); return; }
   ctx.save();
   ctx.translate(b.x, b.y);
-  if (ctx !== litC) shadow(0, 6, 20 * scale, 9 * scale, 0.25);
+  shadow(0, 6, 20 * scale, 9 * scale, 0.25);
   const bob = b.moving ? Math.sin(b.walk) * 1.5 : b.eat ? Math.sin(now * 3 + b.x * 0.05) * 1.6 : 0; // a beaver growing up in the pond bobs in the water
   ctx.translate(0, bob - 4);
   ctx.rotate(b.a);
@@ -9514,7 +9546,7 @@ function drawZombie(z) {
 // z z z, or a health bar once it is hurt.
 function drawKit(b, i) {
   const age = b.age || 0, sc = isMerc(b) ? 1.15 : b.job === 'badger' ? 0.72 : kitScale(b);
-  if (isMerc(b)) drawMerc(b); else if (b.job === 'badger') drawBadger(b); else if (b.job === 'stalker') drawStalker(b, sc); else drawBeaver(b, sc, b.down ? FUR_DOWN : (AGE_FUR[b.job] || AGE_FUR.worker)[age]);
+  if (isMerc(b)) onHill(b, 130, () => drawMerc(b)); else if (b.job === 'badger') onHill(b, 110, () => drawBadger(b)); else if (b.job === 'stalker') drawStalker(b, sc); else drawBeaver(b, sc, b.down ? FUR_DOWN : (AGE_FUR[b.job] || AGE_FUR.worker)[age]);
   if (b.down || (b.job !== 'idle' && napDam && !b.moving)) {
     ctx.font = '900 13px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#c9d6ff';
     ctx.fillText(b.down && !inSafeZone(b.x, b.y) ? '🩹' : 'z z z', b.x, b.y - 24 * sc / 0.8 - Math.sin(now * 3 + i) * 3);
@@ -9865,7 +9897,7 @@ function draw() {
   const sprites = [];
   huntSprites(sprites); itemSprites(sprites); friendSprites(sprites); giraffeSprites(sprites); badgerSprites(sprites); chickSprites(sprites); mercSprites(sprites);
   for (const c of camps) sprites.push({ x: c.x, y: c.y - 34, gy: c.y, f: () => drawTent(c) });
-  for (const h of hunters) sprites.push({ x: h.x, y: h.y, f: () => drawHunter(h) });
+  for (const h of hunters) sprites.push({ x: h.x, y: h.y, f: () => onHill(h, 130, () => drawHunter(h)) });
   for (let cy = c0y; cy <= c1y; cy++) for (let cx = c0x; cx <= c1x; cx++) {
     const t = treeAt(cx, cy);
     if (t) sprites.push({ x: t.x, y: t.y, f: () => {
@@ -9908,13 +9940,13 @@ function draw() {
     ctx.font = '900 15px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🆘', k.x, k.y - 26 - Math.abs(Math.sin(now * 4 + k.x)) * 4);
   } });
   for (const l of leavers) sprites.push({ x: l.x, y: l.y, f: () => { ctx.save(); ctx.globalAlpha = Math.max(0, 1 - l.t / 4); drawBeaver(l, 0.85 * KIT_SZ, '#a4683c'); ctx.restore(); } });
-  for (const w of wolves) sprites.push({ x: w.x, y: w.y, f: () => { ctx.globalAlpha = wolfFade(w); drawWolf(w); ctx.globalAlpha = 1; } });
-  for (const n of snakes) if (onScreen(n.x, n.y, 80)) sprites.push({ x: n.x, y: n.y, f: () => drawSnake(n) });
-  for (const n of wilds) if (onScreen(n.x, n.y, 110)) sprites.push({ x: n.x, y: n.y, f: () => drawWild(n) });
-  for (const n of herd) if (onScreen(n.x, n.y, 80)) sprites.push({ x: n.x, y: n.y, f: () => drawGrazer(n) });
-  for (const z of zombies) if (onScreen(z.x, z.y, 60)) sprites.push({ x: z.x, y: z.y, f: () => drawZombie(z) });
+  for (const w of wolves) sprites.push({ x: w.x, y: w.y, f: () => onHill(w, 130, () => { ctx.globalAlpha = wolfFade(w); drawWolf(w); ctx.globalAlpha = 1; }) });
+  for (const n of snakes) if (onScreen(n.x, n.y, 80)) sprites.push({ x: n.x, y: n.y, f: () => onHill(n, 90, () => drawSnake(n)) });
+  for (const n of wilds) if (onScreen(n.x, n.y, 110)) sprites.push({ x: n.x, y: n.y, f: () => onHill(n, n.sp === 'dragon' ? LIT_MAX : 180, () => drawWild(n)) });
+  for (const n of herd) if (onScreen(n.x, n.y, 80)) sprites.push({ x: n.x, y: n.y, f: () => onHill(n, 130, () => drawGrazer(n)) });
+  for (const z of zombies) if (onScreen(z.x, z.y, 60)) sprites.push({ x: z.x, y: z.y, f: () => onHill(z, 110, () => drawZombie(z)) });
   for (const w of wasps) sprites.push({ x: w.x, y: w.y + 30, gy: w.y, f: () => drawWasp(w) });
-  for (const e of beasts) if (onScreen(e.x, e.y, 80)) sprites.push({ x: e.x, y: lurking(e) ? e.y - 40 : e.y, f: () => drawBeast(e) });
+  for (const e of beasts) if (onScreen(e.x, e.y, 80)) sprites.push({ x: e.x, y: lurking(e) ? e.y - 40 : e.y, f: () => onHill(e, 180, () => drawBeast(e)) });
   const hurtFlash = now - hurtT < 0.15 ? '#d0453a' : null;
   const blink = now < invulnUntil && Math.floor(now * 12) % 2 === 0;
   if (!blink && !GODVIEW) sprites.push({ x: player.x, y: player.y, f: () => drawBeaver(player, YOU_SZ, hurtFlash) });
@@ -11671,7 +11703,7 @@ function drawMonkeyOf(m) {
 }
 function friendSprites(sprites) {
   for (const q of CAGES) if (q.x && onScreen(q.x, q.y, 260)) sprites.push({ y: cageAt(q).y, f: () => drawCage(q) });
-  for (const m of monkeys) if (!inTops(m) && m.st !== 'free' && onScreen(m.x, m.y)) sprites.push({ x: m.x, y: m.y + 0.5, gy: m.y, f: () => drawMonkeyOf(m) });
+  for (const m of monkeys) if (!inTops(m) && m.st !== 'free' && onScreen(m.x, m.y)) sprites.push({ x: m.x, y: m.y + 0.5, gy: m.y, f: () => onHill(m, 110, () => drawMonkeyOf(m)) });
 }
 const friendsOver = () => { for (const m of monkeys) if ((inTops(m) || m.st === 'free') && onScreen(m.x, m.y)) raised(m.x, m.y, () => drawMonkeyOf(m)); };
 function cageMark(c, x, y, s, q) { // in the god's-eye view, by its animal (the map's marks are general: mapMark)
@@ -11961,7 +11993,7 @@ function giraffeSprites(sprites) {
     const b = smooth((t - 2.2) / 0.8); // and it blooms
     if (b > 0) for (const [dx, dy, s] of [[-52, 26, 0.95], [20, 40, 0.8], [-8, -30, 0.85]]) sprites.push({ y: q.y + dy - 30, f: () => drawLily(q.x + dx, q.y + dy, s * b, dx, 1, 6) });
   }
-  for (const g of giraffes) if (onScreen(g.x, g.y, 200)) sprites.push({ x: g.x, y: g.y + 0.6, gy: g.y, f: () => drawGiraffeOf(g) });
+  for (const g of giraffes) if (onScreen(g.x, g.y, 200)) sprites.push({ x: g.x, y: g.y + 0.6, gy: g.y, f: () => onHill(g, LIT_MAX, () => drawGiraffeOf(g)) });
 }
 function holeHint() { // over a thirsty one, once you are near
   for (const q of HOLES) if (q.x && !friends.dug.has(q.i) && Math.hypot(q.x - player.x, q.y - player.y) < 420) {
@@ -13464,7 +13496,7 @@ refreshStance();
 
 // ---------- debug hook ----------
 // Tests drive the game from the console through window.__beaver (see CLAUDE.md, Running and testing locally).
-window.__beaver = { HILL, hillBare, bareCell, HILL_LOOK, hillLook, WALK, walkHill, walkTo, drawAll: draw, hillK, hillIn, hillH, hillMemo,
+window.__beaver = { HILL, hillBare, kitLight, shadow, HILL_LOOK, hillLook, WALK, walkHill, walkTo, drawAll: draw, hillK, hillIn, hillH, hillMemo,
   MERCS_ON,
   updateMercs, giraffeN,
   // the mercenaries
