@@ -37,9 +37,13 @@ The entries further down were written for `dam-beaver` and describe ladders, tre
 - Cliffs with the water, threat 2 to 1.8 km: W 9% fewer blocks, S 5, N 4, E 1 (before the fourth round); ground walled in by cliffs W 338 > 150 cells. Scraps in the west 159 without water, 194 with it, 118 now.
 - `greatWaters()`: the Long Ice (476 x 95 m, threats 3 and 4) and the Far Ice (713 x 103 m, 6 and 7), frozen, walked on, their cracks water; five drinks; the west's links and offshoots, out to 850 cells; six tangles (three of about 600 m between the river's first and second stretch across the south, three of about 1.2 km on to the third). `pondIn` gives the sinkholes, one to a square of 198 m.
 - `lakeAt(cx, cy)`: 1 water, 2 ice, 3 bank with no trees or cliffs. A body is blobs and ribbons, each with its distance to the edge (`sd`) and outline (`path`).
-- Trees by ring, under the owner's 75%: N threat 6 76 > 68%, N threat 5 77 > 74%, **W threats 2 to 8 from 76 to 83 down to 68 to 73%**, E threat 7 75 > 74%, N threat 3 79 > 74.9%. 3 of the 36 places would move.
+- Trees with today's thinner forest (87%), before > with the water, threats 1 to 8: W 75 / 76 / 74 / 72 / 70 / 70 / 72 / 71 > 74 / 67 / 68 / 63 / 65 / 62 / 66 / 65, N threats 3 to 6 73 / 73 / 70 / 70 > 69 / 70 / 68 / 63, E 3 to 7 at most 3.5 lower, S 2 to 8 1 to 6 lower. 3 of the 36 places would move.
 - A hidden browser pane hardly fills in the far zoom: that is not a slow game.
 - Not done: any effect on play (healing, gatherings, dams on a shore), old saves, enemies' homes, `PLAN`.
+
+## THICK FOREST IS 87% TREES (2026-12-31, the owner's). Where any entry gives other `clump`, or says every biome holds at least 75% trees, this wins.
+
+`clump` 0.87 in all four biomes (was 95%, the south 97%; the same for all is my reading). Clearings, glades and grass unchanged. Trees only went, none were added. By the roll, every fourth cell each way, threats 1 (past 120 m) to 9: W 74 / 77 / 74 / 71 / 70 / 70 / 73 / 72 / 71, S 72 / 78 / 76 / 76 / 76 / 77 / 77 / 77 / 76, N 66 / 73 / 73 / 73 / 70 / 69 / 69 / 73 / 71, E 76 / 73 / 75 / 72 / 72 / 71 / 69 / 70 / 70: under the old 75% floor, which the owner was told. So wood standing is about 8 to 10% less than entries below say (calculated). `PLAN` is unchanged. Not played.
 
 ## STALKERS, A SIXTH JOB (2026-12-30, the owner's; built on the branch `claude/elegant-darwin-qg0lch`, merged to `main` the same day; `// ---------- stalkers`). Where any entry says there are five jobs, seven upgrade tabs, or that the family never starts a fight, this wins.
 
