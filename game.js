@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798827755;
+const BUILD = 1798828035;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -2149,7 +2149,7 @@ function treeAt(cx, cy) {
 // A land is cut into squares of `tile` cells; `some` of them hold one hill, `R` cells from its middle to its foot and
 // `H` px high. It lies wholly inside its square, land and open ground (no cliff, river or lake under any of it), on the spot of
 // HILL_TRIES with the fewest trees, as a forest's crowns hide the ground.
-const HILLS = GODVIEW && !/[?&]hills=0\b/.test(location.search);
+const HILLS = !/[?&]hills=0\b/.test(location.search);
 const HILL = { // shade: the shadow round its edge (rgb, and how strong at its darkest)
   N: { tile: 20, some: 0.75, R: [4.2, 5.8], H: [66, 92], sd: 400, shade: [84, 112, 150, 0.5] },
   W: { tile: 9, some: 0.8, R: [1.5, 2.3], H: [20, 31], sd: 420, shade: [48, 62, 20, 0.42] },
@@ -2186,12 +2186,36 @@ function hillIn(land, tx, ty) {
   hillMemo.set(key, h);
   return h;
 }
+// Digging a canal through a hill or building a dam on one levels it, and none stands under a raven, a treasure or an
+// animal friend: water and those lie flat. 1 a whole hill, 0 none; one in sight sinks over HILL_SINK secs
+const HILL_SINK = 1.5;
+function hillK(h) {
+  const dams = allDams();
+  if (h.wet !== canals.size || h.dams !== dams || h.soil !== huntCells) {
+    const first = h.wet === undefined, out = h.R * 1.3; h.wet = canals.size; h.dams = dams; h.soil = huntCells;
+    if (!h.flat) cells: for (let cy = Math.floor((h.y - out) / CELL); cy * CELL < h.y + out; cy++) for (let cx = Math.floor((h.x - out) / CELL); cx * CELL < h.x + out; cx++) {
+      if (!isWater(cx, cy) && !(huntCells && huntCells.has(cx * 100003 + cy))) continue;
+      const qx = Math.max(cx * CELL, Math.min(h.x, (cx + 1) * CELL)), qy = Math.max(cy * CELL, Math.min(h.y, (cy + 1) * CELL)); // the cell's nearest point to its middle
+      if (hillRise(h, qx, qy) > 0) { h.flat = true; h.t0 = first ? -99 : now; break cells; }
+    }
+  }
+  return h.flat ? 1 - smooth((now - h.t0) / HILL_SINK) : 1;
+}
+// draw something that stands at x, y: higher, if that is on a hill. Everything drawn in the world goes through this, or takes hillH off its y
+function raised(x, y, f) {
+  const up = hillH(x, y);
+  if (!up) { f(); return; }
+  ctx.translate(0, -up); f(); ctx.translate(0, up);
+}
+// a straight line over the ground, following its rise (the path so far goes on to it)
+function groundLine(ax, ay, bx, by, n = 14) { for (let i = 0; i <= n; i++) { const x = ax + (bx - ax) * i / n, y = ay + (by - ay) * i / n; ctx.lineTo(x, y - hillH(x, y)); } }
 // how much higher (px) whatever stands at x, y is drawn
 function hillH(x, y) {
   if (!HILLS) return 0;
+  if (Math.hypot(x, y) < (HILL_FROM - 8) * CELL) return 0;
   for (const land in HILL) {
     const T = HILL[land].tile * CELL, h = hillIn(land, Math.floor(x / T), Math.floor(y / T));
-    if (h && Math.abs(x - h.x) < h.R * 1.3 && Math.abs(y - h.y) < h.R * 1.3) return hillRise(h, x, y);
+    if (h && Math.abs(x - h.x) < h.R * 1.3 && Math.abs(y - h.y) < h.R * 1.3) { const up = hillRise(h, x, y); return up && up * hillK(h); }
   }
   return 0;
 }
@@ -2220,10 +2244,12 @@ function drawHills(x0, y0, x1, y1) { // world px
     for (let ty = Math.floor(y0 / T); ty * T < y1 + 80; ty++) for (let tx = Math.floor(x0 / T); tx * T < x1; tx++) {
       const h = hillIn(land, tx, ty), out = h && h.R * 1.3;
       if (!h || h.x + out < x0 || h.x - out > x1 || h.y + out < y0 || h.y - out - h.H > y1) continue;
+      const k = hillK(h); if (k <= 0) continue;
       h.cv = h.cv || hillArt(h);
-      ctx.drawImage(h.cv, h.x - out, h.y - out - h.H, h.cv.width * HILL_PX, h.cv.height * HILL_PX);
+      ctx.globalAlpha = k; ctx.drawImage(h.cv, h.x - out, h.y - out - h.H, h.cv.width * HILL_PX, h.cv.height * HILL_PX);
     }
   }
+  ctx.globalAlpha = 1;
 }
 
 // ---------- state ----------
@@ -4198,7 +4224,7 @@ function lilySprites(d, sprites) {
   const p = pondOf(d), dk = damKey(d);
   for (const l of p.lilies) {
     const q = lilyXY(d, l);
-    sprites.push({ y: q.y, f: () => {
+    sprites.push({ x: q.x, y: q.y, f: () => {
       const age = now - l.born, pop = age < 0.45 ? 1 + Math.sin(age / 0.45 * Math.PI) * 0.3 : 1, hit = Math.max(0, 1 - (now - (l.hit || -9)) * 4);
       const y = q.y + Math.sin(now * 1.3 + l.a * 5) * 1.3, x = q.x + Math.sin(now * 40) * hit * 1.5;
       // a pad that a group is eating at carries a steak in place of its flower, shrinking as they eat (the owner's:
@@ -4211,17 +4237,17 @@ function lilySprites(d, sprites) {
   }
   for (const g of growing) if (g.key === dk && g.kits) {
     const sc = 0.8 * AGE_SC[g.age];
-    if (!g.lily && g.at) sprites.push({ y: g.at.y, f: () => { // a group with no lily: its steak floats on the water
+    if (!g.lily && g.at) sprites.push({ x: g.at.x, y: g.at.y, f: () => { // a group with no lily: its steak floats on the water
       const left = 1 - g.t / GROW_T[g.age], hit = Math.max(0, 1 - (now - (g.hit || -9)) * 4), x = g.at.x + Math.sin(now * 40) * hit * 1.5, y = g.at.y + Math.sin(now * 1.3 + g.at.x * 0.1) * 1.3;
       ctx.strokeStyle = 'rgba(223,244,255,0.5)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(x, y + 4, 16, 7, 0, 0, 7); ctx.stroke();
       drawSteak(x, y - 2, 36 * (0.45 + 0.55 * left), Math.sin(now * 0.8 + g.at.x) * 0.15 + 0.3);
     } });
-    for (const m of g.kits) sprites.push({ y: m.y, f: () => {
+    for (const m of g.kits) sprites.push({ x: m.x, y: m.y, f: () => {
       drawBeaver(m, sc, AGE_FUR.worker[g.age]);
       ctx.fillStyle = 'rgba(63,154,163,0.5)'; ctx.beginPath(); ctx.ellipse(m.x, m.y + 5, 21 * sc / 0.8, 9 * sc / 0.8, 0, 0, Math.PI); ctx.fill(); // half under water
     } });
     // the countdown, over their heads (drawn after the four)
-    sprites.push({ y: g.at.y + 60 * AGE_SC[g.age], f: () => {
+    sprites.push({ x: g.at.x, y: g.at.y + 60 * AGE_SC[g.age], gy: g.at.y, f: () => {
       const t = '🌱 ' + fmtT(Math.max(0, GROW_T[g.age] - g.t)), y = g.at.y - 46 * KIT_SZ * AGE_SC[g.age] / AGE_SC[0];
       ctx.font = '900 15px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
       ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(15,40,30,0.8)'; ctx.strokeText(t, g.at.x, y);
@@ -4269,7 +4295,7 @@ function drawBuildGhost() {
     const short = canalSpot().why === 'Not enough wood';
     ctx.strokeStyle = short ? 'rgba(255,138,107,0.9)' : 'rgba(127,211,255,0.75)'; ctx.fillStyle = short ? 'rgba(255,138,107,0.15)' : 'rgba(127,211,255,0.12)';
     ctx.lineWidth = 3; ctx.setLineDash([6, 6]);
-    ctx.beginPath(); ctx.arc(player.x, player.y, DIG_R * CELL, 0, 7); ctx.fill(); ctx.stroke(); ctx.setLineDash([]); // the brush
+    ctx.beginPath(); ctx.arc(player.x, player.y - hillH(player.x, player.y), DIG_R * CELL, 0, 7); ctx.fill(); ctx.stroke(); ctx.setLineDash([]); // the brush
   }
   if (!open) return; // menu collapsed: only the canal brush is shown
   const d = outpostSpot();
@@ -4282,7 +4308,7 @@ function drawBuildGhost() {
     ctx.strokeStyle = d.ok ? 'rgba(150,255,175,0.95)' : 'rgba(255,120,95,0.95)'; ctx.lineWidth = 4; ctx.setLineDash([14, 9]); ctx.lineDashOffset = -now * 30;
     ctx.stroke(z); ctx.setLineDash([]); ctx.lineDashOffset = 0;
     ctx.strokeStyle = 'rgba(255,90,70,0.85)'; ctx.lineWidth = 3;
-    for (const b of d.block || []) { ctx.beginPath(); ctx.arc(b.x, b.y - (b.k === 'tree' ? 10 : b.k === 'cliff' ? 8 : 0), b.k === 'cliff' ? 22 : 16, 0, 7); ctx.stroke(); }
+    for (const b of d.block || []) { ctx.beginPath(); ctx.arc(b.x, b.y - hillH(b.x, b.y) - (b.k === 'tree' ? 10 : b.k === 'cliff' ? 8 : 0), b.k === 'cliff' ? 22 : 16, 0, 7); ctx.stroke(); }
   }
 }
 
@@ -4640,7 +4666,7 @@ function groveOver() {
   for (let cx = c0x; cx <= c1x; cx++) for (let cy = c0y; cy <= c1y; cy++) {
     const t = treeAt(cx, cy);
     if (!t || !inGrove(t.x, t.y) || !onScreen(t.x, t.y, 120)) continue;
-    const r = TYPES[t.t].r, top = t.y - r * 1.5;
+    const r = TYPES[t.t].r, top = t.y - r * 1.5 - hillH(t.x, t.y);
     const gl = ctx.createRadialGradient(t.x, top, 0, t.x, top, r * 1.5);
     gl.addColorStop(0, 'rgba(255,220,110,0.34)'); gl.addColorStop(1, 'rgba(255,220,110,0)');
     ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(t.x, top, r * 1.5, 0, 7); ctx.fill();
@@ -4751,7 +4777,7 @@ function lostRestore(d) {
 }
 function lostSprites(sprites) {
   const f = lostF.f;
-  sprites.push({ y: f.y, f: () => {
+  sprites.push({ x: f.x, y: f.y, f: () => {
     drawBeaver(f, 0.85 * KIT_SZ, '#a4683c');
     ctx.font = '900 15px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🆘', f.x, f.y - 30 - Math.abs(Math.sin(now * 4)) * 4);
   } });
@@ -4908,8 +4934,8 @@ function drawSwipes() {
   for (let i = swipes.length - 1; i >= 0; i--) {
     const s = swipes[i], p = (now - s.t0) / (s.id === 'dragon' ? FIRE_T : SWIPE_T);
     if (p >= 1 || p < 0) { swipes.splice(i, 1); continue; }
-    if (s.id === 'dragon') { drawFire(s, p); continue; }
-    ctx.save(); ctx.translate(s.x, s.y); ctx.scale(1, s.id === 'eagle' ? 1 : 0.8); ctx.lineCap = 'round'; ctx.globalAlpha = 0.75 * (1 - p);
+    if (s.id === 'dragon') { raised(s.x, s.y, () => drawFire(s, p)); continue; }
+    ctx.save(); ctx.translate(s.x, s.y - hillH(s.x, s.y)); ctx.scale(1, s.id === 'eagle' ? 1 : 0.8); ctx.lineCap = 'round'; ctx.globalAlpha = 0.75 * (1 - p);
     if (s.id === 'eagle') {
       ctx.strokeStyle = '#efe2c4'; ctx.lineWidth = 12 * (1 - p) + 2;
       ctx.beginPath(); ctx.arc(0, 0, s.r * (0.3 + 0.7 * Math.sqrt(p)), 0, 7); ctx.stroke();
@@ -5518,14 +5544,14 @@ function updateBlood(dt) {
 function drawBloodStains() { // on the ground, under the sprites
   for (const d of bloods) if (d.t >= 0) {
     ctx.globalAlpha = 0.75 * (1 - d.t / BLOOD_STAIN); ctx.fillStyle = d.c;
-    ctx.beginPath(); ctx.ellipse(d.x, d.y, d.r, d.r * 0.65, 0, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(d.x, d.y - hillH(d.x, d.y), d.r, d.r * 0.65, 0, 0, 7); ctx.fill();
   }
   ctx.globalAlpha = 1;
 }
 function drawBloodDrops() { // in the air, over the sprites
   for (const d of bloods) if (d.t < 0) {
     ctx.fillStyle = d.c;
-    ctx.beginPath(); ctx.arc(d.x, d.y - d.z, d.r, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(d.x, d.y - d.z - hillH(d.x, d.y), d.r, 0, 7); ctx.fill();
   }
 }
 // in flight: the rock over its shadow, and a red ring on the spot it will land, filling in as it comes down
@@ -5863,12 +5889,12 @@ function drawBleats() {
   for (const b of bleats) for (const lag of [0, BLEAT_LAG]) {
     const u = (now - b.t0 - lag) / (BLEAT_T - BLEAT_LAG); if (u <= 0 || u >= 1) continue;
     const f = (1 - u) ** 0.7;
-    ctx.beginPath(); ctx.arc(b.x, b.y, CRY_R * (1 - (1 - u) ** 2.2), 0, 7);
+    ctx.beginPath(); ctx.arc(b.x, b.y - hillH(b.x, b.y), CRY_R * (1 - (1 - u) ** 2.2), 0, 7);
     for (const w of [6, 9, 12, 15]) { ctx.strokeStyle = `rgba(40,70,110,${0.07 * f})`; ctx.lineWidth = w; ctx.stroke(); } // (a soft shade round it, or it is lost on snow; a hard edge reads as more rings)
     ctx.strokeStyle = `rgba(255,255,255,${0.9 * f})`; ctx.lineWidth = 4; ctx.stroke();
   }
   ctx.font = '900 24px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#000b';
-  for (const l of [wilds, snakes, eagles, hunters]) for (const e of l) { const u = now - (e.heardT ?? -9); if (u < 1.2) outText('!', e.x, e.y - 52 - (e.alt || 0) * 70 - 8 * Math.min(1, u * 5), '#ff6a50'); }
+  for (const l of [wilds, snakes, eagles, hunters]) for (const e of l) { const u = now - (e.heardT ?? -9); if (u < 1.2) outText('!', e.x, e.y - hillH(e.x, e.y) - 52 - (e.alt || 0) * 70 - 8 * Math.min(1, u * 5), '#ff6a50'); }
 }
 // Drawing: from above, facing +x, as the biome animals. st the stride; g 0 to 1, how far the head is down to graze.
 function drawGrazer(w) {
@@ -6537,7 +6563,7 @@ function updateHealers(dt) {
 // have their wands' glow instead, drawWandGlow), swelling quickly and fading over GLOW_T secs. Drawn under the sprites.
 const GLOW_T = 1.3;
 function drawHealGlow() {
-  for (const b of [player, ...buddies]) if (b.glowT !== undefined && onScreen(b.x, b.y, 60)) drawGlowUnder(b);
+  for (const b of [player, ...buddies]) if (b.glowT !== undefined && onScreen(b.x, b.y, 60)) raised(b.x, b.y, () => drawGlowUnder(b));
 }
 function drawGlowUnder(b) {
   const u = (now - b.glowT) / GLOW_T;
@@ -6588,8 +6614,8 @@ let stalkTap = null; // the first of the two: { t, x, y, f }
 function foeAtTap(sx, sy) {
   const x = viewX() + (sx - W / 2) / ZOOM, y = player.y + (sy - H / 2) / ZOOM;
   let best = null, bs = 1e9;
-  for (const f of new Set([...foesNear(x, y, 160), ...eagles, ...herd])) {
-    const d = Math.hypot(f.x - x, f.y - 8 - (f.alt || 0) * 70 - y) - bigOf(f);
+  for (const f of new Set([...foesNear(x, y, 160 + HILL_MAX), ...eagles, ...herd])) {
+    const d = Math.hypot(f.x - x, f.y - hillH(f.x, f.y) - 8 - (f.alt || 0) * 70 - y) - bigOf(f);
     if (d < 46 && d < bs) { bs = d; best = f; }
   }
   return best;
@@ -6816,7 +6842,7 @@ function drawShade(b, sc, k, fur = '#3a2456', dye = '#45127d', glow = '#a45cff')
   ctx.save(); ctx.globalAlpha *= 0.66 * k; ctx.shadowColor = glow; ctx.shadowBlur = 9; ctx.drawImage(shadeCv, X - SHADE_H, Y - SHADE_H, H2, H2); ctx.restore();
 }
 // under the sprites: a broken purple ring round what they are off to ambush, a light on it for each one in place
-function drawAmbushMarks() { for (const g of ambs) if (!g.dash) drawAmbushMark(g); }
+function drawAmbushMarks() { for (const g of ambs) if (!g.dash) raised(g.x, g.y, () => drawAmbushMark(g)); }
 function drawAmbushMark(g) {
   const R = ambR(g.f) - 12, u = g.st === 'hit' ? Math.min(1, g.t / AMB_WIND) : 0;
   ctx.save(); ctx.translate(g.x, g.y + 2); ctx.scale(1, 0.72); ctx.lineCap = 'round';
@@ -6826,7 +6852,7 @@ function drawAmbushMark(g) {
   ctx.restore();
 }
 // over the sprites: the crossing slashes, then the smoke
-function drawStalkFx() { slashes.forEach(drawSlash); smokes.forEach(drawSmoke); }
+function drawStalkFx() { for (const s of slashes) raised(s.x, s.y, () => drawSlash(s)); for (const s of smokes) raised(s.x, s.y, () => drawSmoke(s)); }
 function drawSlash(s) {
   const u = (now - s.t0) / 0.5; if (u < 0 || u >= 1) return;
   const grow = Math.min(1, u / 0.16), thin = 1 - smooth((u - 0.25) / 0.75);
@@ -6853,7 +6879,7 @@ function drawScoutMarks() {
   const put = []; // (kept a finger apart)
   for (const m of scoutMarks) {
     if (!buddies.includes(m.b) || !foeAlive(m.f)) continue;
-    const sx = W / 2 + (m.b.x - viewX()) * ZOOM, sy = H / 2 + (m.b.y - 40 - player.y) * ZOOM, x = Math.max(30, Math.min(W - 30, sx)); let y = Math.max(104, Math.min(H - 110, sy - 6));
+    const sx = W / 2 + (m.b.x - viewX()) * ZOOM, sy = H / 2 + (m.b.y - hillH(m.b.x, m.b.y) - 40 - player.y) * ZOOM, x = Math.max(30, Math.min(W - 30, sx)); let y = Math.max(104, Math.min(H - 110, sy - 6));
     for (let i = 0; i < 6; i++) { const o = put.find(p => Math.hypot(p[0] - x, p[1] - y) < 40); if (!o) break; y = o[1] - Math.sqrt(Math.max(0, 1640 - (o[0] - x) ** 2)); }
     put.push([x, y]); m.sx = x; m.sy = y;
     const a = Math.atan2(m.f.y - m.b.y, m.f.x - m.b.x), pop = Math.min(1, (now - m.t0) / 0.18), k = pop * (1 + 0.35 * Math.max(0, 1 - (now - m.t0) / 0.35)), beat = 1 + 0.05 * Math.sin(now * 7);
@@ -7808,7 +7834,12 @@ const WILD_N = 3, MATE_NEAR = 15, MATE_FAR = 65 / 3, MATE_DROP = 4.6;
 // runs long before this line.)
 const mateFar = () => MATE_FAR;
 const mateSide = f => Math.floor(((Math.atan2(f.y - player.y, f.x - player.x) + Math.PI * 2.25) % (Math.PI * 2)) / (Math.PI / 2)); // 0 E, 1 S, 2 W, 3 N
-const onScreen = (x, y, pad = 120) => Math.abs(x - viewX()) < VW() / 2 + pad && Math.abs(y - player.y) < VH() / 2 + pad;
+const HILL_MAX = 92; // px: the tallest hill
+const onScreen = (x, y, pad = 120) => {
+  if (Math.abs(x - viewX()) >= VW() / 2 + pad) return false;
+  const d = y - player.y, v = VH() / 2 + pad;
+  return Math.abs(d) < v || (d >= v && d - HILL_MAX < v && d - hillH(x, y) < v); // (on a hill just below the screen, its top may be in view)
+};
 const leavers = [];
 const byState = st => state.females.filter(f => f.st === st);
 function spawnMate() {
@@ -8154,7 +8185,7 @@ function movePlayer(dt) {
   if (keys['d'] || keys['arrowright']) mx += 1;
   if (pointer) {
     const dx = pointer.touch ? pointer.x - pointer.ox : pointer.x - W / 2 + lead.x * ZOOM; // (a mouse steers from where you are drawn)
-    const dy = pointer.touch ? pointer.y - pointer.oy : pointer.y - H / 2;
+    const dy = pointer.touch ? pointer.y - pointer.oy : pointer.y - H / 2 + hillH(player.x, player.y) * ZOOM;
     const d = Math.hypot(dx, dy);
     if (d > (pointer.touch ? 8 : 20)) { mx = dx / d; my = dy / d; }
   }
@@ -9008,8 +9039,8 @@ function drawHunter(h) {
 function drawAimLane(h, range) {
   const lockAt = AIM_T - LOCK_T;
   const p = h.locked ? 1 : Math.min(1, h.t / lockAt);
-  const tx = h.locked ? h.aimX : h.target.x, ty = h.locked ? h.aimY : h.target.y;
-  const ang = Math.atan2(ty - h.y, tx - h.x), c = Math.cos(ang), sn = Math.sin(ang);
+  const tx = h.locked ? h.aimX : h.target.x, gy = h.locked ? h.aimY : h.target.y, ty = gy - hillH(tx, gy);
+  const ang = Math.atan2(gy - h.y, tx - h.x), c = Math.cos(ang), sn = Math.sin(ang);
   const mx = h.x + c * 50, my = h.y - 8 + sn * 50, L = range * 1.4;
   const near = h.locked ? LANE_W : LANE_W * 0.5, far = h.locked ? LANE_W : LANE_W + (1 - p) * 90;
   const flash = h.locked ? 0.5 + 0.5 * Math.sin(now * 40) : 0;
@@ -9017,17 +9048,17 @@ function drawAimLane(h, range) {
   const ax1 = mx - sn * near, ay1 = my + c * near, bx1 = mx + c * L - sn * far, by1 = my + sn * L + c * far;
   const ax2 = mx + sn * near, ay2 = my - c * near, bx2 = mx + c * L + sn * far, by2 = my + sn * L - c * far;
   ctx.fillStyle = h.locked ? `rgba(255,40,30,${0.28 + 0.22 * flash})` : `rgba(255,60,40,${0.1 + 0.18 * p})`;
-  ctx.beginPath(); ctx.moveTo(ax1, ay1); ctx.lineTo(bx1, by1); ctx.lineTo(bx2, by2); ctx.lineTo(ax2, ay2); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); groundLine(ax1, ay1, bx1, by1); groundLine(bx2, by2, ax2, ay2); ctx.closePath(); ctx.fill();
   ctx.strokeStyle = h.locked ? 'rgba(255,30,20,0.95)' : `rgba(255,70,50,${0.4 + 0.4 * p})`;
   ctx.lineWidth = h.locked ? 3 : 2; if (!h.locked) ctx.setLineDash([8, 6]);
-  ctx.beginPath(); ctx.moveTo(ax1, ay1); ctx.lineTo(bx1, by1); ctx.moveTo(ax2, ay2); ctx.lineTo(bx2, by2); ctx.stroke(); ctx.setLineDash([]);
+  for (const q of [[ax1, ay1, bx1, by1], [ax2, ay2, bx2, by2]]) { ctx.beginPath(); groundLine(...q); ctx.stroke(); } ctx.setLineDash([]);
   // reticle on the target: closes as the lock nears; once locked it marks the frozen aim point
   const rr = h.locked ? LANE_W : LANE_W + (1 - p) * 55;
   ctx.strokeStyle = h.locked ? 'rgba(255,30,20,0.95)' : 'rgba(255,90,60,0.85)'; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.arc(tx, ty, rr, 0, 7); ctx.stroke();
   for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + now * (h.locked ? 0 : 3); ctx.beginPath(); ctx.moveTo(tx + Math.cos(a) * (rr - 7), ty + Math.sin(a) * (rr - 7)); ctx.lineTo(tx + Math.cos(a) * (rr + 7), ty + Math.sin(a) * (rr + 7)); ctx.stroke(); }
   ctx.font = '900 22px Trebuchet MS, sans-serif'; ctx.textAlign = 'center';
-  ctx.fillStyle = h.locked ? '#ff2a1a' : '#ff5a4a'; ctx.fillText(h.locked ? '‼' : '!', h.x, h.y - 50);
+  ctx.fillStyle = h.locked ? '#ff2a1a' : '#ff5a4a'; ctx.fillText(h.locked ? '‼' : '!', h.x, h.y - 50 - hillH(h.x, h.y));
 }
 // vision cones, aim lines and musket flashes: drawn over the night so you can always see them
 function drawHunterSight() {
@@ -9037,18 +9068,21 @@ function drawHunterSight() {
     if (Math.hypot(h.x - player.x, h.y - player.y) > range + 1400) continue;
     const hot = h.st === 'aim', warm = h.st === 'search' || h.st === 'return';
     const col = hot ? '255,70,50' : warm ? '255,170,60' : '255,235,120';
-    const g = ctx.createRadialGradient(h.x, h.y, 20, h.x, h.y, range);
+    const hy = h.y - hillH(h.x, h.y), g = ctx.createRadialGradient(h.x, hy, 20, h.x, hy, range);
     g.addColorStop(0, `rgba(${col},${hot ? 0.34 : 0.26})`); g.addColorStop(1, `rgba(${col},0.06)`);
     ctx.fillStyle = g;
-    ctx.beginPath(); ctx.moveTo(h.x, h.y); ctx.arc(h.x, h.y, range, h.a - HUNTER_FOV, h.a + HUNTER_FOV); ctx.closePath(); ctx.fill();
+    const rim = k => [h.x + Math.cos(h.a + HUNTER_FOV * k) * range, h.y + Math.sin(h.a + HUNTER_FOV * k) * range];
+    ctx.beginPath(); groundLine(h.x, h.y, ...rim(-1)); // (it lies over the ground, hills and all)
+    for (let i = -9; i < 9; i++) { const [x, y] = rim(i / 9); ctx.lineTo(x, y - hillH(x, y)); }
+    groundLine(...rim(1), h.x, h.y); ctx.closePath(); ctx.fill();
     ctx.strokeStyle = `rgba(${col},0.55)`; ctx.lineWidth = 2; ctx.setLineDash([10, 8]); ctx.stroke(); ctx.setLineDash([]);
     if (h.st === 'aim' && h.t >= 0 && h.target) drawAimLane(h, full);
   }
   for (const sh of shots) {
     const f = 1 - (now - sh.t0) / 0.25;
     ctx.strokeStyle = `rgba(255,243,176,${f})`; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(sh.x1, sh.y1); ctx.lineTo(sh.x2, sh.y2); ctx.stroke();
-    ctx.fillStyle = `rgba(255,220,120,${f})`; ctx.beginPath(); ctx.arc(sh.x1, sh.y1, 9 * f + 3, 0, 7); ctx.fill();
+    const y1 = sh.y1 - hillH(sh.x1, sh.y1), y2 = sh.y2 - hillH(sh.x2, sh.y2); ctx.beginPath(); ctx.moveTo(sh.x1, y1); ctx.lineTo(sh.x2, y2); ctx.stroke();
+    ctx.fillStyle = `rgba(255,220,120,${f})`; ctx.beginPath(); ctx.arc(sh.x1, y1, 9 * f + 3, 0, 7); ctx.fill();
   }
 }
 const BAND_W = 5.25; // how wide a job's head band is drawn
@@ -9673,8 +9707,8 @@ function draw() {
     const key = cx + ',' + cy;
     if (!state.felled.has(key)) continue;
     if (bareCell(cx, cy) || isWater(cx, cy) || riverTree(cx, cy)) continue;
-    const x = (cx + 0.2 + hash(cx, cy, 2) * 0.6) * CELL, y = (cy + 0.2 + hash(cx, cy, 3) * 0.6) * CELL;
-    if (dammed(x, y)) continue; // no stumps in a pond either
+    const x = (cx + 0.2 + hash(cx, cy, 2) * 0.6) * CELL, gy = (cy + 0.2 + hash(cx, cy, 3) * 0.6) * CELL, y = gy - hillH(x, gy);
+    if (dammed(x, gy)) continue; // no stumps in a pond either
     const t = treeKind(cx, cy);
     const tw = TYPES[t].tw;
     ctx.fillStyle = TYPES[t].bark || '#6b4423';
@@ -9683,8 +9717,8 @@ function draw() {
     ctx.beginPath(); ctx.ellipse(x, y - 4, tw / 2 - 0.5, tw / 3 - 0.5, 0, 0, 7); ctx.fill();
   }
 
-  for (const c of camps) drawCampGround(c);
-  for (const w of wilds) if (WILD[w.sp].rock) drawBurrow(w.home, WILD[w.sp].look);
+  for (const c of camps) raised(c.x, c.y, () => drawCampGround(c));
+  for (const w of wilds) if (WILD[w.sp].rock) raised(w.home.x, w.home.y, () => drawBurrow(w.home, WILD[w.sp].look));
   // rubble where demolition beavers opened a cliff
   if (blasted.size) for (let cy = c0y; cy <= c1y; cy++) for (let cx = c0x; cx <= c1x; cx++) {
     if (!blasted.has(cx + ',' + cy) || isWater(cx, cy)) continue;
@@ -9699,16 +9733,16 @@ function draw() {
   drawBloodStains();
   drawHealGlow();
   drawAmbushMarks();
-  if (event && event.ev.ground) event.ev.ground();
+  if (event && event.ev.ground) { const m = eventMark(); m ? raised(m.x, m.y, event.ev.ground) : event.ev.ground(); }
   itemGround(); mercGround();
   // y-sorted sprites
   const sprites = [];
   huntSprites(sprites); itemSprites(sprites); friendSprites(sprites); giraffeSprites(sprites); badgerSprites(sprites); chickSprites(sprites); mercSprites(sprites);
-  for (const c of camps) sprites.push({ y: c.y - 34, f: () => drawTent(c) });
-  for (const h of hunters) sprites.push({ y: h.y, f: () => drawHunter(h) });
+  for (const c of camps) sprites.push({ x: c.x, y: c.y - 34, gy: c.y, f: () => drawTent(c) });
+  for (const h of hunters) sprites.push({ x: h.x, y: h.y, f: () => drawHunter(h) });
   for (let cy = c0y; cy <= c1y; cy++) for (let cx = c0x; cx <= c1x; cx++) {
     const t = treeAt(cx, cy);
-    if (t) sprites.push({ y: t.y, x: t.x, f: () => {
+    if (t) sprites.push({ x: t.x, y: t.y, f: () => {
       if (eating.has(t.key)) { drawEaten(t, eating.get(t.key)); return; }
       const R = TYPES[t.t].r;
       shadow(t.x + 4, t.y, R * 0.8, R * 0.35, 0.18);
@@ -9719,7 +9753,7 @@ function draw() {
     const tr = terrain(cx, cy);
     if (tr === T_CLIFF) sprites.push({ y: (cy + 1) * CELL - 1, f: () => { drawCliff(cx, cy); drawGems(cx, cy); if (!isNight()) drawGemGlint(cx, cy); drawCliffDamage(cx, cy); } });
   }
-  for (const f of falling) sprites.push({ y: f.y, f: () => {
+  for (const f of falling) sprites.push({ x: f.x, y: f.y, f: () => {
     const p = Math.min(1, (now - f.t0) / 0.7), e = p * p;
     const fade = Math.max(0, 1 - Math.max(0, (now - f.t0) / 0.7 - 1) / 0.6);
     ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.dir * e * Math.PI / 2 * 0.95); ctx.translate(-f.x, -f.y);
@@ -9729,52 +9763,49 @@ function draw() {
   for (let i = graves.length - 1; i >= 0; i--) if (now - graves[i].t0 > 60) graves.splice(i, 1);
   const mStacks = new Map();
   for (const m of meats) {
-    if (!m.st) sprites.push({ y: m.y, f: () => drawMeat(m) });
+    if (!m.st) sprites.push({ x: m.x, y: m.y, f: () => drawMeat(m) });
     else if (mStacks.has(m.st)) mStacks.get(m.st).push(m);
     else mStacks.set(m.st, [m]);
   }
-  for (const [st, ms] of mStacks) sprites.push({ y: st.y, f: () => drawStack(st, ms) });
-  for (const g of graves) sprites.push({ y: g.y, f: () => {
+  for (const [st, ms] of mStacks) sprites.push({ x: st.x, y: st.y, f: () => drawStack(st, ms) });
+  for (const g of graves) sprites.push({ x: g.x, y: g.y, f: () => {
     ctx.globalAlpha = Math.min(1, (60 - (now - g.t0)) / 5);
     ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🪦', g.x, g.y);
     ctx.globalAlpha = 1;
   } });
   for (const d of nearDams) if (Math.abs(d.x - player.x) < VW() + 600 && Math.abs(d.y - player.y) < VH() + 600) lilySprites(d, sprites);
-  buddies.forEach((b, i) => { if (!b.seated) sprites.push({ y: b.y, f: () => drawKit(b, i) }); }); // (one on a giraffe is drawn with it)
-  for (const m of state.females) sprites.push({ y: m.y, f: () => drawMate(m) });
+  buddies.forEach((b, i) => { if (!b.seated) sprites.push({ x: b.x, y: b.y, f: () => drawKit(b, i) }); }); // (one on a giraffe is drawn with it)
+  for (const m of state.females) sprites.push({ x: m.x, y: m.y, f: () => drawMate(m) });
   if (event && event.ev.sprites) event.ev.sprites(sprites);
-  if (rescue) for (const k of rescue.kits) sprites.push({ y: k.y, f: () => { // the stranded kits: huddled, calling
+  if (rescue) for (const k of rescue.kits) sprites.push({ x: k.x, y: k.y, f: () => { // the stranded kits: huddled, calling
     drawBeaver(k, 0.8 * AGE_SC[0], AGE_FUR.worker[0]);
     ctx.font = '900 15px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🆘', k.x, k.y - 26 - Math.abs(Math.sin(now * 4 + k.x)) * 4);
   } });
-  for (const l of leavers) sprites.push({ y: l.y, f: () => { ctx.save(); ctx.globalAlpha = Math.max(0, 1 - l.t / 4); drawBeaver(l, 0.85 * KIT_SZ, '#a4683c'); ctx.restore(); } });
-  for (const w of wolves) sprites.push({ y: w.y, f: () => { ctx.globalAlpha = wolfFade(w); drawWolf(w); ctx.globalAlpha = 1; } });
-  for (const n of snakes) if (Math.abs(n.x - viewX()) < VW() / 2 + 80 && Math.abs(n.y - player.y) < VH() / 2 + 80) sprites.push({ y: n.y, f: () => drawSnake(n) });
-  for (const n of wilds) if (Math.abs(n.x - viewX()) < VW() / 2 + 110 && Math.abs(n.y - player.y) < VH() / 2 + 110) sprites.push({ y: n.y, f: () => drawWild(n) });
-  for (const n of herd) if (onScreen(n.x, n.y, 80)) sprites.push({ y: n.y, f: () => drawGrazer(n) });
-  for (const z of zombies) if (Math.abs(z.x - viewX()) < VW() / 2 + 60 && Math.abs(z.y - player.y) < VH() / 2 + 60) sprites.push({ y: z.y, f: () => drawZombie(z) });
-  for (const w of wasps) sprites.push({ y: w.y + 30, f: () => drawWasp(w) });
-  for (const e of beasts) if (Math.abs(e.x - viewX()) < VW() / 2 + 80 && Math.abs(e.y - player.y) < VH() / 2 + 80) sprites.push({ y: lurking(e) ? e.y - 40 : e.y, f: () => drawBeast(e) });
+  for (const l of leavers) sprites.push({ x: l.x, y: l.y, f: () => { ctx.save(); ctx.globalAlpha = Math.max(0, 1 - l.t / 4); drawBeaver(l, 0.85 * KIT_SZ, '#a4683c'); ctx.restore(); } });
+  for (const w of wolves) sprites.push({ x: w.x, y: w.y, f: () => { ctx.globalAlpha = wolfFade(w); drawWolf(w); ctx.globalAlpha = 1; } });
+  for (const n of snakes) if (onScreen(n.x, n.y, 80)) sprites.push({ x: n.x, y: n.y, f: () => drawSnake(n) });
+  for (const n of wilds) if (onScreen(n.x, n.y, 110)) sprites.push({ x: n.x, y: n.y, f: () => drawWild(n) });
+  for (const n of herd) if (onScreen(n.x, n.y, 80)) sprites.push({ x: n.x, y: n.y, f: () => drawGrazer(n) });
+  for (const z of zombies) if (onScreen(z.x, z.y, 60)) sprites.push({ x: z.x, y: z.y, f: () => drawZombie(z) });
+  for (const w of wasps) sprites.push({ x: w.x, y: w.y + 30, gy: w.y, f: () => drawWasp(w) });
+  for (const e of beasts) if (onScreen(e.x, e.y, 80)) sprites.push({ x: e.x, y: lurking(e) ? e.y - 40 : e.y, f: () => drawBeast(e) });
   const hurtFlash = now - hurtT < 0.15 ? '#d0453a' : null;
   const blink = now < invulnUntil && Math.floor(now * 12) % 2 === 0;
-  if (!blink && !GODVIEW) sprites.push({ y: player.y, f: () => drawBeaver(player, YOU_SZ, hurtFlash) });
+  if (!blink && !GODVIEW) sprites.push({ x: player.x, y: player.y, f: () => drawBeaver(player, YOU_SZ, hurtFlash) });
   sprites.sort((a, b) => a.y - b.y);
-  for (const s of sprites) {
-    const up = HILLS && s.x !== undefined ? hillH(s.x, s.y) : 0;
-    if (up) { ctx.save(); ctx.translate(0, -up); s.f(); ctx.restore(); } else s.f();
-  }
+  for (const s of sprites) s.x === undefined ? s.f() : raised(s.x, s.gy ?? s.y, s.f); // (gy: the ground under it, where its place in the order is another)
 
-  for (const e of eagles) drawBirdShadow(e); // over the trees, or a forest would hide the warning
-  for (const e of eagles) drawEagle(e);
+  for (const e of eagles) if (e.sh) raised(e.sh.x, e.sh.y, () => drawBirdShadow(e)); // over the trees, or a forest would hide the warning
+  for (const e of eagles) raised(e.x, e.y, () => drawEagle(e));
   chicksOver();
   drawStalkFx();
   drawStormFx();
   for (let i = booms.length - 1; i >= 0; i--) {
     if (now - booms[i].t0 >= 0.5) { booms.splice(i, 1); continue; }
-    drawBoom(booms[i]);
+    raised(booms[i].x, booms[i].y, () => drawBoom(booms[i]));
   }
   for (const s of dynas) { // a charge in the air, tumbling end over end, fuse sparking
-    ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.t * 14); ctx.scale(s.sz, s.sz);
+    ctx.save(); ctx.translate(s.x, s.y - hillH(s.x, s.y)); ctx.rotate(s.t * 14); ctx.scale(s.sz, s.sz);
     drawCharge(s.T || 0, s.x);
     ctx.restore();
   }
@@ -9788,14 +9819,15 @@ function draw() {
     }
   }
   ctx.lineCap = 'round';
-  for (const s of arrows) drawShot(s);
-  if (hunt.item === 'fire') for (const s of arrows) flame(s.x + Math.cos(s.a) * 3, s.y + Math.sin(s.a) * 3 + 6, 0.72, s.t);
+  for (const s of arrows) raised(s.x, s.y, () => drawShot(s));
+  if (hunt.item === 'fire') for (const s of arrows) flame(s.x + Math.cos(s.a) * 3, s.y + Math.sin(s.a) * 3 + 6 - hillH(s.x, s.y), 0.72, s.t);
   drawRocks(); // the rodents' rocks
   drawSwipes(); // the big solos' blows
   drawBloodDrops();
   for (const p of parts) {
     ctx.globalAlpha = 1 - p.t / p.life;
-    ctx.fillStyle = p.c; ctx.fillRect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s);
+    p.up ??= hillH(p.x, p.y); // (as high as the ground it flew up from)
+    ctx.fillStyle = p.c; ctx.fillRect(p.x - p.s / 2, p.y - p.s / 2 - p.up, p.s, p.s);
   }
   ctx.globalAlpha = 1;
   ctx.textAlign = 'center';
@@ -9803,7 +9835,7 @@ function draw() {
     ctx.globalAlpha = Math.min(1, 2 - t.t * 1.6);
     ctx.font = `900 ${t.size}px Trebuchet MS, sans-serif`;
     ctx.lineWidth = t.on ? 3 : 4; ctx.strokeStyle = '#3b2412';
-    const y = t.y - t.t * (t.on ? 22 : 50); // (one `on` a beaver goes with it: x, y are from it, and it rises less)
+    const y = t.y - t.t * (t.on ? 22 : 50) - (t.on ? hillH(t.on.x, t.on.y) : t.up ??= hillH(t.x, t.y)); // (one `on` a beaver goes with it: x, y are from it, and it rises less)
     outText(t.s, t.x + (t.on ? t.on.x : 0), y + (t.on ? t.on.y : 0), t.c);
   }
   ctx.globalAlpha = 1;
@@ -9816,7 +9848,7 @@ function draw() {
   drawTwilight();
   drawNight(camX, camY);
   if (event && event.ev.sky) event.ev.sky(); // (over the dark, or it wouldn't show)
-  const wandDk = darkness(); if (wandDk > 0) for (const b of buddies) if (b.job === 'healer' && onScreen(b.x, b.y, 40)) drawWandGlow(b, kitScale(b), wandDk); // the healers' wands too
+  const wandDk = darkness(); if (wandDk > 0) for (const b of buddies) if (b.job === 'healer' && onScreen(b.x, b.y, 40)) raised(b.x, b.y, () => drawWandGlow(b, kitScale(b), wandDk)); // the healers' wands too
   if (isNight()) for (let cy = c0y; cy <= c1y; cy++) for (let cx = c0x; cx <= c1x; cx++) if (isCliff(cx, cy)) drawGemGlint(cx, cy, 0.8); // at night the glints shine through the dark
   drawHunterSight();
   drawBleats();
@@ -9961,7 +9993,7 @@ function drawEagleMarks() {
     const a = e.st === 'dive' ? 0.95 : 0.6 + 0.25 * Math.sin(now * 9);
     ctx.save();
     ctx.strokeStyle = `rgba(255,205,60,${a})`; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.ellipse(T.x, T.y + 4, r, r * 0.55, 0, 0, 7); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(T.x, T.y + 4 - hillH(T.x, T.y), r, r * 0.55, 0, 0, 7); ctx.stroke();
     ctx.restore();
   }
 }
@@ -10254,8 +10286,8 @@ function drawNight(camX, camY) {
   dctx.fillStyle = `rgba(${mixRgb([8, 12, 40], tw && tw.rise ? [22, 44, 92] : [58, 22, 54], warm * 0.8)},${0.72 * dk})`;
   dctx.fillRect(0, 0, W, H);
   dctx.globalCompositeOperation = 'destination-out';
-  const light = (wx, wy, r) => {
-    const x = (wx - camX) * ZOOM, y = (wy - camY) * ZOOM;
+  const light = (wx, wy, r, gy = wy) => { // gy: the ground under it
+    const x = (wx - camX) * ZOOM, y = (wy - hillH(wx, gy) - camY) * ZOOM;
     r *= ZOOM;
     if (x < -r || y < -r || x > W + r || y > H + r) return;
     const g = dctx.createRadialGradient(x, y, r * 0.25, x, y, r);
@@ -10263,30 +10295,30 @@ function drawNight(camX, camY) {
     dctx.fillStyle = g; dctx.beginPath(); dctx.arc(x, y, r, 0, 7); dctx.fill();
   };
   light(player.x, player.y, 210);
-  for (const e of eagles) if (e.st !== 'circle') light(e.x, e.y - e.alt * 70, 60);
+  for (const e of eagles) if (e.st !== 'circle') light(e.x, e.y - e.alt * 70, 60, e.y);
   for (const e of eagles) if (e.spot && e.st === 'dive') light(e.spot.x, e.spot.y, 150); // the warning shows in the dark
   for (const b of buddies) light(b.x, b.y, isFighter(b) ? 110 : 80);
   for (const m of state.females) if (m.st !== 'wild') light(m.x, m.y, 80);
   for (const d of allDams()) light(d.x, d.y, d.r + 60);
   { const mk = eventMark(); if (mk) light(mk.x, mk.y, mk.r || 150); } // the running event's place shows in the dark
   for (const t of hunt.found) if (!t.open) light(t.x, t.y - 12, 110);
-  for (const m of monkeys) light(m.x, m.y - 40, 70);
+  for (const m of monkeys) light(m.x, m.y - 40, 70, m.y);
   for (const q of CAGES) if (q.x && !friends.free.has(q.i)) { const c = cageAt(q); light(c.x, c.y - 30, 110); }
   for (const q of HOLES) if (q.x && !q.joined) light(q.x + 60, q.y - 40, 190);
   for (const q of SETTS) if (q.x && !q.joined) light(q.x, q.y, 230);
   for (const q of ROOSTS) if (q.x && !q.joined) light(q.x, q.y - 50, 230);
   for (const q of MERCS) if (q.x) light(q.x - 20, q.y + 20, 220 + Math.sin(now * 9 + q.i) * 6);
-  for (const g of giraffes) light(g.x, g.y - 80, 110 * byeA(g) + 1);
+  for (const g of giraffes) light(g.x, g.y - 80, 110 * byeA(g) + 1, g.y);
   for (const c of camps) if (c.hunters.length) light(c.x, c.y, 170 + Math.sin(now * 9) * 6); // campfire
   for (const h of hunters) light(h.x, h.y, 70); // lantern
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(darkCv, 0, 0);
   ctx.restore();
-  for (const w of wolves) drawWolfEyes(w, dk * wolfFade(w));
+  for (const w of wolves) raised(w.x, w.y, () => drawWolfEyes(w, dk * wolfFade(w)));
   for (const z of zombies) if (z.rise >= 1 && !z.dust) { // red eyes glow in the dark
     const c = Math.cos(z.a), sn = Math.sin(z.a), hx = 15 * 0.95;
-    for (const side of [-4.5, 4.5]) { const ex = z.x + c * (hx + 3) - sn * side, ey = z.y - 5 + sn * (hx + 3) + c * side; ctx.fillStyle = `rgba(255,60,40,${dk * 0.3})`; ctx.beginPath(); ctx.arc(ex, ey, 5, 0, 7); ctx.fill(); }
+    for (const side of [-4.5, 4.5]) { const ex = z.x + c * (hx + 3) - sn * side, ey = z.y - 5 - hillH(z.x, z.y) + sn * (hx + 3) + c * side; ctx.fillStyle = `rgba(255,60,40,${dk * 0.3})`; ctx.beginPath(); ctx.arc(ex, ey, 5, 0, 7); ctx.fill(); }
   }
 }
 
@@ -11208,22 +11240,22 @@ const frostK = () => Math.max(0, Math.min(1, (FROST_T - frostEnd + now) / 0.45, 
 function itemGround() {
   if (now < hornEnd) { // a warm light under everyone it drives on
     const k = Math.min(1, (hornEnd - now) / 0.5, (HORN_T - hornEnd + now) / 0.3);
-    for (const b of buddies) if (hornX(b) > 1 && onScreen(b.x, b.y, 60)) { const R = 25 + 5 * (b.age || 0) + Math.sin(now * 12 + b.x) * 2, g = ctx.createRadialGradient(b.x, b.y + 3, 0, b.x, b.y + 3, R); g.addColorStop(0, `rgba(255,170,50,${0.7 * k})`); g.addColorStop(1, 'rgba(255,90,20,0)'); ctx.fillStyle = g; blob(b.x, b.y + 3, R, R); }
+    for (const b of buddies) if (hornX(b) > 1 && onScreen(b.x, b.y, 60)) raised(b.x, b.y, () => { const R = 25 + 5 * (b.age || 0) + Math.sin(now * 12 + b.x) * 2, g = ctx.createRadialGradient(b.x, b.y + 3, 0, b.x, b.y + 3, R); g.addColorStop(0, `rgba(255,170,50,${0.7 * k})`); g.addColorStop(1, 'rgba(255,90,20,0)'); ctx.fillStyle = g; blob(b.x, b.y + 3, R, R); });
   }
-  if (moleAt && now - moleAt.t0 < 8) { ctx.globalAlpha = Math.min(1, 8 - now + moleAt.t0); molehill(...moleAt.from); ctx.globalAlpha = 1; } // the hole you all went down
+  if (moleAt && now - moleAt.t0 < 8) { ctx.globalAlpha = Math.min(1, 8 - now + moleAt.t0); raised(...moleAt.from, () => molehill(...moleAt.from)); ctx.globalAlpha = 1; } // the hole you all went down
   if (hunt.item === 'river') [player, ...buddies].forEach((b, i) => { if (b.moving && onScreen(b.x, b.y, 100) && inWaterAt(b.x, b.y)) wake(b.x, b.y, b.a, b === player ? 1.25 * YOU_SZ : KIT_SZ * AGE_SC[b.age || 0] / AGE_SC[0], i); });
-  const fk = frostK(); if (fk > 0) { ctx.save(); ctx.translate(player.x, player.y); frostField(FROST_R * fk * fk * (3 - 2 * fk)); ctx.restore(); }
+  const fk = frostK(); if (fk > 0) { ctx.save(); ctx.translate(player.x, player.y - hillH(player.x, player.y)); frostField(FROST_R * fk * fk * (3 - 2 * fk)); ctx.restore(); }
   if (eatAt) {
     const u = (now - eatAt.t0) / EAT_T; if (u >= 1) eatAt = null;
-    else {
+    else raised(eatAt.x, eatAt.y, () => {
       ctx.fillStyle = `rgba(120,78,40,${0.26 * (1 - Math.max(0, u - 0.85) / 0.15)})`; blob(eatAt.x, eatAt.y, EAT_R, EAT_R * 0.92);
       for (let j = 0; j < 40; j++) { const a = j * 2.39 + now * 0.3, r = EAT_R * Math.sqrt((j + 1) / 40); ctx.fillStyle = j % 2 ? '#f4e3bd' : '#a34a24'; blob(eatAt.x + Math.cos(a) * r, eatAt.y + Math.sin(a) * r * 0.92, 2.2, 1.6, a); }
-    }
+    });
   }
-  if (duck && now - duck.t0 < DUCK_T) { // its countdown
+  if (duck && now - duck.t0 < DUCK_T) raised(duck.x, duck.y, () => { // its countdown
     ctx.strokeStyle = 'rgba(59,36,18,.35)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(duck.x, duck.y, 40, 0, 7); ctx.stroke();
     ctx.strokeStyle = '#ffd98a'; ctx.beginPath(); ctx.arc(duck.x, duck.y, 40, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - (now - duck.t0) / DUCK_T)); ctx.stroke();
-  }
+  });
 }
 // a tree the termites are in: it sinks and thins into sawdust
 function drawEaten(t, E) {
@@ -11234,23 +11266,23 @@ function drawEaten(t, E) {
 }
 function molehill(x, y) { ctx.fillStyle = '#7a5231'; blob(x, y + 3, 30, 14); ctx.fillStyle = '#9a6b42'; blob(x, y, 26, 11); ctx.fillStyle = '#24160c'; blob(x, y - 1, 17, 7); }
 function itemSprites(sprites) {
-  for (const g of ghosts) if (onScreen(g.x, g.y, 80)) sprites.push({ y: g.y, f: () => { // it floats a little, and thins out in its last second
+  for (const g of ghosts) if (onScreen(g.x, g.y, 80)) sprites.push({ x: g.x, y: g.y, f: () => { // it floats a little, and thins out in its last second
     const up = 7 + Math.sin(now * 4 + g.t0) * 3, k = Math.min(1, (now - g.t0) / 0.4, g.end - now); if (k <= 0) return;
     ctx.globalAlpha = 0.4 * k; ctx.fillStyle = '#1f5a48'; blob(g.x, g.y + 9, 14, 5); ctx.globalAlpha = 1;
     drawShade({ ...g, y: g.y - up }, kitScale(g), 1.25 * k, '#d8f5e6', '#9ff0cf', '#4dffc0');
   } });
-  if (moleAt && now - moleAt.t0 < MOLE_T) sprites.push({ y: moleAt.y, f: () => { // he pops up, looks about and is gone
+  if (moleAt && now - moleAt.t0 < MOLE_T) sprites.push({ x: moleAt.x, y: moleAt.y, f: () => { // he pops up, looks about and is gone
     const u = now - moleAt.t0, h = Math.min(1, u / 0.25, (MOLE_T - u) / 0.3), { x, y } = moleAt; molehill(x, y);
     ctx.save(); ctx.beginPath(); ctx.rect(x - 40, y - 80, 80, 80 + 3); ctx.clip(); ctx.translate(x, y + 26 * (1 - h)); ctx.scale(0.8, 0.8); moleHead(ctx, () => {}, Math.sin(u * 5) * 3); ctx.restore();
   } });
-  if (duck) sprites.push({ y: duck.y + 2, f: () => {
+  if (duck) sprites.push({ x: duck.x, y: duck.y + 2, gy: duck.y, f: () => {
     const { x, y } = duck, p = now - duck.t0;
     if (p < DUCK_T) { shadow(x, y + 14, 26, 8, 0.25); ctx.save(); ctx.translate(x, y + 12); ctx.rotate(now - duck.hit < 0.3 ? Math.sin(now * 40) * 0.16 : Math.sin(now * 16) * 0.05); smallItem('duck', 0, -18, 1); ctx.restore(); return; }
     ctx.globalAlpha = Math.max(0, Math.min(1, (DUCK_T + 1.5 - p) / 0.6)); ctx.fillStyle = '#b9803f';
     for (let i = 0; i < 7; i++) { ctx.save(); ctx.translate(x + Math.cos(i * 2.3) * 22, y + 6 + Math.sin(i * 2.3) * 12); ctx.rotate(i); ctx.fillRect(-7, -2, 14, 4); ctx.restore(); }
     ctx.globalAlpha = 1;
   } });
-  if (hunt.item === 'river' || hunt.item === 'shadow' || hunt.item === 'basket' || hunt.item === 'lantern' || now < frostEnd) sprites.push({ y: player.y + 0.1, f: () => { // what you carry
+  if (hunt.item === 'river' || hunt.item === 'shadow' || hunt.item === 'basket' || hunt.item === 'lantern' || now < frostEnd) sprites.push({ x: player.x, y: player.y + 0.1, gy: player.y, f: () => { // what you carry
     const c = Math.cos(player.a), s = Math.sin(player.a);
     if (hunt.item === 'river') smallItem('river', player.x - c * 18, player.y - s * 18 + 2, 0.3);
     if (hunt.item === 'basket') smallItem('basket', player.x - c * 18, player.y - s * 18 + 2, 0.36);
@@ -11266,7 +11298,7 @@ function itemSprites(sprites) {
       const x = player.x + c * 43, y = player.y + s * 43 - 6, g = ctx.createRadialGradient(x, y, 2, x, y, 24); g.addColorStop(0, 'rgba(230,250,255,.95)'); g.addColorStop(1, 'rgba(180,230,255,0)'); ctx.fillStyle = g; blob(x, y, 24, 24); smallItem('frost', x, y + 1, 0.42);
     }
   } });
-  if (hunt.item === 'wasp') for (const w of guardWasps) if (w.n && !w.far) sprites.push({ y: w.y + 30, f: () => {
+  if (hunt.item === 'wasp') for (const w of guardWasps) if (w.n && !w.far) sprites.push({ x: w.x, y: w.y + 30, gy: w.y, f: () => {
     const v = Math.hypot(w.vx, w.vy) || 1; for (let k = 1; k < 6; k++) { ctx.fillStyle = `rgba(255,205,70,${0.45 - k * 0.07})`; blob(w.x - w.vx / v * k * 6, w.y - w.vy / v * k * 6, 3.2 - k * 0.35, 3.2 - k * 0.35); }
     ctx.save(); ctx.translate(w.x, w.y); ctx.scale(1.25, 1.25); drawWasp({ ...w, x: 0, y: 0, born: now }); ctx.restore();
   } });
@@ -11274,13 +11306,13 @@ function itemSprites(sprites) {
 function itemOver() {
   if (now < frostEnd) {
     const k = frostK();
-    for (const f of foesUp()) if (frostX(f) < 1) { const y = f.y - 6 - (f.alt || 0) * 70; ctx.fillStyle = 'rgba(190,232,255,.6)'; blob(f.x, y, 24 + bigOf(f), 11 + bigOf(f) * 0.5, f.a || 0); ctx.fillStyle = '#fff'; for (let j = 0; j < 3; j++) blob(f.x - 10 + j * 10, y - 6 + (j % 2) * 8, 2.6, 2.6); }
-    ctx.fillStyle = '#fff'; for (let i = 0; i < 16; i++) { const q = (now * 0.35 + i / 16) % 1, a = i * 2.4, r = FROST_R * 0.82 * ((i * 7 % 10) / 10 + 0.1); ctx.globalAlpha = k * (1 - q); blob(player.x + Math.cos(a) * r, player.y + Math.sin(a) * r - 30 + q * 40, 2, 2); } ctx.globalAlpha = 1;
+    for (const f of foesUp()) if (frostX(f) < 1) { const y = f.y - 6 - (f.alt || 0) * 70 - hillH(f.x, f.y); ctx.fillStyle = 'rgba(190,232,255,.6)'; blob(f.x, y, 24 + bigOf(f), 11 + bigOf(f) * 0.5, f.a || 0); ctx.fillStyle = '#fff'; for (let j = 0; j < 3; j++) blob(f.x - 10 + j * 10, y - 6 + (j % 2) * 8, 2.6, 2.6); }
+    ctx.fillStyle = '#fff'; for (let i = 0; i < 16; i++) { const q = (now * 0.35 + i / 16) % 1, a = i * 2.4, r = FROST_R * 0.82 * ((i * 7 % 10) / 10 + 0.1); ctx.globalAlpha = k * (1 - q); blob(player.x + Math.cos(a) * r, player.y + Math.sin(a) * r - 30 + q * 40 - hillH(player.x, player.y), 2, 2); } ctx.globalAlpha = 1;
   }
-  for (const f of burning.keys()) { const y = f.y - 7 - (f.alt || 0) * 70, s = 1 + bigOf(f) / 30; flame(f.x - 13 * s, y - 2, 0.62 * s, 1); flame(f.x + 1, y + 1, 0.8 * s, 3); flame(f.x + 13 * s, y - 2, 0.55 * s, 5); }
+  for (const f of burning.keys()) { const y = f.y - 7 - (f.alt || 0) * 70 - hillH(f.x, f.y), s = 1 + bigOf(f) / 30; flame(f.x - 13 * s, y - 2, 0.62 * s, 1); flame(f.x + 1, y + 1, 0.8 * s, 3); flame(f.x + 13 * s, y - 2, 0.55 * s, 5); }
   const hu = now - hornEnd + HORN_T;
   if (hornAt && hu < 1.6) { // the blast rolls out, the horn over it
-    const [x, y] = hornAt; ctx.lineWidth = 7;
+    const x = hornAt[0], y = hornAt[1] - hillH(...hornAt); ctx.lineWidth = 7;
     for (let i = 0; i < 3; i++) { const q = hu / 1.1 - i * 0.22; if (q > 0 && q < 1) { ctx.strokeStyle = `rgba(255,176,60,${0.8 * (1 - q)})`; ctx.beginPath(); ctx.arc(x, y, 24 + q * 230, 0, 7); ctx.stroke(); } }
     ctx.globalAlpha = Math.min(1, 1.6 - hu); smallItem('horn', x, y - 60 - hu * 14, 0.9 + hu * 0.3); ctx.globalAlpha = 1;
   }
@@ -11289,11 +11321,11 @@ function itemOver() {
   }
   const u = now - whistleT;
   if (u < FEAR_T) {
-    const [x, y] = whistleAt; ctx.lineWidth = 6;
+    const x = whistleAt[0], y = whistleAt[1] - hillH(...whistleAt); ctx.lineWidth = 6;
     for (let i = 0; i < 4; i++) { const q = u / 1.1 - i * 0.2; if (q > 0 && q < 1) { ctx.strokeStyle = `rgba(47,154,138,${0.75 * (1 - q)})`; ctx.beginPath(); for (let k = 0; k <= 72; k++) { const a = k / 72 * Math.PI * 2, r = 20 + q * 165 + Math.sin(a * 14) * 4; ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } ctx.stroke(); } }
     if (u < 1.3) { ctx.globalAlpha = Math.min(1, Math.max(0, 1.5 - u * 1.15)); smallItem('whistle', x, y - 58 - u * 22, 0.9 + u * 0.7); ctx.globalAlpha = 1; } // a ghostly skull rises from it
     ctx.strokeStyle = '#2f9a8a'; ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.beginPath();
-    for (const f of foesUp()) if (feared(f)) { const fy = f.y - 28 - bigOf(f) - (f.alt || 0) * 70; for (let k = -1; k <= 1; k++) { ctx.moveTo(f.x + k * 9, fy); ctx.lineTo(f.x + k * 9 + Math.sin(now * 22 + k) * 2, fy - 9); } } ctx.stroke();
+    for (const f of foesUp()) if (feared(f)) { const fy = f.y - 28 - bigOf(f) - (f.alt || 0) * 70 - hillH(f.x, f.y); for (let k = -1; k <= 1; k++) { ctx.moveTo(f.x + k * 9, fy); ctx.lineTo(f.x + k * 9 + Math.sin(now * 22 + k) * 2, fy - 9); } } ctx.stroke();
   }
 }
 
@@ -11513,9 +11545,9 @@ function drawMonkeyOf(m) {
 }
 function friendSprites(sprites) {
   for (const q of CAGES) if (q.x && onScreen(q.x, q.y, 260)) sprites.push({ y: cageAt(q).y, f: () => drawCage(q) });
-  for (const m of monkeys) if (!inTops(m) && m.st !== 'free' && onScreen(m.x, m.y)) sprites.push({ y: m.y + 0.5, f: () => drawMonkeyOf(m) });
+  for (const m of monkeys) if (!inTops(m) && m.st !== 'free' && onScreen(m.x, m.y)) sprites.push({ x: m.x, y: m.y + 0.5, gy: m.y, f: () => drawMonkeyOf(m) });
 }
-const friendsOver = () => { for (const m of monkeys) if ((inTops(m) || m.st === 'free') && onScreen(m.x, m.y)) drawMonkeyOf(m); };
+const friendsOver = () => { for (const m of monkeys) if ((inTops(m) || m.st === 'free') && onScreen(m.x, m.y)) raised(m.x, m.y, () => drawMonkeyOf(m)); };
 function cageMark(c, x, y, s, q) { // in the god's-eye view, by its animal (the map's marks are general: mapMark)
   c.save(); c.translate(x, y); c.scale(s, s); c.beginPath(); c.arc(0, 0, 14, 0, 7); c.fillStyle = q.hole ? '#7cc4e0' : q.sett ? '#c98a4a' : q.roost ? '#a9c6e8' : '#7fbf6a'; c.fill(); c.strokeStyle = '#3b2412'; c.lineWidth = 2.6; c.stroke(); if (q.hole) { c.scale(0.72, 0.72); giraffeHead(c, -4, 5); } else if (q.sett) { c.scale(0.95, 0.95); badgerHead(c, 0, 0.5); } else if (q.roost) { c.scale(0.95, 0.95); chickHead(c, 0, 0.5); } else { c.scale(0.95, 0.95); monkeyHead(c, 0, 0.5); } c.restore();
 }
@@ -11799,11 +11831,11 @@ function giraffeSprites(sprites) {
   for (const q of HOLES) {
     if (!q.x || !onScreen(q.x, q.y, 320)) continue;
     const t = friends.dug.has(q.i) ? q.joined ? 99 : now - q.openT : -1;
-    if (!q.joined) sprites.push({ y: q.y + 8, f: () => drawGiraffe(q.x + 136, q.y + 8, -1, { drink: t < 0 ? 0.62 : t < FILL_T ? lerp(0.62, 0.3, t / FILL_T) : t > SIP_T - 0.8 ? 0.95 * (SIP_T - t) / 0.8 : 0.3 + 0.65 * smooth((t - FILL_T) / 0.7) }) });
+    if (!q.joined) sprites.push({ x: q.x, y: q.y + 8, gy: q.y, f: () => drawGiraffe(q.x + 136, q.y + 8, -1, { drink: t < 0 ? 0.62 : t < FILL_T ? lerp(0.62, 0.3, t / FILL_T) : t > SIP_T - 0.8 ? 0.95 * (SIP_T - t) / 0.8 : 0.3 + 0.65 * smooth((t - FILL_T) / 0.7) }) });
     const b = smooth((t - 2.2) / 0.8); // and it blooms
     if (b > 0) for (const [dx, dy, s] of [[-52, 26, 0.95], [20, 40, 0.8], [-8, -30, 0.85]]) sprites.push({ y: q.y + dy - 30, f: () => drawLily(q.x + dx, q.y + dy, s * b, dx, 1, 6) });
   }
-  for (const g of giraffes) if (onScreen(g.x, g.y, 200)) sprites.push({ y: g.y + 0.6, f: () => drawGiraffeOf(g) });
+  for (const g of giraffes) if (onScreen(g.x, g.y, 200)) sprites.push({ x: g.x, y: g.y + 0.6, gy: g.y, f: () => drawGiraffeOf(g) });
 }
 function holeHint() { // over a thirsty one, once you are near
   for (const q of HOLES) if (q.x && !friends.dug.has(q.i) && Math.hypot(q.x - player.x, q.y - player.y) < 420) {
@@ -11928,7 +11960,7 @@ function badgerSprites(sprites) {
     const out = friends.sett.has(q.i) ? smooth((now - q.openT - 0.3) / (SETT_OUT - 0.3)) : 0, y = lerp(q.y + 2, q.y + 48, out), u = (now + (s > 0 ? 0.5 : 0)) % 1;
     sprites.push({ y, f: () => drawBadger({ x: q.x + s * lerp(21, 26, out), y, a: lerp(s > 0 ? 0 : Math.PI, Math.PI / 2, Math.min(1, out * 3)), jab: !friends.sett.has(q.i) && u < 0.3 ? 1 - u / 0.3 : 0, moving: out > 0 && out < 1, walk: out > 0 ? now * 12 : s }) });
   }
-  for (const b of badgersOff) if (onScreen(b.x, b.y, 60)) sprites.push({ y: b.y, f: () => {
+  for (const b of badgersOff) if (onScreen(b.x, b.y, 60)) sprites.push({ x: b.x, y: b.y, f: () => {
     ctx.save(); ctx.globalAlpha = Math.max(0, Math.min(1, ((b.hurt ? LIMP_T : BYE) - b.t) / 1.2)); drawBadger(b);
     if (b.hurt) { ctx.font = '900 13px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText('🩹', b.x, b.y - 28); } ctx.restore(); } });
 }
@@ -12082,11 +12114,11 @@ function drawRoost(q) { // an old bare tree with a hollow, under snow; it stays,
 }
 const chickDown = c => c.land > 0.6 && c.alt < 8;
 function chickSprites(sprites) {
-  for (const q of ROOSTS) if (q.x && onScreen(q.x, q.y, 200)) sprites.push({ y: q.y, f: () => drawRoost(q) });
-  for (const c of chicks) if (chickDown(c) && onScreen(c.x, c.y, 30)) sprites.push({ y: c.y, f: () => { shadow(c.x, c.y + 1, 8, 3, 0.2); drawPerched(c.x, c.y, 0.8, c.x < player.x ? 1 : -1, c.ph); } });
+  for (const q of ROOSTS) if (q.x && onScreen(q.x, q.y, 200)) sprites.push({ x: q.x, y: q.y, f: () => drawRoost(q) });
+  for (const c of chicks) if (chickDown(c) && onScreen(c.x, c.y, 30)) sprites.push({ x: c.x, y: c.y, f: () => { shadow(c.x, c.y + 1, 8, 3, 0.2); drawPerched(c.x, c.y, 0.8, c.x < player.x ? 1 : -1, c.ph); } });
 }
 function chicksOver() { // on the wing, over everything
-  for (const c of chicks) if (!chickDown(c) && onScreen(c.x, c.y, 120)) { ctx.save(); ctx.globalAlpha = byeA(c); drawChick(c.x, c.y, c.a, c.ph, c.alt); ctx.restore(); }
+  for (const c of chicks) if (!chickDown(c) && onScreen(c.x, c.y, 120)) { ctx.save(); ctx.globalAlpha = byeA(c); drawChick(c.x, c.y - hillH(c.x, c.y), c.a, c.ph, c.alt); ctx.restore(); }
 }
 function roostHint() {
   for (const q of ROOSTS) if (q.x && !friends.roost.has(q.i) && Math.hypot(q.x - player.x, q.y - player.y) < 480) {
@@ -12364,8 +12396,8 @@ function drawFlights() {
   }
 }
 function huntSprites(sprites) {
-  for (const r of RAVENS) if (r.x && onScreen(r.x, r.y, 220)) sprites.push({ y: r.y, f: () => drawRavenPlace(r) });
-  for (const t of hunt.found) if (onScreen(t.x, t.y, 120)) sprites.push({ y: t.y, f: () => { // the lid's glow fades once it's open
+  for (const r of RAVENS) if (r.x && onScreen(r.x, r.y, 220)) sprites.push({ x: r.x, y: r.y, f: () => drawRavenPlace(r) });
+  for (const t of hunt.found) if (onScreen(t.x, t.y, 120)) sprites.push({ x: t.x, y: t.y, f: () => { // the lid's glow fades once it's open
     drawChest(t.x, t.y, 1, t.open, now, t.open ? Math.max(0, 1 - (now - t.openT) / 6) : 0);
   } });
 }
@@ -12916,14 +12948,14 @@ function mercMark(c, x, y, s, done) { // on the map and minimap, the same for al
 function mercGround() { for (const q of MERCS) if (q.x && onScreen(q.x, q.y, 200)) { ctx.fillStyle = 'rgba(122,84,46,.5)'; blob(q.x, q.y + 38, 100, 56); } }
 function mercSprites(sprites) {
   for (const q of MERCS) if (q.x && onScreen(q.x, q.y, 220)) {
-    sprites.push({ y: q.y + 12, f: () => drawMercCamp(q) });
-    sprites.push({ y: q.y + 44, f: () => { const x = q.x - 58, y = q.y + 44; mkLimb('#5e3a1a', 6, [x - 11, y + 2], [x + 11, y - 3]); mkLimb('#7a4b25', 6, [x - 11, y - 3], [x + 11, y + 2]); ctx.lineCap = 'butt'; flame(x, y, 1.1, q.i); } });
+    sprites.push({ x: q.x, y: q.y + 12, gy: q.y, f: () => drawMercCamp(q) });
+    sprites.push({ x: q.x, y: q.y + 44, gy: q.y, f: () => { const x = q.x - 58, y = q.y + 44; mkLimb('#5e3a1a', 6, [x - 11, y + 2], [x + 11, y - 3]); mkLimb('#7a4b25', 6, [x - 11, y - 3], [x + 11, y + 2]); ctx.lineCap = 'butt'; flame(x, y, 1.1, q.i); } });
     if (band.on !== q.id && !mercOff.some(b => b.job === q.id)) { // at home (one resting sleeps)
       const rest = band.rest[q.id] > 0, b = { job: q.id, x: q.x + 22, y: q.y + 52, a: Math.PI / 2 + Math.sin(now * 0.6 + q.i) * 0.12, moving: false, jab: 0 };
-      sprites.push({ y: b.y, f: () => { drawMerc(b); if (rest) { ctx.font = '900 13px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#c9d6ff'; ctx.fillText('z z z', b.x, b.y - 30 - Math.sin(now * 3) * 3); } } });
+      sprites.push({ x: b.x, y: b.y, f: () => { drawMerc(b); if (rest) { ctx.font = '900 13px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#c9d6ff'; ctx.fillText('z z z', b.x, b.y - 30 - Math.sin(now * 3) * 3); } } });
     }
   }
-  for (const b of mercOff) if (onScreen(b.x, b.y, 60)) sprites.push({ y: b.y, f: () => { ctx.save(); ctx.globalAlpha = Math.max(0, Math.min(1, ((b.hurt ? LIMP_T : BYE) - b.t) / 1.2)); drawMerc(b); if (b.hurt) { ctx.font = '900 13px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText('🩹', b.x, b.y - 30); } ctx.restore(); } });
+  for (const b of mercOff) if (onScreen(b.x, b.y, 60)) sprites.push({ x: b.x, y: b.y, f: () => { ctx.save(); ctx.globalAlpha = Math.max(0, Math.min(1, ((b.hurt ? LIMP_T : BYE) - b.t) / 1.2)); drawMerc(b); if (b.hurt) { ctx.font = '900 13px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText('🩹', b.x, b.y - 30); } ctx.restore(); } });
 }
 function mercOver() {
   for (const s of quills) { const c = Math.cos(s.a), n = Math.sin(s.a), t = Math.min(60, QUILL_R - s.left), g = ctx.createLinearGradient(s.x, s.y, s.x - c * t, s.y - n * t); g.addColorStop(0, 'rgba(255,250,225,.9)'); g.addColorStop(1, 'rgba(255,250,225,0)'); if (t > 4) { ctx.strokeStyle = g; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - c * t, s.y - n * t); ctx.stroke(); }
@@ -13252,7 +13284,7 @@ refreshStance();
 
 // ---------- debug hook ----------
 // Tests drive the game from the console through window.__beaver (see CLAUDE.md, Running and testing locally).
-window.__beaver = { HILL, hillIn, hillH, hillMemo,
+window.__beaver = { HILL, drawAll: draw, hillK, hillIn, hillH, hillMemo,
   MERCS_ON,
   updateMercs, giraffeN,
   // the mercenaries
