@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798844650;
+const BUILD = 1798844945;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -5153,7 +5153,8 @@ Object.assign(WILD, {
 Object.assign(WILD, {
   frog: { biome: 'S', n: FROG_N, hp: FROG_HP, dmg: FROG_DMG, speed: FAST_SP, aggro: SENSE.territorial.see, leash: SENSE.territorial.leash, rad: 8, gap: 24, roam: 40, bar: [22, 28], icon: '🐸', nm: 'FROG', draw: drawFrog, still: true, /* its tongue does the reaching */
     mix: th => wolfMix(frogGroup(th), th),
-    kinds: wildKinds([['Poison dart frog', 0.85, '#2a90f2', '#1b62c4', '#0e1830', '#9ad8ff', '#e2f2ff']]) },
+    kinds: wildKinds([['Poison dart frog', 0.85, '#2a90f2', '#1b62c4', '#0e1830', '#9ad8ff', '#e2f2ff']]),
+    cols: wildKinds([['Blue', 0.85, '#2a90f2', '#1b62c4', '#0e1830', '#9ad8ff', '#e2f2ff'], ['Red', 0.85, '#ec3325', '#b81d1a', '#2b0c10', '#ff9a86', '#ffd9d2'], ['Yellow', 0.85, '#ffd21f', '#dda40c', '#241c08', '#fff0a0', '#fffbe0']]) }, // looks only (the owner's: various colours, a red and a yellow among them)
 });
 const WILD_OF = { W: 'fox', E: 'hog', S: 'jaguar', N: 'moose' }, RODENT_OF = { W: 'groundhog', E: 'squirrel', S: 'agouti', N: 'marmot' };
 const wilds = [], rocks = []; // rocks: { x0, y0, tx, ty, t, arc, dmg, by, col } lobbed by the rodents
@@ -5183,7 +5184,7 @@ function wildMix(n, th) {
 }
 function newWild(sp, k, home, i = 0, room = 1) { // room: how much wider than usual a big group roams
   const S = WILD[sp], a = i * 2.1 + hash(home.kx, home.ky, 117) * 7, { hpX, ...solo } = soloStats(sp, foeThreat(home.cx, home.cy)), hp = Math.round(S.hp * lvMul(k) * hpX), r = S.n > 1 ? S.roam * room : 0;
-  return { ...solo, sp, k, home, room, x: home.x + Math.cos(a) * r, y: home.y + Math.sin(a) * r, a, vx: 0, vy: 0, walk: Math.random() * 7, hp, mhp: hp, hurt: 0, biteCd: 0, bite: 0, target: null, ph: a, pr: r, roamT: 2 + Math.random() * 6 };
+  return { ...solo, sp, k, col: S.cols ? (i + Math.floor(hash(home.kx, home.ky, 741) * S.cols.length)) % S.cols.length : 0, home, room, x: home.x + Math.cos(a) * r, y: home.y + Math.sin(a) * r, a, vx: 0, vy: 0, walk: Math.random() * 7, hp, mhp: hp, hurt: 0, biteCd: 0, bite: 0, target: null, ph: a, pr: r, roamT: 2 + Math.random() * 6 };
 }
 // ---------- pack tactics ----------
 // Each pack fights its own way (the owner's, 2026-12-26). Only WHOM a foe with nobody picks, and HOW it comes in, differ;
@@ -5570,8 +5571,9 @@ function drawRocks() {
     ctx.beginPath(); ctx.ellipse(gx, gy - h, 5.2, 4.4, u * 6, 0, 7); ctx.fill(); ctx.stroke();
   }
 }
+const wildK = w => WILD[w.sp].cols ? WILD[w.sp].cols[w.col] : WILD[w.sp].kinds[0]; // its colours
 function hitWild(w, amt) {
-  const S = WILD[w.sp], K = S.kinds[0];
+  const S = WILD[w.sp], K = wildK(w);
   w.hp -= amt; w.hurt = 0.18;
   for (let i = 0; i < 3; i++) chip(w.x, w.y - 8, K.coat);
   if (w.hp > 0) return;
@@ -5586,7 +5588,7 @@ function hitWild(w, amt) {
 // Drawing: seen from above like the wolf, facing +x, each a shape of its own. K: the level's colours (coat, mid a
 // darker back, dark legs and markings, tip the pale parts), st the stride, b how far the bite has the head forward.
 function drawWild(w) {
-  const S = WILD[w.sp], K = S.kinds[0], sc = K.sc * (w.sc || 1);
+  const S = WILD[w.sp], K = wildK(w), sc = K.sc * (w.sc || 1);
   ctx.save();
   const out = S.rock || S.still ? 0 : w.bite * BITE_OUT; // (drawn only: it snaps forward to reach its prey)
   ctx.translate(w.x + Math.cos(w.a) * out, w.y + Math.sin(w.a) * out);
