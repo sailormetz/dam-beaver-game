@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798827149;
+const BUILD = 1798827571;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -2140,6 +2140,90 @@ function treeAt(cx, cy) {
   const y = (cy + 0.2 + hash(cx, cy, 3) * 0.6) * CELL;
   if (dammed(x, y)) return null;
   return { key, cx, cy, x, y, t: treeKind(cx, cy) };
+}
+
+// ---------- hills ----------
+// The owner's, 2027-01-01: hills for looks only, whatever stands on one is drawn higher; nothing in the rules asks for
+// them. South very few, large and gentle; west small and frequent; north big; east and the home woods none. In
+// ?godview only for now (&hills=0 there shows the land without them). Numbers, looks and places are proposals.
+// A land is cut into squares of `tile` cells; `some` of them hold one hill, `R` cells from its middle to its foot and
+// `H` px high. It lies wholly inside its square, land and open ground (no cliff, river or lake under any of it), on the spot of
+// HILL_TRIES with the fewest trees, as a forest's crowns hide the ground.
+const HILLS = GODVIEW && !/[?&]hills=0\b/.test(location.search);
+const HILL = { // body: the whole mound's tone; lit: its top edge; front, deep: the side toward you, and the steepest of it (each rgb and how strong)
+  N: { tile: 20, some: 0.75, R: [4.2, 5.8], H: [66, 92], sd: 400, body: [255, 255, 255, 0.5], lit: [255, 255, 255, 0.85], front: [112, 142, 180, 0.34], deep: [92, 122, 164, 0.5] },
+  W: { tile: 9, some: 0.8, R: [1.5, 2.3], H: [20, 31], sd: 420, body: [196, 206, 104, 0.34], lit: [226, 226, 136, 0.5], front: [74, 92, 34, 0.3], deep: [60, 74, 28, 0.42] },
+  S: { tile: 36, some: 0.7, R: [4.8, 5.4], H: [40, 54], sd: 440, body: [74, 142, 90, 0.34], lit: [104, 172, 112, 0.45], front: [8, 40, 26, 0.4], deep: [4, 26, 18, 0.5] },
+};
+const HILL_TRIES = 14, HILL_FROM = 40, HILL_PX = 2; // none nearer the start than HILL_FROM cells; HILL_PX: world px to a pixel of its shading
+const hillMemo = new Map();
+// a hill's height (px) at a place
+function hillRise(h, x, y) {
+  const dx = x - h.x, dy = y - h.y, c = Math.cos(h.turn), s = Math.sin(h.turn), u = (dx * c + dy * s) / h.st, w = (dy * c - dx * s) * h.st, q = Math.atan2(w, u);
+  const r = Math.hypot(u, w) / (h.R * (1 + 0.07 * Math.sin(2 * q + h.a) + 0.05 * Math.sin(3 * q + h.b)));
+  return r < 1 ? h.H * (1 - r * r) : 0; // a dome, steepest at its foot
+}
+function hillIn(land, tx, ty) {
+  const key = land + tx + ',' + ty; let h = hillMemo.get(key);
+  if (h !== undefined) return h;
+  const Q = HILL[land], T = Q.tile; h = null;
+  if (hash(tx, ty, Q.sd) < Q.some) {
+    const R = lerp(Q.R[0], Q.R[1], hash(tx, ty, Q.sd + 1)), out = R * 1.28, room = T - 2 * out; let best = 0;
+    tries: for (let i = 0; i < HILL_TRIES; i++) {
+      const x = tx * T + out + room * hash(tx, ty * 31 + i, Q.sd + 2), y = ty * T + out + room * hash(tx, ty * 31 + i, Q.sd + 3);
+      if (Math.hypot(x, y) < HILL_FROM || biome(Math.floor(x), Math.floor(y)).dir[land] < 0.9) continue;
+      let n = 0, bare = 0;
+      for (let cy = Math.floor(y - out); cy <= y + out; cy++) for (let cx = Math.floor(x - out); cx <= x + out; cx++) {
+        if (Math.hypot(cx + 0.5 - x, cy + 0.5 - y) > out + 0.5) continue;
+        if (riverD(cx, cy) < 3 || (WATERS && lakeAt(cx, cy)) || biome(cx, cy).dir[land] < 0.9 || rawCliff(cx, cy) >= 0) continue tries;
+        n++; if (bareCell(cx, cy)) bare++;
+      }
+      const v = bare / n + 0.01;
+      if (v > best) { best = v; h = { land, x: x * CELL, y: y * CELL, R: R * CELL, H: lerp(Q.H[0], Q.H[1], hash(tx, ty, Q.sd + 4)), st: 1 + 0.12 * hash(tx, ty, Q.sd + 5), turn: hash(tx, ty, Q.sd + 6) * 3.14, a: hash(tx, ty, Q.sd + 7) * 6.28, b: hash(tx, ty, Q.sd + 8) * 6.28, bare: bare / n, cv: null }; }
+    }
+  }
+  if (hillMemo.size > 6000) hillMemo.clear();
+  hillMemo.set(key, h);
+  return h;
+}
+// how much higher (px) whatever stands at x, y is drawn
+function hillH(x, y) {
+  if (!HILLS) return 0;
+  for (const land in HILL) {
+    const T = HILL[land].tile * CELL, h = hillIn(land, Math.floor(x / T), Math.floor(y / T));
+    if (h && Math.abs(x - h.x) < h.R * 1.3 && Math.abs(y - h.y) < h.R * 1.3) return hillRise(h, x, y);
+  }
+  return 0;
+}
+// a hill as it is seen: flat tones with clean edges, as everything else is drawn. Painted once; each pixel is the bit of ground that is drawn there once raised
+function hillArt(h) {
+  const Q = HILL[h.land], out = h.R * 1.3, n = Math.ceil(out * 2 / HILL_PX), c = document.createElement('canvas'); c.width = n; c.height = n + Math.ceil(h.H / HILL_PX);
+  const g = c.getContext('2d'), img = g.createImageData(c.width, c.height), top = 2 * h.H / h.R; // top: about its steepest slope
+  const on = (v, at, soft) => clamp01((v - at) / soft + 0.5);
+  for (let j = 0; j < c.height; j++) for (let i = 0; i < n; i++) {
+    const x = h.x - out + (i + 0.5) * HILL_PX, Y = h.y - out - h.H + (j + 0.5) * HILL_PX; let y = Y;
+    for (let k = 0; k < 9; k++) y = Y + hillRise(h, x, y);
+    const up = hillRise(h, x, y); if (up < 0.01) continue;
+    const e = 3, sx = (hillRise(h, x + e, y) - hillRise(h, x - e, y)) / (2 * e) / top, sy = (hillRise(h, x, y + e) - hillRise(h, x, y - e)) / (2 * e) / top;
+    const v = sx * 0.42 + sy * 0.9, foot = on(up / h.H, 0.015, 0.02), tone = [[Q.body, foot], [Q.lit, on(v, 0.58, 0.04) * foot], [Q.front, on(-v, 0.4, 0.04) * foot], [Q.deep, on(-v, 0.74, 0.04) * foot]];
+    let r = 0, gr = 0, b = 0, A = 0;
+    for (const [q, k] of tone) { const a = q[3] * k; if (!a) continue; const N = a + A * (1 - a); r = (q[0] * a + r * A * (1 - a)) / N; gr = (q[1] * a + gr * A * (1 - a)) / N; b = (q[2] * a + b * A * (1 - a)) / N; A = N; }
+    const o = (j * n + i) * 4; img.data[o] = r; img.data[o + 1] = gr; img.data[o + 2] = b; img.data[o + 3] = 255 * A;
+  }
+  g.putImageData(img, 0, 0);
+  return c;
+}
+function drawHills(x0, y0, x1, y1) { // world px
+  if (!HILLS) return;
+  for (const land in HILL) {
+    const T = HILL[land].tile * CELL;
+    for (let ty = Math.floor(y0 / T); ty * T < y1 + 80; ty++) for (let tx = Math.floor(x0 / T); tx * T < x1; tx++) {
+      const h = hillIn(land, tx, ty), out = h && h.R * 1.3;
+      if (!h || h.x + out < x0 || h.x - out > x1 || h.y + out < y0 || h.y - out - h.H > y1) continue;
+      h.cv = h.cv || hillArt(h);
+      ctx.drawImage(h.cv, h.x - out, h.y - out - h.H, h.cv.width * HILL_PX, h.cv.height * HILL_PX);
+    }
+  }
 }
 
 // ---------- state ----------
@@ -9464,10 +9548,11 @@ function draw() {
     ctx.fillStyle = groundCol(cx, cy);
     ctx.fillRect(cx * CELL - 0.5, cy * CELL - 0.5, CELL + 1, CELL + 1);
   }
+  drawHills(camX, camY, camX + VW(), camY + VH());
   // ground decorations, per biome
   for (let cy = c0y; cy <= c1y; cy++) for (let cx = c0x; cx <= c1x; cx++) {
     const h = hash(cx, cy, 9), bi = pickBiome(cx, cy, 96), w = bi === 'base' ? 0 : biome(cx, cy)[bi]; // w: how deep into the biome (0 to 1); cover thickens with it
-    const px = (cx + hash(cx, cy, 10)) * CELL, py = (cy + hash(cx, cy, 11)) * CELL;
+    const px = (cx + hash(cx, cy, 10)) * CELL, gy = (cy + hash(cx, cy, 11)) * CELL, py = gy - hillH(px, gy);
     if (bi === 'base') {
       if (h < 0.35) { ctx.fillStyle = 'rgba(30,70,20,0.13)'; ctx.beginPath(); ctx.ellipse(px, py, 20 + h * 40, 12 + h * 20, 0, 0, 7); ctx.fill(); }
       else if (h > 0.93) { ctx.fillStyle = h > 0.97 ? '#ffe36e' : '#f5f0ff'; ctx.beginPath(); ctx.arc(px, py, 2.5, 0, 7); ctx.fill(); }
@@ -9623,7 +9708,7 @@ function draw() {
   for (const h of hunters) sprites.push({ y: h.y, f: () => drawHunter(h) });
   for (let cy = c0y; cy <= c1y; cy++) for (let cx = c0x; cx <= c1x; cx++) {
     const t = treeAt(cx, cy);
-    if (t) sprites.push({ y: t.y, f: () => {
+    if (t) sprites.push({ y: t.y, x: t.x, f: () => {
       if (eating.has(t.key)) { drawEaten(t, eating.get(t.key)); return; }
       const R = TYPES[t.t].r;
       shadow(t.x + 4, t.y, R * 0.8, R * 0.35, 0.18);
@@ -9674,7 +9759,10 @@ function draw() {
   const blink = now < invulnUntil && Math.floor(now * 12) % 2 === 0;
   if (!blink && !GODVIEW) sprites.push({ y: player.y, f: () => drawBeaver(player, YOU_SZ, hurtFlash) });
   sprites.sort((a, b) => a.y - b.y);
-  for (const s of sprites) s.f();
+  for (const s of sprites) {
+    const up = HILLS && s.x !== undefined ? hillH(s.x, s.y) : 0;
+    if (up) { ctx.save(); ctx.translate(0, -up); s.f(); ctx.restore(); } else s.f();
+  }
 
   for (const e of eagles) drawBirdShadow(e); // over the trees, or a forest would hide the warning
   for (const e of eagles) drawEagle(e);
@@ -13164,7 +13252,7 @@ refreshStance();
 
 // ---------- debug hook ----------
 // Tests drive the game from the console through window.__beaver (see CLAUDE.md, Running and testing locally).
-window.__beaver = {
+window.__beaver = { HILL, hillIn, hillH, hillMemo,
   MERCS_ON,
   updateMercs, giraffeN,
   // the mercenaries
