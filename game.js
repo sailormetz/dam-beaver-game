@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798826425;
+const BUILD = 1798827149;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -5689,7 +5689,7 @@ function hitWolf(w, amt) {
 // Defensive's fighters, with nothing else to fight, and a double tap's stalkers go for them. The numbers are mine but
 // for those above: 1 more animal each threat after 2, HERD_HP x the enemy levels' multiple, 1 piece of meat each, always.
 const HERD_RUN = SPEED / 2, HERD_HP = 150, HERD_N = 3, HERD_NEAR = 300, HERD_CALM = 4;
-const CRY_R = 467, CALL_T = 12, CALL_STAY = 3; // 25 m; secs an enemy gives it to get there, and looks round once it has
+const CRY_R = 373, CALL_T = 12, CALL_STAY = 3; // 20 m (the owner's; 25 at first); secs an enemy gives it to get there, and looks round once it has
 const HERD_OF = { S: 'capybara', N: 'sheep', W: 'deer', E: 'zebra' };
 const HERD = {
   capybara: { icon: '🐹', draw: drawCapybara, coat: '#c98f55', tip: '#e3bd8a', bar: 30 },
@@ -5697,7 +5697,7 @@ const HERD = {
   deer: { icon: '🦌', draw: drawDeer, coat: '#b67a48', tip: '#ffffff', bar: 34 },
   zebra: { icon: '🦓', draw: drawZebra, coat: '#f3ecdf', tip: '#3b3436', bar: 36 },
 };
-const herd = [], bleats = []; // the animals; { x, y, t0, n: groups of enemies that heard it }
+const herd = [], bleats = []; // the animals; the cries, { x, y, t0 }
 const herdSize = th => HERD_N + Math.max(0, Math.floor(th) - 2);
 function herdHome(kx, ky) { const t = homeSite('herd', kx, ky); if (t) { t.kind = 'herd'; t.sp = HERD_OF[biomeOf(t.cx, t.cy)]; } return t; }
 function newGrazer(H, k, i) {
@@ -5753,14 +5753,13 @@ function hitHerd(w, amt, from) {
 // guards something (burrows, chickadee trees, cages, treasures, events), what is already after somebody, and the
 // night's wolves and zombies, who are coming anyway. A new enemy that lives in one place needs its line here.
 function bleat(x, y) {
-  const got = new Map(), near = e => Math.hypot(e.x - x, e.y - y) < CRY_R;
-  const hear = (e, key) => { e.call = { x, y, t: now + CALL_T }; e.heardT = now; if (!got.has(key)) got.set(key, e); };
-  for (const e of wilds) if (!e.home.t && !e.home.set && near(e)) for (const o of packOf(e)) if (!o.target) hear(o, o.home);
-  for (const e of snakes) if (!e.den.ev && near(e)) for (const o of packOf(e)) if (!o.target) hear(o, o.den);
-  for (const e of eagles) if (!e.sett && !e.roost && e.st === 'circle' && near(e)) hear(e, e);
-  for (const h of hunters) if (!h.camp.cage && (h.st === 'watch' || h.st === 'return') && !feared(h) && near(h)) { h.st = 'search'; h.t = 0; h.lx = x; h.ly = y; h.heard = true; h.heardT = now; got.set(h.camp, h); }
-  for (const e of got.values()) edgePulse(e.x, e.y, PULSE_CALL, foeIc(e), 0.7); // (only one out of view)
-  bleats.push({ x, y, t0: now, n: got.size });
+  const near = e => Math.hypot(e.x - x, e.y - y) < CRY_R;
+  const hear = e => { e.call = { x, y, t: now + CALL_T }; e.heardT = now; };
+  for (const e of wilds) if (!e.home.t && !e.home.set && near(e)) for (const o of packOf(e)) if (!o.target) hear(o);
+  for (const e of snakes) if (!e.den.ev && near(e)) for (const o of packOf(e)) if (!o.target) hear(o);
+  for (const e of eagles) if (!e.sett && !e.roost && e.st === 'circle' && near(e)) hear(e);
+  for (const h of hunters) if (!h.camp.cage && (h.st === 'watch' || h.st === 'return') && !feared(h) && near(h)) { h.st = 'search'; h.t = 0; h.lx = x; h.ly = y; h.heard = true; h.heardT = now; }
+  bleats.push({ x, y, t0: now });
 }
 // the cry an enemy is answering, or null; over once it has looked round with nobody to go for
 function callOf(e) {
@@ -5773,14 +5772,16 @@ function callOf(e) {
 }
 const leashTo = (e, t, x, y) => { const d = Math.hypot(t.x - x, t.y - y); return e.call ? Math.min(d, Math.hypot(t.x - e.call.x, t.y - e.call.y)) : d; };
 const callSpot = e => [e.call.x + Math.cos(e.ph) * 34, e.call.y + Math.sin(e.ph) * 26];
-// On screen, over the night: the cry's ring runs out to just how far it is heard, pale when nobody heard it and red when
-// somebody did; whoever did has a ! over it.
-const PULSE_CALL = '255,90,70', BLEAT_T = 1.5;
+// On screen, over the night: two white rings run out to just how far it is heard, always white (the owner's: three, red
+// when somebody heard, with pulses at the screen's edge, was too busy); whoever heard it has a red ! over it.
+const BLEAT_T = 1.5, BLEAT_LAG = 0.3;
 function drawBleats() {
-  for (const b of bleats) for (const lag of [0, 0.14, 0.28]) {
-    const u = (now - b.t0 - lag) / (BLEAT_T - 0.28); if (u <= 0 || u >= 1) continue;
-    ctx.strokeStyle = `rgba(${b.n ? PULSE_CALL : '255,248,225'},${0.75 * (1 - u) ** 0.7})`; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.arc(b.x, b.y, CRY_R * (1 - (1 - u) ** 2.2), 0, 7); ctx.stroke();
+  for (const b of bleats) for (const lag of [0, BLEAT_LAG]) {
+    const u = (now - b.t0 - lag) / (BLEAT_T - BLEAT_LAG); if (u <= 0 || u >= 1) continue;
+    const f = (1 - u) ** 0.7;
+    ctx.beginPath(); ctx.arc(b.x, b.y, CRY_R * (1 - (1 - u) ** 2.2), 0, 7);
+    for (const w of [6, 9, 12, 15]) { ctx.strokeStyle = `rgba(40,70,110,${0.07 * f})`; ctx.lineWidth = w; ctx.stroke(); } // (a soft shade round it, or it is lost on snow; a hard edge reads as more rings)
+    ctx.strokeStyle = `rgba(255,255,255,${0.9 * f})`; ctx.lineWidth = 4; ctx.stroke();
   }
   ctx.font = '900 24px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#000b';
   for (const l of [wilds, snakes, eagles, hunters]) for (const e of l) { const u = now - (e.heardT ?? -9); if (u < 1.2) outText('!', e.x, e.y - 52 - (e.alt || 0) * 70 - 8 * Math.min(1, u * 5), '#ff6a50'); }
