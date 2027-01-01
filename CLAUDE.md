@@ -32,7 +32,7 @@ The entries further down were written for `dam-beaver` and describe ladders, tre
 
 - **The owner's:** hills for looks only, whatever walks over one is drawn higher; S very few, larger and gentle; W smaller and frequent; E none; N big ones; in `?godview` first, on its own branch. **Mine, not yet seen by the owner:** every number, the looks, none in the home woods.
 - `hillH(x, y)` is how many px higher something there is drawn (0 in play: `HILLS` is true only in `?godview`; `&hills=0` shows the land without them). No rule of the game may ask for it. One hill at most to a square of its land (`HILL`), its whole foot clear of cliffs, rivers and lakes, on the spot with the fewest trees.
-- Flat tones with clean edges (`hillArt`). Soft shading looked like smudges, and a dark patch away from the foot like a hole.
+- **Look, the owner's (`hillArt`): plain ground with one slight shadow round the edge, mostly on one side (bottom right, mine), the trees following the curve.** Don't add tones back: a lit top and bands of shade were "too complicated" and "really don't look good".
 - Hills from 200 m out, by rings of 275 m: N 12 / 17 / 41 / 39, W 95 / 211 / 319 / 371, S 7 / 8 / 16 / 18.
 - **Still to do for play:** only trees and the ground's own decorations are raised. A sprite is raised when its entry has an `x` beside its `y`; beavers, foes, stumps, meat, camps, ravens' trees, arrows, marks, glows, texts and taps aren't yet, nor canals and dams built on a hill.
 

@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798827571;
+const BUILD = 1798827755;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -2150,10 +2150,10 @@ function treeAt(cx, cy) {
 // `H` px high. It lies wholly inside its square, land and open ground (no cliff, river or lake under any of it), on the spot of
 // HILL_TRIES with the fewest trees, as a forest's crowns hide the ground.
 const HILLS = GODVIEW && !/[?&]hills=0\b/.test(location.search);
-const HILL = { // body: the whole mound's tone; lit: its top edge; front, deep: the side toward you, and the steepest of it (each rgb and how strong)
-  N: { tile: 20, some: 0.75, R: [4.2, 5.8], H: [66, 92], sd: 400, body: [255, 255, 255, 0.5], lit: [255, 255, 255, 0.85], front: [112, 142, 180, 0.34], deep: [92, 122, 164, 0.5] },
-  W: { tile: 9, some: 0.8, R: [1.5, 2.3], H: [20, 31], sd: 420, body: [196, 206, 104, 0.34], lit: [226, 226, 136, 0.5], front: [74, 92, 34, 0.3], deep: [60, 74, 28, 0.42] },
-  S: { tile: 36, some: 0.7, R: [4.8, 5.4], H: [40, 54], sd: 440, body: [74, 142, 90, 0.34], lit: [104, 172, 112, 0.45], front: [8, 40, 26, 0.4], deep: [4, 26, 18, 0.5] },
+const HILL = { // shade: the shadow round its edge (rgb, and how strong at its darkest)
+  N: { tile: 20, some: 0.75, R: [4.2, 5.8], H: [66, 92], sd: 400, shade: [84, 112, 150, 0.5] },
+  W: { tile: 9, some: 0.8, R: [1.5, 2.3], H: [20, 31], sd: 420, shade: [48, 62, 20, 0.42] },
+  S: { tile: 36, some: 0.7, R: [4.8, 5.4], H: [40, 54], sd: 440, shade: [2, 20, 14, 0.62] },
 };
 const HILL_TRIES = 14, HILL_FROM = 40, HILL_PX = 2; // none nearer the start than HILL_FROM cells; HILL_PX: world px to a pixel of its shading
 const hillMemo = new Map();
@@ -2195,20 +2195,20 @@ function hillH(x, y) {
   }
   return 0;
 }
-// a hill as it is seen: flat tones with clean edges, as everything else is drawn. Painted once; each pixel is the bit of ground that is drawn there once raised
+// a hill as it is seen: the plain ground with one shadow round its edge, mostly on the side away from the light (bottom
+// right), clean at the foot and fading inward (the owner's; lit tops and bands of shade were "too complicated"). Painted
+// once; each pixel is the bit of ground that is drawn there once raised
+const HILL_RIM = 0.4, HILL_BACK = 0.22; // how far in the shadow reaches where it is darkest, of the way to the middle; how strong it is on the lit side
 function hillArt(h) {
-  const Q = HILL[h.land], out = h.R * 1.3, n = Math.ceil(out * 2 / HILL_PX), c = document.createElement('canvas'); c.width = n; c.height = n + Math.ceil(h.H / HILL_PX);
-  const g = c.getContext('2d'), img = g.createImageData(c.width, c.height), top = 2 * h.H / h.R; // top: about its steepest slope
-  const on = (v, at, soft) => clamp01((v - at) / soft + 0.5);
+  const q = HILL[h.land].shade, out = h.R * 1.3, n = Math.ceil(out * 2 / HILL_PX), c = document.createElement('canvas'); c.width = n; c.height = n + Math.ceil(h.H / HILL_PX);
+  const g = c.getContext('2d'), img = g.createImageData(c.width, c.height);
   for (let j = 0; j < c.height; j++) for (let i = 0; i < n; i++) {
     const x = h.x - out + (i + 0.5) * HILL_PX, Y = h.y - out - h.H + (j + 0.5) * HILL_PX; let y = Y;
     for (let k = 0; k < 9; k++) y = Y + hillRise(h, x, y);
-    const up = hillRise(h, x, y); if (up < 0.01) continue;
-    const e = 3, sx = (hillRise(h, x + e, y) - hillRise(h, x - e, y)) / (2 * e) / top, sy = (hillRise(h, x, y + e) - hillRise(h, x, y - e)) / (2 * e) / top;
-    const v = sx * 0.42 + sy * 0.9, foot = on(up / h.H, 0.015, 0.02), tone = [[Q.body, foot], [Q.lit, on(v, 0.58, 0.04) * foot], [Q.front, on(-v, 0.4, 0.04) * foot], [Q.deep, on(-v, 0.74, 0.04) * foot]];
-    let r = 0, gr = 0, b = 0, A = 0;
-    for (const [q, k] of tone) { const a = q[3] * k; if (!a) continue; const N = a + A * (1 - a); r = (q[0] * a + r * A * (1 - a)) / N; gr = (q[1] * a + gr * A * (1 - a)) / N; b = (q[2] * a + b * A * (1 - a)) / N; A = N; }
-    const o = (j * n + i) * 4; img.data[o] = r; img.data[o + 1] = gr; img.data[o + 2] = b; img.data[o + 3] = 255 * A;
+    const up = hillRise(h, x, y); if (up <= 0) continue;
+    const r = Math.sqrt(1 - up / h.H), d = Math.hypot(x - h.x, y - h.y) || 1, away = ((x - h.x) * 0.5 + (y - h.y) * 0.866) / d; // away: 1 straight away from the light, -1 toward it
+    const side = HILL_BACK + (1 - HILL_BACK) * smooth(clamp01((away + 0.5) / 1.4)), t = clamp01(1 - (1 - r) / (HILL_RIM * (0.3 + 0.7 * side))), o = (j * n + i) * 4;
+    img.data[o] = q[0]; img.data[o + 1] = q[1]; img.data[o + 2] = q[2]; img.data[o + 3] = 255 * q[3] * side * t * t * clamp01((1 - r) * h.R / 3);
   }
   g.putImageData(img, 0, 0);
   return c;
