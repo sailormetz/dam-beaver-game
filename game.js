@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798827149;
+const BUILD = 1798844966;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -330,7 +330,7 @@ const canals = new Set();          // 'cx,cy'
 const outposts = [];               // built dams: { cx, cy, x, y, lv, pd: [dx, dy] pond direction }
 // Home areas the player has cleared (see enemy density): per kind, 'kx,ky' -> { g: times cleared, t: secs until it
 // is lived in again, at: the place it picked then { cx, cy }, old: a camp's earlier places }. Declared up here because load() fills it. Saved in localStorage `db3_homes`.
-const homes = { eagle: new Map(), hawk: new Map(), snake: new Map(), hunter: new Map(), wild: new Map(), rodent: new Map(), herd: new Map() };
+const homes = { eagle: new Map(), hawk: new Map(), snake: new Map(), hunter: new Map(), wild: new Map(), rodent: new Map(), herd: new Map(), frog: new Map() };
 let homesDirty = false;
 // the running event, the last one's id and the days whose night and day rolls are done (see events). Up here because save() reads them.
 let event = null, eventLast = '', eventRolled = { n: -1, d: -1 };
@@ -1370,7 +1370,7 @@ function openCliff(cx, cy) {
 const MEAT_IC = '🥩', MEAT_SPOIL = 60, MEAT_CAP = 4;
 const MEAT_LATE = 4, MEAT_LATE_X = 4 / 3;
 const MEAT_DROP = { // pack / small: the chance of 1 piece; big: pieces at level 1
-  snake: { pack: 0.25 }, fox: { pack: 0.25 }, wolf: { pack: 0.25 }, hog: { pack: 0.5 },
+  snake: { pack: 0.25 }, frog: { pack: 0.25 }, fox: { pack: 0.25 }, wolf: { pack: 0.25 }, hog: { pack: 0.5 },
   hawk: { small: 0.5 }, rodent: { small: 0.5 }, herd: { small: 1 }, // (a hunted animal: 1 piece, always; the herd grows)
   eagle: { big: 2 }, jaguar: { big: 3 }, moose: { big: 3 }, alpha: { big: 5 },
 };
@@ -2412,7 +2412,7 @@ function foeApart(e, list, gap, dt, rad, ok) {
 // time its bite is ready; it keeps a little apart from its own kind (a capped nudge on its velocity, C.push), moves
 // (slower in water, C.wade), steps off its own kind and off beavers (foeApart), stays out of dams' rings and faces
 // its prey. C: { list, gap, rad, pad, push, acc (how fast it changes speed), wade, turn (0: face its way at once),
-// stride, ok(o) (others of its kind that count, and whether it counts itself), wob(e) (a lurch, radians), bite(e, t) }.
+// hop(e, sp, d, dt) (its speed this frame, for one that goes in hops), stride, ok(o) (others of its kind that count, and whether it counts itself), wob(e) (a lurch, radians), bite(e, t) }.
 // In Retreat a foe's lock goes stale (the owner's, 2026-12-21): every RETREAT_REPICK seconds it switches to the
 // nearest beaver (or you) when one is RETREAT_MARGIN px nearer than the one it was after. Locked, a pack ran on top
 // of a fleeing family for nothing: a wolf (180) never catches the beaver it picked, while stragglers it ran over
@@ -2443,6 +2443,7 @@ function meleeStep(e, dt, C, tx, ty, sp) {
     const w = feared(e) || (C.ok && !C.ok(e)) ? fleeWay(e, tx, ty, C.rad) : foeWay(e, tx, ty, C.rad);
     if (w) [tx, ty] = w; else sp = 0;
   }
+  if (C.hop) sp = C.hop(e, sp, Math.hypot(tx - e.x, ty - e.y), dt); // (a frog goes in hops)
   let nx = 0, ny = 0;
   for (const o of C.list) {
     if (o === e || (C.ok && !C.ok(o))) continue;
@@ -2695,6 +2696,7 @@ const THREAT = {
   HAWK: 1,       // threat where hawk territories start: threat 1, once you've ventured (the owner's hawk, 2026-12-20)
   EAGLE: 2,      // threat where eagle territories start (the owner's, 2026-12-20; they were from PEACE_EAGLE, 138 m, inside threat 1)
   WILD: 2,       // threat where the biome animals start (foxes, warthogs, jaguars, moose: the owner's)
+  FROG: 2,       // threat where the south's poison dart frogs start
   HERD: 2,       // threat where the herds to hunt start (the owner's)
   RODENT: 1,     // threat where the rock-throwing rodents start: threat 1, so anywhere once you've ventured (the owner's)
 };
@@ -2791,8 +2793,8 @@ const KIND_X = 1.5, KIND_AT = [null, 'GRAY', 'WHITE'], kindX = k => Math.pow(KIN
 // Changing a DENSITY_KM2 number or an enemy's level is safe at any time: it re-cuts that enemy's squares, so its
 // places all move once and its saved records point at other squares (harmless: at worst something comes back early).
 const DENSITY_KM2 = [0, 20, 40, 70, 120, 200, 400, 800];
-const DENSITY = { hunter: 1, /* rare, the owner's, 2026-12-22 (uncommon, 2, before) */ eagle: 2, hawk: 4, snake: 4, wasp: 5, wild: 3, rodent: 3, herd: 1 /* the owner's: rare */ }; // rare-ish camps, eagles here and there, snakes in many places, wasps all over; the rock-throwing rodents common
-const HOME_SEED = { hunter: 80, eagle: 70, hawk: 75, snake: 90, wasp: 30, wild: 110, rodent: 120, herd: 700 };
+const DENSITY = { hunter: 1, /* rare, the owner's, 2026-12-22 (uncommon, 2, before) */ eagle: 2, hawk: 4, snake: 4, wasp: 5, wild: 3, rodent: 3, herd: 1 /* the owner's: rare */, frog: 3 /* the owner's: common, in the south only */ }; // rare-ish camps, eagles here and there, snakes in many places, wasps all over; the rock-throwing rodents common
+const HOME_SEED = { hunter: 80, eagle: 70, hawk: 75, snake: 90, wasp: 30, wild: 110, rodent: 120, herd: 700, frog: 740 };
 const homeSize = kind => Math.sqrt(1e6 / DENSITY_KM2[DENSITY[kind]]) / M_PER_CELL; // a home area's side, in cells
 const homeGen = (kind, key) => { const r = homes[kind].get(key); return r ? r.g : 0; };
 const homeResting = (kind, key) => { const r = homes[kind].get(key); return !!r && r.t > 0; };
@@ -2821,7 +2823,7 @@ function tickHomes(dt) { for (const k in homes) for (const r of homes[k].values(
 // that has been cleared picks its next place among everyone's PRESENT places, and that place is kept in its record
 // (r.at, saved), so one home moving never moves another. Wasp nests aren't in it: they are hidden in their trees.
 const STACK_M = 24; // about a phone screen's width (mine)
-const HOME_ORDER = ['hunter', 'eagle', 'wild', 'snake', 'hawk', 'rodent', 'herd']; // (a new kind goes last, or the first places of those after it move)
+const HOME_ORDER = ['hunter', 'eagle', 'wild', 'snake', 'hawk', 'rodent', 'herd', 'frog']; // (a new kind goes last, or the first places of those after it move)
 const HOME_OK = { // may this kind live on this cell?
   hunter: (cx, cy) => campOk(cx, cy),
   eagle: (cx, cy) => foeThreat(cx, cy) >= BIRD.eagle.from(),
@@ -2829,6 +2831,7 @@ const HOME_OK = { // may this kind live on this cell?
   snake: (cx, cy) => !isCliff(cx, cy) && !isWater(cx, cy) && !lakeIn(cx, cy, 1),
   wild: (cx, cy) => foeThreat(cx, cy) >= THREAT.WILD && !isCliff(cx, cy) && !isWater(cx, cy) && !lakeIn(cx, cy, 1),
   herd: (cx, cy) => foeThreat(cx, cy) >= THREAT.HERD && !isCliff(cx, cy) && !isWater(cx, cy) && !lakeIn(cx, cy, 1),
+  frog: (cx, cy) => foeThreat(cx, cy) >= THREAT.FROG && biomeOf(cx, cy) === 'S' && !isCliff(cx, cy) && !isWater(cx, cy) && !lakeIn(cx, cy, 1),
   rodent: (cx, cy) => foeThreat(cx, cy) >= THREAT.RODENT && !isCliff(cx, cy) && !isWater(cx, cy) && !lakeIn(cx, cy, 1),
 };
 const homeTurn = (kx, ky) => (kx & 1) + 2 * (ky & 1); // neighbouring squares never share a turn
@@ -4254,7 +4257,7 @@ function faint() {
   const home = nearestDam(player.x, player.y);
   if (home.main) { player.x = (START_CX + 0.5) * CELL; player.y = 0.5 * CELL; }
   else { player.x = home.x + 40; player.y = home.y + 50; }
-  player.hp = maxHp();
+  player.hp = maxHp(); cure(player);
   invulnUntil = now + 2.5;
   for (const b of buddies) { b.x = player.x + (Math.random() - .5) * 80; b.y = player.y + (Math.random() - .5) * 80; b.target = null; }
   for (const w of wolves) w.target = null;
@@ -4270,8 +4273,8 @@ function sleepNight() {
   state.cycle = CYCLE - SLEEP_LEFT; nightSpawned = true; hordeTwo = true; packCd = PACK_EVERY;
   // a night's sleep heals everyone (the owner's), wherever they are; your dam's water shows its green Full health
   let hurt = player.hp < maxHp();
-  player.hp = state.hp = maxHp();
-  for (const b of buddies) { const m = maxHpOf(b); if (b.hp < m) { b.hp = m; hurt = true; } b.down = false; }
+  player.hp = state.hp = maxHp(); cure(player);
+  for (const b of buddies) { const m = maxHpOf(b); cure(b); if (b.hp < m) { b.hp = m; hurt = true; } b.down = false; }
   band.hp = {}; // (the mercenaries at their camps slept too)
   if (hurt) damHeal.set(damKey(damAt(player.x, player.y)), { heal: false, t0: now });
   save();
@@ -4281,11 +4284,11 @@ function sleepNight() {
 // napping with you, and free beavers at any dam. Each dam where someone was hurt shows its green Full health.
 function dawnHeal() {
   const pd = damAt(player.x, player.y), healed = new Set();
-  if (pd && player.hp < maxHp()) { player.hp = state.hp = maxHp(); healed.add(damKey(pd)); }
+  if (pd && (player.hp < maxHp() || ill(player))) { cure(player); player.hp = state.hp = maxHp(); healed.add(damKey(pd)); }
   for (const b of buddies) {
     const d = damAt(b.x, b.y), m = maxHpOf(b);
-    if (!d || b.hp >= m || !(b.down || b.job === 'idle' || (napDam && damKey(napDam) === damKey(d)))) continue;
-    b.hp = m; b.down = false; healed.add(damKey(d));
+    if (!d || b.hp >= m && !ill(b) || !(b.down || b.job === 'idle' || (napDam && damKey(napDam) === damKey(d)))) continue;
+    b.hp = m; b.down = false; cure(b); healed.add(damKey(d));
   }
   for (const k of healed) damHeal.set(k, { heal: false, t0: now });
 }
@@ -5104,6 +5107,7 @@ function hitSnake(s, amt) {
 // another place in its area. Not saved.
 const DRAGON_HP = 2000, DRAGON_DMG = 40, /* the owner's, 2026-12-26 (1,600 / 30 before) */ DRAKE_HP = 120, DRAKE_DMG = 15, DRAKE_N = 3; // level 1, before a treasure's threat; DRAKE_N of the small ones in threat 3, then +1, +2, +3 a threat
 const wildKinds = rows => rows.map(([nm, sc, coat, mid, dark, tip, hurt], k) => ({ nm, sc, coat, mid, dark, tip, hurt, hp: kindX(k), dmg: kindX(k) }));
+const FROG_HP = 150, FROG_DMG = 5, FROG_HITS = 2, FROG_N = 2; // level 1 (see the poison dart frogs)
 const WILD = {
   fox: { biome: 'W', n: 3, hp: 200, dmg: 50, /* the owner's, 2026-12-28, trimmed later the same day (70 before) */ /* damage 45 until 2026-12-28 */ /* the owner's, 2026-12-26 (150 / 40; 60, then 50 before); groups of 3 (175 for a while the same day; 4 of 250 / 40 before) */ speed: MED_SP, aggro: SENSE.predator.see, leash: SENSE.predator.leash, rad: 9, gap: 24, roam: 34, bar: [26, 26], icon: '🦊', nm: 'FOX', draw: drawFox,
     kinds: wildKinds([['Brown fox', 1, '#b8622a', '#96481c', '#3a2418', '#f4ead8', '#f0d8b8'], ['Gray fox', 1.12, '#858a94', '#646974', '#33363d', '#eceef2', '#e8e0d0'], ['White fox', 1.25, '#f3f5f8', '#d3d9e2', '#8f98a8', '#ffffff', '#ffb3a6']]) },
@@ -5145,6 +5149,13 @@ Object.assign(WILD, {
   drake: { n: DRAKE_N, hp: DRAKE_HP, dmg: DRAKE_DMG, speed: MED_SP, aggro: 420, leash: 700, rad: 10, gap: 32, roam: 80, bar: [28, 34], icon: '🐉', nm: 'SMALL DRAGON', draw: drawDragon,
     kinds: wildKinds([['Orange dragon', 0.58, '#ee8a2a', '#c5651b', '#5e2c10', '#ffe3a6', '#f8a24a']]) },
 });
+// THE SOUTH'S POISON DART FROGS: see `// ---------- poison dart frogs`. A home grid of their own ('frog'), S.mix their number.
+Object.assign(WILD, {
+  frog: { biome: 'S', n: FROG_N, hp: FROG_HP, dmg: FROG_DMG, speed: FAST_SP, aggro: SENSE.territorial.see, leash: SENSE.territorial.leash, rad: 8, gap: 24, roam: 40, bar: [22, 28], icon: '🐸', nm: 'FROG', draw: drawFrog, still: true, /* its tongue does the reaching */
+    mix: th => wolfMix(frogGroup(th), th),
+    kinds: wildKinds([['Poison dart frog', 0.85, '#2a90f2', '#1b62c4', '#0e1830', '#9ad8ff', '#e2f2ff']]),
+    cols: wildKinds([['Blue', 0.85, '#2a90f2', '#1b62c4', '#0e1830', '#9ad8ff', '#e2f2ff'], ['Red', 0.85, '#ec3325', '#b81d1a', '#2b0c10', '#ff9a86', '#ffd9d2'], ['Yellow', 0.85, '#ffd21f', '#dda40c', '#241c08', '#fff0a0', '#fffbe0']]) }, // looks only (the owner's: various colours, a red and a yellow among them)
+});
 const WILD_OF = { W: 'fox', E: 'hog', S: 'jaguar', N: 'moose' }, RODENT_OF = { W: 'groundhog', E: 'squirrel', S: 'agouti', N: 'marmot' };
 const wilds = [], rocks = []; // rocks: { x0, y0, tx, ty, t, arc, dmg, by, col } lobbed by the rodents
 // the strongest biome at a cell, and the animal (or rodent) that lives there
@@ -5160,6 +5171,7 @@ function wildHome(kx, ky, kind = 'wild') {
   t.k = kindRoll(foeThreat(t.cx, t.cy), hash(kx, ky, kind === 'rodent' ? 123 : 113), LV_SOLO, kind === 'rodent' ? THREAT.RODENT : THREAT.WILD);
   return t;
 }
+function frogHome(kx, ky) { const t = homeSite('frog', kx, ky); if (t) { t.kind = t.sp = 'frog'; } return t; }
 const rodentHome = (kx, ky) => wildHome(kx, ky, 'rodent');
 const RODENTS_ON = false; // the owner's, 2026-12-21: rock-throwing rodents removed from the game (no burrows spawn)
 // (Since 2026-12-23 it grows by packGrow, +1, +2, +3 ... a threat, and each member rolls its level; what follows is older.)
@@ -5172,7 +5184,7 @@ function wildMix(n, th) {
 }
 function newWild(sp, k, home, i = 0, room = 1) { // room: how much wider than usual a big group roams
   const S = WILD[sp], a = i * 2.1 + hash(home.kx, home.ky, 117) * 7, { hpX, ...solo } = soloStats(sp, foeThreat(home.cx, home.cy)), hp = Math.round(S.hp * lvMul(k) * hpX), r = S.n > 1 ? S.roam * room : 0;
-  return { ...solo, sp, k, home, room, x: home.x + Math.cos(a) * r, y: home.y + Math.sin(a) * r, a, vx: 0, vy: 0, walk: Math.random() * 7, hp, mhp: hp, hurt: 0, biteCd: 0, bite: 0, target: null, ph: a, pr: r, roamT: 2 + Math.random() * 6 };
+  return { ...solo, sp, k, col: S.cols ? (i + Math.floor(hash(home.kx, home.ky, 741) * S.cols.length)) % S.cols.length : 0, home, room, x: home.x + Math.cos(a) * r, y: home.y + Math.sin(a) * r, a, vx: 0, vy: 0, walk: Math.random() * 7, hp, mhp: hp, hurt: 0, biteCd: 0, bite: 0, target: null, ph: a, pr: r, roamT: 2 + Math.random() * 6 };
 }
 // ---------- pack tactics ----------
 // Each pack fights its own way (the owner's, 2026-12-26). Only WHOM a foe with nobody picks, and HOW it comes in, differ;
@@ -5328,11 +5340,12 @@ function updateWilds(dt) {
       if (!h || nearCamp(h) || SETTS.some(q => q.x && !q.joined && Math.hypot(q.x - h.x, q.y - h.y) < 600) || wilds.some(w => w.home.kind === h.kind && w.home.key === h.key) || !homeReady(h.kind, h, HOME_IN) || damWithin(h.x, h.y, 260) || graced(h.cx, h.cy)) return;
       const S = WILD[h.sp];
       if (S.n === 1) { wilds.push(newWild(h.sp, h.k, h)); return; }
-      const mix = wildMix(S.n, foeThreat(h.cx, h.cy));
+      const th = foeThreat(h.cx, h.cy), mix = S.mix ? S.mix(th) : wildMix(S.n, th);
       let i = 0;
       for (let k = 0; k < mix.length; k++) for (let j = 0; j < mix[k]; j++, i++) wilds.push(newWild(h.sp, k, h, i, packRoom(mix.reduce((a, b) => a + b, 0), S.n)));
     };
     homesNear('wild', HOME_IN, (kx, ky) => come(wildHome(kx, ky)));
+    homesNear('frog', HOME_IN, (kx, ky) => come(frogHome(kx, ky)));
     if (RODENTS_ON) homesNear('rodent', HOME_IN, (kx, ky) => come(rodentHome(kx, ky)));
     for (let i = wilds.length - 1; i >= 0; i--) if (!wilds[i].home.t && Math.hypot(wilds[i].home.x - player.x, wilds[i].home.y - player.y) > HOME_OUT) wilds.splice(i, 1);
   }
@@ -5348,7 +5361,7 @@ function updateWilds(dt) {
     if (w.sp === 'hog' && w.target) { const t = herdTurn(w, targets, ok); if (t) { w.target = t; w.charge = true; } }
     if (!w.target) {
       const see = roused(w) || H.set && H.set.mad ? Infinity : S.aggro * sh * hushX();
-      w.target = (w.sp === 'hog' ? hogPick : PICKY(w) ? foxPick : (e, l, m, f) => nearestTarget(l, e.x, e.y, m, f))(w, targets, see, ok);
+      w.target = (w.sp === 'hog' ? hogPick : w.sp === 'frog' ? frogPick : PICKY(w) ? foxPick : (e, l, m, f) => nearestTarget(l, e.x, e.y, m, f))(w, targets, see, ok);
       w.charge = w.sp === 'hog' && !!w.target;
     }
     let tx = w.x, ty = w.y, sp = S.speed;
@@ -5361,7 +5374,7 @@ function updateWilds(dt) {
       const d = Math.hypot(tx - w.x, ty - w.y);
       sp = d > 90 ? sp * 0.7 : d > 6 ? Math.min(sp, 45) : 0;
     }
-    const C = S.step || (S.step = { list: wilds, run: S.speed, gap: S.gap * FIGHT_SZ, rad: S.rad, pad: S.rad + 2, push: 30, acc: 6, wade: WOLF_WADE, turn: 8, stride: 0.07,
+    const C = S.step || (S.step = S.still ? FROG_STEP : { list: wilds, run: S.speed, gap: S.gap * FIGHT_SZ, rad: S.rad, pad: S.rad + 2, push: 30, acc: 6, wade: WOLF_WADE, turn: 8, stride: 0.07,
       bite: (e, t) => { e.biteCd = ATK_CD; e.bite = 1; e.a = Math.atan2(t.y - e.y, t.x - e.x); if (e.hits > 1) soloHit(e, e.sp, t, S.dmg * lvMul(e.k), e); else hurtBeaver(t, S.dmg * lvMul(e.k), e); } });
     w.throwing = false;
     w.via = PICKY(w) ? slipBy(w) : null;
@@ -5399,6 +5412,109 @@ function updateRocks(dt) {
     if (hit) hurtBeaver(hit, r.dmg, r.by);
     for (let k = 0; k < 4; k++) chip(r.tx + (Math.random() - .5) * 14, r.ty - 2, k % 2 ? r.col : '#d9cdb4');
   }
+}
+// ---------- poison dart frogs ----------
+// THE OWNER'S (2027-01-01): a common enemy of the south only, in pairs and one more a threat; they hop quickly to beavers
+// and hit 2 at once for FROG_DMG 5, and a hit POISONS: VENOM 50 damage over VENOM_T 20s, which never stacks. Once it has run
+// its course the beaver is SICK, 25% less action damage (SICK_X), until healed in a dam. Base health 150.
+// Mine: they start in threat 2, as the other biome animals do (so 2, 3, 4, 5 ...); the level multiplies the poison too (the owner kept it over a flat 50);
+// a poisoned beaver bitten again only takes the bite (the poison neither restarts nor grows); in a dam the poison
+// does no damage; full health in a dam by day, the morning there, or Sleep cures both; you can be poisoned but not sick (you do no
+// damage); the poison can kill; the second beaver hit is one not yet poisoned where there is one, within FROG_R.
+// They are in `wilds`, so every targeting, item and fighting rule reaches them. A bite goes through hurtBeaver; the poison is
+// taken straight off the health, as the heat's is, so no tail blinks and no worker runs home for 20s.
+// b.venT: secs of poison left, b.venX its strength, b.sick. Not saved, as no beaver's health is.
+const FROG_R = 90 * FIGHT_SZ, VENOM = 50, VENOM_T = 20, SICK_X = 0.75;
+const HOP_T = 0.3, HOP_REST = 0.15, HOP_IDLE = 1.1, HOP_H = 17; // secs in the air, on the ground between hops (after somebody / at home), px high
+const frogGroup = th => FROG_N + Math.max(0, Math.floor(th) - Math.floor(THREAT.FROG));
+const FROG_STEP = { list: wilds, run: FAST_SP, gap: 24 * FIGHT_SZ, rad: 8, pad: 10, push: 30, acc: 60, wade: 1, turn: 14, stride: 0.07, hop: frogHop, bite: frogBite };
+// Its speed this frame: nothing on the ground, and in the air enough that it covers sp a second over the hop and the rest
+function frogHop(e, sp, d, dt) {
+  const busy = e.target || feared(e), rest = busy ? HOP_REST : HOP_IDLE;
+  if (e.hopT > 0) {
+    const left = Math.min(1, e.hopT / dt); // the share of this frame it is still in the air, so a hop is as long at any frame rate
+    if ((e.hopT -= dt) <= 0) e.hopR = rest * (0.8 + Math.random() * 0.4);
+    return e.target && e.planted ? 0 : e.hopV * left;
+  }
+  e.hopR = (e.hopR || 0) - dt;
+  if (e.hopR > 0 || !(sp > 0)) return 0;
+  e.hopT = HOP_T - dt; // (this frame is part of it)
+  return e.hopV = Math.min(sp * (HOP_T + rest) / HOP_T, d / HOP_T); // (never past where it is going)
+}
+// the nearest beaver not yet poisoned, else the nearest
+function frogPick(w, targets, see, ok) {
+  return nearestTarget(targets, w.x, w.y, see, t => ok(t) && !(t.venT > 0)) || nearestTarget(targets, w.x, w.y, see, ok);
+}
+function frogBite(e, t) {
+  e.biteCd = ATK_CD; e.bite = 1; e.a = Math.atan2(t.y - e.y, t.x - e.x);
+  const near = t.duck ? [] : inTheOpen().filter(o => o !== t && Math.hypot(o.x - e.x, o.y - e.y) < FROG_R)
+    .sort((p, q) => (p.venT > 0) - (q.venT > 0) || Math.hypot(p.x - t.x, p.y - t.y) - Math.hypot(q.x - t.x, q.y - t.y));
+  e.lash = [t, ...near.slice(0, FROG_HITS - 1)];
+  for (const o of e.lash) { hurtBeaver(o, FROG_DMG * lvMul(e.k), e); envenom(o, lvMul(e.k)); }
+}
+function envenom(b, x) {
+  if (b.venT > 0 || b.hp <= 0 || inSafeZone(b.x, b.y)) return;
+  if (b === player ? now < invulnUntil : !buddies.includes(b)) return;
+  b.venT = VENOM_T; b.venX = x;
+}
+function cure(b) { b.venT = 0; b.sick = false; }
+const ill = b => b.venT > 0 || !!b.sick;
+const dmgX = b => ageX(b) * sickX(b), sickX = b => b.sick ? SICK_X : 1; // what its age and its sickness do to a beaver's blows
+function updateVenom(dt) {
+  for (const b of [player, ...buddies]) if (b.venT > 0) {
+    const s = Math.min(dt, b.venT);
+    b.venT -= s;
+    if (!inSafeZone(b.x, b.y)) {
+      b.hp -= VENOM / VENOM_T * b.venX * s;
+      if (b === player) { if (b.hp <= 0) { faint(); continue; } } // (not hurtT: that would flash you red for all 20s)
+      else if (b.hp <= 0) { b.venT = 0; killKit(b); continue; }
+    }
+    if (b.venT <= 0 && b !== player) b.sick = true;
+  }
+}
+// its tongues, out and back in a flash, to everyone it hits
+function drawTongues(w) {
+  const k = Math.sin(Math.min(1, w.bite) * Math.PI), x = w.x + Math.cos(w.a) * 10, y = w.y - 6 + Math.sin(w.a) * 10;
+  ctx.lineCap = 'round';
+  for (const t of w.lash) {
+    const tx = x + (t.x - x) * k, ty = y + (t.y - 5 - y) * k;
+    ctx.strokeStyle = '#7a1f3c'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(tx, ty); ctx.stroke();
+    ctx.strokeStyle = '#ff7f9f'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.fillStyle = '#ff7f9f'; blob(tx, ty, 4, 4);
+  }
+}
+// over the sprites: green bubbles rising off the poisoned, and a small face beside the sick
+function drawVenom() {
+  for (const b of [player, ...buddies]) if (ill(b) && onScreen(b.x, b.y, 40)) {
+    const sc = b === player ? YOU_SZ : kitScale(b);
+    if (b.venT > 0) for (let i = 0; i < 4; i++) {
+      const u = (now * 0.9 + i * 0.25) % 1, x = b.x + (i - 1.5) * 9 * sc + Math.sin(now * 4 + i * 2) * 2, y = b.y - 4 - u * 30 * sc, R = (2 + (i % 2) * 1.2) * (1 - u * 0.4);
+      ctx.globalAlpha = 1 - u * u; ctx.fillStyle = '#a4f03c'; ctx.strokeStyle = '#2f5a10'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fill(); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    if (b.sick) { ctx.font = '13px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText('🤢', b.x + 24 * sc, b.y - 16 * sc); }
+  }
+}
+// a frog: a squat bright body with black blotches, big eyes at the sides of its head; its hind legs are folded at
+// its sides and stretch out behind it in a hop
+function drawFrog(w, K, st, b, coat) {
+  const u = w.hopT > 0 ? 1 - w.hopT / HOP_T : 0, up = Math.sin(u * Math.PI);
+  shadow(0, 4, 13 - up * 3, 6 - up * 1.5, 0.26);
+  ctx.translate(0, -5 - up * HOP_H); ctx.rotate(w.a);
+  const s = 1 + up * 0.08; ctx.scale(s, s);
+  ctx.lineCap = ctx.lineJoin = 'round';
+  for (const side of [-1, 1]) {
+    for (const [col, wd] of [[K.dark, 6], [K.mid, 3.5]]) { // hind leg, then foreleg
+      ctx.strokeStyle = col; ctx.lineWidth = wd;
+      ctx.beginPath(); ctx.moveTo(-7, side * 5); ctx.lineTo(-3 - up * 11, side * (13 - up * 4)); ctx.lineTo(-13 - up * 11, side * (12 - up * 4)); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(5, side * 6); ctx.lineTo(9 + up * 4, side * (12 - up * 3)); ctx.stroke();
+    }
+  }
+  ctx.fillStyle = K.dark; blob(-1, 0, 13.5, 10); blob(8, 0, 8.5, 9);
+  ctx.fillStyle = coat; blob(-1, 0, 12, 8.5); blob(8, 0, 7, 7.5);
+  ctx.fillStyle = K.dark; blob(-7, -3, 3, 2.2); blob(-3, 3.5, 3.2, 2.2); blob(1.5, -3.5, 2.6, 2); blob(-9, 3, 1.8, 1.5); blob(5, 2, 1.8, 1.5);
+  for (const side of [-1, 1]) { ctx.fillStyle = K.dark; blob(9, side * 6.5, 3.8, 3.4); ctx.fillStyle = '#ffd84a'; blob(9.4, side * 6.7, 2.5, 2.2); ctx.fillStyle = '#000'; blob(10, side * 6.8, 1.3, 1.3); }
 }
 // ---------- melee hits ----------
 // A warrior's jab (the owner's, 2026-12-21: "more pronounced", a bigger spear and "some small blood spatter"):
@@ -5455,8 +5571,9 @@ function drawRocks() {
     ctx.beginPath(); ctx.ellipse(gx, gy - h, 5.2, 4.4, u * 6, 0, 7); ctx.fill(); ctx.stroke();
   }
 }
+const wildK = w => WILD[w.sp].cols ? WILD[w.sp].cols[w.col] : WILD[w.sp].kinds[0]; // its colours
 function hitWild(w, amt) {
-  const S = WILD[w.sp], K = S.kinds[0];
+  const S = WILD[w.sp], K = wildK(w);
   w.hp -= amt; w.hurt = 0.18;
   for (let i = 0; i < 3; i++) chip(w.x, w.y - 8, K.coat);
   if (w.hp > 0) return;
@@ -5471,13 +5588,14 @@ function hitWild(w, amt) {
 // Drawing: seen from above like the wolf, facing +x, each a shape of its own. K: the level's colours (coat, mid a
 // darker back, dark legs and markings, tip the pale parts), st the stride, b how far the bite has the head forward.
 function drawWild(w) {
-  const S = WILD[w.sp], K = S.kinds[0], sc = K.sc * (w.sc || 1);
+  const S = WILD[w.sp], K = wildK(w), sc = K.sc * (w.sc || 1);
   ctx.save();
-  const out = S.rock ? 0 : w.bite * BITE_OUT; // (drawn only: it snaps forward to reach its prey)
+  const out = S.rock || S.still ? 0 : w.bite * BITE_OUT; // (drawn only: it snaps forward to reach its prey)
   ctx.translate(w.x + Math.cos(w.a) * out, w.y + Math.sin(w.a) * out);
   ctx.scale(sc, sc);
   S.draw(w, K, Math.sin(w.walk) * 5, w.bite * 5, w.hurt > 0 ? K.hurt : K.coat);
   ctx.restore();
+  if (w.lash && w.bite > 0) drawTongues(w);
   foeBar(w, w.y - S.bar[1] * sc, S.bar[0] * (w.sc || 1), 4, '#ffb347');
 }
 // a fox: small and slim, a huge brush of a tail with a pale tip, big pointed ears, pale muzzle, dark socks
@@ -6383,7 +6501,7 @@ function warriorAI(b, dt) {
       b.jabCd = isMerc(b) ? mercCd(b.job) : JAB_CD / ageSpd(b); b.jab = 1;
       if (wasp) splat(foe);
       else if (isMerc(b)) mercHit(b, foe);
-      else { foe.guardT = now + FOE_GUARD / hornX(b); bloodSpray(foe, b); hitFoe(foe, (b.job === 'badger' ? BADGER_DMG : jabDmg() * ageX(b)), b); }
+      else { foe.guardT = now + FOE_GUARD / hornX(b); bloodSpray(foe, b); hitFoe(foe, (b.job === 'badger' ? BADGER_DMG * sickX(b) : jabDmg() * dmgX(b)), b); }
     }
   }
   if (Math.hypot(b.x - player.x, b.y - player.y) > 800) rejoin(b);
@@ -6592,7 +6710,7 @@ function updateStalkers(dt) {
         const pack = foeAlive(f) ? packOf(f) : [], fresh = pack.length && !f.target;
         for (const b of g.m) {
           slashes.push({ x: g.x, y: g.y - 8, a: Math.atan2(g.y - b.p0[1], g.x - b.p0[0]), t0: now, L: 74 + bigOf(f) });
-          if (foeAlive(f)) { bloodSpray(f, { x: b.p0[0], y: b.p0[1] }); hitFoe(f, stabDmg() * AMB_X * ageX(b), null); }
+          if (foeAlive(f)) { bloodSpray(f, { x: b.p0[0], y: b.p0[1] }); hitFoe(f, stabDmg() * AMB_X * dmgX(b), null); }
         }
         if (fresh) rouse(pack);
       }
@@ -6625,7 +6743,7 @@ function updateStalkers(dt) {
   if ((scoutT -= dt) <= 0) { scoutT = 0.2; scout(all.filter(b => !b.amb && !napDam && !b.down && !b.exiting && !inSafeZone(b.x, b.y))); }
 }
 // ---- scouting: one mark for each group of enemies that hasn't noticed the family, over the stalker nearest it
-const FOE_IC = { fox: '🦊', hog: '🐗', jaguar: '🐆', moose: '🦌', dragon: '🐉', drake: '🐲' };
+const FOE_IC = { fox: '🦊', hog: '🐗', jaguar: '🐆', moose: '🦌', dragon: '🐉', drake: '🐲', frog: '🐸' };
 const foeIc = f => wolves.includes(f) ? '🐺' : snakes.includes(f) ? '🐍' : hunters.includes(f) ? '🏹' : eagles.includes(f) ? (f.bird === 'hawk' ? '🐦' : '🦅') : FOE_IC[f.sp] || '🐾';
 function scout(list) {
   const near = new Map();
@@ -6688,7 +6806,7 @@ function stalkerAI(b, dt) {
       b.struck = true; b.lash = 1; b.jabCd = STAB_CD;
       if (Math.hypot(f.x - b.x, f.y - b.y) < 90 + bigOf(f)) {
         slashes.push({ x: f.x - Math.cos(b.a) * 8, y: f.y - 8, a: b.a + 1.2, t0: now, L: 42 });
-        bloodSpray(f, b); hitFoe(f, stabDmg() * ageX(b), b);
+        bloodSpray(f, b); hitFoe(f, stabDmg() * dmgX(b), b);
         if (foeAlive(f) && f.target === b) { b.seenT = SEEN_T; b.mark = null; b.at = false; b.stabT = null; return; } // it turned on the stalker
       }
     } else if (b.stabT >= STAB_OUT) b.stabT = null;
@@ -6788,7 +6906,7 @@ function shootBow(b, foe, up = 10) {
   if (isMerc(b)) { shootQuill(b, foe); return; }
   b.jabCd = BOW_CD / ageSpd(b); b.jab = 1;
   const a = Math.atan2(foe.y - b.y, foe.x - b.x);
-  arrows.push({ x: b.x + Math.cos(a) * 14, y: b.y - up + Math.sin(a) * 14, tx: foe.x, ty: foe.y - 10, foe, dmg: bowDmg() * ageX(b) * (b.seated ? RIDE_DMG : 1), by: b, a, t: 0, stone: tierOf('bow') === 0 });
+  arrows.push({ x: b.x + Math.cos(a) * 14, y: b.y - up + Math.sin(a) * 14, tx: foe.x, ty: foe.y - 10, foe, dmg: bowDmg() * dmgX(b) * (b.seated ? RIDE_DMG : 1), by: b, a, t: 0, stone: tierOf('bow') === 0 });
 }
 function archerAI(b, dt) {
   if (b.mount) return riderAI(b, dt); // (see the giraffes)
@@ -6956,7 +7074,7 @@ function demoAI(b, dt) {
       b.moving = false; b.atSlot = !!sl;
       b.a += angTo(b.a, Math.atan2(t.y - b.y, t.x - b.x)) * Math.min(1, 12 * dt);
       if (b.jabCd <= 0 && !doomed(t.key)) { // (no throw at a block that what's in the air will already open)
-        const dmg = demoDmg() * ageX(b);
+        const dmg = demoDmg() * dmgX(b);
         b.jabCd = DEMO_CD / ageSpd(b); b.jab = 1;
         dynas.push({ x0: b.x, y0: b.y - 10, x: b.x, y: b.y - 10, tx: t.x, ty: t.y, cx: t.cx, cy: t.cy, key: t.key, dmg, t: 0, sz: AGE_SC[b.age || 0], by: b, T: LOOK_T(tierOf('blast')) });
         blastPend.set(t.key, (blastPend.get(t.key) || 0) + dmg);
@@ -8212,7 +8330,7 @@ function workerAI(b, dt, fan) {
       b.chompT -= dt;
       if (b.chompT <= 0) {
         // a swing of the tool (one with n > 1 would cut the trees next to it too; no tier has that now)
-        const c = chopHand(), tg = b.target, dmg = c.dmg * ageX(b);
+        const c = chopHand(), tg = b.target, dmg = c.dmg * dmgX(b);
         b.chompT = c.cd / ageSpd(b); b.chomp = 1;
         damage(tg, dmg, b.x, b);
         if (c.n > 1) for (const tr of nearbyTrees(b.x, b.y, 54).filter(o => o.key !== tg.key).slice(0, c.n - 1)) damage(tr, dmg, b.x, b);
@@ -8240,12 +8358,14 @@ function update(dt) {
   if (pDam && !dark) { damIn.add(pDam); if (player.hp < top) hurtIn(pDam, player.hp / top); }
   healSignal();
   if (player.hp < top) {
-    const rate = dark ? 0 : pDam ? top / HEAL_T * floodHeal(player.x, player.y) : now - hurtT > 4 && !hotAt(player.x, player.y) ? 0.02 * top : 0; // (no trickle in the heat, or it would undo it)
+    const rate = dark ? 0 : pDam ? top / HEAL_T * floodHeal(player.x, player.y) : now - hurtT > 4 && !(player.venT > 0) && !hotAt(player.x, player.y) ? 0.02 * top : 0; // (no trickle in the heat, or it would undo it)
     player.hp = Math.min(top, player.hp + rate * dt);
   }
+  if (pDam && !dark && player.hp >= top) cure(player);
   state.hp = player.hp;
 
   updateWasps(dt);
+  updateVenom(dt);
 
   // family: kits rest at home, workers chop and haul, warriors and archers fight, demolition beavers blast cliffs. You only lead.
   updateNap();
@@ -8297,7 +8417,7 @@ function update(dt) {
     const MX = maxHpOf(b);
     b.chomp = Math.max(0, b.chomp - dt * 5); b.jab = Math.max(0, b.jab - dt * 4); b.jabCd -= dt * hornX(b);
     if (b.hp > MX) b.hp = MX; // (a worker with a Health tier that changes job)
-    if (home && !dark) { damIn.add(dd); if (b.hp < MX) hurtIn(dd, b.hp / MX); b.hp = Math.min(MX, b.hp + MX / HEAL_T * floodHeal(b.x, b.y) * dt); }
+    if (home && !dark) { damIn.add(dd); if (b.hp < MX) hurtIn(dd, b.hp / MX); b.hp = Math.min(MX, b.hp + MX / HEAL_T * floodHeal(b.x, b.y) * dt); if (b.hp >= MX) cure(b); }
     if (b.down && b.hp >= MX) { b.down = false; b.target = null; }
     // the nap takes everyone, fighters in a fight included (the owner's rule: in the safe zone everything naps)
     if (b.down || napDam || b.job === 'idle') {
@@ -9276,7 +9396,7 @@ function drawKit(b, i) {
     ctx.fillText(b.down && !inSafeZone(b.x, b.y) ? '🩹' : 'z z z', b.x, b.y - 24 * sc / 0.8 - Math.sin(now * 3 + i) * 3);
   } else if (b.hp < maxHpOf(b)) {
     const w = 24 * AGE_SC[age], y = b.y - 6 - 30 * sc;
-    hpBar(b.x - w / 2, y, w, 4, w * b.hp / maxHpOf(b), '#ff6b8a');
+    hpBar(b.x - w / 2, y, w, 4, w * b.hp / maxHpOf(b), b.venT > 0 ? '#8fe03a' : '#ff6b8a'); // (green while the poison runs)
   }
   if (b.meat > 0 && !(napDam && !b.moving)) { // the meat it carries, over its head
     const mc = meatCap(b);
@@ -9705,6 +9825,7 @@ function draw() {
   drawRocks(); // the rodents' rocks
   drawSwipes(); // the big solos' blows
   drawBloodDrops();
+  drawVenom();
   for (const p of parts) {
     ctx.globalAlpha = 1 - p.t / p.life;
     ctx.fillStyle = p.c; ctx.fillRect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s);
@@ -10990,7 +11111,7 @@ const ITEM_DO = { // what a tap does; false: nothing happened, so nothing is spe
 // saved), it goes for the nearest enemy that is after somebody, straight over everything, with its own blow. A worker,
 // healer or demolition beaver has none, so it jabs as a warrior would. Its hits pull no enemy onto it.
 function ghostRises(b) {
-  if (hunt.item === 'lantern') ghosts.push({ ...b, ghost: true, t0: now, end: now + GHOST_T, foe: null, target: null, mount: null, seated: false, amb: null, carry: 0, logs: 0, meat: 0, gems: 0, hitT: 0, fightT: 0, backT: 0, jab: 0, jabCd: 0.5, moving: false });
+  if (hunt.item === 'lantern') ghosts.push({ ...b, ghost: true, t0: now, end: now + GHOST_T, foe: null, target: null, mount: null, seated: false, amb: null, carry: 0, logs: 0, meat: 0, gems: 0, hitT: 0, fightT: 0, backT: 0, venT: 0, sick: false, jab: 0, jabCd: 0.5, moving: false });
 }
 function updateGhosts(dt) {
   for (let i = ghosts.length - 1; i >= 0; i--) {
@@ -13206,6 +13327,7 @@ window.__beaver = {
   DAY_LEN, NIGHT_LEN, CYCLE, sleepNight,
   // enemies
   herd, HERD, herdHome, herdSize, newGrazer, updateHerds, hitHerd, bleat, bleats, CRY_R, HERD_RUN, homesNear,
+  frogHome, frogGroup, frogBite, envenom, cure, ill, dmgX, VENOM, VENOM_T, SICK_X,
   wilds, WILD, wildAt, wildHome, newWild, updateWilds, hitWild, rocks, RODENT_OF, rodentHome, throwRock, updateRocks, RODENT_HP, RODENT_DMG, ROCK_RANGE,
   snakes, SNAKE_KINDS, SNAKE_HP, SNAKE_DMG, snakeDen, snakeGroup, updateSnakes, hitSnake,
   GRACE_T, graced, dropSpot, atStore, exitSpot, STORE_PAD, get napDamNow() { return napDam; }, wolves, WOLF_KINDS, clearingAt, gladeAt, bareCell, CLEARINGS, packSize, packGrow, soloStats, SOLO, swipes, HUNTER_KINDS, kindRoll, wildMix, popNest, wolfMix, kindShares, KIND_X, lvMul, LV_PACK, LV_SOLO, LV_STEP, LV_GROW, mainLevel, LV_FROM, LV_EARLY, EAGLE_KINDS, EAGLE_HP, EAGLE_DMG, BIRD, EAGLE_WARN, eagleR, HAWK_HP, HAWK_DMG, birdTerritory, hawkTerritory, spawnPack, zombies, spawnZombie, spawnHorde, eagles, eagleTerritory,
