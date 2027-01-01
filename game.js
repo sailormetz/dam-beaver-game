@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798828582;
+const BUILD = 1798829018;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -2151,18 +2151,19 @@ function treeAt(cx, cy) {
 // `H` px high. It lies wholly inside its square, land and open ground (no cliff, river or lake under any of it), on the spot of
 // HILL_TRIES with the fewest trees, as a forest's crowns hide the ground.
 const HILLS = !/[?&]hills=0\b/.test(location.search);
-const HILL = { // shade: the shadow round its edge (rgb, and how strong at its darkest)
-  N: { tile: 20, some: 0.75, R: [4.2, 5.8], H: [66, 92], sd: 400, shade: [84, 112, 150, 0.5] },
-  W: { tile: 9, some: 0.8, R: [1.5, 2.3], H: [20, 31], sd: 420, shade: [48, 62, 20, 0.42] },
-  S: { tile: 36, some: 0.7, R: [4.8, 5.4], H: [40, 54], sd: 440, shade: [2, 20, 14, 0.62] },
+const HILL = { // shade: the shadow round its edge (rgb, and how strong at its darkest); light: what makes it lighter than the ground (rgb, and how much more of it this land needs: snow is nearly white already)
+  N: { tile: 20, some: 0.75, R: [4.2, 5.8], H: [66, 92], sd: 400, shade: [84, 112, 150, 0.5], light: [255, 255, 255, 2.1] },
+  W: { tile: 9, some: 0.8, R: [1.5, 2.3], H: [20, 31], sd: 420, shade: [48, 62, 20, 0.42], light: [226, 236, 140, 1] },
+  S: { tile: 36, some: 0.7, R: [4.8, 5.4], H: [40, 54], sd: 440, shade: [2, 20, 14, 0.62], light: [126, 204, 138, 0.8] },
 };
 const HILL_TRIES = 14, HILL_FROM = 40, HILL_PX = 2; // none nearer the start than HILL_FROM cells; HILL_PX: world px to a pixel of its shading
 const hillMemo = new Map();
 // How a hill looks, tuned in hill-preview.html (change it there first). rim / top: how far in from its edge the shadow
 // reaches on the dark side / the lit side, of the way to the middle; back: how strong the lit side's is, of the dark side's;
 // fade: how it thins inward (1 evenly, more: sooner); dark: the whole shadow's strength; cast: px it spills out past the
-// foot on the dark side; soft: how gently the slope starts (0 a dome, steepest at its foot; 1 a swell); deep: its depth up the screen, of its width
-const HILL_LOOK = { rim: 0.4, top: 0.18, back: 0.22, fade: 2, dark: 1, cast: 0, soft: 0, deep: 1 };
+// foot on the dark side; glow: how much lighter than the ground the hill is; full: how near its foot it is fully so; lean: how
+// much less so on the dark side; soft: how gently the slope starts (0 a dome, steepest at its foot; 1 a swell); deep: its depth up the screen, of its width
+const HILL_LOOK = { rim: 0.4, top: 0.18, back: 0.22, fade: 2, dark: 1, cast: 0, soft: 0, deep: 1, glow: 0, full: 0.6, lean: 0.4 };
 function hillLook(o) { Object.assign(HILL_LOOK, o); for (const h of hillMemo.values()) if (h) h.cv = null; godTiles.clear(); godTilePx = 0; }
 // how far out from a hill's middle a place is: 1 at its foot
 function hillR(h, x, y) {
@@ -2234,7 +2235,7 @@ function hillH(x, y) {
 // right), clean at the foot and fading inward (the owner's; lit tops and bands of shade were "too complicated"). Painted
 // once; each pixel is the bit of ground that is drawn there once raised
 function hillArt(h) {
-  const q = HILL[h.land].shade, K = HILL_LOOK, out = h.out = h.R * 1.3 + K.cast, n = Math.ceil(out * 2 / HILL_PX), c = document.createElement('canvas'); c.width = n; c.height = n + Math.ceil(h.H / HILL_PX);
+  const q = HILL[h.land].shade, lt = HILL[h.land].light, K = HILL_LOOK, out = h.out = h.R * 1.3 + K.cast, n = Math.ceil(out * 2 / HILL_PX), c = document.createElement('canvas'); c.width = n; c.height = n + Math.ceil(h.H / HILL_PX);
   const g = c.getContext('2d'), img = g.createImageData(c.width, c.height);
   for (let j = 0; j < c.height; j++) for (let i = 0; i < n; i++) {
     const x = h.x - out + (i + 0.5) * HILL_PX, Y = h.y - out - h.H + (j + 0.5) * HILL_PX; let y = Y;
@@ -2243,7 +2244,10 @@ function hillArt(h) {
     const side = smooth((away + 0.5) / 1.4), px = (1 - r) * h.R; // px: how far inside the foot
     const spill = K.cast * lerp(0.25, 1, side); // (little on the lit side, or it shows as a halo)
     const a = r < 1 ? clamp01(1 - (1 - r) / lerp(K.top, K.rim, side)) ** K.fade * (spill ? 1 : clamp01(px / 3)) : spill ? clamp01(1 + px / spill) ** 2 : 0;
-    const o = (j * n + i) * 4; img.data[o] = q[0]; img.data[o + 1] = q[1]; img.data[o + 2] = q[2]; img.data[o + 3] = 255 * Math.min(1, q[3] * K.dark) * lerp(K.back, 1, side) * a;
+    const dark = Math.min(1, q[3] * K.dark) * lerp(K.back, 1, side) * a; // the shadow lies over the light
+    const lit = r < 1 ? Math.min(1, K.glow * lt[3]) * smooth((1 - r) / Math.max(0.03, 1 - K.full)) * (1 - K.lean * smooth((away * r + 0.5) / 1.4)) * (1 - dark) : 0, A = dark + lit;
+    const o = (j * n + i) * 4; if (A > 0) for (let k = 0; k < 3; k++) img.data[o + k] = (q[k] * dark + lt[k] * lit) / A;
+    img.data[o + 3] = 255 * A;
   }
   g.putImageData(img, 0, 0);
   return c;
