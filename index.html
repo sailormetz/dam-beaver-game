@@ -607,7 +607,7 @@
       <li><i class="em">🌩️</i><span>Every 7th day a storm hits your biome for 60 seconds. Walk out of the biome to escape.</span></li> -->
     </ul></section>
     <section><h3><i class="em">🪚</i>Build</h3><ul>
-      <li><i class="em">🌊</i><span>Dig canals out from the water, then build new dams beside them for shorter hauls.</span></li>
+      <li><i class="em">🌊</i><span>Dig canals out from the water, then build new dams beside them. Wood dropped in water that leads to a dam <b>floats home</b> by itself.</span></li>
     </ul></section>
     <section><h3><i class="em">🎒</i>Ravens and treasures</h3><ul>
       <li><i class="em">🐦‍⬛</i><span>A <b>wise raven</b> sits in a tall dead tree. Feed him 🥩 and he marks a treasure on your map, farther out and in another biome.</span></li>
@@ -632,7 +632,7 @@
 // then keeps that pair for ten minutes and through tab restores. If they differ: reload fresh (a new address, so the
 // phone's cache is skipped), every few seconds, up to MAX times; after that run whatever came (__pageV = 0).
 (function () {
-  var V = 1798775455, KEY = 'db3_vtry', MAX = 8, tries = 0;
+  var V = 1798776895, KEY = 'db3_vtry', MAX = 8, tries = 0;
   try { tries = +sessionStorage.getItem(KEY) || 0; } catch (e) {}
   window.__pageV = tries < MAX ? V : 0;
   function ok() {

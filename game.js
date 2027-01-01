@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798775455;
+const BUILD = 1798776895;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1000,6 +1000,157 @@ function backByWater(b, gx, gy, sp, dt) {
   if (b.bWay.stuck) b.dry = true;
   b.bWay = null; b.bT = 1.2; // out of the water: walk to the crew
   return false;
+}
+
+// ---------- floating wood ----------
+// THE OWNER'S (2027-01-01): "logs floating down canals". A logger with a full load takes it to water that leads to a
+// dam when that is nearer than a dam, drops it in and goes straight back to work; the wood floats to the dam nearest
+// by water. Every water counts (canals, the river and its arms, the tangles, a lake a canal joins), as long as it is
+// joined to a dam.
+// WOOD IS NEVER LOST: a load in the water is a record of how much (n) and when it arrives (t, secs left), paid on time
+// whatever its picture does, and saved (db3_float). Nothing may make the payment wait for the picture.
+// floatMap is its own map of the water, px to swim to the nearest dam from each cell, as waterDist is but not stopped
+// at WATER_MAX: it goes FLOAT_OUT cells past you and your farthest dam, grows a little each frame (FLOAT_MS) and is
+// never made afresh, since water is only ever added (canals, dams, Grows) and so a way home only gets shorter.
+const FLOAT_SP = 300 * SWIM, FLOAT_MAX = 60; // px/s: a hauling kit's pace in water; secs a load takes at most
+const FLOAT_SEEK = 60, FLOAT_OUT = 200, FLOAT_MS = 2, FLOAT_UP = 3; // cells a logger looks for water in; (see above); ms a frame; secs to get up to speed, so you see them drift off
+const flTiles = new Map(), flHeap = []; // 64 x 64 cells a tile -> px to the nearest dam; the search's open cells
+let flEdge = [], flDams = '', flDug = 0, flR = 0; // cells stopped at the map's edge; the dams, canal cells and radius it was last given
+const flKey = (cx, cy) => ((cx >> 6) + 5000) * 10000 + (cy >> 6) + 5000;
+function floatD(cx, cy) { const t = flTiles.get(flKey(cx, cy)); return t ? t[((cy & 63) << 6) + (cx & 63)] : Infinity; } // Infinity: no way to a dam known
+function floatPut(c, cx, cy) {
+  const k = flKey(cx, cy); let t = flTiles.get(k);
+  if (!t) flTiles.set(k, t = new Float64Array(4096).fill(Infinity));
+  t[((cy & 63) << 6) + (cx & 63)] = c; heapPush(flHeap, [c, cx, cy]);
+}
+function floatMap(ms) {
+  const dams = allDams(), dk = dams.map(d => d.cx + ',' + d.cy + ',' + d.lv).join(';');
+  if (canals.size < flDug) { flTiles.clear(); flHeap.length = 0; flEdge = []; flDams = ''; flDug = flR = 0; } // (only a test takes canals away)
+  let far = Math.hypot(player.x, player.y) / CELL;
+  for (const d of dams) far = Math.max(far, Math.hypot(d.cx, d.cy));
+  const R = Math.ceil((far + FLOAT_OUT) / 100) * 100;
+  if (R > flR) { flR = R; for (const e of flEdge) heapPush(flHeap, [floatD(e[0], e[1]), e[0], e[1]]); flEdge = []; }
+  if (dk !== flDams) { // the water of each dam's pond and cove is home
+    flDams = dk;
+    for (const d of dams) {
+      const c = coveOf(d), r = Math.ceil((d.r + c.r * 2 + 80) / CELL);
+      for (let y = d.cy - r; y <= d.cy + r; y++) for (let x = d.cx - r; x <= d.cx + r; x++) {
+        const px = (x + 0.5) * CELL, py = (y + 0.5) * CELL;
+        if (floatD(x, y) > 0 && isWater(x, y) && (Math.hypot(px - d.x, py - d.y) < d.r + 10 || inCove(d, px, py, 10))) floatPut(0, x, y);
+      }
+    }
+  }
+  if (canals.size > flDug) { // canals dug since: on from the water round them
+    let n = 0;
+    for (const k of canals) {
+      if (n++ < flDug) continue;
+      const [cx, cy] = k.split(',').map(Number);
+      for (const [u, v] of NEAR8) { const c = floatD(cx + u, cy + v); if (c < Infinity) heapPush(flHeap, [c, cx + u, cy + v]); }
+    }
+    flDug = canals.size;
+  }
+  const end = performance.now() + ms;
+  for (let n = 1; flHeap.length && (n % 32 || performance.now() < end); n++) {
+    const [c, cx, cy] = heapPop(flHeap);
+    if (c > floatD(cx, cy)) continue;
+    if (cx * cx + cy * cy > flR * flR) { flEdge.push([cx, cy]); continue; }
+    swimSteps(cx, cy, isWater, (x, y, w) => { if (c + w < floatD(x, y)) floatPut(c + w, x, y); });
+  }
+}
+// the next cell on the way to a dam, or null at its edge
+function floatNext(cx, cy) {
+  const c = floatD(cx, cy); let bs = Infinity, to = null;
+  if (c > 0 && c < Infinity) swimSteps(cx, cy, (x, y) => floatD(x, y) < Infinity, (x, y, w) => { const v = floatD(x, y); if (v < c && v + w < bs) { bs = v + w; to = [x, y]; } });
+  return to;
+}
+// where a logger at b can drop its load: the nearest water with a way to a dam, if it is nearer than a dam
+function floatSpot(b) {
+  const hd = dropSpot(b), cx = Math.floor(b.x / CELL), cy = Math.floor(b.y / CELL);
+  let best = Math.min(Math.hypot(hd.x - b.x, hd.y - b.y) - 30, FLOAT_SEEK * CELL), spot = null;
+  const look = (x, y) => {
+    const v = floatD(x, y); if (!(v > 0 && v < Infinity)) return;
+    const [px, py] = cellNear(x, y, b.x, b.y), d = Math.hypot(px - b.x, py - b.y);
+    if (d < best && inZone(px, py) && canStand(px, py) && !shutNear(px, py, 10)) { best = d; spot = { x: px, y: py, d }; }
+  };
+  look(cx, cy);
+  for (let r = 1; (r - 1) * CELL < best; r++) { // ring by ring, nearest first
+    for (let i = -r; i <= r; i++) { look(cx + i, cy - r); look(cx + i, cy + r); }
+    for (let i = 1 - r; i < r; i++) { look(cx - r, cy + i); look(cx + r, cy + i); }
+  }
+  return spot;
+}
+const floats = []; // { n: wood, t: secs until it is paid, k: logs drawn, x, y: its picture, at: the cell it is making for, s: px/s, gone: secs since it was paid }
+// One frame of a hauling logger with wood. In water that leads to a dam it drops the wood there; else it makes for
+// some. False when it should carry on to the dam: no such water near, no way to it, or full of meat (that goes by
+// hand, as gems do). Its load is its own until the moment it is in `floats`.
+function haulToFloat(b, sp, dt) {
+  const v = floatD(Math.floor(b.x / CELL), Math.floor(b.y / CELL)), fullMeat = (b.meat || 0) >= meatCap(b);
+  if (v > 0 && v < Infinity) {
+    floats.push({ n: b.carry, t: Math.min(FLOAT_MAX, v / FLOAT_SP + FLOAT_UP / 2), k: Math.max(1, Math.min(4, b.logs || 1)), x: b.x, y: b.y, a: b.a, at: null, s: 0, gone: 0 });
+    b.carry = 0; b.fl = null;
+    if (!fullMeat) { b.hauling = false; b.back = true; b.bT = 0; b.bWay = b.way = null; b.dry = false; }
+    for (let i = 0; i < 6; i++) chip(b.x + (Math.random() - .5) * 20, b.y - 4, i % 2 ? '#bfe6ff' : '#8b5a2b');
+    return true;
+  }
+  if (fullMeat || b.noFl) return false;
+  if (!b.fl) {
+    if ((b.flT = (b.flT || 0) - dt) > 0) return false;
+    b.flT = 1.2; b.fl = floatSpot(b);
+    if (!b.fl) return false;
+    b.flLeft = b.fl.d / sp * 3 + 4; // secs it may take to get there, cliffs and all
+  }
+  if ((b.flLeft -= dt) > 0 && kitWalk(b, b.fl.x, b.fl.y, sp, dt, 0)) return true;
+  b.fl = null; b.noFl = true; // can't get there: this load goes by land
+  return false;
+}
+function updateFloats(dt) {
+  floatMap(FLOAT_MS);
+  for (let i = floats.length - 1; i >= 0; i--) {
+    const f = floats[i];
+    if (f.gone) { if ((f.gone += dt) > 0.6) { floats.splice(i, 1); continue; } }
+    else if ((f.t -= dt) <= 0) {
+      state.wood += f.n; state.total += f.n; f.gone = 0.001;
+      if (onScreen(f.x, f.y, 0)) floatText(f.x, f.y - 24, '+' + fmt(Math.max(1, f.n)) + ' 🪵', '#7fffa0', 15);
+    }
+    // its picture: along the middle of the cells, a little behind itself, which rounds the corners
+    f.s = Math.min(FLOAT_SP, f.s + FLOAT_SP / FLOAT_UP * dt);
+    if (!f.at) { f.lx = f.x; f.ly = f.y; const c = [Math.floor(f.x / CELL), Math.floor(f.y / CELL)]; f.at = floatNext(...c); }
+    for (let go = f.s * dt; go > 0 && f.at;) {
+      const tx = (f.at[0] + 0.5) * CELL, ty = (f.at[1] + 0.5) * CELL, d = Math.hypot(tx - f.lx, ty - f.ly);
+      if (d > go) { f.lx += (tx - f.lx) / d * go; f.ly += (ty - f.ly) / d * go; break; }
+      go -= d; f.lx = tx; f.ly = ty;
+      const to = floatNext(...f.at); if (!to) break;
+      f.at = to;
+    }
+    const e = 1 - Math.exp(-dt / 0.15), dx = (f.lx - f.x) * e, dy = (f.ly - f.y) * e;
+    f.x += dx; f.y += dy;
+    if (Math.hypot(dx, dy) > 0.3) f.a += angTo(f.a, Math.atan2(dy, dx)) * Math.min(1, 8 * dt);
+  }
+}
+function drawFloats() { // on the water, under everything that stands
+  for (const f of floats) {
+    if (!onScreen(f.x, f.y, 40)) continue;
+    ctx.save(); ctx.globalAlpha = 1 - Math.min(1, f.gone / 0.6);
+    ctx.translate(f.x, f.y + Math.sin(now * 4 + f.n) * 1.5); ctx.rotate(f.a); ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2; // its wake
+    for (const q of [-1, 1]) { ctx.beginPath(); ctx.moveTo(-16, q * (f.k * 3.5 + 1)); ctx.lineTo(-34, q * (f.k * 3.5 + 7)); ctx.stroke(); }
+    for (let i = 0; i < f.k; i++) {
+      const y = (i - (f.k - 1) / 2) * 7.5, x = i % 2 ? 2.5 : -2;
+      ctx.strokeStyle = '#4a2d16'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(x - 14, y); ctx.lineTo(x + 14, y); ctx.stroke();
+      ctx.strokeStyle = i % 2 ? '#8b5a2b' : '#9a6733'; ctx.lineWidth = 6.5; ctx.beginPath(); ctx.moveTo(x - 14, y); ctx.lineTo(x + 14, y); ctx.stroke();
+      ctx.fillStyle = '#e1b77e'; ctx.beginPath(); ctx.arc(x + 14.5, y, 2.6, 0, 7); ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+function saveFloats() { // (called by save(), beside the wood itself, so a load is never in both or in neither)
+  try { localStorage.setItem('db3_float', JSON.stringify(floats.filter(f => !f.gone).map(f => [Math.round(f.n * 100) / 100, Math.round(f.t * 10) / 10, f.k, Math.round(f.x), Math.round(f.y)]))); } catch (e) {}
+}
+function loadFloats() { // (on the script's last lines)
+  if (NOSAVE) return;
+  try {
+    for (const [n, t, k, x, y] of JSON.parse(localStorage.getItem('db3_float') || '[]')) if (n > 0) floats.push({ n, t: Math.min(FLOAT_MAX, t || 0), k: k || 1, x: x || 0, y: y || 0, a: 0, at: null, s: 0, gone: 0 });
+  } catch (e) {}
 }
 
 // ---------- strategy ----------
@@ -2883,7 +3034,7 @@ function load() {
   if (NOSAVE) return; // the formation test and the god's-eye view start from nothing and leave the save alone
   if (/[?&]reset\b/.test(location.search)) {
     delCookie('db3_save'); delCookie('db3_build_open');
-    for (const k of ['db3_forest', 'db3_build', 'db3_camps', 'db3_homes', 'db3_secs', 'db3_event', 'db3_hunt', 'db3_friends', 'db3_band']) localStorage.removeItem(k);
+    for (const k of ['db3_forest', 'db3_build', 'db3_camps', 'db3_homes', 'db3_secs', 'db3_event', 'db3_hunt', 'db3_friends', 'db3_band', 'db3_float']) localStorage.removeItem(k);
     { const q = new URLSearchParams(location.search); q.delete('reset'); const rest = q.toString(); history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '')); }
     return;
   }
@@ -3043,7 +3194,7 @@ function save() {
   })));
   // beavers growing up always tick, so this is written every save
   try { localStorage.setItem('db3_build', JSON.stringify({ dv: 2, rv: 1, rk: restKey, c: [...canals], x: [...blasted], h: [...cliffDmg].map(([k, d]) => [k, Math.round(d * 10) / 10]), d: outposts.map(o => [o.cx, o.cy, o.lv, o.pd[0], o.pd[1]]), nm: [...damNames], g: growing.map(g => [g.key, g.age, 0, Math.round(g.t), r(g.carry)]) })); } catch (e) {}
-  saveEvent(); saveHunt(); saveFriends(); saveBand();
+  saveEvent(); saveHunt(); saveFriends(); saveBand(); saveFloats();
   if (homesDirty) { // (a home's timer runs while it is dirty, so this is written until every one has run out)
     const out = {}; let ticking = false;
     for (const k in homes) out[k] = [...homes[k]].map(([key, r]) => { if (r.t > 0) ticking = true; const o = [key, r.g, Math.ceil(r.t)]; if (r.at) o.push([r.at.cx, r.at.cy]); if (r.at && r.old) o.push(r.old.map(c => [c.cx, c.cy])); return o; });
@@ -7779,7 +7930,8 @@ function workerAI(b, dt, fan) {
   // full: waddle to the nearest dam and stash it there
   const haulSp = HAUL_SPEED[b.age || 0]; // its pace to the dam and back, by age
   if (b.carry >= kcap - 0.001 || (b.meat || 0) >= meatCap(b) || (b.hauling && (b.carry > 0 || b.meat > 0))) { // (full of wood or of meat)
-    if (!b.hauling) { b.hauling = true; b.target = null; b.meatT = null; b.way = null; b.dry = false; }
+    if (!b.hauling) { b.hauling = true; b.target = null; b.meatT = null; b.way = null; b.dry = false; b.fl = null; b.noFl = false; b.flT = 0; }
+    if (b.carry > 0 && haulToFloat(b, haulSp, dt)) return; // wood goes into the nearest water that leads to a dam (floating wood)
     haulHome(b, haulSp, dt);
     return;
   }
@@ -7900,6 +8052,7 @@ function update(dt) {
   updateGiraffes(dt);
   updateStalkers(dt);
   updateMeat(dt);
+  updateFloats(dt);
   for (const b of buddies) {
     if (b.hitT > 0) b.hitT -= dt;
     // a fighter's tail blinks from the moment it has a foe until FIGHT_BLINK seconds after the fight ends (b.fighting
@@ -9219,6 +9372,7 @@ function draw() {
     const l = 8 * Math.sin(now * 1.1 + hash(cx, cy, 354) * 6.3), x = (cx + 0.3 + 0.4 * hash(cx, cy, 355)) * CELL, y = (cy + 0.5) * CELL;
     if (l > 1) { ctx.moveTo(x - l, y); ctx.lineTo(x + l, y); }
   } ctx.stroke(); }
+  drawFloats();
   for (const d of nearDams) drawCove(d);
   for (const d of nearDams) drawDam(d);
   drawStormGround(c0x, c1x, c0y, c1y);
@@ -12500,6 +12654,7 @@ const metres = px => Math.round(px / CELL * M_PER_CELL) + ' m';
 const UNIT_HELP = {
   worker: { len: 7.6, scene: sceneWorker, lines: () => [
     ['🪓', '<b>Chop trees</b> around you and run the wood to the nearest dam.'],
+    ['🌊', 'Or drop it in <b>nearer water</b> that leads to a dam: it floats home.'],
     ['🥩', 'Fetch <b>meat</b> before it spoils.'],
     ['⚠️', 'Can\'t fight. Keep them guarded.']] },
   demo: { len: 7.4, scene: sceneDemo, lines: () => [
@@ -12783,7 +12938,7 @@ $('setReset').onclick = e => { e.stopPropagation(); for (const k in VIEW_SET) se
 // exists: opening it asks canalSpot() -> treeAt() -> campClearing(), which reads constants declared far below the
 // build section, and run from there it threw before the first frame whenever a tree cell was in reach of the player
 // (a green screen on every load until the cookie was cleared).
-loadHunt(); loadFriends(); loadBand(); huntSetup(); refreshBag(); // (before anything asks for a tree near one)
+loadHunt(); loadFriends(); loadBand(); loadFloats(); huntSetup(); refreshBag(); // (before anything asks for a tree near one)
 setBuild(getCookie('db3_build_open') === '1');
 loadEvent(); // (an event that was running when the game was last saved)
 for (const d of allDams()) clearDamGround(d); // (dams built before ponds needed clear ground: no block over the water)
@@ -12832,6 +12987,7 @@ window.__beaver = {
   spawnMate, mateFar, MATE_RESPAWN, get mateDebt() { return mateDebt; }, byState, nestRoom, nestHasRoom, LITTER, birth, leavers,
   // dams, canals, water routes
   allDams, outposts, restDam, damAt, damZone, inSafeZone, damGrowCost, damBuildCost, outpostCost, outpostSpot, placeOutpost, damNames, damName, nameDam,
+  floats, floatD, floatNext, floatSpot, floatMap, updateFloats, FLOAT_SP, FLOAT_MAX, get flOpen() { return flHeap.length; }, get flR() { return flR; },
   canals, canalSpot, digCanal, setDigging, canalArt, DIG_R, CANAL_SEEK, waterDist, get openWater() { return openWater; }, waterAfresh() { waterKey = waterDams = ''; }, haulRoute, backRoute,
 
   // lily ponds (where beavers grow up)
