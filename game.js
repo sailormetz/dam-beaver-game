@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798828035;
+const BUILD = 1798828159;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -341,7 +341,8 @@ const FORMTEST = /[?&]formtest\b/.test(location.search);
 // ?godview: a free camera over the world at the game's zoom, with no beaver, family, enemies or HUD (the owner's, to
 // look over the terrain; see the god's-eye view section). Like the formation test it neither reads nor writes the save.
 const GODVIEW = /[?&]godview\b/.test(location.search);
-const NOSAVE = FORMTEST || GODVIEW;
+const WALK = !GODVIEW && /[?&]walk\b/.test(location.search); // the walk test: see walkStart
+const NOSAVE = FORMTEST || GODVIEW || WALK;
 const WX_FORCE = ((/[?&]weather=([nesw]+)/i.exec(location.search) || [])[1] || '').toUpperCase(); // ?weather=nesw: those biomes have their weather every day, for testing
 let restKey = '';                   // damKey of the dam you were last in, where free beavers and nesting females are ('' = not known yet; see restDam)
 let mateDebt = [];                 // seconds left on each of those waits (declared up here because load() fills it)
@@ -12559,13 +12560,14 @@ body.god #map:not(.hidden) ~ #godUi, body.god #help:not(.hidden) ~ #godUi { disp
   document.head.appendChild(st);
   const ui = document.createElement('div'); ui.id = 'godUi';
   ui.innerHTML = `<div id="godTx"></div><div id="godBtns"><button id="godOut" aria-label="Zoom out">−</button><button id="godIn" aria-label="Zoom in">+</button>` +
-    `<button id="godHome" aria-label="Back to the start">🏠</button><button id="godMap" aria-label="Map">🗺️</button><button id="godMk" aria-label="Show or hide ravens and treasures">❓</button><span id="godZ">100%</span></div>`;
+    `<button id="godHome" aria-label="Back to the start">🏠</button><button id="godMap" aria-label="Map">🗺️</button><button id="godMk" aria-label="Show or hide ravens and treasures">❓</button><button id="godWalk" aria-label="Walk here with a beaver family">🦫</button><span id="godZ">100%</span></div>`;
   document.body.appendChild(ui); $godTx = $('godTx');
   const at = (new URLSearchParams(location.search).get('at') || '').split(',').map(Number);
   if (at.length === 2 && at.every(Number.isFinite)) { player.x = at[0] / M_PER_CELL * CELL; player.y = at[1] / M_PER_CELL * CELL; godZoom(GOD_LIVE); }
   $('godOut').onclick = () => godZoom(1); $('godIn').onclick = () => godZoom(-1);
   $('godHome').onclick = () => { player.x = 0; player.y = 0; };
   $('godMap').onclick = () => setMap(true);
+  $('godWalk').onclick = () => goView('walk');
   $('godMk').onclick = () => { godMarks = !godMarks; godPick = -1; $('godMk').style.opacity = godMarks ? 1 : 0.5; };
   // keys: ours, ahead of the game's handler, so no hotkey buys, builds or opens anything (M and Esc still reach the map)
   addEventListener('keydown', e => {
@@ -12595,6 +12597,57 @@ body.god #map:not(.hidden) ~ #godUi, body.god #help:not(.hidden) ~ #godUi { disp
   cv.addEventListener('pointerup', end, true); cv.addEventListener('pointercancel', end, true);
   let wheelT = 0; // one step at a time: a trackpad sends dozens of wheel events a swipe
   cv.addEventListener('wheel', e => { e.preventDefault(); if (e.deltaY && e.timeStamp - wheelT > 120) { wheelT = e.timeStamp; godZoom(e.deltaY > 0 ? 1 : -1); } }, { passive: false });
+}
+// ---------- the walk test ----------
+// ?walk&at=x,y (metres): the real game with a small family set down anywhere, to try the land on foot (the owner's:
+// "I need to be able to test. Right now I can't in godview"). God view's 🦫 opens it where you are looking and its 👁️ goes back.
+// Your save is neither read nor written, it stays day, nobody can be hurt and there are no enemies unless 🐺 is on.
+// N, W and S set you at the foot of a hill of that land, the next one at each tap.
+const WALK_FAM = { worker: 3, warrior: 3, archer: 3, demo: 1 }, WALK_WOOD = 5000;
+let walkFoes = false;
+function goView(mode) { // god view or the walk test, at this same place
+  const q = new URLSearchParams(location.search), m = v => Math.round(v / CELL * M_PER_CELL);
+  const keep = [...q].filter(([k]) => !['godview', 'walk', 'at'].includes(k)).map(([k, v]) => `&${k}=${v}`).join('');
+  location.href = `${location.pathname}?${mode}&at=${m(player.x)},${m(player.y)}${keep}`;
+}
+function walkTo(x, y) {
+  [player.x, player.y] = openSpot(x, y);
+  buddies.forEach((b, i) => { [b.x, b.y] = openSpot(player.x + Math.cos(i * 2.4) * (40 + i * 5), player.y + Math.sin(i * 2.4) * (40 + i * 5)); b.target = null; b.hauling = b.back = false; });
+}
+const walkHills = {}, walkNext = {};
+function walkHill(land) { // the barest hills from 120 to 600 m out, in turn
+  const T = HILL[land].tile, K = Math.ceil(200 / T);
+  if (!walkHills[land]) {
+    const L = walkHills[land] = []; walkNext[land] = 0;
+    for (let y = -K; y < K; y++) for (let x = -K; x < K; x++) { const h = hillIn(land, x, y); if (h && Math.hypot(h.x, h.y) < 200 * CELL && hillK(h) === 1) L.push(h); }
+    L.sort((a, b) => b.bare - a.bare);
+  }
+  const h = walkHills[land][walkNext[land]++ % walkHills[land].length];
+  if (h) walkTo(h.x, h.y + h.R + 60);
+}
+function walkStep() {
+  state.cycle = 30; player.hp = maxHp();
+  for (const b of buddies) b.hp = maxHpOf(b);
+  if (!walkFoes) for (const l of [wolves, snakes, eagles, wilds, hunters, camps, wasps]) l.length = 0;
+}
+function walkStart() {
+  state.ventured = true; state.wood = WALK_WOOD;
+  for (const job in WALK_FAM) for (let i = 0; i < WALK_FAM[job]; i++) { newKit(job, player.x, player.y); state.fam[job]++; }
+  const at = (new URLSearchParams(location.search).get('at') || '').split(',').map(Number);
+  if (at.length === 2 && at.every(Number.isFinite)) walkTo(at[0] / M_PER_CELL * CELL, at[1] / M_PER_CELL * CELL); else walkHill('W');
+  const st = document.createElement('style');
+  st.textContent = `#walkUi { position: fixed; left: 8px; top: 108px; z-index: 5; display: flex; gap: 5px; }
+#walkUi button { min-width: 42px; height: 42px; padding: 0 6px; border-radius: 12px; border: 2.5px solid #3b2412; background: #8a5a2e; color: #fff3dc;
+  font: 900 15px sans-serif; box-shadow: 0 4px 0 #3b2412; touch-action: manipulation; cursor: pointer; }
+#walkUi button.on { background: #a33a2a; }`;
+  document.head.appendChild(st);
+  const ui = document.createElement('div'); ui.id = 'walkUi';
+  ui.innerHTML = '<button data-h="N" aria-label="A hill in the north">⛰️N</button><button data-h="W" aria-label="A hill in the west">⛰️W</button><button data-h="S" aria-label="A hill in the south">⛰️S</button>' +
+    '<button data-w aria-label="Enemies on or off">🐺</button><button data-g aria-label="Back to god view">👁️</button>';
+  document.body.appendChild(ui);
+  ui.querySelectorAll('[data-h]').forEach(b => { b.onclick = () => { walkHill(b.dataset.h); b.blur(); }; });
+  ui.querySelector('[data-w]').onclick = e => { walkFoes = !walkFoes; e.currentTarget.classList.toggle('on', walkFoes); e.currentTarget.blur(); };
+  ui.querySelector('[data-g]').onclick = () => goView('godview');
 }
 const GOD_LAND = { N: 'North (snow)', W: 'West (autumn)', S: 'South (rainforest)', E: 'East (savanna)' };
 function godStep(dt) {
@@ -13215,6 +13268,7 @@ function frame(t) {
   if (mapOpen) { drawMap(); requestAnimationFrame(frame); return; } // the world waits while you read the map
   if (bagOpen) { requestAnimationFrame(frame); return; } // and while you look through your treasures
   if (GODVIEW) { godStep(dt); godDraw(); godMarkers(); requestAnimationFrame(frame); return; }
+  if (WALK) walkStep();
   update(dt);
   updateLead(dt);
   document.body.classList.toggle('safe', inSafeZone(player.x, player.y));
@@ -13272,6 +13326,7 @@ loadEvent(); // (an event that was running when the game was last saved)
 for (const d of allDams()) clearDamGround(d); // (dams built before ponds needed clear ground: no block over the water)
 if (FORMTEST) formTestStart();
 if (GODVIEW) godStart();
+if (WALK) walkStart();
 loadView();
 refreshUI();
 // a new game starts with no family at all: point the player at the first thing to do
@@ -13284,7 +13339,7 @@ refreshStance();
 
 // ---------- debug hook ----------
 // Tests drive the game from the console through window.__beaver (see CLAUDE.md, Running and testing locally).
-window.__beaver = { HILL, drawAll: draw, hillK, hillIn, hillH, hillMemo,
+window.__beaver = { HILL, WALK, walkHill, walkTo, drawAll: draw, hillK, hillIn, hillH, hillMemo,
   MERCS_ON,
   updateMercs, giraffeN,
   // the mercenaries
