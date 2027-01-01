@@ -28,7 +28,7 @@ The entries further down were written for `dam-beaver` and describe ladders, tre
 - **Building is dams and canals only.** Nurseries were removed (all their code; `#bNursery` is kept hidden in `index.html` for an older `game.js`; a save's `db3_build.n` is ignored). **Dam prices (the owner's, 2026-12-19):** new dam `damBuildCost(i)` = `DAM_FIRST` 1,000 (1,500 until 2026-12-21, the owner's) + `DAM_ADD` 500 × i(i + 1)/2, so 1,000, 1,500, 2,500, 4,000, 6,000 (the owner's, later on 2026-12-19; it was 1,500 × (i + 1), and 1,000 × (i + 1) before that); **every dam grows `DAM_GROWS` 5 times** (4 until 2026-12-21, the owner's: a full dam is 8 room; the home dam's fifth Grow 400, also the owner's) (`damFull`; the home dam too), a built dam's Grows each `GROW_PART` 50% of its build price, the home dam's `HOME_GROWS` 50 / 100 / 150 / 250 / 400, and **a Grow gives `POP_PER` 1 room** (later the same day; it was 3 Grows of 2 room, the home dam's 50 / 200 / 500). (It was 2,000 + 3,000 a dam, 5 Grows rising to 1,000 under the next, and the home dam uncapped at 50 × 3^lv.) `CANAL_COST` 5 a step (10 until 2026-12-22, the owner's; the `#bCanal` label is written by hand).
 - Checked with `__beaver` in the browser pane on a developed save (every ladder bought through, every price, Worker and Your Health maxed and reloaded, dams grown to full, canal charged, level shares and packs at threat 4, a level 4 wolf's bite). **Not played through: no real fight against levelled enemies with the new ladders, and nothing on a phone.**
 
-## THE BIOMES' OWN WATER (2026-12-31, the owner's; built on the branch `biome-waters`, real in the game there since the same day, not merged yet; `// ---------- the biomes' own water`). Where any entry says the river and canals are the only water, this wins.
+## THE BIOMES' OWN WATER (2026-12-31, the owner's; built on the branch `biome-waters`, merged to `main` the next day on the owner's word; `// ---------- the biomes' own water`). Where any entry says the river and canals are the only water, this wins.
 
 - **The owner's:** ponds and other water that reflect the biome, may span threats, shown in `?godview` first. **Mine:** every shape, place, size and look. `?godview&water=0` (or `?formtest&water=0`) shows the land without them.
 - **The owner's, second round:** N no small ones, two large alpine lakes, the second deeper; E no ponds, about 3 Big Drinks, smaller; W no chain of ponds ("too regular", don't bring it back) but offshoots of the river ending in small pools; S sinkholes kept, more tangles joining the river's main stretches. I also took the west's lone mirror ponds out.
@@ -46,9 +46,13 @@ The entries further down were written for `dam-beaver` and describe ladders, tre
 - Working out the west's streams holds up loading: 140 ms. Load, desktop, live > this: 160 > 275 for a new game, 410 to 450 for a save with four dams by lakes. Time to draw a frame: no more than before.
 - Checked at 375x812: 8 loggers hauling a minute across a west lake, a stream and a Drink, 77 to 84% of the trip swum, none stuck; a fight on the ice at night; a save made in the live version with canals, dams, a marked treasure and you where lakes now are. Six places by the waters from midday to late night, packs and animals hunting a family of 24: no foe stuck in water. Not checked: a real phone, real play, the rescues by the water.
 
-## THICK FOREST IS 90% TREES (2026-12-31, the owner's, on the branch `biome-waters`; "whatever average density with water that comes out to is fine"). Where any entry gives other `clump`, or says a biome must hold at least 75% trees, this wins.
+## THICK FOREST IS 90% TREES (2026-12-31, the owner's; "whatever average density with water that comes out to is fine"). Where any entry gives other `clump`, or says a biome must hold at least 75% trees, this wins.
 
 `clump` 0.9 in all four biomes (87% in the entry below). Shares by threat are in THE BIOMES' OWN WATER above. `PLAN` is unchanged without the water. Not played.
+
+## TREE LIFE 100 / 260 / 600 / 800 / 1,000 / 1,200 / 1,400 (2027-01-01, the owner's). Where any entry gives other tree life, or says wood per point of life falls with size, this wins.
+
+Birch 600 and +200 a kind after it are the owner's numbers; the Pine's 260 (330 x 0.8) was proposed and accepted. Was 100 / 330 / 620 / 960 / 1,350 / 1,800 / 2,310. Wood unchanged, so wood per 1,000 life is 20, 15, then a flat 10 from the Birch up. Checked: the game loads with them. Income not measured; not played.
 
 ## THICK FOREST IS 87% TREES (2026-12-31, the owner's). Where any entry gives other `clump`, or says every biome holds at least 75% trees, this wins.
 
