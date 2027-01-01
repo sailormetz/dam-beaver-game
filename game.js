@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798834030;
+const BUILD = 1798834280;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -2165,7 +2165,7 @@ const hillMemo = new Map();
 // much less so on the dark side (below 0: on the other side, so it is brightest along the crest); soft: how gently the slope starts (0 a dome, steepest at its foot; 1 a swell); deep: its depth up the screen, of its width
 // tall: times its height. Each land has its own
 const HILL_LOOK = {}; for (const k in HILL) HILL_LOOK[k] = { rim: 0.4, top: 0.18, back: 0.22, fade: 2, dark: 1, cast: 0, soft: 0, deep: 1, glow: 0, full: 0.6, lean: 0.4, dir: 60, tall: 1,
-  flat: 0, edge: -0.3, body: 0.35, lip: 0.1, cap: 0.25, capAt: 0.5, line1: 0, drop1: 0.05, wrap: 0.7, grad: 0, peak: 0.25 }; // flat 1: drawn as the trees are, see hillFlat
+  flat: 0, edge: -0.3, body: 0.35, lip: 0.1, cap: 0.25, capAt: 0.5, line1: 0, drop1: 0.05, wrap: 0.7, grad: 0, peak: 0.25, fall: 1.6 }; // flat 1: drawn as the trees are, see hillFlat
 const hillTop = h => h.H * HILL_LOOK[h.land].tall;
 function hillLook(land, o) { Object.assign(HILL_LOOK[land], o); for (const h of hillMemo.values()) if (h && h.land === land) h.cv = null; godTiles.clear(); godTilePx = 0; }
 // how far out from a hill's middle a place is: 1 at its foot
@@ -2263,7 +2263,8 @@ function hillArt(h) {
 // Under it a ring of shadow that lifts it off the ground (`line1`: how dark), `drop1` of its width thick at the bottom,
 // thinning all the way round to nothing at the top (`wrap`: how much is left at the sides; ending there, it made a plateau).
 // `grad` 1: in place of a flat band it fades outward, a real shadow, from twice as dark and reaching twice as far, but
-// never darker than `peak`, or it draws a hard line where it stops at the hill (levelled off gently; the fainter part is left as it is)
+// never darker than `peak`, or it draws a hard line where it stops at the hill (levelled off gently; the fainter part is left as it is);
+// `fall`: how fast it fades outward (1 evenly, more: sooner, less: it stays dark longer)
 const HILL_FADE = 16; // thin layers, the widest first, that make up the fading shadow
 function hillFlat(h) {
   const K = HILL_LOOK[h.land], N = 64, mid = hillTop(h) * 0.4, far = new Array(N).fill(0), c = Math.cos(h.turn), s = Math.sin(h.turn);
@@ -2290,7 +2291,7 @@ function drawHillFlat(h, k) {
   const K = HILL_LOOK[h.land], { shade: q, tint: lt } = HILL[h.land], rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`, f = h.cv, fill = (p, c, a) => { if (a > 0) { ctx.globalAlpha = Math.min(1, a) * k; ctx.fillStyle = c; ctx.fill(p); } };
   ctx.save(); ctx.translate(h.x, f.y);
   ctx.save(); ctx.clip(f.out, 'evenodd');
-  if (f.fade) { let was = 0; f.fade.forEach((p, i) => { const a = Math.min(0.95, K.line1 * 2) * ((i + 1) / HILL_FADE) ** 1.6, now = a && K.peak && a / (1 + (a / K.peak) ** 4) ** 0.25; fill(p, rgb(q), 1 - (1 - now) / (1 - was)); was = now; }); }
+  if (f.fade) { let was = 0; f.fade.forEach((p, i) => { const a = Math.min(0.95, K.line1 * 2) * ((i + 1) / HILL_FADE) ** K.fall, now = a && K.peak && a / (1 + (a / K.peak) ** 4) ** 0.25; fill(p, rgb(q), 1 - (1 - now) / (1 - was)); was = now; }); }
   else fill(f.line1, rgb(q), K.line1);
   ctx.restore(); // (only outside the hill, whose shades are see-through)
   fill(f.edge, rgb(K.edge < 0 ? q : lt), K.edge < 0 ? -K.edge : K.edge);
