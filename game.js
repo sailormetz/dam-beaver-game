@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798849256;
+const BUILD = 1798859776;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1160,13 +1160,13 @@ function loadFloats() { // (on the script's last lines)
 // RAFT.seats beavers and costs RAFT.cost wood; the one button builds as many as the family needs; they break up at the
 // dam. Mine: you count as one of the ten, and so does everybody else aboard (led females, badgers); free beavers stay at
 // their dam; "nearest" is nearest BY WATER (floatD, the floating logs' map), since that is the way they go; nobody aboard
-// can be hurt or chased, so rafts can't be built with enemies close (RAFT_FOES), or they would be a way out of any fight.
+// can be hurt or chased, and they can be built with enemies close (the owner's): a way out of any fight, for the wood.
 // `ride` is the trip, null when there is none. Whoever is aboard (you too) has `aboard` set to { r: raft, s: seat, ... }:
 // the kit loop, movePlayer and updateMate leave them alone and updateRide puts them on their seats. ANYTHING NEW THAT
 // MOVES A BEAVER OR PICKS ONE TO HURT MUST CHECK `aboard` (beaverTargets, hurtBeaver and hurtPlayer do).
 // Not saved: while you ride, the save has you at the dam already (state.px), so closing the game loses nothing.
 const RAFT = { cost: 200, seats: 10, sp: 700 };   // sp px/s: about twice a beaver's swimming, and above the river item's
-const RAFT_GAP = 195, RAFT_BOARD = 1.7, RAFT_FOES = 373; // px from one raft's middle to the next; secs to build and board; 20 m
+const RAFT_GAP = 195, RAFT_BOARD = 1.7; // px from one raft's middle to the next; secs to build and board
 const RAFT_SEAT = [[54, 0], ...[18, -18, -54].flatMap(x => [0, -28, 28].map(y => [x, y]))]; // the front one is yours on your raft
 let ride = null; const wrecks = [];               // wrecks: rafts breaking up { x, y, a, t0 }
 const raftCrew = () => [...buddies.filter(b => b.job !== 'idle' && !b.down), ...byState('follow')];
@@ -1178,7 +1178,6 @@ function raftSpot() {
   else if (inSafeZone(player.x, player.y)) sp.why = 'Already at a dam';
   else if (!isWater(cx, cy)) sp.why = 'Must be in water';
   else if (!(floatD(cx, cy) < Infinity)) sp.why = flHeap.length ? 'Looking for a way…' : 'No water way to a dam';
-  else if (foesUp().some(f => engaged(f) && Math.hypot(f.x - player.x, f.y - player.y) < RAFT_FOES + bigOf(f))) sp.why = '⚠️ Enemies nearby';
   else if (state.wood < sp.cost) sp.why = 'Not enough wood';
   else sp.ok = true;
   return sp;
