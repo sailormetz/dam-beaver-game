@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798910634;
+const BUILD = 1798910686;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -5439,9 +5439,9 @@ Object.assign(WILD, {
     cols: wildKinds([['Blue', 0.85, '#2a90f2', '#1b62c4', '#0e1830', '#9ad8ff', '#e2f2ff'], ['Red', 0.85, '#ec3325', '#b81d1a', '#2b0c10', '#ff9a86', '#ffd9d2'], ['Yellow', 0.85, '#ffd21f', '#dda40c', '#241c08', '#fff0a0', '#fffbe0']]) }, // looks only (the owner's: various colours, a red and a yellow among them)
 });
 // THE BLIZZARD'S YETI: see each biome's weather
-const YETI_HP = 2400, YETI_DMG = 80;
+const YETI_HP = 2200, YETI_DMG = 60, YETI_SP = 140; // the owner's (2,400, 80 and a wolf's 180 at first)
 Object.assign(WILD, {
-  yeti: { n: 1, hp: YETI_HP, dmg: YETI_DMG, speed: MED_SP, aggro: Infinity, leash: Infinity, rad: 16, gap: 52, roam: 0, bar: [60, 48], icon: '🐾', nm: 'YETI', draw: drawYeti,
+  yeti: { n: 1, hp: YETI_HP, dmg: YETI_DMG, speed: YETI_SP, aggro: Infinity, leash: Infinity, rad: 16, gap: 52, roam: 0, bar: [60, 48], icon: '🐾', nm: 'YETI', draw: drawYeti,
     kinds: wildKinds([['Yeti', 1.05, '#f4f8fc', '#8fa3bd', '#56657c', '#c3d2e4', '#ffc9c0']]) },
 });
 const WILD_OF = { W: 'fox', E: 'hog', S: 'jaguar', N: 'moose' }, RODENT_OF = { W: 'groundhog', E: 'squirrel', S: 'agouti', N: 'marmot' };
@@ -7753,7 +7753,7 @@ function drawDebris() { // world space, over the night's dark: it must be seen c
 // THE YETI (the owner's: "a very strong enemy that seeks the player out like a wolf", in a blizzard). The rest mine, shown to the owner first:
 // each blizzard has YETI_ODDS of one, rolled once, when you are in it at threat YETI_FROM or beyond. A big solo in `wilds` (WILD.yeti,
 // SOLO.yeti), so every targeting, item and fighting rule reaches it; its home is only where it came from (home.yeti). It finds
-// you from anywhere and never gives up, at a wolf's speed; dams are safe; it walks off and fades when the blizzard ends.
+// you from anywhere and never gives up, but at 140 (YETI_SP, the owner's) you outrun it even in a blizzard; dams are safe; it walks off and fades when the blizzard ends.
 const YETI_ODDS = 0.5, YETI_FROM = 2; // (YETI_HP and YETI_DMG: beside WILD.yeti)
 const yetis = []; // walking off: { w, t } (w.keep: the test panel's, which stays whatever the weather)
 function spawnYeti() {
@@ -7773,7 +7773,7 @@ function yetiStorm(dt, k) {
     const { w } = yetis[i], a = Math.atan2(w.y - player.y, w.x - player.x);
     if ((yetis[i].t += dt) > WOLF_GO + WOLF_FADE) { yetis.splice(i, 1); continue; }
     w.a += angTo(w.a, a) * Math.min(1, dt * 6); w.walk += dt * 13; w.bite = 0;
-    moveCollide(w, w.x + Math.cos(w.a) * 180 * dt, w.y + Math.sin(w.a) * 180 * dt, 14);
+    moveCollide(w, w.x + Math.cos(w.a) * YETI_SP * dt, w.y + Math.sin(w.a) * YETI_SP * dt, 14);
   }
 }
 function yetiHunt(w, dt, targets) { // a night wolf's hunt (see updateWolves)
