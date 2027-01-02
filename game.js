@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798867645;
+const BUILD = 1798868980;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -10306,6 +10306,7 @@ const NIGHT = {
   on: true,
   dark: 0.97, // how dark it is where no light falls (the old night: 0.72)
   m: 4,       // the owner's: how far the light reaches, from your beaver's middle (2, and only ahead, at first)
+  coneDeg: 60, coneM: 12, // a cone of light the way you face (the owner's), as bright as a torch and fading like one: how wide from side to side (0: none, 360: all round), metres
   torchM: 8, torchFall: 2.5, torchCost: 10, // torches: metres lit round each carrier, how far out it stays strong (1 fades evenly from the middle), wood each (the owner's 10)
   fireM: 35, fireT: 90, fireCost: 50,              // bonfires: metres lit, secs, wood (mine, shown to the owner first)
   glow: 0.6,  // how much of the dark the light takes away at its brightest
@@ -10371,7 +10372,7 @@ const torchK = b => burnK(b.torch, b.torchAt === undefined ? -9 : b.torchAt, 1, 
 // (the owner's: torches "should only add in their distance"; cut one after another, a group of them was bright as day). It is
 // worked out on a coarse grid, LIT_PX screen px a cell, and laid over the dark smoothed, so the fade shows no rings.
 const LIT_PX = 8, litFade = {}, litCv = document.createElement('canvas'), litCtx = litCv.getContext('2d');
-let litIm = null;
+let litIm = null, coneA = null, coneT = 0; // (coneA: the way the cone points: it swings round with you, not in jumps)
 // how bright a light is by (distance / reach) squared, in 256 steps, 0 to 255 x glow. fall: the higher, the farther out it stays strong; even: a steadier fade
 function fadeOf(fall, even) {
   const key = [fall, even, NIGHT.glow].join(); if (litFade[key]) return litFade[key];
@@ -10381,16 +10382,21 @@ function drawOwnLight(camX, camY) {
   const w = Math.ceil(W / LIT_PX) + 1, h = Math.ceil(H / LIT_PX) + 1;
   if (!litIm || litIm.width !== w || litIm.height !== h) { litCv.width = w; litCv.height = h; litIm = litCtx.createImageData(w, h); }
   const px = litIm.data; px.fill(0);
-  const add = (o, m, fall, even) => {
+  const add = (o, m, fall, even, half = Math.PI) => { // half: a cone this far to each side of coneA, its sides fading as its end does
     const R = m * CELL / M_PER_CELL * ZOOM / LIT_PX, x = (o.x - camX) * ZOOM / LIT_PX - 0.5, y = (o.y - camY) * ZOOM / LIT_PX - 0.5;
     if (R < 0.1) return;
     const fade = fadeOf(fall, even), k = 256 / (R * R), x0 = Math.max(0, Math.ceil(x - R)), x1 = Math.min(w - 1, Math.floor(x + R)), y1 = Math.min(h - 1, Math.floor(y + R));
     for (let cy = Math.max(0, Math.ceil(y - R)); cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) {
       const q = ((cx - x) * (cx - x) + (cy - y) * (cy - y)) * k; if (q >= 256) continue;
-      const a = fade[q | 0], i = (cy * w + cx) * 4 + 3; if (a > px[i]) px[i] = a;
+      let a = fade[q | 0]; const i = (cy * w + cx) * 4 + 3; if (a <= px[i]) continue;
+      if (half < Math.PI) { const u = Math.abs(angTo(coneA, Math.atan2(cy - y, cx - x))) / half; if (u >= 1) continue; a *= fade[u * u * 256 | 0] / fade[0]; }
+      if (a > px[i]) px[i] = a;
     }
   };
   if (NIGHT.on) add(player, NIGHT.m, 1, false);
+  const dt = Math.min(0.1, Math.max(0, now - coneT)); coneT = now;
+  coneA = coneA === null ? player.a : coneA + angTo(coneA, player.a) * (1 - Math.exp(-14 * dt));
+  if (NIGHT.on && NIGHT.coneDeg > 0) add(player, NIGHT.coneM, NIGHT.torchFall, false, NIGHT.coneDeg * Math.PI / 360);
   for (const b of buddies) if (b.torch > 0) add(b, NIGHT.torchM * torchK(b), NIGHT.torchFall, false);
   for (const f of bonfires) if (f.t > 0) add(f, NIGHT.fireM * fireK(f) * (1 + 0.015 * Math.sin(now * 9 + phOf(f))), 1, true);
   litCtx.putImageData(litIm, 0, 0);
