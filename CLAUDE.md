@@ -35,7 +35,7 @@ The entries further down were written for `dam-beaver` and describe ladders, tre
 - `state.sky` `{k, t}`, cookie `sk`; `skyMix` is how much of each shows. Runs in the safe zone too, and on through Sleep (`passSky`). The moon is `state.day` + 2 over 8, nothing saved; `nightDark()` 0.82 at new moon to 0.52 at full (0.72 always before), clouds hide it (`moonShine`).
 - **The unmerged branch `dark-night` changes the same line of `drawNight`** (`NIGHT.dark`): merging both means deciding how the moon works on its much darker nights.
 - **Draw a soft blob with `puff(col)`, never a fresh gradient each**: cloud shadows and fog cost 5 to 7 ms a frame before it, nothing measurable after; a thunderstorm costs about 2 ms (desktop, 390x844).
-- Measured, 200,000 rolls: clear 32% of the time, cloudy 36, light rain 19, thunderstorm 6.5 (one every 31 min), windy 4 (30 min), fog 3 (43 min); storms only ever after light rain.
+- After cloudy: light rain 50%, clear 40, windy 10 (the owner's; 60 / 30 / 10 at first). Measured since, 1,000,000 rolls: clear 35% of the time, cloudy 36, light rain 16, thunderstorm 5.6 (one every 36 min), windy 4 (28 min), fog 3 (44 min); storms only ever after light rain.
 - **`?skytest`** is the test panel (`skyTestStart`): weather, moon, time of day, land, Hold / Run / Run x10; nothing hostile, no save. `?godview` and `?formtest` are always clear.
 - Checked: save and reload, 237 of 500 full moons blood and none on other nights, Sleep, 15 minutes simulated, all six by day at 390x844, some by night and in each land. Not checked: a real phone, real play, the lightning flash by eye, desktop size.
 

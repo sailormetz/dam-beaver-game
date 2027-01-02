@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798906455;
+const BUILD = 1798906607;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -7660,7 +7660,7 @@ function mapFog(c, w, h) {
 // has just ended, and the two fade over SKY_FADE. So a thunderstorm only ever builds out of light rain, and dies back into it.
 const SKY = {
   clear: { ic: '☀️', nm: 'Clear', secs: [120, 300], next: { cloud: 0.6, wind: 0.25, fog: 0.15 } },
-  cloud: { ic: '☁️', nm: 'Cloudy', secs: [120, 300], next: { rain: 0.6, clear: 0.3, wind: 0.1 } },
+  cloud: { ic: '☁️', nm: 'Cloudy', secs: [120, 300], next: { rain: 0.5, clear: 0.4, wind: 0.1 } },
   rain: { ic: '🌦️', nm: 'Light rain', secs: [60, 180], next: { storm: 0.35, clear: 0.3, cloud: 0.25, fog: 0.1 } },
   storm: { ic: '⛈️', nm: 'Thunderstorm', secs: [60, 180], next: { rain: 1 } },
   fog: { ic: '🌫️', nm: 'Fog', secs: [60, 90], next: { clear: 0.7, cloud: 0.3 } },
