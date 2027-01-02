@@ -46,7 +46,7 @@ Four basic units in two categories, the healer and the stalker:
 | Support | **Healer** | Heals the most hurt beavers and the player, all healers together on one beat (built 2026-12-28). |
 | Scout | **Stalker** | Walks ahead unseen, warns of enemies, stabs those fighting somebody else in the back, and ambushes one the player double taps (the owner's; built 2026-12-30). |
 
-Light on the very dark nights isn't a unit's: torches and bonfires come from the build menu (the owner's; on trial on the branch `dark-night`, 2027-01-01).
+Light on the very dark nights isn't a unit's: torches and bonfires come from the build menu (the owner's, 2027-01-01).
 
 Possible later units:
 
@@ -243,7 +243,7 @@ From the owner's list, against the current build:
 - ~~Trees should have more life.~~ Done: 3× to 17× the life, and the kinds are spread out along the threat curve. To be judged in play.
 - **More ways to raise kits** (see Growing the family).
 - **More maturity levels.**
-- Night is meant to be optional and rewarding: 3 minutes long, skippable with Sleep inside a dam's ring, and the first reward is built (trees felled at night give 2× wood). More night incentives are to come.
+- Night is meant to be optional and rewarding: 3 minutes long, skippable with Sleep inside a dam's ring, and the first reward is built (trees felled at night give 3× wood, rocks 2× gems). More night incentives are to come.
 - ~~Dams grant too much population.~~ Cut to 4 a level, then to 4 for a new dam and 2 a Grow, with dams at 2,000 doubling (3,000 until the owner cut it), the home dam's Grows from 50 tripling, and a built dam's from half its price rising 1.5× (the owner's numbers); to be judged in play.
 - **Buildings need a rework** (see Building).
 - **More resources**, eventually.
@@ -302,7 +302,7 @@ The owner's, 2026-12-30: a list to keep growing, for any reward and not only the
 | Vine net | Tap | Pins the biggest enemy nearby for 5 s, dragons too |
 | Soap bubble | Tap | Nobody in the family can be hurt for 3 s |
 | Bramble seeds | Tap | A ring of thorns keeps walking enemies out for 6 s |
-| Moon pearl | Always on | Trees pay the night's double wood by day too |
+| Moon pearl | Always on | Trees pay the night's triple wood by day too |
 | Magpie's eye | Always on | Gem rocks show on the map and give 1 more gem each |
 | Porcupine cloak | Always on | Enemies that bite a beaver take half the damage back |
 | Wolf pelt | Always on | Night wolves only come once they see you |
@@ -334,6 +334,7 @@ Names differ in places: the code and the game's own screens still say **worker**
 | Wood, then more resources | Wood, gems (ore until 2026-12-26; they hire mercenaries) and meat, which pays for growing up (lilies and foragers were tried and removed). | Iron and ether, later. |
 | Dam does seven things | Built. A dam level no longer multiplies the wood deposited there (removed 2026-12-19, the owner's). Nothing else is built in a dam's zone now; canals go anywhere that touches water, and a new dam must sit on a canal. | Build zone for other buildings. |
 | Canals are roads with a speed boost | Canals are water: everyone swims 60% faster in any water, and wolves slow down. Dug with a round brush centred on the player (3 cells wide) and drawn as smooth curves; no upgrades. | Upgrades. (Haulers already take canals and other water home when it's quicker than walking. Since 2027-01-01 (the owner's) loggers drop a full load in any water that leads to a dam and it floats home by itself.) |
+| Rafts (the owner's, 2027-01-01) | Built: from any water that leads to a dam, 150 wood for every 12 beavers, to the dam nearest by water, or from inside a dam to any other you pick on a small map; gone on arrival. | |
 | Watch towers | Not built. | All of it. |
 | Building upgrades | Dams only (built dams capped at 3 Grows). | Canals, nurseries, towers. |
 | Species with type, weakness, variants | Wolves, eagles, snakes, hunters (muskets), zombies, wasps, four storm beasts (wolverines, bears, gators, raccoons) one animal to each biome from threat 2 (foxes in threes in the west, warthogs in pairs in the east, a lone jaguar in the south, a lone moose in the north), and from threat 1 a lone rock-throwing ground rodent to each biome (marmot N, groundhog W, agouti S, ground squirrel E: the vision's ranged squirrels, one species a biome rather than colour variants). Wolves, eagles, snakes, hunters, the biome animals and the rodents have levels by threat; the rest one. No types or weaknesses. | The whole system. Zombies, wasps, wolverines and gators aren't on the vision's list (it is incomplete). |

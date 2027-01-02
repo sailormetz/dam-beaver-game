@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798905458;
+const BUILD = 1798905720;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -342,8 +342,8 @@ const FORMTEST = /[?&]formtest\b/.test(location.search);
 // look over the terrain; see the god's-eye view section). Like the formation test it neither reads nor writes the save.
 const GODVIEW = /[?&]godview\b/.test(location.search);
 const NOSAVE = FORMTEST || GODVIEW;
-// ?nighttest: the real game from a fresh start, for darknight-preview.html: everything runs, but the save is neither read nor written.
-const NIGHTTEST = /[?&]nighttest\b/.test(location.search), SAVELESS = NOSAVE || NIGHTTEST;
+// ?nighttest and ?rafttest: the real game from a fresh start, for darknight-preview.html and rafts-preview.html: everything runs, but the save is neither read nor written.
+const NIGHTTEST = /[?&]nighttest\b/.test(location.search), RAFTTEST = /[?&]rafttest\b/.test(location.search), SAVELESS = NOSAVE || NIGHTTEST || RAFTTEST;
 const WX_FORCE = ((/[?&]weather=([nesw]+)/i.exec(location.search) || [])[1] || '').toUpperCase(); // ?weather=nesw: those biomes have their weather every day, for testing
 let restKey = '';                   // damKey of the dam you were last in, where free beavers and nesting females are ('' = not known yet; see restDam)
 let mateDebt = [];                 // seconds left on each of those waits (declared up here because load() fills it)
@@ -1027,6 +1027,14 @@ function floatPut(c, cx, cy) {
   if (!t) flTiles.set(k, t = new Float64Array(4096).fill(Infinity));
   t[((cy & 63) << 6) + (cx & 63)] = c; heapPush(flHeap, [c, cx, cy]);
 }
+function dockCells(d) { // the water cells of dam d's pond and cove
+  const c = coveOf(d), r = Math.ceil((d.r + c.r * 2 + 80) / CELL), out = [];
+  for (let y = d.cy - r; y <= d.cy + r; y++) for (let x = d.cx - r; x <= d.cx + r; x++) {
+    const px = (x + 0.5) * CELL, py = (y + 0.5) * CELL;
+    if (isWater(x, y) && (Math.hypot(px - d.x, py - d.y) < d.r + 10 || inCove(d, px, py, 10))) out.push([x, y]);
+  }
+  return out;
+}
 function floatMap(ms) {
   const dams = allDams(), dk = dams.map(d => d.cx + ',' + d.cy + ',' + d.lv).join(';');
   if (canals.size < flDug) { flTiles.clear(); flHeap.length = 0; flEdge = []; flDams = ''; flDug = flR = 0; } // (only a test takes canals away)
@@ -1036,13 +1044,7 @@ function floatMap(ms) {
   if (R > flR) { flR = R; for (const e of flEdge) heapPush(flHeap, [floatD(e[0], e[1]), e[0], e[1]]); flEdge = []; }
   if (dk !== flDams) { // the water of each dam's pond and cove is home
     flDams = dk;
-    for (const d of dams) {
-      const c = coveOf(d), r = Math.ceil((d.r + c.r * 2 + 80) / CELL);
-      for (let y = d.cy - r; y <= d.cy + r; y++) for (let x = d.cx - r; x <= d.cx + r; x++) {
-        const px = (x + 0.5) * CELL, py = (y + 0.5) * CELL;
-        if (floatD(x, y) > 0 && isWater(x, y) && (Math.hypot(px - d.x, py - d.y) < d.r + 10 || inCove(d, px, py, 10))) floatPut(0, x, y);
-      }
-    }
+    for (const d of dams) for (const [x, y] of dockCells(d)) if (floatD(x, y) > 0) floatPut(0, x, y);
   }
   if (canals.size > flDug) { // canals dug since: on from the water round them
     let n = 0;
@@ -1155,6 +1157,247 @@ function loadFloats() { // (on the script's last lines)
   try {
     for (const [n, t, k, x, y] of JSON.parse(localStorage.getItem('db3_float') || '[]')) if (n > 0) floats.push({ n, t: Math.min(FLOAT_MAX, t || 0), k: k || 1, x: x || 0, y: y || 0, a: 0, at: null, s: 0, gone: 0 });
   } catch (e) {}
+}
+
+// ---------- rafts ----------
+// THE OWNER'S (2027-01-01): built in the water, they carry you and everyone following you to the nearest dam. A raft holds
+// RAFT.seats beavers and costs RAFT.cost wood; the one button builds as many as the family needs; they break up at the
+// dam. Mine: you count as one of the twelve, and so does everybody else aboard (led females, badgers); free beavers stay at
+// their dam; "nearest" is nearest BY WATER (floatD, the floating logs' map), since that is the way they go; nobody aboard
+// can be hurt or chased, and they can be built with enemies close (the owner's): a way out of any fight, for the wood.
+// INSIDE A DAM the same button is a fast travel (the owner's, later the same day): you pick any other dam on a small map
+// (the raft map, setPick) and raft there, at the same price. waterField is the way there, since floatD knows only the nearest.
+// `ride` is the trip, null when there is none. Whoever is aboard (you too) has `aboard` set to { r: raft, s: seat, ... }:
+// the kit loop, movePlayer and updateMate leave them alone and updateRide puts them on their seats. ANYTHING NEW THAT
+// MOVES A BEAVER OR PICKS ONE TO HURT MUST CHECK `aboard` (beaverTargets, hurtBeaver and hurtPlayer do).
+// Not saved: while you ride, the save has you at the dam already (state.px), so closing the game loses nothing.
+const RAFT = { cost: 150, seats: 12, sp: 700 };   // sp px/s: about twice a beaver's swimming, and above the river item's
+const RAFT_GAP = 195, RAFT_BOARD = 1.7; // px from one raft's middle to the next; secs to build and board
+const RAFT_SEAT = [54, 18, -18, -54].flatMap(x => [0, -28, 28].map(y => [x, y])); // four rows of three; the first, front middle, is yours on your raft
+let ride = null; const wrecks = [];               // wrecks: rafts breaking up { x, y, a, t0 }
+const raftCrew = () => [...buddies.filter(b => b.job !== 'idle' && !b.down), ...byState('follow')];
+const raftsFor = n => Math.ceil(n / RAFT.seats);
+function raftSpot() {
+  const cx = Math.floor(player.x / CELL), cy = Math.floor(player.y / CELL), n = 1 + raftCrew().length, rafts = raftsFor(n);
+  const sp = { cx, cy, n, rafts, cost: rafts * RAFT.cost, home: inSafeZone(player.x, player.y), ok: false, why: '' };
+  if (ride) sp.why = 'On the way';
+  else if (sp.home) { if (!outposts.length) sp.why = 'No other dam'; else if (state.wood < sp.cost) sp.why = 'Not enough wood'; else sp.ok = true; }
+  else if (!isWater(cx, cy)) sp.why = 'Must be in water';
+  else if (!(floatD(cx, cy) < Infinity)) sp.why = flHeap.length ? 'Looking for a way…' : 'No water way to a dam';
+  else if (state.wood < sp.cost) sp.why = 'Not enough wood';
+  else sp.ok = true;
+  return sp;
+}
+// The water map the rafts go by: { D: px to go from a cell, next: the cell after it }. TO_NEAR leads to the nearest dam.
+const TO_NEAR = { D: floatD, next: floatNext };
+const onLogs = (d, x, y, pad = 0) => Math.hypot(x - d.x, y - d.y) < d.r + pad && y > d.y + damLogTop(d) - 30 - pad; // over dam d's logs
+// The same to one dam, worked out when it is asked for, from that dam outward until enough(D, px reached) says so. Logs
+// cost RAFT_TOLL times as much to cross and other dams' ponds half that, so rafts go round them where there is a way round.
+const RAFT_TOLL = 6;
+function waterField(dam, from, enough) {
+  const tiles = new Map(), heap = [], dams = allDams(), R = Math.max(...dams.map(d => Math.hypot(d.cx, d.cy))) + FLOAT_OUT;
+  const D = (x, y) => { const t = tiles.get(flKey(x, y)); return t ? t[((y & 63) << 6) + (x & 63)] : Infinity; };
+  const put = (c, x, y) => { const k = flKey(x, y); let t = tiles.get(k); if (!t) tiles.set(k, t = new Float64Array(4096).fill(Infinity)); t[((y & 63) << 6) + (x & 63)] = c; heapPush(heap, [c, x, y]); };
+  const toll = (cx, cy) => {
+    const x = (cx + 0.5) * CELL, y = (cy + 0.5) * CELL;
+    for (const d of dams) if (Math.abs(x - d.x) < d.r && Math.abs(y - d.y) < d.r && Math.hypot(x - d.x, y - d.y) < d.r) return onLogs(d, x, y) ? RAFT_TOLL : d === dam || d === from ? 1 : RAFT_TOLL / 2;
+    return 1;
+  };
+  for (const [x, y] of dockCells(dam)) put(0, x, y);
+  const step = end => { // on with it until `end` (performance.now()); true once it is finished
+    for (let n = 1; heap.length; n++) {
+      if (n % 128 === 0) { if (enough(D, heap[0][0])) break; if (performance.now() > end) return false; }
+      const [c, cx, cy] = heapPop(heap);
+      if (c > D(cx, cy) || cx * cx + cy * cy > R * R) continue;
+      swimSteps(cx, cy, isWater, (x, y, w) => { const v = c + w * toll(x, y); if (v < D(x, y)) put(v, x, y); });
+    }
+    return true;
+  };
+  const next = (cx, cy) => {
+    const c = D(cx, cy), k = toll(cx, cy); let bs = Infinity, to = null;
+    if (c > 0 && c < Infinity) swimSteps(cx, cy, (x, y) => D(x, y) < Infinity, (x, y, w) => { const v = D(x, y); if (v < c && v + w * k < bs) { bs = v + w * k; to = [x, y]; } });
+    return to;
+  };
+  return { D, next, dam, step };
+}
+// The way from water cell (cx, cy) to a dam: floatNext's cells, each moved to the middle of the water round it (the
+// shortest way hugs every corner) and then smoothed, never off the water; it ends just inside the dam's ring.
+function raftWay(cx, cy, F = TO_NEAR) {
+  const cells = [[cx, cy]];
+  for (let c = cells[0]; (c = F.next(...c)) && cells.length < 20000;) cells.push(c);
+  const mid = ([x, y]) => [(x + 0.5) * CELL, (y + 0.5) * CELL], wet = p => isWater(Math.floor(p[0] / CELL), Math.floor(p[1] / CELL));
+  let p = cells.map(([x, y]) => {
+    let sx = 0, sy = 0, n = 0;
+    for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) if (isWater(x + u, y + v)) { sx += x + u; sy += y + v; n++; }
+    const q = mid([sx / n, sy / n]); return wet(q) ? q : mid([x, y]);
+  });
+  p[0] = mid(cells[0]);
+  const e = mid(cells[cells.length - 1]);
+  let dam = F.dam || null, bd = Infinity;
+  if (!dam) for (const d of allDams()) { const c = coveOf(d), g = Math.min(Math.hypot(e[0] - d.x, e[1] - d.y) - d.r, Math.hypot(e[0] - c.x, e[1] - c.y) - c.r); if (g < bd) { bd = g; dam = d; } }
+  const a = Math.atan2(e[1] - dam.y, e[0] - dam.x), R = dam.r - (Math.sin(a) > 0.3 ? 30 : 60); // (from below it stops short of the dam's logs)
+  p.push([dam.x + Math.cos(a) * R, dam.y + Math.sin(a) * R]);
+  for (let k = 0; k < 6; k++) p = p.map((q, i) => {
+    if (!i || i === p.length - 1) return q;
+    const m = [0, 1].map(j => (p[i - 1][j] + 2 * q[j] + p[i + 1][j]) / 4); return wet(m) ? m : q;
+  });
+  const cum = [0]; for (let i = 1; i < p.length; i++) cum.push(cum[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
+  return { p, cum, len: cum[cum.length - 1], dam };
+}
+function wayAt(w, u) { // the point u px along it
+  u = Math.max(0, Math.min(w.len, u));
+  let a = 0, b = w.cum.length - 1;
+  while (b - a > 1) { const m = (a + b) >> 1; if (w.cum[m] <= u) a = m; else b = m; }
+  const f = (u - w.cum[a]) / (w.cum[b] - w.cum[a] || 1);
+  return [w.p[a][0] + (w.p[b][0] - w.p[a][0]) * f, w.p[a][1] + (w.p[b][1] - w.p[a][1]) * f];
+}
+const wayDir = (w, u) => { const s = wayAt(w, u - 45), e = wayAt(w, u + 45); return Math.atan2(e[1] - s[1], e[0] - s[0]); };
+// Where the rafts lie at first: yours under you, the others on open water near it, upstream if there is room, so that
+// yours leads. Each has its own way home; they fall in line as the ways meet.
+function raftSpots(cx, cy, n) {
+  const first = raftWay(cx, cy), ways = [first], D = floatD(cx, cy), near = [[cx, cy]], seen = new Set([cx + ',' + cy]);
+  for (let i = 0; i < near.length && near.length < 1500; i++) swimSteps(near[i][0], near[i][1], isWater, (x, y) => { const k = x + ',' + y; if (!seen.has(k)) { seen.add(k); near.push([x, y]); } });
+  for (const up of [true, false]) for (const [x, y] of near) {
+    if (ways.length >= n) return ways;
+    const px = (x + 0.5) * CELL, py = (y + 0.5) * CELL, d = floatD(x, y);
+    if (!(d < Infinity) || (up ? d < D + RAFT_GAP * 0.8 : d < RAFT_GAP) || shutNear(px, py, 60) || ways.some(w => Math.hypot(w.p[0][0] - px, w.p[0][1] - py) < RAFT_GAP * 0.95)) continue;
+    const w = raftWay(x, y); if (damKey(w.dam) === damKey(first.dam)) ways.push(w);
+  }
+  while (ways.length < n) ways.push(ways[ways.length - 1]); // (hardly any water: they lie on one another and leave one by one)
+  return ways;
+}
+// The same from inside a dam: on its water clear of the logs, then out along the canal when the pond is full.
+function dockSpots(home, F, n) {
+  const clear = (x, y) => isWater(x, y) && allDams().every(d => !onLogs(d, (x + 0.5) * CELL, (y + 0.5) * CELL, 40)), roomy = (x, y) => clear(x, y) && NEAR4.every(([u, v]) => isWater(x + u, y + v));
+  const near = dockCells(home).sort((a, b) => Math.hypot((a[0] + 0.5) * CELL - player.x, (a[1] + 0.5) * CELL - player.y) - Math.hypot((b[0] + 0.5) * CELL - player.x, (b[1] + 0.5) * CELL - player.y)), seen = new Set(near.map(c => c + '')), ways = [];
+  for (let i = 0; i < near.length && near.length < 1500; i++) swimSteps(...near[i], isWater, (x, y) => { const k = x + ',' + y; if (!seen.has(k)) { seen.add(k); near.push([x, y]); } });
+  for (const ok of [roomy, clear, isWater]) for (const [x, y] of near) {
+    if (ways.length >= n) return ways;
+    const d = F.D(x, y), px = (x + 0.5) * CELL, py = (y + 0.5) * CELL;
+    if (d > RAFT_GAP && d < Infinity && ok(x, y) && !ways.some(w => Math.hypot(w.p[0][0] - px, w.p[0][1] - py) < RAFT_GAP * 0.95)) ways.push(raftWay(x, y, F));
+  }
+  while (ways.length && ways.length < n) ways.push(ways[ways.length - 1]);
+  return ways;
+}
+function buildRafts(to) { // to: the dam to go to, from inside another
+  const sp = raftSpot();
+  if (!sp.ok) { nag(sp.why); return false; }
+  let ways;
+  if (sp.home) {
+    const home = damAt(player.x, player.y); if (!to || to === home) return false;
+    let far = Infinity;
+    const F = waterField(to, home, (D, c) => { if (far === Infinity && D(home.cx, home.cy) < Infinity) far = c + 4000; return c > far; });
+    F.step(Infinity); ways = dockSpots(home, F, sp.rafts);
+    if (!ways.length) { nag('No water way there'); return false; }
+  } else ways = raftSpots(sp.cx, sp.cy, sp.rafts);
+  state.wood -= sp.cost;
+  if (digging) setDigging(false);
+  const near = o => Math.hypot(o.x - player.x, o.y - player.y), all = [player, ...raftCrew().sort((a, b) => near(a) - near(b))];
+  const rafts = ways.map(w => ({ w, u: 0, v: 0, x: w.p[0][0], y: w.p[0][1], a: wayDir(w, 0), who: [] }));
+  ride = { dam: rafts[0].w.dam, t: 0, v: 0, landed: 0, rafts: rafts.slice().sort((a, b) => a.w.len - b.w.len) };
+  all.forEach((o, i) => {
+    const r = rafts[Math.floor(i / RAFT.seats)], s = r.who.length; r.who.push(o);
+    o.aboard = { r, s, x: o.x, y: o.y, wait: 0.4 + 0.5 * i / all.length };
+    if (o === player) return;
+    o.nav = null; o.moving = false;
+    if (o.st) return; // a led female
+    if (o.mount) offGiraffe(o);
+    if (o.job === 'stalker') stalkOff(o);
+    Object.assign(o, { target: null, foe: null, fighting: false, hauling: false, back: false, way: null, bWay: null, fl: null, meatT: null, exiting: false });
+  });
+  wasps.length = 0;
+  for (const e of foesUp()) if (e.target && e.target.aboard) e.target = null; // (whoever was after one of you from afar)
+  if (offerR) setOffer(null);
+  [state.px, state.py] = rafts[0].w.p[rafts[0].w.p.length - 1];
+  for (const r of rafts) for (let i = 0; i < 10; i++) chip(r.x + (Math.random() - .5) * 120, r.y + (Math.random() - .5) * 60, i % 2 ? '#8b5a2b' : '#e1b77e');
+  refreshUI(); save();
+  return true;
+}
+function breakRaft(r) {
+  wrecks.push({ x: r.x, y: r.y, a: r.a, t0: now });
+  for (let i = 0; i < 16; i++) chip(r.x + (Math.random() - .5) * 130, r.y + (Math.random() - .5) * 70, i % 3 ? '#8b5a2b' : '#e1b77e');
+  for (const o of r.who) { o.aboard = null; o.nav = null; }
+  shake = Math.max(shake, 4);
+}
+function endRide() { if (!ride) return; for (const r of ride.rafts) if (!r.gone) breakRaft(r); ride = null; } // (you fainted from a poison)
+function updateRide(dt) {
+  for (let i = wrecks.length - 1; i >= 0; i--) if (now - wrecks[i].t0 > 1.8) wrecks.splice(i, 1);
+  if (!ride) return;
+  ride.t += dt;
+  const go = ride.t >= RAFT_BOARD; let ahead = -Infinity; // px the raft in front still has to go
+  for (const r of ride.rafts) {
+    if (r.gone) continue;
+    if (go) {
+      const left = r.w.len - r.u, want = ahead > 0 ? RAFT.sp * 1.3 : RAFT.sp; // (one behind may catch up)
+      r.v = Math.min(want, r.v + RAFT.sp * 0.8 * dt, Math.max(190, Math.sqrt(1.6 * RAFT.sp * left)));
+      const u = Math.max(r.u, Math.min(r.u + r.v * dt, r.w.len - ahead - RAFT_GAP)); // (never nearer than RAFT_GAP to the one in front)
+      if (dt > 0) r.v = (u - r.u) / dt;
+      r.u = u;
+      ahead = r.w.len - r.u;
+      if (ahead < 1) { // in the dam: everyone off
+        r.gone = true; ride.landed++;
+        const mine = r.who[0] === player; breakRaft(r);
+        if (mine && !inSafeZone(player.x, player.y)) [player.x, player.y] = r.w.p[r.w.p.length - 1];
+        ahead = -Infinity; continue;
+      }
+    }
+    [r.x, r.y] = wayAt(r.w, r.u); r.a += angTo(r.a, wayDir(r.w, r.u)) * Math.min(1, 9 * dt);
+    const c = Math.cos(r.a), s = Math.sin(r.a), up = Math.sin(now * 2.6 + r.w.len) * 1.3;
+    for (const o of r.who) {
+      const A = o.aboard, [sx, sy] = RAFT_SEAT[A.s], x = r.x + c * sx - s * sy, y = r.y + s * sx + c * sy + up;
+      const q = Math.max(0, Math.min(1, (ride.t - A.wait) / 0.55)), e = smooth(q);
+      o.x = A.x + (x - A.x) * e; o.y = A.y + (y - A.y) * e - Math.sin(q * Math.PI) * 30; // it hops on
+      o.moving = q > 0 && q < 1; if (o.moving) o.walk = (o.walk || 0) + dt * 18;
+      o.a = (o.a || 0) + angTo(o.a || 0, q < 1 ? Math.atan2(y - A.y, x - A.x) : r.a) * Math.min(1, 12 * dt);
+      o.foe = o === player ? undefined : null;
+    }
+  }
+  const last = ride.rafts[ride.rafts.length - 1];
+  if (ride.landed === ride.rafts.length) { ride = null; refreshUI(); save(); return; }
+  // friends too big or too light for a seat: monkeys perch on the rafts' sides, giraffes wade behind the last one
+  monkeys.filter(m => !m.bye && m.st !== 'free').forEach((m, i) => {
+    const r = ride.rafts[ride.landed + i % (ride.rafts.length - ride.landed)], sx = -36 + 36 * (i % 3), sy = i % 2 ? 44 : -44;
+    m.x = r.x + Math.cos(r.a) * sx - Math.sin(r.a) * sy; m.y = r.y + Math.sin(r.a) * sx + Math.cos(r.a) * sy; m.tree = null; m.seat = false; m.up = 0; m.moving = false;
+  });
+  giraffes.filter(g => !g.bye).forEach((g, i) => {
+    const [x, y] = wayAt(last.w, last.u - 150 - 80 * i), dx = x - g.x, dy = y - g.y, d = Math.hypot(dx, dy), st = Math.min(d, RAFT.sp * 1.5 * dt);
+    g.moving = go && d > 3; if (!g.moving) return;
+    g.x += dx / d * st; g.y += dy / d * st; g.walk = (g.walk || 0) + st * 0.04; if (Math.abs(dx) > 2) g.dir = dx < 0 ? -1 : 1;
+  });
+}
+// Eight logs tied with two ropes, an oar at the back. made 0 to 1: the logs slide in one by one; apart 0 to 1: it breaks up
+const RAFT_LOG = [0, 7, -4, 3, -6, 5, -2, 6];
+function raftArt(made, apart) {
+  ctx.lineCap = 'round';
+  if (!apart) { ctx.fillStyle = `rgba(10,35,55,${0.28 * made})`; ctx.beginPath(); ctx.ellipse(0, 5, 92, 50, 0, 0, 7); ctx.fill(); }
+  RAFT_LOG.forEach((o, i) => {
+    const k = Math.max(0, Math.min(1, made * 2 - i / 8)); if (!k) return;
+    const y = (i - 3.5) * 11.4 * (1 + apart * 1.5), x = o + (1 - k) * (i % 2 ? 130 : -130) + apart * (i % 2 ? 34 : -26), g = ctx.globalAlpha;
+    ctx.save(); ctx.globalAlpha = g * k; ctx.translate(x, y); ctx.rotate(apart * (i % 2 ? 0.5 : -0.4) * (1 + i % 3));
+    ctx.strokeStyle = '#4a2d16'; ctx.lineWidth = 12.5; ctx.beginPath(); ctx.moveTo(-76, 0); ctx.lineTo(76, 0); ctx.stroke();
+    ctx.strokeStyle = i % 2 ? '#9a6733' : '#a97540'; ctx.lineWidth = 9.5; ctx.beginPath(); ctx.moveTo(-76, 0); ctx.lineTo(76, 0); ctx.stroke();
+    ctx.strokeStyle = 'rgba(74,45,22,.45)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(-60, -1.5); ctx.lineTo(-14, -1.5); ctx.moveTo(8, 2); ctx.lineTo(52, 2); ctx.stroke();
+    ctx.fillStyle = '#e8c48a'; for (const e of [-77, 77]) { ctx.beginPath(); ctx.ellipse(e, 0, 3, 4.6, 0, 0, 7); ctx.fill(); }
+    ctx.restore();
+  });
+  const t = apart ? 0 : Math.max(0, made * 3 - 2); if (!t) return;
+  for (const x of [-38, 38]) for (const [w, c] of [[6.5, '#5e4320'], [3.5, '#e3cf9a']]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x, -46 * t); ctx.lineTo(x + 2, 46 * t); ctx.stroke(); }
+  ctx.save(); ctx.translate(-76, 0); ctx.rotate(Math.sin(now * 2.2) * 0.16); // the oar
+  ctx.strokeStyle = '#4a2d16'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-34, 0); ctx.stroke();
+  ctx.strokeStyle = '#d9a866'; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-34, 0); ctx.stroke();
+  ctx.fillStyle = '#4a2d16'; blob(-42, 0, 14, 7); ctx.fillStyle = '#d9a866'; blob(-42, 0, 12, 5); ctx.restore();
+}
+function drawRafts() { // on the water, under everyone aboard
+  if (ride) ride.rafts.forEach((r, i) => {
+    if (r.gone || !onScreen(r.x, r.y, 260)) return;
+    const k = Math.min(1, r.v / RAFT.sp);
+    if (k > 0.1) { ctx.save(); ctx.globalAlpha = k * 0.8; wake(r.x + Math.cos(r.a) * 34, r.y + Math.sin(r.a) * 34, r.a, 2.05, i); ctx.restore(); }
+    ctx.save(); ctx.translate(r.x, r.y + Math.sin(now * 2.6 + r.w.len) * 1.3); ctx.rotate(r.a); raftArt(Math.min(1, ride.t / 0.75), 0); ctx.restore();
+  });
+  for (const q of wrecks) {
+    const u = Math.min(1, (now - q.t0) / 1.8); if (!onScreen(q.x, q.y, 260)) continue;
+    ctx.save(); ctx.globalAlpha = 1 - u * u; ctx.translate(q.x, q.y); ctx.rotate(q.a); raftArt(1, 0.05 + 0.95 * (1 - (1 - u) ** 2)); ctx.restore();
+  }
 }
 
 // ---------- strategy ----------
@@ -1526,7 +1769,7 @@ function gemsIn(cx, cy) {
   return w + (hash(cx, cy, 141) < n - w ? 1 : 0);
 }
 function dropGems(cx, cy, by) {
-  const n = gemsIn(cx, cy); if (!n) return;
+  const n = gemsIn(cx, cy) * (isNight() ? NIGHT_GEMS : 1); if (!n) return; // (a block opened at night gives twice the gems it shows)
   const x = (cx + 0.5) * CELL, y = (cy + 0.5) * CELL, room = b => GEM_CAP - (b.gems || 0);
   const crew = buddies.filter(b => b.job === 'demo').sort((a, b) => (b === by) - (a === by) || Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
   if (!crew.length) return;
@@ -2995,7 +3238,7 @@ const hasNest = t => { if (!(t.t > 0) || !state.ventured || graced(t.cx, t.cy) |
 // ---------- save (browser cookies) ----------
 const COOKIE_AGE = 60 * 60 * 24 * 365 * 2; // 2 years
 function setCookie(name, val) {
-  if (SAVELESS) return; // (the formation test and the god's-eye view never write a save)
+  if (SAVELESS) return; // (the test pages and the god's-eye view never write a save)
   document.cookie = `${name}=${val}; max-age=${COOKIE_AGE}; path=/; SameSite=Lax`;
 }
 function getCookie(name) {
@@ -3040,7 +3283,7 @@ const SAVE_STANCE = ['natural', 'defensive', 'retreat'], SAVE_FEM = ['wild', 'fo
 // what level l cost on the ladders before save v4 (10 levels a tier, 10% more each, the tenth 3x), for load()'s refunds
 const oldCost = (tiers, l, x) => Math.ceil(x * tiers[Math.floor(l / 10)] * Math.pow(1.1, l % 10) * (l % 10 === 9 ? 3 : 1));
 function load() {
-  if (SAVELESS) return; // the formation test and the god's-eye view start from nothing and leave the save alone
+  if (SAVELESS) return; // the test pages and the god's-eye view start from nothing and leave the save alone
   if (/[?&]reset\b/.test(location.search)) {
     delCookie('db3_save'); delCookie('db3_build_open');
     for (const k of ['db3_forest', 'db3_build', 'db3_camps', 'db3_homes', 'db3_secs', 'db3_event', 'db3_hunt', 'db3_friends', 'db3_band', 'db3_float']) localStorage.removeItem(k);
@@ -3322,7 +3565,7 @@ const keys = {};
 const panelKey = fam => { if (!panelOpen() || panelEl.classList.contains('famMode') !== fam) openUpgrades(fam); else setPanel(true); };
 // what a key does, by its lower-case name (the number keys buy upgrades: HOTKEYS)
 const KEY_DO = {
-  u: () => panelKey(false), g: () => panelKey(true), z: sleepNight, b: toggleBuild, c: () => setDigging(!digging), v: placeOutpost,
+  u: () => panelKey(false), g: () => panelKey(true), z: sleepNight, b: toggleBuild, c: () => setDigging(!digging), v: placeOutpost, k: () => goRaft(),
   q: () => assign('worker', 1), e: () => assign('warrior', 1), r: () => assign('archer', 1), t: () => assign('demo', 1), y: () => assign('healer', 1), h: () => assign('stalker', 1), l: () => giveTorches(), n: () => buildBonfire(), f: cycleStance, i: () => setBag(true), x: () => useItem(),
 };
 window.addEventListener('keydown', e => {
@@ -3331,6 +3574,7 @@ window.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !helpEl.classList.contains('hidden')) { setHelp(false); return; }
   if (!unitEl.classList.contains('hidden')) { if (e.key === 'Escape') setUnit(null); return; }
   if (e.key === 'Escape' && mapOpen && !setEl.classList.contains('hidden')) { openSet(false); return; }
+  if (pickOpen) { if (e.key === 'Escape') setPick(false); return; }
   if (k === 'm' || (e.key === 'Escape' && mapOpen)) { setMap(!mapOpen); return; }
   if (mapOpen) return;
   if (bagOpen) { if (k === 'i' || e.key === 'Escape') setBag(false); return; }
@@ -3376,7 +3620,7 @@ const endPtr = e => { if (pointer && e.pointerId === pointer.id) pointer = null;
 const TAP_MS = 300, TAP_MOVE = 12;
 cv.addEventListener('pointerup', e => {
   const p = pointer;
-  if (p && e.pointerId === p.id && performance.now() - p.t0 <= TAP_MS && Math.max(p.far, Math.hypot(e.clientX - p.x0, e.clientY - p.y0)) <= TAP_MOVE && !tapStalk(e.clientX, e.clientY)) tapBlock(e.clientX, e.clientY);
+  if (p && e.pointerId === p.id && performance.now() - p.t0 <= TAP_MS && Math.max(p.far, Math.hypot(e.clientX - p.x0, e.clientY - p.y0)) <= TAP_MOVE && !player.aboard && !tapStalk(e.clientX, e.clientY)) tapBlock(e.clientX, e.clientY);
   endPtr(e);
 });
 cv.addEventListener('pointercancel', endPtr);
@@ -3689,7 +3933,7 @@ $('upBtn').onclick = () => openUpgrades(false);
 $('toggle').onclick = () => setPanel(true);
 $('pClose').onclick = () => setPanel(true); // (hidden: the ✕ in the header closes it now)
 // the dim behind an open menu: a tap on it closes the topmost (How to play, then the map, then the panel)
-$('shade').onclick = () => { if (!helpEl.classList.contains('hidden')) setHelp(false); else if (mapOpen) setMap(false); else if (bagOpen) setBag(false); else setPanel(true); };
+$('shade').onclick = () => { if (!helpEl.classList.contains('hidden')) setHelp(false); else if (mapOpen) setMap(false); else if (bagOpen) setBag(false); else if (pickOpen) setPick(false); else setPanel(true); };
 setPanel(true);
 function buy(u) {
   const l = lvOf(u);
@@ -3862,6 +4106,7 @@ function canalSpot() {
   return spot;
 }
 function setDigging(on) {
+  if (on && ride) { nag('On a raft'); on = false; }
   if (on && state.wood < CANAL_COST) { floatText(player.x, player.y - 44, 'Not enough wood', '#ff8a6b', 14); on = false; }
   if (on && !buildEl.classList.contains('open')) setBuild(true);
   if (on === digging) { refreshBuild(); return; }
@@ -3886,7 +4131,8 @@ function outpostSpot() {
   }
   const spot = best || { cx: pcx, cy: pcy, x: (pcx + 0.5) * CELL, y: (pcy + 0.5) * CELL };
   spot.ok = false;
-  if (!best) spot.why = 'Must be in water';
+  if (ride) spot.why = 'On a raft';
+  else if (!best) spot.why = 'Must be in water';
   else if (allDams().some(d => Math.hypot(d.x - spot.x, d.y - spot.y) < DAM_MIN_GAP)) spot.why = 'Too close to a dam';
   else if (huntBlocks(spot.x, spot.y)) spot.why = RAVENS.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a raven' : MERCS.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a camp' : CAGES.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a camp' : HOLES.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a waterhole' : SETTS.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a burrow' : ROOSTS.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < HUNT_CLEAR) ? 'Too close to a nest' : 'Too close to a treasure';
   else if ((spot.block = damBlockers(spot)).length) {
@@ -4158,7 +4404,7 @@ function lilySprites(d, sprites) {
 }
 const booms = []; // explosion flashes
 const BOOM_R = [20, 34, 50, 68, 88, 108, 128]; // by Blast tier: a small pop for the small dynamite, bigger with each tool
-const $digTag = $('digTag'), $bCanal = $('bCanal'), $bDam = $('bDam'), $bTorch = $('bTorch'), $bFire = $('bFire'); // #bNursery stays in the page, hidden, for an older game.js
+const $digTag = $('digTag'), $bCanal = $('bCanal'), $bDam = $('bDam'), $bTorch = $('bTorch'), $bFire = $('bFire'), $bRaft = $('bRaft'); // #bNursery stays in the page, hidden, for an older game.js
 function setBuild(open) {
   buildEl.classList.toggle('open', open);
   // digging keeps running with the menu collapsed so you can see where you walk; the Build button shows it's on
@@ -4174,6 +4420,8 @@ $('buildBtn').onclick = toggleBuild;
 $bCanal.onclick = () => { setDigging(!digging); if (digging) setBuild(false); };
 $bDam.onclick = () => { const n = outposts.length; placeOutpost(); if (outposts.length > n) setBuild(false); };
 $bTorch.onclick = () => giveTorches(); $bFire.onclick = () => { if (buildBonfire()) setBuild(false); }; // (the menu stays open for more torches; it covers you on a phone, so it closes to show the fire)
+$bRaft.onclick = () => goRaft();
+function goRaft() { const sp = raftSpot(); if (sp.ok && sp.home) setPick(true); else if (buildRafts()) setBuild(false); } // (inside a dam you choose where to first)
 function refreshBuild() {
   buildEl.classList.toggle('digging', digging);
   $digTag.textContent = digging ? '🌊' : '';
@@ -4192,6 +4440,10 @@ function refreshBuild() {
     $b.classList.toggle('no', !q.ok); price($b, q.cost);
     const tx = q.ok ? q.tx : q.why, $d = $b.querySelector('.ds'); if ($d.textContent !== tx) $d.textContent = tx;
   }
+  const q = raftSpot(); price($bRaft, q.cost);
+  $bRaft.classList.toggle('no', !q.ok);
+  $bRaft.querySelector('.nm').textContent = q.home ? 'Travel to another dam' : 'Travel to nearest dam';
+  $bRaft.querySelector('.ds').textContent = q.why; // (nothing but the price and what's in the way: the owner's)
 }
 // placement preview while the build menu is open
 function drawBuildGhost() {
@@ -4257,7 +4509,7 @@ function popNest(t) {
 }
 
 function hurtPlayer(amt) {
-  if (now < invulnUntil || inSafeZone(player.x, player.y)) return;
+  if (now < invulnUntil || player.aboard || inSafeZone(player.x, player.y)) return;
   player.hp -= amt; hurtT = now;
   floatText(player.x + (Math.random() - .5) * 20, player.y - 34, '-' + numStr(amt), '#ff5a4a', 18);
   shake = Math.max(shake, 5);
@@ -4265,6 +4517,7 @@ function hurtPlayer(amt) {
 }
 
 function faint() {
+  endRide();
   floatText(player.x, player.y - 60, 'FAINTED!', '#ff5a4a', 30);
   wasps.length = 0;
   const home = nearestDam(player.x, player.y);
@@ -4310,7 +4563,7 @@ function updateCycle(dt) {
   state.cycle = (state.cycle + dt) % CYCLE;
   if (!warned && state.cycle >= DAY_LEN - TWILIGHT && state.cycle < DAY_LEN) {
     warned = true;
-    floatText(player.x, player.y - 80, `🌙 ×${NIGHT_WOOD} wood`, '#c9d6ff', 18);
+    floatText(player.x, player.y - 80, `🌙 ×${NIGHT_WOOD} 🪵  ×${NIGHT_GEMS} ${GEM_IC}`, '#c9d6ff', 18);
   }
   const quiet = !state.ventured; // the safe zone still stands: no pack, no horde. Venture forth at night and they come then
   if (isNight() && !nightSpawned && !quiet) { if (state.cycle >= DAY_LEN + PACK_FIRST) { spawnPack(); packCd = PACK_EVERY; } } // the first pack, PACK_FIRST seconds into the night (the owner's) // (a horde rose at nightfall too, until the owner asked for one a night, at midnight)
@@ -4751,8 +5004,8 @@ const eventMark = () => event && event.ev.mark ? event.ev.mark() : null;
 
 function beaverTargets() {
   const out = [];
-  if (now >= invulnUntil && !inSafeZone(player.x, player.y)) out.push(player);
-  for (const b of buddies) if (!unseen(b) && !inSafeZone(b.x, b.y)) out.push(b); // (no enemy sees a hidden stalker) wounded kits limping home can still be finished off
+  if (now >= invulnUntil && !player.aboard && !inSafeZone(player.x, player.y)) out.push(player);
+  for (const b of buddies) if (!b.aboard && !unseen(b) && !inSafeZone(b.x, b.y)) out.push(b); // (no enemy sees a hidden stalker) wounded kits limping home can still be finished off
   return out;
 }
 // The nearest of `targets` to (x, y) that is closer than max (and that ok() accepts, when given), or null; the first
@@ -4777,6 +5030,7 @@ const HIT_T = 5, FIGHT_BLINK = 3; // FIGHT_BLINK: how long a fighter's tail goes
 function hurtBeaver(t, amt, src) {
   if (t.duck) { t.hit = now; for (let i = 0; i < 3; i++) chip(t.x, t.y - 10, '#b9803f'); return; } // the decoy
   if (t === player) { hurtPlayer(amt); return; }
+  if (t.aboard) return; // on a raft
   if (t.seated) amt *= RIDE_HURT; // up on a giraffe
   t.hp -= amt;
   t.hitT = HIT_T;
@@ -6613,7 +6867,7 @@ const ambs = [];       // the ambushes out: { f, m: [stalkers], st: 'go' | 'hit'
 const smokes = [], slashes = [], puffsMax = 40;
 let scoutMarks = [], scoutT = 0; const scoutSeen = new Map(); // one mark: { b, f, ic, t0 }
 const unseen = b => b.job === 'stalker' && !(b.seenT > 0);
-const inTheOpen = () => [...beaverTargets(), ...buddies.filter(b => unseen(b) && !inSafeZone(b.x, b.y))]; // whoever a blow to an area can catch, hidden or not
+const inTheOpen = () => [...beaverTargets(), ...buddies.filter(b => !b.aboard && unseen(b) && !inSafeZone(b.x, b.y))]; // whoever a blow to an area can catch, hidden or not
 const roused = f => f.rage > now;
 const byDagger = f => foeAlive(f) && !eagles.includes(f) && !wasps.includes(f) && !f.leaving && !f.dust && !(f.rise < 1) && !lurking(f);
 function stalkOff(b) { b.amb = null; b.mark = null; b.at = false; b.stabT = null; b.homing = false; b.seenT = 0; b.lash = 0; }
@@ -6752,7 +7006,7 @@ function updateStalkers(dt) {
     b.shade = (b.shade || 0) + (to - (b.shade || 0)) * Math.min(1, (to ? 9 : 16) * dt); // (out of it faster than into it)
     if (napDam && (b.mark || b.homing)) stalkOff(b);
   }
-  if ((scoutT -= dt) <= 0) { scoutT = 0.2; scout(all.filter(b => !b.amb && !napDam && !b.down && !b.exiting && !inSafeZone(b.x, b.y))); }
+  if ((scoutT -= dt) <= 0) { scoutT = 0.2; scout(all.filter(b => !b.aboard && !b.amb && !napDam && !b.down && !b.exiting && !inSafeZone(b.x, b.y))); }
 }
 // ---- scouting: one mark for each group of enemies that hasn't noticed the family, over the stalker nearest it
 const FOE_IC = { fox: '🦊', hog: '🐗', jaguar: '🐆', moose: '🦌', dragon: '🐉', drake: '🐲', frog: '🐸' };
@@ -7936,7 +8190,7 @@ function updateMate(dt) {
     const pd = Math.hypot(player.x - m.x, player.y - m.y);
     if (m.st === 'wild') {
       m.a += Math.sin(now * 0.7 + m.x) * dt * 0.6;
-      if (pd < 70) { // any number can follow (the owner's rule; it was 2): what limits them is room at the dam, see nestRoom
+      if (pd < 70 && !player.aboard) { // (not as you float by on a raft) any number can follow (the owner's rule; it was 2): what limits them is room at the dam, see nestRoom
         m.st = 'follow'; m.heart = 2;
         mateDebt.push(MATE_RESPAWN); // her place in the wild stays empty for a while
         const n = byState('follow').length;
@@ -7944,6 +8198,7 @@ function updateMate(dt) {
         refreshUI(); save();
       }
     } else if (m.st === 'follow') {
+      if (m.aboard) continue; // on a raft
       // beside you (planMates); once you are in a dam she goes on in to its middle, however far out her place was
       const ha = heading(), c = Math.cos(ha), n = Math.sin(ha), [f, w] = m.goal || [0, 34];
       const at = holdKit({ x: player.x + c * f - n * w, y: player.y + n * f + c * w }); // (inside the safe zone while it stands)
@@ -8098,7 +8353,7 @@ function updateWolves(dt) {
 }
 
 // `by` is whoever felled it and so gets the wood: a worker kit (its own load). With no `by` the wood is lost.
-const NIGHT_WOOD = 2;
+const NIGHT_WOOD = 3, NIGHT_GEMS = 2; // (the owner's, 2027-01-02, for braving the dark night; wood was 2)
 function fell(t, dir, chained, by, eaten) { // (eaten: crumbled by termites, so nothing falls)
   if (state.felled.has(t.key)) return;
   state.felled.add(t.key);
@@ -8361,7 +8616,8 @@ function update(dt) {
   now += dt;
   if (state.grace > 0) state.grace = Math.max(0, state.grace - dt); // the grace after venturing
   if (FORMTEST) state.cycle = 30; // always day
-  movePlayer(dt);
+  updateRide(dt); // (rafts)
+  if (!player.aboard) movePlayer(dt);
 
   // healing: fast at the dam, slow trickle elsewhere once you've been left alone a bit
   // (at a dam a full heal takes HEAL_T seconds whatever your top health; the trickle is 2% of it a second)
@@ -8403,6 +8659,7 @@ function update(dt) {
   for (let bi = 0; bi < buddies.length; bi++) {
     const b = buddies[bi], dd = damAt(b.x, b.y); // the dam whose ring (or cove) it is in, if any
     if (FORMTEST) { formMove(b, dt); continue; } // the formation test: everyone just holds its place
+    if (b.aboard) continue; // on a raft (updateRide)
     // free kits and the wounded may rest in any dam; everyone else only in yours, while you are in it
     const free = b.down || b.job === 'idle', home = dd && (free || (napDam && damKey(napDam) === damKey(dd)));
     const stash = home || atStore(b.x, b.y); // loads are dropped off anywhere at a dam's edge (or by a beaver napping at its dam)
@@ -8456,8 +8713,8 @@ function update(dt) {
     if (b.job === 'stalker') { stalkerAI(b, dt); continue; }
     workerAI(b, dt, fan);
   }
-  if (!state.ventured) for (const b of buddies) holdKit(b); // nobody ends a frame beyond the safe zone (catch-up jumps, paths round cliffs)
-  if (!napDam && !FORMTEST) for (const b of buddies) if (!b.down && b.job !== 'idle' && !b.exiting) outOfDams(b, 2); // the dams are shut while you are out
+  if (!state.ventured) for (const b of buddies) if (!b.aboard) holdKit(b); // nobody ends a frame beyond the safe zone (catch-up jumps, paths round cliffs)
+  if (!napDam && !FORMTEST) for (const b of buddies) if (!b.down && b.job !== 'idle' && !b.exiting && !b.aboard) outOfDams(b, 2); // the dams are shut while you are out
 
   updateHealers(dt);
   updateFires(dt);
@@ -9473,7 +9730,7 @@ const leadMax = () => Math.min(lead.m / M_PER_CELL * CELL * Math.min(1, LEAD_FUL
 function updateLead(dt) {
   if (GODVIEW || dt <= 0) return;
   const w = 3.9 / lead.t, home = state.stance === 'retreat';
-  const to = home ? 0 : player.moving ? Math.cos(player.a) * leadMax() : lead.x;
+  const to = home ? 0 : player.moving || player.aboard ? Math.cos(player.a) * leadMax() : lead.x;
   const n = Math.ceil(dt * w / 0.1), h = dt / n; // (small steps: smooth whatever the frame rate)
   for (let i = 0; i < n; i++) { lead.v += (w * w * (to - lead.x) - 2 * w * lead.v) * h; lead.x += lead.v * h; }
 }
@@ -9715,6 +9972,7 @@ function draw() {
   drawFloats();
   for (const d of nearDams) drawCove(d);
   for (const d of nearDams) drawDam(d);
+  drawRafts();
   drawStormGround(c0x, c1x, c0y, c1y);
 
   // stumps
@@ -10268,7 +10526,7 @@ function strayed(o, rest) {
   return d ? damKey(d) !== damKey(rest) : !onScreen(o.x, o.y, 40);
 }
 function updateNap() {
-  const d = damAt(player.x, player.y), was = !!napDam;
+  const d = ride ? ride.landed ? ride.dam : null : damAt(player.x, player.y), was = !!napDam; // (the first raft in opens the dam to everyone off it)
   if (d) restKey = damKey(d); // the free beavers and nesting females come with you (strayed)
   napDam = d || null; // in the moment you step in, out the moment you step out
   if (was === !!napDam) return;
@@ -10825,6 +11083,77 @@ mapCv.addEventListener('pointerup', mapUp); mapCv.addEventListener('pointercance
 let wheelT = 0;
 mapCv.addEventListener('wheel', e => { e.preventDefault(); mapZoom(Math.exp(-e.deltaY * 0.0015), e.offsetX, e.offsetY); clearTimeout(wheelT); wheelT = setTimeout(mapRender, 150); }, { passive: false });
 window.addEventListener('resize', () => { if (mapOpen) mapRender(); });
+// ---------- the raft map ----------
+// Choosing a dam to raft to from inside another (the owner's: "a simplified version of the minimap"): only land, water and
+// the dams, all of them in view, nothing to drag or zoom. A tap picks a dam, the button under it pays and goes (mine: two
+// taps, as it costs wood). Dams too near one another on it to tap are moved apart, with a line to where they are.
+const pickEl = $('pick'), pickCv = $('pickCv'), pctx = pickCv.getContext('2d'), $pickGo = $('pickGo'), PICK_PX = 2;
+let pickOpen = false, pick = null; // { to: the dam chosen, w, h, k: px a cell, x, y: cells in the middle, img, row, spots }
+const pickXY = (cx, cy) => [(cx - pick.x) * pick.k + pick.w / 2, (cy - pick.y) * pick.k + pick.h / 2];
+function setPick(open) {
+  if (open && !raftSpot().ok) return;
+  pickOpen = open; pickEl.classList.toggle('hidden', !open); document.body.classList.toggle('pickOpen', open);
+  last = performance.now();
+  if (!open) { pick = null; return; }
+  if (panelOpen()) setPanel(true);
+  for (const k in keys) keys[k] = false; pointer = null;
+  const home = damAt(player.x, player.y), dams = allDams(), F = waterField(home, home, D => dams.every(d => D(d.cx, d.cy) < Infinity));
+  const w = pickCv.clientWidth, h = pickCv.clientHeight, xs = dams.map(d => d.cx), ys = dams.map(d => d.cy), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  pick = { w, h, x: (x0 + x1) / 2, y: (y0 + y1) / 2, k: Math.min(3, (w - 110) / Math.max(1, x1 - x0), (h - 130) / Math.max(1, y1 - y0)), row: 0, to: null };
+  pick.F = F; // (which dams water leads to: worked out as you look, drawPick)
+  const W2 = Math.ceil(w / PICK_PX), H2 = Math.ceil(h / PICK_PX); pick.buf = document.createElement('canvas'); pick.buf.width = W2; pick.buf.height = H2; pick.img = new ImageData(W2, H2);
+  pick.spots = dams.map(d => { const [x, y] = pickXY(d.cx + 0.5, d.cy + 0.5); return { d, x, y, tx: x, ty: y, here: d === home, ok: d !== home }; });
+  for (let n = 0; n < 200; n++) for (const a of pick.spots) { // apart, 58 px either way
+    for (const b of pick.spots) {
+      if (a === b) continue;
+      const dx = b.x - a.x, dy = b.y - a.y, ox = 58 - Math.abs(dx), oy = 58 - Math.abs(dy); if (ox <= 0 || oy <= 0) continue;
+      if (ox < oy) { const s = (dx < 0 ? -1 : 1) * ox / 2; a.x -= s; b.x += s; } else { const s = (dy < 0 ? -1 : 1) * oy / 2; a.y -= s; b.y += s; }
+    }
+    a.x = Math.max(32, Math.min(w - 32, a.x)); a.y = Math.max(28, Math.min(h - 42, a.y));
+  }
+  $('pickDams').replaceChildren(...pick.spots.map(s => {
+    const b = document.createElement('button'), nm = document.createElement('span'); s.el = b;
+    b.innerHTML = `<i class="em">${s.here ? '👑' : s.d.main ? '🏠' : '🦫'}</i>`; nm.textContent = s.here ? 'You' : damName(s.d); b.append(nm);
+    b.style.left = s.x + 'px'; b.style.top = s.y + 'px'; b.className = s.here ? 'here' : ''; b.disabled = s.here;
+    b.onclick = () => pickDam(s); return b;
+  }));
+  const open1 = pick.spots.filter(s => s.ok); pickDam(open1.length === 1 ? open1[0] : null);
+}
+function pickDam(s) {
+  pick.to = s && s.ok ? s.d : null;
+  for (const q of pick.spots) q.el.classList.toggle('on', q === s);
+  $pickGo.classList.toggle('no', !pick.to);
+  if (pick.to) { setIcText($pickGo, '🪵', fmtP(raftSpot().cost)); const b = document.createElement('b'); b.textContent = damName(s.d); $pickGo.prepend(b); }
+  else $pickGo.textContent = s ? 'No water way there' : 'Choose a dam';
+}
+$pickGo.onclick = () => { const to = pick && pick.to; if (!to) return; setPick(false); if (buildRafts(to)) setBuild(false); };
+$('pickX').onclick = () => setPick(false);
+window.addEventListener('resize', () => { if (pickOpen) setPick(true); });
+function drawPick() {
+  const { w, h, k, img, buf } = pick, t0 = performance.now(), dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (pick.F && pick.F.step(t0 + 7)) {
+    for (const q of pick.spots) if (q.ok && !(pick.F.D(q.d.cx, q.d.cy) < Infinity)) { q.ok = false; q.el.classList.add('no'); if (pick.to === q.d) pickDam(q); }
+    pick.F = null;
+  }
+  while (pick.row < buf.height && performance.now() - t0 < 14) { // the land, a few rows a frame
+    for (let i = 0; i < buf.width; i++) {
+      const cx = Math.floor(pick.x + (i * PICK_PX - w / 2) / k), cy = Math.floor(pick.y + (pick.row * PICK_PX - h / 2) / k), o = (pick.row * buf.width + i) * 4;
+      const c = isWater(cx, cy) ? M_COL.water : WATERS && lakeAt(cx, cy) === 2 ? M_COL.ice : mapGround(cx, cy);
+      img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255;
+    }
+    pick.row++;
+  }
+  buf.getContext('2d').putImageData(img, 0, 0);
+  if (pickCv.width !== Math.round(w * dpr) || pickCv.height !== Math.round(h * dpr)) { pickCv.width = Math.round(w * dpr); pickCv.height = Math.round(h * dpr); }
+  pctx.setTransform(dpr, 0, 0, dpr, 0, 0); pctx.fillStyle = '#a9cf72'; pctx.fillRect(0, 0, w, h);
+  pctx.imageSmoothingEnabled = false; pctx.drawImage(buf, 0, 0, buf.width * PICK_PX, buf.height * PICK_PX);
+  const col = `rgb(${M_COL.water})`; pctx.strokeStyle = pctx.fillStyle = col; pctx.lineJoin = pctx.lineCap = 'round';
+  pctx.lineWidth = Math.max(3, 3 * k); // the river and canals never thinner than you can see
+  for (const P of riverPts) { pctx.beginPath(); for (let i = 0; i < P.length; i += 4) { const [x, y] = pickXY(P[i], P[i + 1]); if (i) pctx.lineTo(x, y); else pctx.moveTo(x, y); } pctx.stroke(); }
+  const s = Math.max(2, k); for (const c of canals) { const [cx, cy] = c.split(',').map(Number), [x, y] = pickXY(cx, cy); pctx.fillRect(x, y, s, s); }
+  pctx.strokeStyle = '#3b2412'; pctx.fillStyle = '#ffd98a'; pctx.lineWidth = 2;
+  for (const q of pick.spots) if (Math.hypot(q.x - q.tx, q.y - q.ty) > 6) { pctx.beginPath(); pctx.moveTo(q.tx, q.ty); pctx.lineTo(q.x, q.y); pctx.stroke(); pctx.beginPath(); pctx.arc(q.tx, q.ty, 4, 0, 7); pctx.fill(); pctx.stroke(); }
+}
 // ---------- the minimap ----------
 // The round button top right (the wood-style HUD) is a live map of the land around you, north up, drawn from the same
 // mapCell as the big map: MINI_CELLS cells across, one buffer pixel a cell, redrawn when you have moved MINI_STEP
@@ -11080,7 +11409,7 @@ function updateFlights() {
 }
 function updateHunt(dt) {
   updateItems(dt); updateFlights();
-  if (!state.ventured) return;
+  if (!state.ventured || player.aboard) return; // (no raven's offer and no dragon as you float by)
   let by = null;
   for (const r of RAVENS) {
     if (ravenGone(r)) continue;
@@ -11313,6 +11642,7 @@ function updateGhosts(dt) {
 const ITEM_LASTS = { horn: HORN_T, mole: MOLE_T, duck: DUCK_T, whistle: FEAR_T, frost: FROST_T, termite: EAT_T };
 function useItem() {
   const q = itemOf(hunt.item);
+  if (player.aboard) { nag('On a raft'); return false; }
   if (!q || !q.cd || !state.ventured || hunt.cd[q.id] > 0 || !ITEM_DO[q.id]()) return false;
   hunt.cd[q.id] = q.cd; refreshItemBtn(); save();
   return true;
@@ -11867,7 +12197,7 @@ function planHerd(herd) {
 // THE HERD, once a frame, after assignFighters and before the family moves: who rides, and where each giraffe goes.
 function offGiraffe(b) { b.mount = null; b.seated = false; b.nav = null; }
 function updateGiraffes(dt) {
-  if (NOSAVE) return;
+  if (NOSAVE || player.aboard) return;
   for (let i = giraffes.length - 1; i >= 0; i--) if (giraffes[i].bye > BYE) giraffes.splice(i, 1);
   const want = friends.pal === 'giraffe' ? giraffeN() : 0;
   for (let n = giraffes.filter(g => !g.bye).length; n < want; n++) newGiraffe(...newcomer(n));
@@ -13395,11 +13725,12 @@ function frame(t) {
   // ripple was drawn with a negative radius, which throws and stops this loop for good (seen in a throttled test page).
   const dt = Math.max(0, Math.min(0.05, (t - last) / 1000)); last = t;
   if (mapOpen) { drawMap(); requestAnimationFrame(frame); return; } // the world waits while you read the map
+  if (pickOpen) { drawPick(); requestAnimationFrame(frame); return; } // and while you choose a dam to raft to
   if (bagOpen) { requestAnimationFrame(frame); return; } // and while you look through your treasures
   if (GODVIEW) { godStep(dt); godDraw(); godMarkers(); requestAnimationFrame(frame); return; }
   update(dt);
   updateLead(dt);
-  document.body.classList.toggle('safe', inSafeZone(player.x, player.y));
+  document.body.classList.toggle('safe', !player.aboard && inSafeZone(player.x, player.y));
   document.body.classList.toggle('canSleep', canSleep());
   refreshWhere();
   if (t - miniLast > 120) { miniLast = t; drawMini(); miniNight(); } // the minimap, about 8 times a second
@@ -13478,7 +13809,7 @@ window.__beaver = {
   sim(secs, step = 1 / 30) { for (let t = 0; t < secs; t += step) update(step); refreshUI(); return { wood: Math.floor(state.wood), felled: state.felledCount }; },
   // the world: trees, terrain, paths, wasp nests
   canStand, openSpot, nearYou, yourSide, treePlaces, treeSlot,
-  TYPES, TREE_CREW, NIGHT_WOOD, treeAt, treeKind, fell, biome, terrain, isCliff, isWater, findPath, clearLine, hasNest, popNest, nestCell, wasps, DENSITY, DENSITY_KM2, homes, homeSize, homeSite, firstPlace, STACK_M, homeGen, homeResting, homeCleared, HOME_REST, homeRest,
+  TYPES, TREE_CREW, NIGHT_WOOD, NIGHT_GEMS, treeAt, treeKind, fell, biome, terrain, isCliff, isWater, findPath, clearLine, hasNest, popNest, nestCell, wasps, DENSITY, DENSITY_KM2, homes, homeSize, homeSite, firstPlace, STACK_M, homeGen, homeResting, homeCleared, HOME_REST, homeRest,
   // upgrades
   HEART_TIERS, HEART_N, maxHp, heartCost, workerHp, W_HP, COAT_N, coatCost, GEM_SHARE, GEM_CAP, gemShare, gemsIn, dropGems, TRACKS, TR, UPS, TIER_L, TIER_N, LAD_LV, LAD_TIER, LAD_PRICE, TIER_X, ladAdd, LOOK_T, ladX, lvBought, levelCost, WOOD_TIERS, tierOf, stepOf, trackCost, trackGems, TIER_GEMS, trackMax, tierUpCost, trackDesc, buyTrack, buy,
   chopHand, kitCap, kitDmg, capOf, maxHpOf,
@@ -13498,6 +13829,7 @@ window.__beaver = {
   spawnMate, mateFar, MATE_RESPAWN, get mateDebt() { return mateDebt; }, byState, nestRoom, nestHasRoom, LITTER, birth, leavers,
   // dams, canals, water routes
   allDams, outposts, restDam, damAt, damZone, inSafeZone, damGrowCost, damBuildCost, outpostCost, outpostSpot, placeOutpost, damNames, damName, nameDam,
+  RAFT, get ride() { return ride; }, wrecks, raftSpot, raftCrew, raftsFor, buildRafts, raftWay, updateRide, foesUp, setBuild, goRaft, setPick, get pick() { return pick; }, waterField, clearDamGround, damLogTop,
   floats, floatD, floatNext, floatSpot, floatMap, updateFloats, FLOAT_SP, FLOAT_MAX, get flOpen() { return flHeap.length; }, get flR() { return flR; },
   canals, canalSpot, digCanal, setDigging, canalArt, DIG_R, CANAL_SEEK, waterDist, get openWater() { return openWater; }, waterAfresh() { waterKey = waterDams = ''; }, haulRoute, backRoute,
 
