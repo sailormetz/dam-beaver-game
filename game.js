@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798865620;
+const BUILD = 1798866012;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -10306,8 +10306,8 @@ const NIGHT = {
   on: true,
   dark: 0.97, // how dark it is where no light falls (the old night: 0.72)
   m: 4,       // the owner's: how far the light reaches, from your beaver's middle (2, and only ahead, at first)
-  torchM: 5, torchT: 60, torchN: 5, torchCost: 10, // torches: metres lit round each carrier, secs it burns, handed out a tap, wood each (the owner's: 5 at a time, 10 wood)
-  fireM: 12, fireT: 90, fireCost: 50,              // bonfires: metres lit, secs, wood (mine, shown to the owner first)
+  torchM: 8, torchFall: 2.5, torchT: 60, torchN: 5, torchCost: 10, // torches: metres lit round each carrier, how far out it stays strong (1 fades evenly from the middle), secs it burns, handed out a tap, wood each (the owner's: 5 at a time, 10 wood)
+  fireM: 22, fireT: 90, fireCost: 50,              // bonfires: metres lit, secs, wood (mine, shown to the owner first)
   glow: 0.6,  // how much of the dark the light takes away at its brightest
   warn: true, // the glows on the screen's edge: a pack coming, a fight or a hurt beaver out of view
   mini: false, // the minimap at night
@@ -10369,14 +10369,14 @@ const phOf = o => o.emb || (o.emb = 1 + Math.random() * 6);
 const torchK = b => burnK(b.torch, b.torchAt === undefined ? -9 : b.torchAt, TORCH_LOW, phOf(b)), fireK = f => burnK(f.t, f.born, FIRE_LOW, phOf(f));
 function drawOwnLight(camX, camY) {
   if (NIGHT.on) softLight(player.x - camX, player.y - camY, NIGHT.m);
-  for (const b of buddies) if (b.torch > 0) softLight(b.x - camX, b.y - camY, NIGHT.torchM * torchK(b));
+  for (const b of buddies) if (b.torch > 0) softLight(b.x - camX, b.y - camY, NIGHT.torchM * torchK(b), NIGHT.torchFall);
   for (const f of bonfires) if (f.t > 0) softLight(f.x - camX, f.y - camY, NIGHT.fireM * fireK(f) * (1 + 0.015 * Math.sin(now * 9 + phOf(f))));
 }
-function softLight(wx, wy, m) { // a pool of light m metres to its edge, cut from the dark
+function softLight(wx, wy, m, fall = 1) { // a pool of light m metres to its edge, cut from the dark; the higher `fall`, the farther out it stays strong
   const x = wx * ZOOM, y = wy * ZOOM, R = m * CELL / M_PER_CELL * ZOOM;
   if (R < 1 || x < -R || y < -R || x > W + R || y > H + R) return;
   const g = dctx.createRadialGradient(x, y, 0, x, y, R);
-  for (let i = 0; i <= 8; i++) { const v = 1 - i / 8; g.addColorStop(i / 8, `rgba(0,0,0,${NIGHT.glow * v * v * (3 - 2 * v)})`); } // soft at both ends, so it has no rim
+  for (let i = 0; i <= 12; i++) { const v = 1 - Math.pow(i / 12, fall); g.addColorStop(i / 12, `rgba(0,0,0,${NIGHT.glow * v * v * (3 - 2 * v)})`); } // soft at both ends, so it has no rim
   dctx.fillStyle = g; dctx.beginPath(); dctx.arc(x, y, R, 0, 7); dctx.fill();
 }
 // ---- how they look. The fire is drawn over the dark (draw), the stick and the logs under it
