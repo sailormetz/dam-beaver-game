@@ -35,7 +35,7 @@ The player's beaver is a **pure leader**. It doesn't chop, carry or fight, and h
 
 ### Units
 
-Four basic units in two categories, the healer and the stalker:
+Four basic units in two categories, the healer, the stalker and the illuminator:
 
 | Category | Unit | Does |
 |---|---|---|
@@ -45,6 +45,7 @@ Four basic units in two categories, the healer and the stalker:
 | Fighters | **Archer** | Ranged. Lower health, higher attack. |
 | Support | **Healer** | Heals the most hurt beavers and the player, all healers together on one beat (built 2026-12-28). |
 | Scout | **Stalker** | Walks ahead unseen, warns of enemies, stabs those fighting somebody else in the back, and ambushes one the player double taps (the owner's; built 2026-12-30). |
+| Support | **Illuminator** | Carries a torch: each one widens the light around the player on the very dark nights (the owner's; on trial on the branch `dark-night`, 2027-01-01). |
 
 Possible later units:
 
