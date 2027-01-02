@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798861007;
+const BUILD = 1798861086;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1160,7 +1160,7 @@ function loadFloats() { // (on the script's last lines)
 // ---------- rafts ----------
 // THE OWNER'S (2027-01-01): built in the water, they carry you and everyone following you to the nearest dam. A raft holds
 // RAFT.seats beavers and costs RAFT.cost wood; the one button builds as many as the family needs; they break up at the
-// dam. Mine: you count as one of the ten, and so does everybody else aboard (led females, badgers); free beavers stay at
+// dam. Mine: you count as one of the twelve, and so does everybody else aboard (led females, badgers); free beavers stay at
 // their dam; "nearest" is nearest BY WATER (floatD, the floating logs' map), since that is the way they go; nobody aboard
 // can be hurt or chased, and they can be built with enemies close (the owner's): a way out of any fight, for the wood.
 // INSIDE A DAM the same button is a fast travel (the owner's, later the same day): you pick any other dam on a small map
@@ -1169,9 +1169,9 @@ function loadFloats() { // (on the script's last lines)
 // the kit loop, movePlayer and updateMate leave them alone and updateRide puts them on their seats. ANYTHING NEW THAT
 // MOVES A BEAVER OR PICKS ONE TO HURT MUST CHECK `aboard` (beaverTargets, hurtBeaver and hurtPlayer do).
 // Not saved: while you ride, the save has you at the dam already (state.px), so closing the game loses nothing.
-const RAFT = { cost: 150, seats: 10, sp: 700 };   // sp px/s: about twice a beaver's swimming, and above the river item's
+const RAFT = { cost: 150, seats: 12, sp: 700 };   // sp px/s: about twice a beaver's swimming, and above the river item's
 const RAFT_GAP = 195, RAFT_BOARD = 1.7; // px from one raft's middle to the next; secs to build and board
-const RAFT_SEAT = [[54, 0], ...[18, -18, -54].flatMap(x => [0, -28, 28].map(y => [x, y]))]; // the front one is yours on your raft
+const RAFT_SEAT = [54, 18, -18, -54].flatMap(x => [0, -28, 28].map(y => [x, y])); // four rows of three; the first, front middle, is yours on your raft
 let ride = null; const wrecks = [];               // wrecks: rafts breaking up { x, y, a, t0 }
 const raftCrew = () => [...buddies.filter(b => b.job !== 'idle' && !b.down), ...byState('follow')];
 const raftsFor = n => Math.ceil(n / RAFT.seats);
