@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798910686;
+const BUILD = 1798911245;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -2525,10 +2525,12 @@ const HEART_N = 10, HEART_ADD = 50, HEART_COST = 1000, HEART_TIERS = HEART_N + 1
 const maxHp = (l = state.lv.heart) => MAX_HP + HEART_ADD * Math.min(l, HEART_N); // your top health
 const heartCost = l => HEART_COST * (l + 1);
 // Upgrades that aren't a kit track: the dam you stand in, and your own health (the old Zoomies speed upgrade is gone, see SPEED)
+const NV_COST = 2000;
 const UPS = [
   { id: 'dam',    ic: '🏗️', nm: 'Grow the Dam',  ds: l => `This dam: +${POP_PER} population`, max: 9999 }, // its price: damGrowCost
   { id: 'coat',   ic: '🧥', nm: 'Worker Health', ds: l => `Workers ${fmt(workerHp(l))} HP → ${fmt(workerHp(l + 1))} HP`, max: COAT_N },
   { id: 'heart',  ic: '❤️', nm: 'Your Health',   ds: l => `${fmt(maxHp(l))} HP → ${fmt(maxHp(l + 1))} HP`, max: HEART_N },
+  { id: 'nv',     ic: '🥽', nm: 'Nightvision',   ds: () => 'Stalkers see in the dark', max: 1 }, // the owner's, 2027-01-02: bought once (see drawNightVision)
 ];
 const dmgStr = d => d < 100 ? d.toFixed(1) : fmt(d);
 // Family: a bigger dam means a bigger pond and room for more beavers (like AoE houses).
@@ -2735,11 +2737,11 @@ function damGrowCost(d) {
 }
 const damTop = d => d.main ? HOME_GROWS.length : DAM_GROWS; // how many Grows this dam can have
 const damFull = d => d.lv >= (d.main ? 0 : 1) + damTop(d); // a dam that has had all its Grows (a built dam starts at lv 1, the home dam at 0)
-const cost = u => u.id === 'dam' ? damGrowCost(curDam()) : u.id === 'coat' ? coatCost(state.lv.coat) : heartCost(state.lv.heart); // the dam you're standing in, or your next tier of health
+const cost = u => u.id === 'dam' ? damGrowCost(curDam()) : u.id === 'coat' ? coatCost(state.lv.coat) : u.id === 'nv' ? NV_COST : heartCost(state.lv.heart); // the dam you're standing in, or your next tier of health
 
 const state = {
   wood: 0, gems: 0, meat: 0, total: 0, felledCount: 0, hp: 200, cycle: 0, grace: 0,
-  lv: { chop: 0, haul: 0, coat: 0, arms: 0, armor: 0, bow: 0, garb: 0, blast: 0, bless: 0, stab: 0, dam: 0, heart: 0 }, // track levels (TRACKS) plus the home dam and your health's tier
+  lv: { chop: 0, haul: 0, coat: 0, arms: 0, armor: 0, bow: 0, garb: 0, blast: 0, bless: 0, stab: 0, nv: 0, dam: 0, heart: 0 }, // track levels (TRACKS) plus the home dam and your health's tier
   kills: 0, lost: 0,                  // running tallies: enemies killed, beavers lost
   stance: 'natural',                  // the family's strategy: 'natural' | 'defensive' | 'retreat' (see STANCES)
   // Weather is switched off for now (the owner asked: disabled, not deleted). Set WEATHER_ON to true to bring storms
@@ -3400,6 +3402,7 @@ function load() {
     state.lv.dam = Math.max(0, lv.dam | 0);
     state.lv.coat = Math.max(0, Math.min(COAT_N, lv.coat | 0));
     state.lv.heart = Math.max(0, Math.min(HEART_N, lv.heart | 0)); // (a save from before the health upgrade has none)
+    state.lv.nv = lv.nv ? 1 : 0;
     const fam = s.fam || {};
     // fa: a row per job, in JOBS order, of [kits, teens, adults]. A save without it (before growing up) is all
     // kits, and one from before archers, demolition beavers or foragers has no row for them (none of that kind).
@@ -3746,6 +3749,7 @@ const damGrows = d => d.lv - (d.main ? 0 : 1); // Grows bought at this dam (a bu
 const UP_UI = { // tab, name, grey word, pips, the second line, the buy button's step, the level shown
   dam: { tab: 'dam', nm: 'Grow the Dam', n: HOME_GROWS.length, top: () => damTop(curDam()), now: () => `Room for ${popCap()} in the family · +${POP_PER} a Grow`, step: () => `⬆ Room ${popCap()} → ${popCap() + POP_PER}`, lv: () => damGrows(curDam()) },
   coat: { tab: 'work', nm: 'Health', n: COAT_N, now: l => `${fmtP(workerHp(l))} HP each`, step: l => `⬆ ${fmtP(workerHp(l))} → ${fmtP(workerHp(l + 1))} HP`, lv: l => l },
+  nv: { tab: 'stalk', nm: 'Nightvision', n: 1, now: () => `Green night cones, ${NV_M} m ahead`, step: () => '⬆ Nightvision', lv: l => l },
   heart: { tab: 'you', nm: 'Your Health', n: HEART_N, now: l => `${fmtP(maxHp(l))} HP`, step: l => `⬆ ${fmtP(maxHp(l))} → ${fmtP(maxHp(l + 1))} HP`, lv: l => l },
 };
 const btns = UPS.map(u => {
@@ -3963,6 +3967,9 @@ function buy(u) {
   } else if (u.id === 'coat') {
     state.lv.coat++;
     floatText(player.x, player.y - 70, `🧥 Workers ${fmt(workerHp())} health!`, '#9fd0ff', 22);
+  } else if (u.id === 'nv') {
+    state.lv.nv = 1;
+    floatText(player.x, player.y - 70, '🥽 Nightvision!', '#8dff9a', 22);
   } else {
     state.lv.heart++; player.hp = maxHp(); // your health: the new tier comes full
     floatText(player.x, player.y - 70, `❤️ ${fmt(maxHp())} health!`, '#ff9eb0', 22);
@@ -11208,6 +11215,30 @@ function drawOwnLight(camX, camY) {
   dctx.imageSmoothingEnabled = true; dctx.imageSmoothingQuality = 'high';
   dctx.drawImage(litCv, 0, 0, w * LIT_PX, h * LIT_PX);
 }
+// ---- the stalkers' nightvision (the owner's, 2027-01-02; bought once, UPS 'nv'): each has a cone NV_DEG wide and NV_M
+// metres long the way it faces, green all over like a night vision scope, with hard edges and no fading. All the cones
+// are one shape, so where they overlap it is no brighter. Like a torch it only lights: no enemy's sight changes.
+const NV_DEG = 90, NV_M = 12, NV_SEE = 0.94; // NV_SEE: how much of the dark it takes away, the same everywhere in it
+function nvCones(camX, camY) { // the shape, in screen px, or null
+  if (!state.lv.nv) return null;
+  const R = NV_M * CELL / M_PER_CELL * ZOOM, half = NV_DEG * Math.PI / 360; let p = null;
+  for (const b of buddies) {
+    if (b.job !== 'stalker' || b.down || (napDam && !b.moving)) continue; // (asleep in the dam: off)
+    const dt = now - (b.nvT === undefined ? -9 : b.nvT); b.nvT = now;
+    b.nvA = dt > 0.5 || dt < 0 ? b.a : b.nvA + angTo(b.nvA, b.a) * (1 - Math.exp(-14 * dt)); // swings round, not in jumps
+    const x = (b.x - camX) * ZOOM, y = (b.y - camY) * ZOOM;
+    if (x < -R || y < -R || x > W + R || y > H + R) continue;
+    p = p || new Path2D(); p.moveTo(x, y); p.arc(x, y, R, b.nvA - half, b.nvA + half); p.closePath();
+  }
+  return p;
+}
+// over the world once the dark is laid: everything in the cones in shades of green (the context in screen px)
+function drawNightVision(p, dk) {
+  ctx.save(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalAlpha = dk;
+  ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = '#808080'; ctx.fill(p); // first to grays, or a red beaver or blue water keeps some of its own colour
+  ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = '#3fd36c'; ctx.fill(p);
+  ctx.restore();
+}
 // ---- how they look. The fire is drawn over the dark (draw), the stick and the logs under it
 const TORCH_X = 21, TORCH_Y = -15; // in the paw that holds no tool
 function drawTorch() {
@@ -11297,10 +11328,13 @@ function drawNight(camX, camY) {
     for (const c of camps) if (c.hunters.length) light(c.x, c.y, 170 + Math.sin(now * 9) * 6); // campfire
     for (const h of hunters) light(h.x, h.y, 70); // lantern
   }
+  const nv = nvCones(camX, camY);
+  if (nv) { dctx.fillStyle = `rgba(0,0,0,${NV_SEE})`; dctx.fill(nv); }
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(darkCv, 0, 0);
   ctx.restore();
+  if (nv) drawNightVision(nv, dk);
   if (NIGHT.on && !NIGHT.eyes) return;
   for (const w of wolves) drawWolfEyes(w, dk * wolfFade(w));
   for (const z of zombies) if (z.rise >= 1 && !z.dust) { // red eyes glow in the dark

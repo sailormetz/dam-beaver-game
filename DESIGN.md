@@ -46,7 +46,7 @@ Four basic units in two categories, the healer and the stalker:
 | Support | **Healer** | Heals the most hurt beavers and the player, all healers together on one beat (built 2026-12-28). |
 | Scout | **Stalker** | Walks ahead unseen, warns of enemies, stabs those fighting somebody else in the back, and ambushes one the player double taps (the owner's; built 2026-12-30). |
 
-Light on the very dark nights isn't a unit's: torches and bonfires come from the build menu (the owner's, 2027-01-01).
+Light on the very dark nights isn't a unit's: torches and bonfires come from the build menu (the owner's, 2027-01-01). The one exception is the stalkers' nightvision, a single upgrade (the owner's, 2027-01-02).
 
 Possible later units:
 
