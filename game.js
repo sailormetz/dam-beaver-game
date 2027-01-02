@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798861086;
+const BUILD = 1798906455;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -343,7 +343,7 @@ const FORMTEST = /[?&]formtest\b/.test(location.search);
 const GODVIEW = /[?&]godview\b/.test(location.search);
 const NOSAVE = FORMTEST || GODVIEW;
 // ?rafttest: the real game from a fresh start, for rafts-preview.html: everything runs, but the save is neither read nor written.
-const RAFTTEST = /[?&]rafttest\b/.test(location.search), SAVELESS = NOSAVE || RAFTTEST;
+const RAFTTEST = /[?&]rafttest\b/.test(location.search), SKYTEST = /[?&]skytest\b/.test(location.search), SAVELESS = NOSAVE || RAFTTEST || SKYTEST; // (?skytest: the weather and moon test panel, see skyTestStart)
 const WX_FORCE = ((/[?&]weather=([nesw]+)/i.exec(location.search) || [])[1] || '').toUpperCase(); // ?weather=nesw: those biomes have their weather every day, for testing
 let restKey = '';                   // damKey of the dam you were last in, where free beavers and nesting females are ('' = not known yet; see restDam)
 let mateDebt = [];                 // seconds left on each of those waits (declared up here because load() fills it)
@@ -2732,6 +2732,7 @@ const state = {
   // back; nothing else was removed. `__beaver.startStorm()` still starts one by hand for testing.
   wx: '',      // the biomes with their weather on today, e.g. 'NW' (see day weather)
   day: 0,      // days survived (storms come every STORM_EVERY)
+  sky: { k: 'clear', t: 180 }, // the weather now, everywhere: its key in SKY and the seconds it has left (a new game starts clear)
   storm: null, // { k: 'N'|'E'|'S'|'W', t: seconds left }
   fam: perJob(() => 0), // kits by job; a new game starts with nobody: the first thing to do is find a female (it began with 2 workers)
   mates: 0,      // litters born so far (counted and saved; nothing reads it since the females' ring stopped growing with it)
@@ -3409,6 +3410,7 @@ function load() {
     state.quick = s.qk !== undefined ? (v < 8 && (s.qk | 0) >= 2 ? QUICK_KITS : s.qk | 0) : played ? QUICK_KITS : 0;
     if (WEATHER_ON && Array.isArray(s.st) && 'NESW'.includes(s.st[0]) && s.st[1] > 0) state.storm = { k: s.st[0], t: Math.min(60, s.st[1]) }; // 60 = STORM_LEN (declared further down); a save from when storms lasted a whole cycle is cut to it
     state.wx = String(s.wx || '').replace(/[^NESW]/g, ''); // (a save without it has a plain day)
+    if (Array.isArray(s.sk) && /^(clear|cloud|rain|storm|fog|wind)$/.test(s.sk[0]) && s.sk[1] > 0) state.sky = { k: s.sk[0], t: Math.min(300, +s.sk[1]) }; // (SKY's keys; a save without it starts clear)
     state.mates = s.mates || 0;
     // females: compact [st, x, y, t] (st 0 wild, 1 follow, 2 nest)
     if (Array.isArray(s.fem)) state.females = s.fem.filter(f => Array.isArray(f) && typeof f[1] === 'number').map(f => ({ st: SAVE_FEM[f[0]] || 'wild', x: f[1], y: f[2], t: f[3] || 0 }));
@@ -3439,7 +3441,7 @@ function save() {
     v: 11, vf: state.ventured ? 1 : 0, gr: Math.ceil(state.grace), wood: r(state.wood), or: state.gems, mt: state.meat, total: r(state.total), felledCount: state.felledCount,
     lv: state.lv, hp: Math.ceil(player.hp), cycle: Math.round(state.cycle),
     fam: perJob(j => state.fam[j]), fa: JOBS.map(j => [0, 1, 2].map(a => ageN(j, a))), mates: state.mates,
-    sm: SAVE_STANCE.indexOf(state.stance), dy: state.day, wx: state.wx, kk: state.kills, kl: state.lost, qk: state.quick, st: state.storm ? [state.storm.k, Math.round(state.storm.t)] : 0,
+    sm: SAVE_STANCE.indexOf(state.stance), dy: state.day, wx: state.wx, sk: [state.sky.k, Math.ceil(state.sky.t)], kk: state.kills, kl: state.lost, qk: state.quick, st: state.storm ? [state.storm.k, Math.round(state.storm.t)] : 0,
     fem: state.females.map(f => [SAVE_FEM.indexOf(f.st), Math.round(f.x), Math.round(f.y), Math.round(f.t || 0)]), fd: mateDebt.map(t => Math.ceil(t)), px: Math.round(state.px), py: Math.round(state.py),
   })));
   // beavers growing up always tick, so this is written every save
@@ -4025,9 +4027,10 @@ function refreshUI() {
   const frac = phaseLeft / (night ? NIGHT_LEN : DAY_LEN);
   $ringArc.style.strokeDasharray = `${RING_C * frac} ${RING_C}`;
   $ringArc.style.stroke = night ? '#9aa6ff' : '#ffcf5a';
-  $ringIc.textContent = night ? '🌙' : '☀️';
+  $ringIc.textContent = night ? MOON[moonPhase()][0] : '☀️';
+  $ring.classList.toggle('night', night); // (a lighter disc, or a new moon can't be seen on it)
   $ring.classList.toggle('dusk', !night && phaseLeft <= 10);
-  $ring.setAttribute('aria-label', night ? `Night, ${fmtT(phaseLeft)} to dawn` : `Day, ${fmtT(phaseLeft)} to dusk`);
+  $ring.setAttribute('aria-label', night ? `Night, ${MOON[moonPhase()][1]}, ${fmtT(phaseLeft)} to dawn` : `Day, ${fmtT(phaseLeft)} to dusk`);
   const hpF = Math.max(0, player.hp) / maxHp();
   $hpFill.style.width = (hpF * 100) + '%';
   $hpFill.style.background = hpF > 0.5 ? '#ff6b8a' : hpF > 0.25 ? '#ff8a3d' : '#ff3d3d';
@@ -4526,6 +4529,7 @@ function faint() {
 const canSleep = () => isNight() && state.cycle < CYCLE - SLEEP_LEFT && inSafeZone(player.x, player.y);
 function sleepNight() {
   if (!canSleep()) return;
+  passSky(CYCLE - SLEEP_LEFT - state.cycle); // (the weather goes on while you sleep)
   state.cycle = CYCLE - SLEEP_LEFT; nightSpawned = true; hordeTwo = true; packCd = PACK_EVERY;
   // a night's sleep heals everyone (the owner's), wherever they are; your dam's water shows its green Full health
   let hurt = player.hp < maxHp();
@@ -4613,6 +4617,7 @@ function spawnPack() {
 //   rarity           'common' | 'uncommon' | 'rare' (RARITY: its weight in the second roll)
 //   threat, biome    optional gates: the least threat where the player stands, and one biome ('N' 'E' 'S' 'W')
 //   ok()             optional: any other condition
+//   moon             true: never picked by the rolls; a full moon starts it (updateEvents, BLOOD_FULL)
 //   start()          set it up; false when it can't (no room for it here), and another event is picked
 //   update(dt)       each frame; return true when it is won, false when it is lost by its own rules
 //   end(won)         clean up and pay out; called on a win, a loss, or when time runs out (won false)
@@ -4623,7 +4628,7 @@ const RARITY = { common: 6, uncommon: 3, rare: 1 }; // weights: of 10 picks amon
 function eventPool(ph) {
   const th = threatHere(), bi = biome(Math.floor(player.x / CELL), Math.floor(player.y / CELL)).dir;
   const here = 'NESW'.split('').reduce((a, k) => (bi[k] || 0) > (bi[a] || 0) ? k : a, 'N');
-  const pool = EVENTS.filter(e => (e.when === 'both' || e.when === ph) && th >= (e.threat || 0) && (!e.biome || e.biome === here) && (!e.ok || e.ok()));
+  const pool = EVENTS.filter(e => !e.moon && (e.when === 'both' || e.when === ph) && th >= (e.threat || 0) && (!e.biome || e.biome === here) && (!e.ok || e.ok()));
   const fresh = pool.filter(e => e.id !== eventLast); // not the same event twice running, when there is another
   return fresh.length ? fresh : pool;
 }
@@ -4679,7 +4684,7 @@ function rollEvent(ph, chance = ph === 'night' ? EVENT_NIGHT : EVENT_DAY) {
 function updateEvents(dt) {
   if (!event) {
     if (!state.ventured) return;
-    if (!isNight() && state.cycle >= DAY_LEN - TWILIGHT && eventRolled.n !== state.day) { eventRolled.n = state.day; rollEvent('night'); }
+    if (!isNight() && state.cycle >= DAY_LEN - TWILIGHT && eventRolled.n !== state.day) { eventRolled.n = state.day; if (!(moonPhase() === FULL_MOON && Math.random() < BLOOD_FULL && startEvent('blood', 'night'))) rollEvent('night'); }
     else if (!isNight() && state.cycle < 3 && eventRolled.d !== state.day) { eventRolled.d = state.day; rollEvent('day'); }
     return;
   }
@@ -4859,7 +4864,7 @@ function veinOver() { // twinkles on the blocks still standing
   }
 }
 
-// Blood moon (uncommon): until dawn the night is red and every wolf of the night's packs pays out when it dies. The
+// Blood moon (half of all full moons, and no other night: BLOOD_FULL): until dawn the night is red and every wolf of the night's packs pays out when it dies. The
 // packs themselves are the ordinary ones (the owner's: "No special wolves for blood moon"; they came twice as fast
 // and one kind tougher at first). The pay: wood by threat
 // (BLOOD_WOOD at threat 1, × its kind's strength) and, BLOOD_GEM of the time, 1 gem. Nothing to win or lose.
@@ -4983,7 +4988,7 @@ const EVENTS = [
   { id: 'rescue', col: '#ffe14a', hint: 'Beat the wolves guarding them before dawn', nm: 'Stranded beavers', ic: '🆘', when: 'night', rarity: 'common', start: rescueStart, update: rescueUpdate, end: rescueEnd, save: rescueSave, restore: rescueRestore, mark: rescueMark },
   { id: 'grove', col: '#ffe08a', hint: `Fell its trees for ×${GROVE_X} wood. Wolves guard it.`, nm: 'Moonlit grove', ic: '✨', when: 'night', rarity: 'common', start: groveStart, update() {}, end: groveEnd, save: () => ({ x: grove.x, y: grove.y, w: wolves.filter(w => w.guard === grove).map(w => [w.k, Math.ceil(w.hp)]) }), restore: d => { if (!d) return false; grove = { x: d.x, y: d.y }; for (const [k, hp] of d.w || []) groveWolf(k, hp); return true; },
     mark: () => grove && { x: grove.x, y: grove.y, ic: '✨', label: '✨ GROVE', col: '#ffe08a', r: GROVE_R + 40 }, ground: groveGround, over: groveOver },
-  { id: 'blood', col: '#ff8a7a', hint: 'Every wolf killed tonight pays out wood', nm: 'Blood moon', ic: '🩸', when: 'night', rarity: 'uncommon', start: bloodStart, update() {}, end: bloodEnd, save: () => 1, restore: () => (bloodMoon = true), sky: bloodSky },
+  { id: 'blood', col: '#ff8a7a', hint: 'Every wolf killed tonight pays out wood', nm: 'Blood moon', ic: '🩸', when: 'night', rarity: 'uncommon', moon: true, start: bloodStart, update() {}, end: bloodEnd, save: () => 1, restore: () => (bloodMoon = true), sky: bloodSky },
   { id: 'lostf', col: '#ffb0d8', hint: 'Kill the snakes around her before dawn', nm: 'The lost female', ic: '💕', when: 'night', rarity: 'uncommon', start: lostStart, update: lostUpdate, end: lostEnd, save: lostSave, restore: lostRestore,
     mark: () => lostF && { x: lostF.x, y: lostF.y, ic: '💕', label: '💕 HELP', col: '#ffb0d8', r: 150 }, sprites: lostSprites },
   { id: 'vein', col: '#bfe6ff', hint: 'Blast its blocks: every one holds gems', nm: 'Gem vein', ic: '💎', when: 'night', rarity: 'rare', start: veinStart, update: veinUpdate, end: veinEnd, save: () => ({ cx: vein.cx, cy: vein.cy }), restore: d => !!(d && veinBlocks(d.cx, d.cy) && (vein = { cx: d.cx, cy: d.cy, x: (d.cx + 0.5) * CELL, y: (d.cy + 0.5) * CELL, t: 0 })),
@@ -7648,6 +7653,187 @@ function mapFog(c, w, h) {
   }
 }
 
+// ---------- the sky: weather schedule and moon ----------
+// One weather at a time, the same everywhere, day and night (the owner's, 2027-01-02). LOOKS ONLY so far: nothing here
+// touches a speed, a fight or a tree. Not the day weather above (each biome's own passive), nor the storms below (off).
+// Each runs for a random time within `secs`; the moment it ends the next is rolled from `next`, which goes only by what
+// has just ended, and the two fade over SKY_FADE. So a thunderstorm only ever builds out of light rain, and dies back into it.
+const SKY = {
+  clear: { ic: '☀️', nm: 'Clear', secs: [120, 300], next: { cloud: 0.6, wind: 0.25, fog: 0.15 } },
+  cloud: { ic: '☁️', nm: 'Cloudy', secs: [120, 300], next: { rain: 0.6, clear: 0.3, wind: 0.1 } },
+  rain: { ic: '🌦️', nm: 'Light rain', secs: [60, 180], next: { storm: 0.35, clear: 0.3, cloud: 0.25, fog: 0.1 } },
+  storm: { ic: '⛈️', nm: 'Thunderstorm', secs: [60, 180], next: { rain: 1 } },
+  fog: { ic: '🌫️', nm: 'Fog', secs: [60, 90], next: { clear: 0.7, cloud: 0.3 } },
+  wind: { ic: '🍃', nm: 'Windy', secs: [60, 90], next: { clear: 0.5, cloud: 0.5 } },
+};
+const SKY_FADE = 10;
+const skyMix = {}; // how much of each weather shows now, 0 to 1
+function snapSky() { for (const k in SKY) skyMix[k] = k === state.sky.k ? 1 : 0; }
+snapSky();
+function setSky(k) { const [a, b] = SKY[k].secs; state.sky = { k, t: a + Math.random() * (b - a) }; }
+function rollSky() {
+  const next = Object.entries(SKY[state.sky.k].next); let r = Math.random(), i = 0;
+  while (i < next.length - 1 && (r -= next[i][1]) >= 0) i++;
+  setSky(next[i][0]);
+}
+function tickSky(dt) { // (what is left over goes to the next one, so a long step passes through several)
+  while (dt >= state.sky.t) { dt -= state.sky.t; rollSky(); }
+  state.sky.t -= dt;
+}
+function passSky(secs) { tickSky(Math.max(0, secs)); snapSky(); }
+let skyFlash = 0, flashIn = 5; // lightning: 1 as it strikes, gone in half a second; flashIn: seconds to the next
+function updateSky(dt) {
+  if (FORMTEST) return;
+  if (!(SKYTEST && skyHold)) tickSky(dt);
+  for (const k in SKY) skyMix[k] = k === state.sky.k ? Math.min(1, skyMix[k] + dt / SKY_FADE) : Math.max(0, skyMix[k] - dt / SKY_FADE);
+  skyFlash = Math.max(0, skyFlash - dt * 2);
+  if (skyMix.storm > 0.6 && (flashIn -= dt) <= 0) { skyFlash = 1; flashIn = 6 + Math.random() * 9; } // (one soft flash at a time, seconds apart: never a strobe)
+}
+
+// THE MOON: MOON's eight phases, one a night, from new to full and back (the owner's). It goes by the days survived, so nothing
+// more is saved; a new game's first night is a half moon growing. The fuller it is the brighter the night, and clouds hide it.
+const MOON = [['🌑', 'new moon'], ['🌒', 'waxing crescent'], ['🌓', 'first quarter'], ['🌔', 'waxing gibbous'], ['🌕', 'full moon'], ['🌖', 'waning gibbous'], ['🌗', 'last quarter'], ['🌘', 'waning crescent']];
+const FULL_MOON = 4, BLOOD_FULL = 0.5; // BLOOD_FULL: the share of full moons that are blood moons
+const DARK_NEW = 0.82, DARK_FULL = 0.52; // how dark the night is under each (it was 0.72 every night)
+const moonPhase = () => (((state.day + 2) % 8) + 8) % 8;
+function moonShine() { // 0 no moonlight, 1 a full moon in a clear sky
+  const hid = Math.min(1, skyMix.cloud * 0.5 + skyMix.rain * 0.7 + skyMix.storm + skyMix.fog * 0.4);
+  return (1 - Math.cos(moonPhase() / 8 * Math.PI * 2)) / 2 * (1 - hid);
+}
+const nightDark = () => DARK_NEW + (DARK_FULL - DARK_NEW) * moonShine();
+
+const skyWet = () => skyMix.rain * 0.5 + skyMix.storm; // how hard it rains, 0 to 1
+function treeSway(x, y) {
+  const w = skyMix.wind + skyMix.storm * 0.6;
+  return w > 0.01 ? w * (0.045 + 0.04 * Math.sin(now * 2.1 - x * 0.006) + 0.018 * Math.sin(now * 5.3 + x * 0.05 + y * 0.03)) : 0; // (a gust runs east through the trees)
+}
+// A point of the world that repeats every `size` px, moved to the copy of it in or just before the view
+const inView = (v, cam, size) => cam + (((v - cam) % size) + size) % size;
+// rings on water and little splashes on land (world space, in the ground pass)
+function drawSplashes(camX, camY) {
+  const wet = skyWet(); if (wet < 0.02) return;
+  const vw = VW(), vh = VH(), n = Math.min(260, Math.round(vw * vh / 10000 * 1.9 * wet));
+  ctx.lineWidth = 1.5;
+  for (let i = 0; i < n; i++) {
+    const c = now / 0.6 + hash(i, 1, 401), slot = Math.floor(c), p = c - slot;
+    const x = inView(hash(i, slot, 402) * vw, camX, vw), y = inView(hash(i, slot, 403) * vh, camY, vh);
+    if (wetAt(x, y)) { ctx.strokeStyle = `rgba(225,242,255,${0.6 * (1 - p)})`; ctx.beginPath(); ctx.ellipse(x, y, 2 + p * 11, 1 + p * 6, 0, 0, 7); ctx.stroke(); }
+    else if (p < 0.4) { const q = p / 0.4; ctx.strokeStyle = `rgba(215,232,250,${0.5 * (1 - q)})`; ctx.beginPath(); ctx.moveTo(x - 2 - q * 3, y - 2 - q * 3); ctx.lineTo(x - 1, y); ctx.moveTo(x + 2 + q * 3, y - 2 - q * 3); ctx.lineTo(x + 1, y); ctx.stroke(); }
+  }
+}
+// a soft round blob of one colour, painted once and kept: a fresh gradient for each cloud cost 5 to 7 ms a frame
+const puffs = {};
+function puff(col) {
+  if (puffs[col]) return puffs[col];
+  const c = document.createElement('canvas'), x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); c.width = c.height = 128;
+  g.addColorStop(0, `rgba(${col},1)`); g.addColorStop(0.55, `rgba(${col},0.8)`); g.addColorStop(1, `rgba(${col},0)`);
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  return puffs[col] = c;
+}
+// what dims, greys or hides the land: cloud shadows, fog, and what the wind carries. Under the night's dark, so the night dims it too
+function drawSkyShade(camX, camY) {
+  const { cloud, rain, storm, fog, wind } = skyMix, day = 1 - darkness(), R = Math.max(W, H);
+  const cover = Math.min(1, cloud + rain * 0.6);
+  ctx.save(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const grey = (cloud * 0.1 + rain * 0.18) * (0.3 + 0.7 * day), dark = storm * 0.4 * (0.3 + 0.7 * day);
+  if (grey > 0.005) { ctx.fillStyle = `rgba(62,76,98,${grey})`; ctx.fillRect(0, 0, W, H); }
+  if (dark > 0.005) { ctx.fillStyle = `rgba(22,28,50,${dark})`; ctx.fillRect(0, 0, W, H); }
+  // (world space from here: a place p of the world is at (p - cam) * ZOOM)
+  const blob = (x, y, r, col, a, sq = 0.62) => {
+    const sx = (x - camX) * ZOOM, sy = (y - camY) * ZOOM, q = r * ZOOM;
+    if (sx < -q || sx > W + q || sy < -q || sy > H + q) return;
+    ctx.globalAlpha = a; ctx.drawImage(puff(col), sx - q, sy - q * sq, q * 2, q * 2 * sq); ctx.globalAlpha = 1;
+  };
+  if (cover * day > 0.01) { // the clouds' shadows sliding over the ground
+    const tw = VW() + 1100, th = VH() + 800, n = Math.max(3, Math.round(tw * th / 620000));
+    for (let i = 0; i < n; i++) {
+      const x = inView(hash(i, 1, 411) * tw + now * 26, camX - 550, tw), y = inView((i + hash(i, 2, 412) * 0.7) / n * th + now * 7, camY - 400, th), r = 210 + hash(i, 3, 413) * 110;
+      for (let j = 0; j < 3; j++) blob(x + (j - 1) * r * 0.75, y + (hash(i, j, 414) - 0.5) * r * 0.5, r * (j === 1 ? 1 : 0.75), '18,28,48', 0.2 * cover * day);
+    }
+  }
+  if (fog > 0.01) { // pale all over, thick at the edges, with slow banks drifting through
+    const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.18, W / 2, H / 2, R * 0.62);
+    g.addColorStop(0, `rgba(222,229,232,${0.14 * fog})`); g.addColorStop(1, `rgba(222,229,232,${0.74 * fog})`);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    const tw = VW() + 900, th = VH() + 700, n = Math.max(5, Math.round(tw * th / 260000));
+    for (let i = 0; i < n; i++) blob(inView(hash(i, 1, 421) * tw + now * (9 + hash(i, 4, 424) * 12), camX - 450, tw), inView((i + hash(i, 2, 422)) / n * th, camY - 350, th), 240 + hash(i, 3, 423) * 150, '230,236,238', 0.3 * fog, 0.5);
+  }
+  if (wind > 0.01) { // gusts, and the leaves they carry
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 6; i++) { // a pale line that runs across, curls and fades
+      const c = now / 2.6 + hash(i, 1, 431), slot = Math.floor(c), p = c - slot, y = hash(i, slot, 432) * H, x = (p * 1.5 - 0.35) * W + (hash(i, slot, 433) - 0.5) * 120;
+      ctx.strokeStyle = `rgba(255,255,255,${0.42 * wind * Math.sin(Math.PI * p)})`; ctx.lineWidth = 2.2; ctx.beginPath();
+      for (let j = 0; j <= 14; j++) ctx.lineTo(x - 130 + j * 11, y + Math.sin(j * 0.45 + slot) * 7);
+      ctx.stroke();
+    }
+    const n = Math.round(Math.min(60, 14 + W * H / 22000)), wrap = (v, m) => ((v % (m + 30)) + m + 30) % (m + 30) - 15, LEAF = ['#7fae45', '#a8bf4f', '#c9a94a', '#5f8f3a'];
+    ctx.globalAlpha = 0.9 * wind;
+    for (let i = 0; i < n; i++) {
+      const h3 = hash(i, 3, 443), x = wrap(hash(i, 1, 441) * W + now * (190 + h3 * 170), W), y = wrap(hash(i, 2, 442) * H + now * (18 + h3 * 30) + Math.sin(now * 2.4 + i) * 16, H);
+      ctx.save(); ctx.translate(x, y); ctx.rotate(now * (3 + h3 * 4) + i); ctx.fillStyle = LEAF[i % 4]; ctx.beginPath(); ctx.ellipse(0, 0, 4.6, 2.2, 0, 0, 7); ctx.fill(); ctx.restore();
+    }
+  }
+  ctx.restore();
+}
+// the falling rain and the lightning's flash (screen space, over the night's dark)
+function drawRain() {
+  const wet = skyWet(); if (wet < 0.02 && skyFlash <= 0) return;
+  ctx.save(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const snowy = biome(Math.floor(player.x / CELL), Math.floor(player.y / CELL)).N * (1 - darkness()); // (darker drops, to show on snow)
+  const n = Math.min(520, Math.round(W * H / 10000 * 5.2 * wet)), hard = skyMix.storm, len = 11 + 11 * hard, lean = 0.12 + 0.2 * hard;
+  ctx.strokeStyle = `rgba(${mixRgb([198, 220, 246], [84, 116, 160], snowy || 0)},${0.5 - 0.15 * darkness()})`; ctx.lineWidth = 1.3; ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const sp = 620 + hash(i, 3, 453) * 260, fall = hash(i, 2, 452) * (H + 40) + now * sp, y = fall % (H + 40) - 20;
+    const x = ((hash(i, 1, 451) * (W + 40) - now * sp * lean) % (W + 40) + W + 40) % (W + 40) - 20;
+    ctx.moveTo(x, y); ctx.lineTo(x + len * lean, y - len);
+  }
+  ctx.stroke();
+  if (skyFlash > 0) { ctx.fillStyle = `rgba(226,234,255,${0.38 * skyFlash * skyFlash * skyMix.storm})`; ctx.fillRect(0, 0, W, H); }
+  ctx.restore();
+}
+
+// ?skytest: the real game from a fresh start (no save read or written), nothing hostile, and a panel to set the
+// weather, the moon, the time of day and the land. Hold keeps all as set; Run lets the schedule and the clock go.
+let skyHold = true, skyFast = false;
+function skyTestStart() {
+  state.ventured = true;
+  for (let i = 0; i < 6; i++) { newKit('worker', player.x + (Math.random() - 0.5) * 120, player.y + (Math.random() - 0.5) * 120); state.fam.worker++; }
+  const css = document.createElement('style');
+  css.textContent = `#build,#stanceBtn,#venture{display:none!important}
+#sk{position:fixed;left:0;bottom:0;width:100%;max-width:470px;z-index:50;font:700 13px Rubik,sans-serif;color:#fff3dc;background:rgba(14,22,32,.88);border-radius:0 12px 0 0;padding:6px 8px 10px;box-sizing:border-box}
+#sk .r{display:flex;gap:4px;margin-top:5px}#sk button{flex:1;min-width:0;min-height:40px;border:0;border-radius:8px;background:#35506b;color:#fff3dc;font:inherit;padding:0 2px}
+#sk button.on{background:#ffd23f;color:#1b2430}#sk .m button{font-size:20px}#sk.shut .r{display:none}#sk .h{display:flex;align-items:center;gap:8px}#sk .h span{flex:1}#sk .h button{flex:0 0 76px}`;
+  document.head.appendChild(css);
+  const el = document.createElement('div'); el.id = 'sk'; document.body.appendChild(el);
+  const TIMES = { Day: 60, Sunset: DAY_LEN - TWILIGHT / 2, Night: DAY_LEN + 90, Sunrise: CYCLE - TWILIGHT / 2 }, LANDS = { Home: [300, 60], North: [0, -5600], East: [5600, 0], South: [0, 5600], West: [-5600, 0] };
+  const row = (id, list, cls = '') => `<div class="r ${cls}">` + list.map(([v, t]) => `<button data-${id}="${v}">${t}</button>`).join('') + '</div>';
+  el.innerHTML = '<div class="h"><span></span><button data-shut="1">Hide</button></div>'
+    + row('w', Object.entries(SKY).map(([k, v]) => [k, v.ic]), 'm') + row('m', MOON.map((m, i) => [i, m[0]]), 'm') + row('t', Object.keys(TIMES).map(k => [k, k])) + row('l', Object.keys(LANDS).map(k => [k, k]))
+    + row('r', [['hold', 'Hold'], ['run', 'Run'], ['fast', 'Run x10']]);
+  el.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+    if (d.w) { setSky(d.w); if (skyHold) snapSky(); if (d.w === 'storm') flashIn = 1.5; }
+    if (d.m) state.day = (+d.m + 6) % 8;
+    if (d.t) state.cycle = TIMES[d.t];
+    if (d.l) { const [x, y] = openSpot(...LANDS[d.l]); player.x = x; player.y = y; for (const k of buddies) { k.x = x + (Math.random() - 0.5) * 120; k.y = y + (Math.random() - 0.5) * 120; k.target = null; } }
+    if (d.r) { skyHold = d.r === 'hold'; skyFast = d.r === 'fast'; }
+    if (d.shut) b.textContent = el.classList.toggle('shut') ? 'Show' : 'Hide';
+  };
+  setInterval(() => {
+    el.querySelector('span').textContent = `${SKY[state.sky.k].nm}${skyHold ? '' : ' · ' + fmtT(state.sky.t) + ' left'} · ${MOON[moonPhase()][1]}`;
+    for (const b of el.querySelectorAll('button')) { const d = b.dataset; b.classList.toggle('on', d.w === state.sky.k || d.m === String(moonPhase()) || d.r === (skyHold ? 'hold' : skyFast ? 'fast' : 'run')); }
+  }, 200);
+}
+function skyTestStep(dt) { // in place of frame()'s update
+  const c = state.cycle;
+  for (let i = skyFast && !skyHold ? 10 : 1; i > 0; i--) {
+    update(dt); state.wx = '';
+    if (event) endEvent(false);
+    for (const l of [wolves, eagles, snakes, wilds, hunters, camps, wasps]) l.length = 0;
+  }
+  if (skyHold) state.cycle = c;
+}
+
 // ---------- weather ----------
 // Every STORM_EVERY-th day a storm rolls in at dawn and lasts STORM_LEN seconds (it was a whole day and night;
 // the owner found that too long). It's regional:
@@ -8730,6 +8916,7 @@ function update(dt) {
   updatePonds(dt);
   updateBiomeName();
   updateDayWx(dt);
+  updateSky(dt);
   updateStorm(dt);
   updateDigging();
   updateLeavers(dt);
@@ -8799,6 +8986,7 @@ function drawTree(t, alpha, hitAgo) {
   if (hitAgo < 0.15) wob = Math.sin(hitAgo * 80) * 2.5 * (1 - hitAgo / 0.15);
   ctx.save();
   ctx.translate(x + wob, y);
+  const sway = treeSway(x, y); if (sway) ctx.transform(1, 0, -sway, 1, 0, 0); // leaning in the wind, from its foot
   ctx.globalAlpha = alpha;
   // trunk
   const th = r * 0.9 * (T.th || 1), tw = T.tw * (T.trunk || 1), S = T.shape, bark = T.bark || '#6b4423';
@@ -9963,6 +10151,7 @@ function draw() {
   for (const d of nearDams) drawDam(d);
   drawRafts();
   drawStormGround(c0x, c1x, c0y, c1y);
+  drawSplashes(camX, camY);
 
   // stumps
   for (let cy = c0y; cy <= c1y; cy++) for (let cx = c0x; cx <= c1x; cx++) {
@@ -10107,8 +10296,10 @@ function draw() {
   friendsOver(); holeHint(); settHint(); roostHint(); // monkeys in the treetops
   itemOver(); mercOver();
   drawBuildGhost();
+  drawSkyShade(camX, camY);
   drawTwilight();
   drawNight(camX, camY);
+  drawRain();
   if (event && event.ev.sky) event.ev.sky(); // (over the dark, or it wouldn't show)
   const wandDk = darkness(); if (wandDk > 0) for (const b of buddies) if (b.job === 'healer' && onScreen(b.x, b.y, 40)) drawWandGlow(b, kitScale(b), wandDk); // the healers' wands too
   if (isNight()) for (let cy = c0y; cy <= c1y; cy++) for (let cx = c0x; cx <= c1x; cx++) if (isCliff(cx, cy)) drawGemGlint(cx, cy, 0.8); // at night the glints shine through the dark
@@ -10545,7 +10736,7 @@ function drawNight(camX, camY) {
   dctx.globalCompositeOperation = 'source-over';
   dctx.clearRect(0, 0, W, H);
   const tw = twilight(), warm = tw ? Math.sin(Math.PI * tw.t) : 0; // the dark is a warm plum through a sunset and a lighter blue through a sunrise, navy at night
-  dctx.fillStyle = `rgba(${mixRgb([8, 12, 40], tw && tw.rise ? [22, 44, 92] : [58, 22, 54], warm * 0.8)},${0.72 * dk})`;
+  dctx.fillStyle = `rgba(${mixRgb(mixRgb([8, 12, 40], [18, 32, 78], moonShine()), tw && tw.rise ? [22, 44, 92] : [58, 22, 54], warm * 0.8)},${nightDark() * dk})`; // (how dark: by the moon and the clouds over it)
   dctx.fillRect(0, 0, W, H);
   dctx.globalCompositeOperation = 'destination-out';
   const light = (wx, wy, r) => {
@@ -13550,7 +13741,7 @@ function frame(t) {
   if (pickOpen) { drawPick(); requestAnimationFrame(frame); return; } // and while you choose a dam to raft to
   if (bagOpen) { requestAnimationFrame(frame); return; } // and while you look through your treasures
   if (GODVIEW) { godStep(dt); godDraw(); godMarkers(); requestAnimationFrame(frame); return; }
-  update(dt);
+  if (SKYTEST) skyTestStep(dt); else update(dt);
   updateLead(dt);
   document.body.classList.toggle('safe', !player.aboard && inSafeZone(player.x, player.y));
   document.body.classList.toggle('canSleep', canSleep());
@@ -13601,12 +13792,14 @@ $('setReset').onclick = e => { e.stopPropagation(); for (const k in VIEW_SET) se
 // exists: opening it asks canalSpot() -> treeAt() -> campClearing(), which reads constants declared far below the
 // build section, and run from there it threw before the first frame whenever a tree cell was in reach of the player
 // (a green screen on every load until the cookie was cleared).
+snapSky(); // (the saved weather, already in)
 loadHunt(); loadFriends(); loadBand(); loadFloats(); huntSetup(); refreshBag(); // (before anything asks for a tree near one)
 setBuild(getCookie('db3_build_open') === '1');
 loadEvent(); // (an event that was running when the game was last saved)
 for (const d of allDams()) clearDamGround(d); // (dams built before ponds needed clear ground: no block over the water)
 if (FORMTEST) formTestStart();
 if (GODVIEW) godStart();
+if (SKYTEST) skyTestStart();
 loadView();
 refreshUI();
 // a new game starts with no family at all: point the player at the first thing to do
@@ -13620,6 +13813,7 @@ refreshStance();
 // ---------- debug hook ----------
 // Tests drive the game from the console through window.__beaver (see CLAUDE.md, Running and testing locally).
 window.__beaver = {
+  SKY, skyMix, setSky, rollSky, passSky, snapSky, updateSky, moonPhase, moonShine, nightDark, sleepNight, updateEvents,
   MERCS_ON,
   updateMercs, giraffeN,
   // the mercenaries

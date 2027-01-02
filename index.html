@@ -44,6 +44,7 @@
   .hRow { display: flex; align-items: center; gap: 8px; }
   #ring { width: 32px; height: 32px; flex: none; display: block; }
   #ring .bg { fill: var(--deep); stroke: var(--ink); stroke-width: 8; }
+  #ring.night .bg { fill: #56639a; }
   #ring .arc { fill: none; stroke: #ffcf5a; stroke-width: 5; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke .6s; }
   #ring text { font-size: 21px; text-anchor: middle; dominant-baseline: central; font-family: var(--em); }
   #ring.dusk { animation: pulse .7s infinite alternate; }
@@ -654,7 +655,7 @@
 // then keeps that pair for ten minutes and through tab restores. If they differ: reload fresh (a new address, so the
 // phone's cache is skipped), every few seconds, up to MAX times; after that run whatever came (__pageV = 0).
 (function () {
-  var V = 1798861086, KEY = 'db3_vtry', MAX = 8, tries = 0;
+  var V = 1798906455, KEY = 'db3_vtry', MAX = 8, tries = 0;
   try { tries = +sessionStorage.getItem(KEY) || 0; } catch (e) {}
   window.__pageV = tries < MAX ? V : 0;
   function ok() {
