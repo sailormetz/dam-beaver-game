@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798870060;
+const BUILD = 1798905458;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -4353,8 +4353,7 @@ function spawnPack() {
   for (let k = 0; k < mix.length; k++) for (let i = 0; i < mix[k]; i++) {
     newWolf(k, cx + (Math.random() - .5) * wide, cy + (Math.random() - .5) * wide, Math.random() * 7);
   }
-  edgePulse(cx, cy, PULSE_WOLF);
-  shake = Math.max(shake, 6);
+  // (nothing announces a pack, no edge pulse and no shake: you see its eyes in the dark, the owner's)
 }
 
 // ---------- events ----------
@@ -9954,10 +9953,10 @@ function drawFightGlow() {
 }
 
 // ---------- arrival pulses
-// What arrives off screen pulses twice on the edge of the screen toward where it came from (the owner's, in place of
-// the "AWOOOOO!" and "A horde is rising!" texts): pale blue for a wolf pack, green for a zombie horde. Nothing shows
+// What arrives off screen pulses twice on the edge of the screen toward where it came from: green for a zombie horde.
+// (Wolf packs had one in pale blue; the owner took it out of the game, so don't bring it back.) Nothing shows
 // when the place is in view. Colours, size and timing are mine.
-const PULSE_WOLF = '190,215,255', PULSE_HORDE = '150,230,90', PULSE_T = 1.6, PULSE_R = 130, PULSE_A = 0.7;
+const PULSE_HORDE = '150,230,90', PULSE_T = 1.6, PULSE_R = 130, PULSE_A = 0.7;
 const pulses = []; // {x, y, rgb, t0, ic, least}
 function edgePulse(x, y, rgb, ic = '', least = 0) { pulses.push({ x, y, rgb, t0: now, ic, least }); }
 function drawEdgePulses() {
@@ -10307,11 +10306,12 @@ const NIGHT = { // (every number here is the owner's, 2027-01-02, tuned in darkn
   m: 5,       // how far the light reaches, from your beaver's middle (2, and only ahead, at first)
   coneDeg: 135, coneM: 10, // a cone of light the way you face (the owner's), as bright as a torch and fading like one: how wide from side to side (0: none, 360: all round), metres
   torchM: 10, torchFall: 2.409, torchCost: 10, // torches: metres lit round each carrier, how far out it stays strong (1 fades evenly from the middle), wood each (the owner's 10)
-  fireM: 40, fireT: 180, fireCost: 80, // bonfires: metres lit, secs (a whole night), wood
-  glow: 0.6,  // how much of the dark the light takes away at its brightest
-  warn: true, // the glows on the screen's edge: a pack coming, a fight or a hurt beaver out of view
+  fireM: 45, fireT: 180, fireCost: 80, // bonfires: metres lit, secs (a whole night), wood
+  glow: 0.65, // how much of the dark the light takes away at its brightest
+  warn: true, // the glows on the screen's edge: a fight or a hurt beaver out of view
   mini: false, // the minimap at night
-  fam: false, fires: false, eyes: false, // the family's own light; dams, camps and other places; eyes, gem glints, hunters' cones and wands
+  eyes: true, // wolves' eyes glow in the dark (the owner's: all that gives a pack away)
+  fam: false, fires: false, glows: false, // the family's own light; dams, camps and other places; gem glints, hunters' cones and wands
 };
 // ---- torches and bonfires (the owner's): built from the build menu in the dark, they burn out, and dawn puts out the rest.
 // One tap gives a torch to every beaver with a job that has none (b.torch), wherever it is, and it burns till dawn (the
@@ -10448,7 +10448,7 @@ function miniNight() {
   mini.fillStyle = '#0b0e1c'; mini.beginPath(); mini.arc(S * 0.59, S * 0.44, S * 0.17, 0, 7); mini.fill();
   mini.restore();
 }
-const nightGlows = () => !NIGHT.on || NIGHT.eyes || !isNight(); // whether what shines through the dark does
+const nightGlows = () => !NIGHT.on || NIGHT.glows || !isNight(); // whether gem glints, hunters' cones and wands shine through the dark
 function drawNight(camX, camY) {
   const dk = darkness();
   if (dk <= 0) return;
@@ -10496,7 +10496,7 @@ function drawNight(camX, camY) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(darkCv, 0, 0);
   ctx.restore();
-  if (!nightGlows()) return;
+  if (NIGHT.on && !NIGHT.eyes) return;
   for (const w of wolves) drawWolfEyes(w, dk * wolfFade(w));
   for (const z of zombies) if (z.rise >= 1 && !z.dust) { // red eyes glow in the dark
     const c = Math.cos(z.a), sn = Math.sin(z.a), hx = 15 * 0.95;
@@ -13488,7 +13488,7 @@ window.__beaver = {
   // stalkers
   hushX, stabDmg, STAB_CD, AMB_X, SCOUT_R, ambs, ambush, tapStalk, foeAtTap, unseen, roused, rouse, stalkSpot, beaverTargets, eagles, scoutMarks: () => scoutMarks,
   assign, restAll, roleN, famSize, crewSize, crewTop, popCap, damGrowCost, damFull, damTop, sizeLv, DAM_GROWS, POP_BASE, POP_PER, hurtBeaver, killKit, graves,
-  fightsOff, edgePulse, pulses, cries, hurtBeaver, PULSE_WOLF, PULSE_HORDE, growUp, ageN, setAge: a => { selAge = a; refreshUI(); }, ageSpd, AGE_X, AGE_HP, AGE_LOAD, AGE_SPD, GROW_N, GROW_MEAT, GROW_T, meats, MEAT_DROP, MEAT_SPOIL, MEAT_CAP, meatCap, dropMeat, putMeat, updateMeat, growing, grownUp,
+  fightsOff, edgePulse, pulses, cries, hurtBeaver, PULSE_HORDE, growUp, ageN, setAge: a => { selAge = a; refreshUI(); }, ageSpd, AGE_X, AGE_HP, AGE_LOAD, AGE_SPD, GROW_N, GROW_MEAT, GROW_T, meats, MEAT_DROP, MEAT_SPOIL, MEAT_CAP, meatCap, dropMeat, putMeat, updateMeat, growing, grownUp,
   lead, viewX, updateLead, onScreen, draw, view, setView, get ZOOM() { return ZOOM; }, KIT_SZ, YOU_SZ, AGE_SC, kitScale, escortSpot, defRings, napSpots, treeRing, workFan, fan: () => ({ a: fanA }), get napDam() { return napDam; }, setStance, cycleStance, STANCES,
   // fighters
   FIGHT_SZ, MELEE, FIGHT_ROOM, hogPick, foxPick, wolfPick, newWolf, bloods, bloodSpray, jabExt, JAB_REACH, JAB_LUNGE, pickFoe, assignFighters, foeScan, engaged, goFor, GO_R, GO_LEAVE, holdOff: () => holdOff, CHASE_OFF, jabDmg, spearDmg, armorHp, bowDmg, garbHp, archerAI, arrows, foesNear, hitFoe,
