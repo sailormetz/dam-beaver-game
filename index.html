@@ -73,7 +73,7 @@
   /* ---------- the minimap and where you are (top right) ---------- */
   #nav { position: fixed; top: max(8px, env(safe-area-inset-top)); right: 8px; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 9px; }
   #mapBtn { width: 62px; height: 62px; border-radius: 14px; overflow: hidden; border: 2.5px solid var(--ink); box-shadow: 0 5px 0 var(--deep); background: var(--uFill); background-clip: padding-box; display: block; }
-  /* today's weather: under the card, at its left edge */
+  /* the weather: under the card, at its left edge */
   #wxBtn { pointer-events: auto; width: 46px; height: 46px; border-radius: 12px; border: 2.5px solid var(--ink); box-shadow: 0 5px 0 var(--deep); background: var(--uFill); background-clip: padding-box; display: flex; align-items: center; justify-content: center; font-size: 26px; }
   #miniCv { width: 100%; height: 100%; display: block; }
   .chip { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 99px; background: var(--glass); border: 2px solid var(--ink); font: 800 11px var(--font); text-shadow: var(--sh); white-space: nowrap; pointer-events: none; }
@@ -475,7 +475,7 @@
     <div class="hRow hp" title="Your health"><i class="em">❤️</i><div class="track"><div class="fill" id="hpFill"></div></div><b id="hpN"></b></div>
     <button class="hRow" id="crew" aria-label="Family"><i class="em">🦫</i><b id="famHud">0/3</b><span id="famBrk"></span></button>
   </section>
-  <button id="wxBtn" class="hidden" aria-label="Today's weather"><i class="em" id="wxIc"></i></button>
+  <button id="wxBtn" class="hidden" aria-label="The weather"><i class="em" id="wxIc"></i></button>
   <div id="storm" class="hidden"></div>
   <button id="sleepBtn" aria-label="Sleep till dawn"><i class="em">😴</i><b>Sleep till dawn</b> <span class="key">[Z]</span></button>
   <!-- no longer shown, kept for an older game.js that writes to them -->
@@ -619,7 +619,7 @@
       <li><i class="em">🌳</i><span>The woods around home are safe. Danger starts farther out.</span></li>
       <li><i class="em">🐺</i><span>Wolves come at night: hide inside a dam ring.</span></li>
       <li><i class="em">🐝</i><span>Avoid wasp nests, 🦅 eagles and 🎯 hunters' sight.</span></li>
-      <li><i class="em">❄️</i><span>Some days a biome has its own weather: cold slows you, heat drains you (water helps), mist hides the map, and a frenzy speeds up animals.</span></li>
+      <li><i class="em">❄️</i><span>Each biome has its own weather. Tap the icon under your health to see what it does.</span></li>
       <!-- weather is switched off for now (WEATHER_ON in game.js); put this line back with it:
       <li><i class="em">🌩️</i><span>Every 7th day a storm hits your biome for 60 seconds. Walk out of the biome to escape.</span></li> -->
     </ul></section>
@@ -650,7 +650,7 @@
 // then keeps that pair for ten minutes and through tab restores. If they differ: reload fresh (a new address, so the
 // phone's cache is skipped), every few seconds, up to MAX times; after that run whatever came (__pageV = 0).
 (function () {
-  var V = 1798907342, KEY = 'db3_vtry', MAX = 8, tries = 0;
+  var V = 1798909572, KEY = 'db3_vtry', MAX = 8, tries = 0;
   try { tries = +sessionStorage.getItem(KEY) || 0; } catch (e) {}
   window.__pageV = tries < MAX ? V : 0;
   function ok() {
