@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798907046;
+const BUILD = 1798907342;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -7791,10 +7791,10 @@ function drawSkyShade(camX, camY) {
     ctx.globalAlpha = a; ctx.drawImage(puff(col), sx - q, sy - q * sq, q * 2, q * 2 * sq); ctx.globalAlpha = 1;
   };
   if (cover * day > 0.01) { // the clouds' shadows sliding over the ground
-    const tw = VW() + 1100, th = VH() + 800, n = Math.max(3, Math.round(tw * th / 620000));
+    const tw = VW() + 1100, th = VH() + 800, n = Math.max(3, Math.round(tw * th / 496000)); // (a quarter more than at first, the owner's)
     for (let i = 0; i < n; i++) {
       const x = inView(hash(i, 1, 411) * tw + now * 26, camX - 550, tw), y = inView((i + hash(i, 2, 412) * 0.7) / n * th + now * 7, camY - 400, th), r = 210 + hash(i, 3, 413) * 110;
-      for (let j = 0; j < 3; j++) blob(x + (j - 1) * r * 0.75, y + (hash(i, j, 414) - 0.5) * r * 0.5, r * (j === 1 ? 1 : 0.75), '18,28,48', 0.2 * cover * day);
+      for (let j = 0; j < 3; j++) blob(x + (j - 1) * r * 0.75, y + (hash(i, j, 414) - 0.5) * r * 0.5, r * (j === 1 ? 1 : 0.75), '14,22,42', 0.36 * cover * day);
     }
   }
   if (fog > 0.01) { // pale all over, thick at the edges, with slow banks drifting through
@@ -10794,7 +10794,7 @@ function drawTwilight() {
 const NIGHT = { // (every number here is the owner's, 2027-01-02, tuned in darknight-preview.html)
   on: true,
   dark: 0.98, // how dark it is where no light falls, under a new moon or none (the old night: 0.72)
-  full: 0.75, // and under a full moon in a clear sky (the owner's); the phases between are even steps (nightDark)
+  full: 0.8, // and under a full moon in a clear sky (the owner's; 0.75 at first); the phases between are even steps (nightDark)
   m: 5,       // how far the light reaches, from your beaver's middle (2, and only ahead, at first)
   coneDeg: 135, coneM: 10, // a cone of light the way you face (the owner's), as bright as a torch and fading like one: how wide from side to side (0: none, 360: all round), metres
   torchM: 10, torchFall: 2.409, torchCost: 10, // torches: metres lit round each carrier, how far out it stays strong (1 fades evenly from the middle), wood each (the owner's 10)
