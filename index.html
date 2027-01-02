@@ -137,6 +137,7 @@
   .bItem .bTx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
   .bItem .nm { font: 800 18px var(--font); text-shadow: var(--sh); }
   .bItem .ds { font: 600 13px var(--font); color: var(--muted); }
+  .bItem .ds:empty { display: none; }
   .bItem .bCost { flex: none; display: flex; flex-direction: column; align-items: flex-end; line-height: 1; }
   .bItem .cost { display: flex; align-items: center; gap: 5px; font: 800 24px var(--font); color: var(--gold); text-shadow: var(--sh); white-space: nowrap; }
   .bItem .cost .em { font-size: 24px; }
@@ -538,7 +539,7 @@
     <div class="bList">
       <button class="bItem" id="bCanal"><span class="bIc em">🌊</span><span class="bTx"><span class="nm">Dig canal</span><span class="ds"></span></span><span class="bCost"><b class="cost"><i class="em">🪵</i>5</b><small>a step <span class="key">[C]</span></small></span></button>
       <button class="bItem" id="bDam"><span class="bIc em">🦫</span><span class="bTx"><span class="nm">New dam</span><span class="ds"></span></span><span class="bCost"><b class="cost"></b><small><span class="key">[V]</span></small></span></button>
-      <button class="bItem" id="bRaft"><span class="bIc em">🛶</span><span class="bTx"><span class="nm">Raft</span><span class="ds"></span></span><span class="bCost"><b class="cost"></b><small><span class="key">[K]</span></small></span></button>
+      <button class="bItem" id="bRaft"><span class="bIc em">🛶</span><span class="bTx"><span class="nm">Travel to nearest dam</span><span class="ds"></span></span><span class="bCost"><b class="cost"></b><small><span class="key">[K]</span></small></span></button>
       <button id="bNursery" hidden style="display:none"><span class="nm"></span><span class="ds"></span><span class="cost"></span></button>
     </div>
   </section>
@@ -635,7 +636,7 @@
 // then keeps that pair for ten minutes and through tab restores. If they differ: reload fresh (a new address, so the
 // phone's cache is skipped), every few seconds, up to MAX times; after that run whatever came (__pageV = 0).
 (function () {
-  var V = 1798859776, KEY = 'db3_vtry', MAX = 8, tries = 0;
+  var V = 1798860144, KEY = 'db3_vtry', MAX = 8, tries = 0;
   try { tries = +sessionStorage.getItem(KEY) || 0; } catch (e) {}
   window.__pageV = tries < MAX ? V : 0;
   function ok() {

@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798859776;
+const BUILD = 1798860144;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -4372,8 +4372,7 @@ function refreshBuild() {
   if ($dc.dataset.h !== dc) { $dc.dataset.h = dc; $dc.innerHTML = dc; }
   const q = raftSpot(), rc = `<i class="em">🪵</i>${fmtP(q.cost)}`, $rc = $bRaft.querySelector('.cost');
   $bRaft.classList.toggle('no', !q.ok);
-  $bRaft.querySelector('.nm').textContent = q.rafts > 1 ? `${q.rafts} rafts` : 'Raft';
-  $bRaft.querySelector('.ds').textContent = q.ok ? `Takes ${q.n > 1 ? `all ${q.n} of you` : 'you'} to the nearest dam in ${fmtT(floatD(q.cx, q.cy) / RAFT.sp + RAFT_BOARD + 1)}` : /^[A-Z]/.test(q.why) ? '📍 ' + q.why : q.why;
+  $bRaft.querySelector('.ds').textContent = q.ok ? '' : '📍 ' + q.why; // (nothing but the price and what's in the way: the owner's)
   if ($rc.dataset.h !== rc) { $rc.dataset.h = rc; $rc.innerHTML = rc; }
 }
 // placement preview while the build menu is open
