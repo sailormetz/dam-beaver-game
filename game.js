@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798844966;
+const BUILD = 1798860820;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -342,6 +342,8 @@ const FORMTEST = /[?&]formtest\b/.test(location.search);
 // look over the terrain; see the god's-eye view section). Like the formation test it neither reads nor writes the save.
 const GODVIEW = /[?&]godview\b/.test(location.search);
 const NOSAVE = FORMTEST || GODVIEW;
+// ?nighttest: the real game from a fresh start, for darknight-preview.html: everything runs, but the save is neither read nor written.
+const NIGHTTEST = /[?&]nighttest\b/.test(location.search), SAVELESS = NOSAVE || NIGHTTEST;
 const WX_FORCE = ((/[?&]weather=([nesw]+)/i.exec(location.search) || [])[1] || '').toUpperCase(); // ?weather=nesw: those biomes have their weather every day, for testing
 let restKey = '';                   // damKey of the dam you were last in, where free beavers and nesting females are ('' = not known yet; see restDam)
 let mateDebt = [];                 // seconds left on each of those waits (declared up here because load() fills it)
@@ -1147,7 +1149,7 @@ function saveFloats() { // (called by save(), beside the wood itself, so a load 
   try { localStorage.setItem('db3_float', JSON.stringify(floats.filter(f => !f.gone).map(f => [Math.round(f.n * 100) / 100, Math.round(f.t * 10) / 10, f.k, Math.round(f.x), Math.round(f.y)]))); } catch (e) {}
 }
 function loadFloats() { // (on the script's last lines)
-  if (NOSAVE) return;
+  if (SAVELESS) return;
   try {
     for (const [n, t, k, x, y] of JSON.parse(localStorage.getItem('db3_float') || '[]')) if (n > 0) floats.push({ n, t: Math.min(FLOAT_MAX, t || 0), k: k || 1, x: x || 0, y: y || 0, a: 0, at: null, s: 0, gone: 0 });
   } catch (e) {}
@@ -2991,7 +2993,7 @@ const hasNest = t => { if (!(t.t > 0) || !state.ventured || graced(t.cx, t.cy) |
 // ---------- save (browser cookies) ----------
 const COOKIE_AGE = 60 * 60 * 24 * 365 * 2; // 2 years
 function setCookie(name, val) {
-  if (NOSAVE) return; // (the formation test and the god's-eye view never write a save)
+  if (SAVELESS) return; // (the formation test and the god's-eye view never write a save)
   document.cookie = `${name}=${val}; max-age=${COOKIE_AGE}; path=/; SameSite=Lax`;
 }
 function getCookie(name) {
@@ -3036,7 +3038,7 @@ const SAVE_STANCE = ['natural', 'defensive', 'retreat'], SAVE_FEM = ['wild', 'fo
 // what level l cost on the ladders before save v4 (10 levels a tier, 10% more each, the tenth 3x), for load()'s refunds
 const oldCost = (tiers, l, x) => Math.ceil(x * tiers[Math.floor(l / 10)] * Math.pow(1.1, l % 10) * (l % 10 === 9 ? 3 : 1));
 function load() {
-  if (NOSAVE) return; // the formation test and the god's-eye view start from nothing and leave the save alone
+  if (SAVELESS) return; // the formation test and the god's-eye view start from nothing and leave the save alone
   if (/[?&]reset\b/.test(location.search)) {
     delCookie('db3_save'); delCookie('db3_build_open');
     for (const k of ['db3_forest', 'db3_build', 'db3_camps', 'db3_homes', 'db3_secs', 'db3_event', 'db3_hunt', 'db3_friends', 'db3_band', 'db3_float']) localStorage.removeItem(k);
@@ -3188,7 +3190,7 @@ function load() {
 }
 const roleN = j => state.fam[j]; // kits in a role
 function save() {
-  if (NOSAVE) return;
+  if (SAVELESS) return;
   const r = n => Math.round(n * 100) / 100;
   setCookie('db3_save', encodeURIComponent(JSON.stringify({
     v: 11, vf: state.ventured ? 1 : 0, gr: Math.ceil(state.grace), wood: r(state.wood), or: state.gems, mt: state.meat, total: r(state.total), felledCount: state.felledCount,
@@ -4440,7 +4442,7 @@ function saveEvent() {
 }
 // (called on the script's last lines: the bank and everything an event sets up are declared by then)
 function loadEvent() {
-  if (NOSAVE) return;
+  if (SAVELESS) return;
   try {
     const d = JSON.parse(localStorage.getItem('db3_event') || 'null'); if (!d) return;
     eventRolled.n = d.n ?? -1; eventRolled.d = d.d ?? -1; eventLast = d.l || '';
@@ -9849,9 +9851,9 @@ function draw() {
   drawTwilight();
   drawNight(camX, camY);
   if (event && event.ev.sky) event.ev.sky(); // (over the dark, or it wouldn't show)
-  const wandDk = darkness(); if (wandDk > 0) for (const b of buddies) if (b.job === 'healer' && onScreen(b.x, b.y, 40)) drawWandGlow(b, kitScale(b), wandDk); // the healers' wands too
-  if (isNight()) for (let cy = c0y; cy <= c1y; cy++) for (let cx = c0x; cx <= c1x; cx++) if (isCliff(cx, cy)) drawGemGlint(cx, cy, 0.8); // at night the glints shine through the dark
-  drawHunterSight();
+  const wandDk = darkness(); if (wandDk > 0 && nightGlows()) for (const b of buddies) if (b.job === 'healer' && onScreen(b.x, b.y, 40)) drawWandGlow(b, kitScale(b), wandDk); // the healers' wands too
+  if (isNight() && nightGlows()) for (let cy = c0y; cy <= c1y; cy++) for (let cx = c0x; cx <= c1x; cx++) if (isCliff(cx, cy)) drawGemGlint(cx, cy, 0.8); // at night the glints shine through the dark
+  if (nightGlows()) drawHunterSight();
   drawBleats();
   drawStormSky();
   drawDayWx();
@@ -9867,9 +9869,10 @@ function draw() {
 
   // edge arrows: to the nearest dam, to the wild females and to stranded kits
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  drawFightGlow();
+  const warn = !NIGHT.on || NIGHT.warn || !isNight();
+  if (warn) drawFightGlow();
   drawScoutMarks();
-  drawEdgePulses();
+  if (warn) drawEdgePulses();
   if (GODVIEW) return; // no arrows, banners or event names: just the land
   const leadingHer = byState('follow').length > 0;
   // the dam's arrow turns red and pulses while a female follows you (she nests at any dam, so it is still the nearest)
@@ -10276,6 +10279,49 @@ function drawTwilight() {
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   ctx.restore();
 }
+// ---------- the dark night ----------
+// A trial (the owner's): night is nearly black, and all you see is a dim light reaching `m` metres ahead of your
+// beaver's nose, strongest at the nose and fading to nothing. Everything else that used to shine at night is off
+// unless its switch is on (darknight-preview.html sets them all). `on` false is the old night.
+const NIGHT = {
+  on: true,
+  dark: 0.97, // how dark it is where no light falls (the old night: 0.72)
+  m: 2,       // the owner's: how far ahead the light reaches
+  glow: 0.6,  // how much of the dark the light takes away at its brightest
+  wide: 65,   // degrees to each side of straight ahead where the light has faded out
+  warn: true, // the glows on the screen's edge: a pack coming, a fight or a hurt beaver out of view
+  fam: false, fires: false, eyes: false, // the family's own light; dams, camps and other places; eyes, gem glints, hunters' cones and wands
+};
+const YOU_NOSE = 25 * YOU_SZ; // px from your beaver's middle to its nose
+const beamCv = document.createElement('canvas');
+let beamKey = '', beamA = 0, beamT = 0;
+const smooth01 = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
+// The light as one picture, pointing right, `reach` px from its middle to its edge: drawn once, again only when a setting changes.
+function beamArt(reach) {
+  const key = [reach, NIGHT.glow, NIGHT.wide].join();
+  if (key === beamKey) return;
+  beamKey = key;
+  const R = Math.ceil(reach), n = R * 2, im = new ImageData(n, n), half = NIGHT.wide * Math.PI / 180;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const dx = x + 0.5 - R, dy = y + 0.5 - R, d = Math.hypot(dx, dy);
+    const ahead = smooth01((reach - d) / (reach - YOU_NOSE)) * smooth01((1 - Math.abs(Math.atan2(dy, dx)) / half) * 1.6);
+    const you = 0.5 * smooth01(1 - d / (YOU_NOSE * 1.3)); // enough on your own beaver to find it by
+    im.data[(y * n + x) * 4 + 3] = 255 * NIGHT.glow * Math.max(ahead, you);
+  }
+  beamCv.width = beamCv.height = n;
+  beamCv.getContext('2d').putImageData(im, 0, 0);
+}
+function drawBeam(camX, camY) {
+  const reach = YOU_NOSE + NIGHT.m * CELL / M_PER_CELL;
+  beamArt(reach);
+  const dt = Math.min(0.1, Math.max(0, now - beamT)); beamT = now;
+  beamA += Math.atan2(Math.sin(player.a - beamA), Math.cos(player.a - beamA)) * (1 - Math.exp(-dt * 14)); // it swings round with you, not in jumps
+  dctx.save();
+  dctx.translate((player.x - camX) * ZOOM, (player.y - camY) * ZOOM); dctx.rotate(beamA); dctx.scale(ZOOM, ZOOM);
+  dctx.drawImage(beamCv, -beamCv.width / 2, -beamCv.height / 2);
+  dctx.restore();
+}
+const nightGlows = () => !NIGHT.on || NIGHT.eyes || !isNight(); // whether what shines through the dark does
 function drawNight(camX, camY) {
   const dk = darkness();
   if (dk <= 0) return;
@@ -10284,7 +10330,7 @@ function drawNight(camX, camY) {
   dctx.globalCompositeOperation = 'source-over';
   dctx.clearRect(0, 0, W, H);
   const tw = twilight(), warm = tw ? Math.sin(Math.PI * tw.t) : 0; // the dark is a warm plum through a sunset and a lighter blue through a sunrise, navy at night
-  dctx.fillStyle = `rgba(${mixRgb([8, 12, 40], tw && tw.rise ? [22, 44, 92] : [58, 22, 54], warm * 0.8)},${0.72 * dk})`;
+  dctx.fillStyle = `rgba(${mixRgb(NIGHT.on ? [4, 6, 18] : [8, 12, 40], tw && tw.rise ? [22, 44, 92] : [58, 22, 54], warm * 0.8)},${(NIGHT.on ? NIGHT.dark : 0.72) * dk})`;
   dctx.fillRect(0, 0, W, H);
   dctx.globalCompositeOperation = 'destination-out';
   const light = (wx, wy, r) => {
@@ -10292,30 +10338,38 @@ function drawNight(camX, camY) {
     r *= ZOOM;
     if (x < -r || y < -r || x > W + r || y > H + r) return;
     const g = dctx.createRadialGradient(x, y, r * 0.25, x, y, r);
-    g.addColorStop(0, 'rgba(0,0,0,0.95)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    g.addColorStop(0, `rgba(0,0,0,${NIGHT.on ? NIGHT.glow : 0.95})`); g.addColorStop(1, 'rgba(0,0,0,0)');
     dctx.fillStyle = g; dctx.beginPath(); dctx.arc(x, y, r, 0, 7); dctx.fill();
   };
-  light(player.x, player.y, 210);
-  for (const e of eagles) if (e.st !== 'circle') light(e.x, e.y - e.alt * 70, 60);
-  for (const e of eagles) if (e.spot && e.st === 'dive') light(e.spot.x, e.spot.y, 150); // the warning shows in the dark
-  for (const b of buddies) light(b.x, b.y, isFighter(b) ? 110 : 80);
-  for (const m of state.females) if (m.st !== 'wild') light(m.x, m.y, 80);
-  for (const d of allDams()) light(d.x, d.y, d.r + 60);
-  { const mk = eventMark(); if (mk) light(mk.x, mk.y, mk.r || 150); } // the running event's place shows in the dark
-  for (const t of hunt.found) if (!t.open) light(t.x, t.y - 12, 110);
-  for (const m of monkeys) light(m.x, m.y - 40, 70);
-  for (const q of CAGES) if (q.x && !friends.free.has(q.i)) { const c = cageAt(q); light(c.x, c.y - 30, 110); }
-  for (const q of HOLES) if (q.x && !q.joined) light(q.x + 60, q.y - 40, 190);
-  for (const q of SETTS) if (q.x && !q.joined) light(q.x, q.y, 230);
-  for (const q of ROOSTS) if (q.x && !q.joined) light(q.x, q.y - 50, 230);
-  for (const q of MERCS) if (q.x) light(q.x - 20, q.y + 20, 220 + Math.sin(now * 9 + q.i) * 6);
-  for (const g of giraffes) light(g.x, g.y - 80, 110 * byeA(g) + 1);
-  for (const c of camps) if (c.hunters.length) light(c.x, c.y, 170 + Math.sin(now * 9) * 6); // campfire
-  for (const h of hunters) light(h.x, h.y, 70); // lantern
+  const fam = !NIGHT.on || NIGHT.fam, fires = !NIGHT.on || NIGHT.fires;
+  if (NIGHT.on) drawBeam(camX, camY); else light(player.x, player.y, 210);
+  if (fires) {
+    for (const e of eagles) if (e.st !== 'circle') light(e.x, e.y - e.alt * 70, 60);
+    for (const e of eagles) if (e.spot && e.st === 'dive') light(e.spot.x, e.spot.y, 150); // the warning shows in the dark
+  }
+  if (fam) {
+    for (const b of buddies) light(b.x, b.y, isFighter(b) ? 110 : 80);
+    for (const m of state.females) if (m.st !== 'wild') light(m.x, m.y, 80);
+    for (const m of monkeys) light(m.x, m.y - 40, 70);
+    for (const g of giraffes) light(g.x, g.y - 80, 110 * byeA(g) + 1);
+  }
+  if (fires) {
+    for (const d of allDams()) light(d.x, d.y, d.r + 60);
+    { const mk = eventMark(); if (mk) light(mk.x, mk.y, mk.r || 150); } // the running event's place shows in the dark
+    for (const t of hunt.found) if (!t.open) light(t.x, t.y - 12, 110);
+    for (const q of CAGES) if (q.x && !friends.free.has(q.i)) { const c = cageAt(q); light(c.x, c.y - 30, 110); }
+    for (const q of HOLES) if (q.x && !q.joined) light(q.x + 60, q.y - 40, 190);
+    for (const q of SETTS) if (q.x && !q.joined) light(q.x, q.y, 230);
+    for (const q of ROOSTS) if (q.x && !q.joined) light(q.x, q.y - 50, 230);
+    for (const q of MERCS) if (q.x) light(q.x - 20, q.y + 20, 220 + Math.sin(now * 9 + q.i) * 6);
+    for (const c of camps) if (c.hunters.length) light(c.x, c.y, 170 + Math.sin(now * 9) * 6); // campfire
+    for (const h of hunters) light(h.x, h.y, 70); // lantern
+  }
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(darkCv, 0, 0);
   ctx.restore();
+  if (!nightGlows()) return;
   for (const w of wolves) drawWolfEyes(w, dk * wolfFade(w));
   for (const z of zombies) if (z.rise >= 1 && !z.dust) { // red eyes glow in the dark
     const c = Math.cos(z.a), sn = Math.sin(z.a), hx = 15 * 0.95;
@@ -10943,7 +10997,7 @@ function saveHunt() {
 }
 // (called on the script's last lines, before huntSetup: it needs ITEMS)
 function loadHunt() {
-  if (NOSAVE || !getCookie('db3_save')) return;
+  if (SAVELESS || !getCookie('db3_save')) return;
   try {
     const d = JSON.parse(localStorage.getItem('db3_hunt') || 'null'); if (!d) return;
     for (const i of d.f || []) if (RAVENS[i]) hunt.fed.add(i);
@@ -11461,7 +11515,7 @@ function meetMonkeys(m) {
 }
 function saveFriends() { try { localStorage.setItem('db3_friends', JSON.stringify({ m: [...friends.free], h: [...friends.dug], at: HOLES.map(q => q.x ? [q.cx, q.cy] : friends.at[q.i] || 0), b: [...friends.sett], r: friends.rest.map(s => Math.ceil(s)), c: [...friends.roost], p: friends.pal, pv: 1 })); } catch (e) {} }
 function loadFriends() { // (on the script's last lines, before huntSetup)
-  if (NOSAVE || !getCookie('db3_save')) return;
+  if (SAVELESS || !getCookie('db3_save')) return;
   try {
     const d = JSON.parse(localStorage.getItem('db3_friends') || 'null'); if (!d) return;
     for (const i of d.m || []) if (CAGES[i]) friends.free.add(i);
@@ -12728,7 +12782,7 @@ function saveBand() {
   try { localStorage.setItem('db3_band', JSON.stringify({ h: band.have, on: band.on, lv: band.lv, r: Object.fromEntries(Object.entries(band.rest).map(([k, t]) => [k, Math.ceil(t)])), hp: { ...band.hp, ...(b ? { [b.job]: Math.round(b.hp / maxHpOf(b) * 1000) / 1000 } : {}) } })); } catch (e) {}
 }
 function loadBand() { // (on the script's last lines, before huntSetup)
-  if (!MERCS_ON || NOSAVE || !getCookie('db3_save')) return;
+  if (!MERCS_ON || SAVELESS || !getCookie('db3_save')) return;
   try {
     const d = JSON.parse(localStorage.getItem('db3_band') || 'null'); if (!d) return;
     band.have = (d.h || []).filter(id => mercQ(id)); band.on = band.have.includes(d.on) ? d.on : '';
@@ -13286,6 +13340,7 @@ refreshStance();
 // ---------- debug hook ----------
 // Tests drive the game from the console through window.__beaver (see CLAUDE.md, Running and testing locally).
 window.__beaver = {
+  NIGHT, // the dark night's settings
   MERCS_ON,
   updateMercs, giraffeN,
   // the mercenaries
