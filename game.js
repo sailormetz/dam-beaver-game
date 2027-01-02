@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798860144;
+const BUILD = 1798860785;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -1025,6 +1025,14 @@ function floatPut(c, cx, cy) {
   if (!t) flTiles.set(k, t = new Float64Array(4096).fill(Infinity));
   t[((cy & 63) << 6) + (cx & 63)] = c; heapPush(flHeap, [c, cx, cy]);
 }
+function dockCells(d) { // the water cells of dam d's pond and cove
+  const c = coveOf(d), r = Math.ceil((d.r + c.r * 2 + 80) / CELL), out = [];
+  for (let y = d.cy - r; y <= d.cy + r; y++) for (let x = d.cx - r; x <= d.cx + r; x++) {
+    const px = (x + 0.5) * CELL, py = (y + 0.5) * CELL;
+    if (isWater(x, y) && (Math.hypot(px - d.x, py - d.y) < d.r + 10 || inCove(d, px, py, 10))) out.push([x, y]);
+  }
+  return out;
+}
 function floatMap(ms) {
   const dams = allDams(), dk = dams.map(d => d.cx + ',' + d.cy + ',' + d.lv).join(';');
   if (canals.size < flDug) { flTiles.clear(); flHeap.length = 0; flEdge = []; flDams = ''; flDug = flR = 0; } // (only a test takes canals away)
@@ -1034,13 +1042,7 @@ function floatMap(ms) {
   if (R > flR) { flR = R; for (const e of flEdge) heapPush(flHeap, [floatD(e[0], e[1]), e[0], e[1]]); flEdge = []; }
   if (dk !== flDams) { // the water of each dam's pond and cove is home
     flDams = dk;
-    for (const d of dams) {
-      const c = coveOf(d), r = Math.ceil((d.r + c.r * 2 + 80) / CELL);
-      for (let y = d.cy - r; y <= d.cy + r; y++) for (let x = d.cx - r; x <= d.cx + r; x++) {
-        const px = (x + 0.5) * CELL, py = (y + 0.5) * CELL;
-        if (floatD(x, y) > 0 && isWater(x, y) && (Math.hypot(px - d.x, py - d.y) < d.r + 10 || inCove(d, px, py, 10))) floatPut(0, x, y);
-      }
-    }
+    for (const d of dams) for (const [x, y] of dockCells(d)) if (floatD(x, y) > 0) floatPut(0, x, y);
   }
   if (canals.size > flDug) { // canals dug since: on from the water round them
     let n = 0;
@@ -1161,11 +1163,13 @@ function loadFloats() { // (on the script's last lines)
 // dam. Mine: you count as one of the ten, and so does everybody else aboard (led females, badgers); free beavers stay at
 // their dam; "nearest" is nearest BY WATER (floatD, the floating logs' map), since that is the way they go; nobody aboard
 // can be hurt or chased, and they can be built with enemies close (the owner's): a way out of any fight, for the wood.
+// INSIDE A DAM the same button is a fast travel (the owner's, later the same day): you pick any other dam on a small map
+// (the raft map, setPick) and raft there, at the same price. waterField is the way there, since floatD knows only the nearest.
 // `ride` is the trip, null when there is none. Whoever is aboard (you too) has `aboard` set to { r: raft, s: seat, ... }:
 // the kit loop, movePlayer and updateMate leave them alone and updateRide puts them on their seats. ANYTHING NEW THAT
 // MOVES A BEAVER OR PICKS ONE TO HURT MUST CHECK `aboard` (beaverTargets, hurtBeaver and hurtPlayer do).
 // Not saved: while you ride, the save has you at the dam already (state.px), so closing the game loses nothing.
-const RAFT = { cost: 200, seats: 10, sp: 700 };   // sp px/s: about twice a beaver's swimming, and above the river item's
+const RAFT = { cost: 150, seats: 10, sp: 700 };   // sp px/s: about twice a beaver's swimming, and above the river item's
 const RAFT_GAP = 195, RAFT_BOARD = 1.7; // px from one raft's middle to the next; secs to build and board
 const RAFT_SEAT = [[54, 0], ...[18, -18, -54].flatMap(x => [0, -28, 28].map(y => [x, y]))]; // the front one is yours on your raft
 let ride = null; const wrecks = [];               // wrecks: rafts breaking up { x, y, a, t0 }
@@ -1173,20 +1177,52 @@ const raftCrew = () => [...buddies.filter(b => b.job !== 'idle' && !b.down), ...
 const raftsFor = n => Math.ceil(n / RAFT.seats);
 function raftSpot() {
   const cx = Math.floor(player.x / CELL), cy = Math.floor(player.y / CELL), n = 1 + raftCrew().length, rafts = raftsFor(n);
-  const sp = { cx, cy, n, rafts, cost: rafts * RAFT.cost, ok: false, why: '' };
+  const sp = { cx, cy, n, rafts, cost: rafts * RAFT.cost, home: inSafeZone(player.x, player.y), ok: false, why: '' };
   if (ride) sp.why = 'On the way';
-  else if (inSafeZone(player.x, player.y)) sp.why = 'Already at a dam';
+  else if (sp.home) { if (!outposts.length) sp.why = 'No other dam'; else if (state.wood < sp.cost) sp.why = 'Not enough wood'; else sp.ok = true; }
   else if (!isWater(cx, cy)) sp.why = 'Must be in water';
   else if (!(floatD(cx, cy) < Infinity)) sp.why = flHeap.length ? 'Looking for a way…' : 'No water way to a dam';
   else if (state.wood < sp.cost) sp.why = 'Not enough wood';
   else sp.ok = true;
   return sp;
 }
+// The water map the rafts go by: { D: px to go from a cell, next: the cell after it }. TO_NEAR leads to the nearest dam.
+const TO_NEAR = { D: floatD, next: floatNext };
+const onLogs = (d, x, y, pad = 0) => Math.hypot(x - d.x, y - d.y) < d.r + pad && y > d.y + damLogTop(d) - 30 - pad; // over dam d's logs
+// The same to one dam, worked out when it is asked for, from that dam outward until enough(D, px reached) says so. Logs
+// cost RAFT_TOLL times as much to cross and other dams' ponds half that, so rafts go round them where there is a way round.
+const RAFT_TOLL = 6;
+function waterField(dam, from, enough) {
+  const tiles = new Map(), heap = [], dams = allDams(), R = Math.max(...dams.map(d => Math.hypot(d.cx, d.cy))) + FLOAT_OUT;
+  const D = (x, y) => { const t = tiles.get(flKey(x, y)); return t ? t[((y & 63) << 6) + (x & 63)] : Infinity; };
+  const put = (c, x, y) => { const k = flKey(x, y); let t = tiles.get(k); if (!t) tiles.set(k, t = new Float64Array(4096).fill(Infinity)); t[((y & 63) << 6) + (x & 63)] = c; heapPush(heap, [c, x, y]); };
+  const toll = (cx, cy) => {
+    const x = (cx + 0.5) * CELL, y = (cy + 0.5) * CELL;
+    for (const d of dams) if (Math.abs(x - d.x) < d.r && Math.abs(y - d.y) < d.r && Math.hypot(x - d.x, y - d.y) < d.r) return onLogs(d, x, y) ? RAFT_TOLL : d === dam || d === from ? 1 : RAFT_TOLL / 2;
+    return 1;
+  };
+  for (const [x, y] of dockCells(dam)) put(0, x, y);
+  const step = end => { // on with it until `end` (performance.now()); true once it is finished
+    for (let n = 1; heap.length; n++) {
+      if (n % 128 === 0) { if (enough(D, heap[0][0])) break; if (performance.now() > end) return false; }
+      const [c, cx, cy] = heapPop(heap);
+      if (c > D(cx, cy) || cx * cx + cy * cy > R * R) continue;
+      swimSteps(cx, cy, isWater, (x, y, w) => { const v = c + w * toll(x, y); if (v < D(x, y)) put(v, x, y); });
+    }
+    return true;
+  };
+  const next = (cx, cy) => {
+    const c = D(cx, cy), k = toll(cx, cy); let bs = Infinity, to = null;
+    if (c > 0 && c < Infinity) swimSteps(cx, cy, (x, y) => D(x, y) < Infinity, (x, y, w) => { const v = D(x, y); if (v < c && v + w * k < bs) { bs = v + w * k; to = [x, y]; } });
+    return to;
+  };
+  return { D, next, dam, step };
+}
 // The way from water cell (cx, cy) to a dam: floatNext's cells, each moved to the middle of the water round it (the
 // shortest way hugs every corner) and then smoothed, never off the water; it ends just inside the dam's ring.
-function raftWay(cx, cy) {
+function raftWay(cx, cy, F = TO_NEAR) {
   const cells = [[cx, cy]];
-  for (let c = cells[0]; (c = floatNext(...c)) && cells.length < 20000;) cells.push(c);
+  for (let c = cells[0]; (c = F.next(...c)) && cells.length < 20000;) cells.push(c);
   const mid = ([x, y]) => [(x + 0.5) * CELL, (y + 0.5) * CELL], wet = p => isWater(Math.floor(p[0] / CELL), Math.floor(p[1] / CELL));
   let p = cells.map(([x, y]) => {
     let sx = 0, sy = 0, n = 0;
@@ -1195,8 +1231,8 @@ function raftWay(cx, cy) {
   });
   p[0] = mid(cells[0]);
   const e = mid(cells[cells.length - 1]);
-  let dam = null, bd = Infinity;
-  for (const d of allDams()) { const c = coveOf(d), g = Math.min(Math.hypot(e[0] - d.x, e[1] - d.y) - d.r, Math.hypot(e[0] - c.x, e[1] - c.y) - c.r); if (g < bd) { bd = g; dam = d; } }
+  let dam = F.dam || null, bd = Infinity;
+  if (!dam) for (const d of allDams()) { const c = coveOf(d), g = Math.min(Math.hypot(e[0] - d.x, e[1] - d.y) - d.r, Math.hypot(e[0] - c.x, e[1] - c.y) - c.r); if (g < bd) { bd = g; dam = d; } }
   const a = Math.atan2(e[1] - dam.y, e[0] - dam.x), R = dam.r - (Math.sin(a) > 0.3 ? 30 : 60); // (from below it stops short of the dam's logs)
   p.push([dam.x + Math.cos(a) * R, dam.y + Math.sin(a) * R]);
   for (let k = 0; k < 6; k++) p = p.map((q, i) => {
@@ -1228,13 +1264,34 @@ function raftSpots(cx, cy, n) {
   while (ways.length < n) ways.push(ways[ways.length - 1]); // (hardly any water: they lie on one another and leave one by one)
   return ways;
 }
-function buildRafts() {
+// The same from inside a dam: on its water clear of the logs, then out along the canal when the pond is full.
+function dockSpots(home, F, n) {
+  const clear = (x, y) => isWater(x, y) && allDams().every(d => !onLogs(d, (x + 0.5) * CELL, (y + 0.5) * CELL, 40)), roomy = (x, y) => clear(x, y) && NEAR4.every(([u, v]) => isWater(x + u, y + v));
+  const near = dockCells(home).sort((a, b) => Math.hypot((a[0] + 0.5) * CELL - player.x, (a[1] + 0.5) * CELL - player.y) - Math.hypot((b[0] + 0.5) * CELL - player.x, (b[1] + 0.5) * CELL - player.y)), seen = new Set(near.map(c => c + '')), ways = [];
+  for (let i = 0; i < near.length && near.length < 1500; i++) swimSteps(...near[i], isWater, (x, y) => { const k = x + ',' + y; if (!seen.has(k)) { seen.add(k); near.push([x, y]); } });
+  for (const ok of [roomy, clear, isWater]) for (const [x, y] of near) {
+    if (ways.length >= n) return ways;
+    const d = F.D(x, y), px = (x + 0.5) * CELL, py = (y + 0.5) * CELL;
+    if (d > RAFT_GAP && d < Infinity && ok(x, y) && !ways.some(w => Math.hypot(w.p[0][0] - px, w.p[0][1] - py) < RAFT_GAP * 0.95)) ways.push(raftWay(x, y, F));
+  }
+  while (ways.length && ways.length < n) ways.push(ways[ways.length - 1]);
+  return ways;
+}
+function buildRafts(to) { // to: the dam to go to, from inside another
   const sp = raftSpot();
   if (!sp.ok) { nag(sp.why); return false; }
+  let ways;
+  if (sp.home) {
+    const home = damAt(player.x, player.y); if (!to || to === home) return false;
+    let far = Infinity;
+    const F = waterField(to, home, (D, c) => { if (far === Infinity && D(home.cx, home.cy) < Infinity) far = c + 4000; return c > far; });
+    F.step(Infinity); ways = dockSpots(home, F, sp.rafts);
+    if (!ways.length) { nag('No water way there'); return false; }
+  } else ways = raftSpots(sp.cx, sp.cy, sp.rafts);
   state.wood -= sp.cost;
   if (digging) setDigging(false);
   const near = o => Math.hypot(o.x - player.x, o.y - player.y), all = [player, ...raftCrew().sort((a, b) => near(a) - near(b))];
-  const rafts = raftSpots(sp.cx, sp.cy, sp.rafts).map(w => ({ w, u: 0, v: 0, x: w.p[0][0], y: w.p[0][1], a: wayDir(w, 0), who: [] }));
+  const rafts = ways.map(w => ({ w, u: 0, v: 0, x: w.p[0][0], y: w.p[0][1], a: wayDir(w, 0), who: [] }));
   ride = { dam: rafts[0].w.dam, t: 0, v: 0, landed: 0, rafts: rafts.slice().sort((a, b) => a.w.len - b.w.len) };
   all.forEach((o, i) => {
     const r = rafts[Math.floor(i / RAFT.seats)], s = r.who.length; r.who.push(o);
@@ -3502,7 +3559,7 @@ const keys = {};
 const panelKey = fam => { if (!panelOpen() || panelEl.classList.contains('famMode') !== fam) openUpgrades(fam); else setPanel(true); };
 // what a key does, by its lower-case name (the number keys buy upgrades: HOTKEYS)
 const KEY_DO = {
-  u: () => panelKey(false), g: () => panelKey(true), z: sleepNight, b: toggleBuild, c: () => setDigging(!digging), v: placeOutpost, k: () => { if (buildRafts()) setBuild(false); },
+  u: () => panelKey(false), g: () => panelKey(true), z: sleepNight, b: toggleBuild, c: () => setDigging(!digging), v: placeOutpost, k: () => goRaft(),
   q: () => assign('worker', 1), e: () => assign('warrior', 1), r: () => assign('archer', 1), t: () => assign('demo', 1), y: () => assign('healer', 1), h: () => assign('stalker', 1), f: cycleStance, i: () => setBag(true), x: () => useItem(),
 };
 window.addEventListener('keydown', e => {
@@ -3511,6 +3568,7 @@ window.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !helpEl.classList.contains('hidden')) { setHelp(false); return; }
   if (!unitEl.classList.contains('hidden')) { if (e.key === 'Escape') setUnit(null); return; }
   if (e.key === 'Escape' && mapOpen && !setEl.classList.contains('hidden')) { openSet(false); return; }
+  if (pickOpen) { if (e.key === 'Escape') setPick(false); return; }
   if (k === 'm' || (e.key === 'Escape' && mapOpen)) { setMap(!mapOpen); return; }
   if (mapOpen) return;
   if (bagOpen) { if (k === 'i' || e.key === 'Escape') setBag(false); return; }
@@ -3869,7 +3927,7 @@ $('upBtn').onclick = () => openUpgrades(false);
 $('toggle').onclick = () => setPanel(true);
 $('pClose').onclick = () => setPanel(true); // (hidden: the ✕ in the header closes it now)
 // the dim behind an open menu: a tap on it closes the topmost (How to play, then the map, then the panel)
-$('shade').onclick = () => { if (!helpEl.classList.contains('hidden')) setHelp(false); else if (mapOpen) setMap(false); else if (bagOpen) setBag(false); else setPanel(true); };
+$('shade').onclick = () => { if (!helpEl.classList.contains('hidden')) setHelp(false); else if (mapOpen) setMap(false); else if (bagOpen) setBag(false); else if (pickOpen) setPick(false); else setPanel(true); };
 setPanel(true);
 function buy(u) {
   const l = lvOf(u);
@@ -4355,7 +4413,8 @@ $('buildBtn').onclick = toggleBuild;
 // walk from the water"); the Build button then glows blue with a 🌊 until you turn it off. New dam closes it once built.
 $bCanal.onclick = () => { setDigging(!digging); if (digging) setBuild(false); };
 $bDam.onclick = () => { const n = outposts.length; placeOutpost(); if (outposts.length > n) setBuild(false); };
-$bRaft.onclick = () => { if (buildRafts()) setBuild(false); };
+$bRaft.onclick = () => goRaft();
+function goRaft() { const sp = raftSpot(); if (sp.ok && sp.home) setPick(true); else if (buildRafts()) setBuild(false); } // (inside a dam you choose where to first)
 function refreshBuild() {
   buildEl.classList.toggle('digging', digging);
   $digTag.textContent = digging ? '🌊' : '';
@@ -4372,6 +4431,7 @@ function refreshBuild() {
   if ($dc.dataset.h !== dc) { $dc.dataset.h = dc; $dc.innerHTML = dc; }
   const q = raftSpot(), rc = `<i class="em">🪵</i>${fmtP(q.cost)}`, $rc = $bRaft.querySelector('.cost');
   $bRaft.classList.toggle('no', !q.ok);
+  $bRaft.querySelector('.nm').textContent = q.home ? 'Travel to another dam' : 'Travel to nearest dam';
   $bRaft.querySelector('.ds').textContent = q.ok ? '' : '📍 ' + q.why; // (nothing but the price and what's in the way: the owner's)
   if ($rc.dataset.h !== rc) { $rc.dataset.h = rc; $rc.innerHTML = rc; }
 }
@@ -10449,7 +10509,7 @@ function strayed(o, rest) {
   return d ? damKey(d) !== damKey(rest) : !onScreen(o.x, o.y, 40);
 }
 function updateNap() {
-  const d = ride && ride.landed ? ride.dam : damAt(player.x, player.y), was = !!napDam; // (the first raft in opens the dam to everyone off it)
+  const d = ride ? ride.landed ? ride.dam : null : damAt(player.x, player.y), was = !!napDam; // (the first raft in opens the dam to everyone off it)
   if (d) restKey = damKey(d); // the free beavers and nesting females come with you (strayed)
   napDam = d || null; // in the moment you step in, out the moment you step out
   if (was === !!napDam) return;
@@ -10845,6 +10905,77 @@ mapCv.addEventListener('pointerup', mapUp); mapCv.addEventListener('pointercance
 let wheelT = 0;
 mapCv.addEventListener('wheel', e => { e.preventDefault(); mapZoom(Math.exp(-e.deltaY * 0.0015), e.offsetX, e.offsetY); clearTimeout(wheelT); wheelT = setTimeout(mapRender, 150); }, { passive: false });
 window.addEventListener('resize', () => { if (mapOpen) mapRender(); });
+// ---------- the raft map ----------
+// Choosing a dam to raft to from inside another (the owner's: "a simplified version of the minimap"): only land, water and
+// the dams, all of them in view, nothing to drag or zoom. A tap picks a dam, the button under it pays and goes (mine: two
+// taps, as it costs wood). Dams too near one another on it to tap are moved apart, with a line to where they are.
+const pickEl = $('pick'), pickCv = $('pickCv'), pctx = pickCv.getContext('2d'), $pickGo = $('pickGo'), PICK_PX = 2;
+let pickOpen = false, pick = null; // { to: the dam chosen, w, h, k: px a cell, x, y: cells in the middle, img, row, spots }
+const pickXY = (cx, cy) => [(cx - pick.x) * pick.k + pick.w / 2, (cy - pick.y) * pick.k + pick.h / 2];
+function setPick(open) {
+  if (open && !raftSpot().ok) return;
+  pickOpen = open; pickEl.classList.toggle('hidden', !open); document.body.classList.toggle('pickOpen', open);
+  last = performance.now();
+  if (!open) { pick = null; return; }
+  if (panelOpen()) setPanel(true);
+  for (const k in keys) keys[k] = false; pointer = null;
+  const home = damAt(player.x, player.y), dams = allDams(), F = waterField(home, home, D => dams.every(d => D(d.cx, d.cy) < Infinity));
+  const w = pickCv.clientWidth, h = pickCv.clientHeight, xs = dams.map(d => d.cx), ys = dams.map(d => d.cy), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  pick = { w, h, x: (x0 + x1) / 2, y: (y0 + y1) / 2, k: Math.min(3, (w - 110) / Math.max(1, x1 - x0), (h - 130) / Math.max(1, y1 - y0)), row: 0, to: null };
+  pick.F = F; // (which dams water leads to: worked out as you look, drawPick)
+  const W2 = Math.ceil(w / PICK_PX), H2 = Math.ceil(h / PICK_PX); pick.buf = document.createElement('canvas'); pick.buf.width = W2; pick.buf.height = H2; pick.img = new ImageData(W2, H2);
+  pick.spots = dams.map(d => { const [x, y] = pickXY(d.cx + 0.5, d.cy + 0.5); return { d, x, y, tx: x, ty: y, here: d === home, ok: d !== home }; });
+  for (let n = 0; n < 200; n++) for (const a of pick.spots) { // apart, 58 px either way
+    for (const b of pick.spots) {
+      if (a === b) continue;
+      const dx = b.x - a.x, dy = b.y - a.y, ox = 58 - Math.abs(dx), oy = 58 - Math.abs(dy); if (ox <= 0 || oy <= 0) continue;
+      if (ox < oy) { const s = (dx < 0 ? -1 : 1) * ox / 2; a.x -= s; b.x += s; } else { const s = (dy < 0 ? -1 : 1) * oy / 2; a.y -= s; b.y += s; }
+    }
+    a.x = Math.max(32, Math.min(w - 32, a.x)); a.y = Math.max(28, Math.min(h - 42, a.y));
+  }
+  $('pickDams').replaceChildren(...pick.spots.map(s => {
+    const b = document.createElement('button'), nm = document.createElement('span'); s.el = b;
+    b.innerHTML = `<i class="em">${s.here ? '👑' : s.d.main ? '🏠' : '🦫'}</i>`; nm.textContent = s.here ? 'You' : damName(s.d); b.append(nm);
+    b.style.left = s.x + 'px'; b.style.top = s.y + 'px'; b.className = s.here ? 'here' : ''; b.disabled = s.here;
+    b.onclick = () => pickDam(s); return b;
+  }));
+  const open1 = pick.spots.filter(s => s.ok); pickDam(open1.length === 1 ? open1[0] : null);
+}
+function pickDam(s) {
+  pick.to = s && s.ok ? s.d : null;
+  for (const q of pick.spots) q.el.classList.toggle('on', q === s);
+  $pickGo.classList.toggle('no', !pick.to);
+  if (pick.to) { setIcText($pickGo, '🪵', fmtP(raftSpot().cost)); const b = document.createElement('b'); b.textContent = damName(s.d); $pickGo.prepend(b); }
+  else $pickGo.textContent = s ? 'No water way there' : 'Choose a dam';
+}
+$pickGo.onclick = () => { const to = pick && pick.to; if (!to) return; setPick(false); if (buildRafts(to)) setBuild(false); };
+$('pickX').onclick = () => setPick(false);
+window.addEventListener('resize', () => { if (pickOpen) setPick(true); });
+function drawPick() {
+  const { w, h, k, img, buf } = pick, t0 = performance.now(), dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (pick.F && pick.F.step(t0 + 7)) {
+    for (const q of pick.spots) if (q.ok && !(pick.F.D(q.d.cx, q.d.cy) < Infinity)) { q.ok = false; q.el.classList.add('no'); if (pick.to === q.d) pickDam(q); }
+    pick.F = null;
+  }
+  while (pick.row < buf.height && performance.now() - t0 < 14) { // the land, a few rows a frame
+    for (let i = 0; i < buf.width; i++) {
+      const cx = Math.floor(pick.x + (i * PICK_PX - w / 2) / k), cy = Math.floor(pick.y + (pick.row * PICK_PX - h / 2) / k), o = (pick.row * buf.width + i) * 4;
+      const c = isWater(cx, cy) ? M_COL.water : WATERS && lakeAt(cx, cy) === 2 ? M_COL.ice : mapGround(cx, cy);
+      img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255;
+    }
+    pick.row++;
+  }
+  buf.getContext('2d').putImageData(img, 0, 0);
+  if (pickCv.width !== Math.round(w * dpr) || pickCv.height !== Math.round(h * dpr)) { pickCv.width = Math.round(w * dpr); pickCv.height = Math.round(h * dpr); }
+  pctx.setTransform(dpr, 0, 0, dpr, 0, 0); pctx.fillStyle = '#a9cf72'; pctx.fillRect(0, 0, w, h);
+  pctx.imageSmoothingEnabled = false; pctx.drawImage(buf, 0, 0, buf.width * PICK_PX, buf.height * PICK_PX);
+  const col = `rgb(${M_COL.water})`; pctx.strokeStyle = pctx.fillStyle = col; pctx.lineJoin = pctx.lineCap = 'round';
+  pctx.lineWidth = Math.max(3, 3 * k); // the river and canals never thinner than you can see
+  for (const P of riverPts) { pctx.beginPath(); for (let i = 0; i < P.length; i += 4) { const [x, y] = pickXY(P[i], P[i + 1]); if (i) pctx.lineTo(x, y); else pctx.moveTo(x, y); } pctx.stroke(); }
+  const s = Math.max(2, k); for (const c of canals) { const [cx, cy] = c.split(',').map(Number), [x, y] = pickXY(cx, cy); pctx.fillRect(x, y, s, s); }
+  pctx.strokeStyle = '#3b2412'; pctx.fillStyle = '#ffd98a'; pctx.lineWidth = 2;
+  for (const q of pick.spots) if (Math.hypot(q.x - q.tx, q.y - q.ty) > 6) { pctx.beginPath(); pctx.moveTo(q.tx, q.ty); pctx.lineTo(q.x, q.y); pctx.stroke(); pctx.beginPath(); pctx.arc(q.tx, q.ty, 4, 0, 7); pctx.fill(); pctx.stroke(); }
+}
 // ---------- the minimap ----------
 // The round button top right (the wood-style HUD) is a live map of the land around you, north up, drawn from the same
 // mapCell as the big map: MINI_CELLS cells across, one buffer pixel a cell, redrawn when you have moved MINI_STEP
@@ -13416,11 +13547,12 @@ function frame(t) {
   // ripple was drawn with a negative radius, which throws and stops this loop for good (seen in a throttled test page).
   const dt = Math.max(0, Math.min(0.05, (t - last) / 1000)); last = t;
   if (mapOpen) { drawMap(); requestAnimationFrame(frame); return; } // the world waits while you read the map
+  if (pickOpen) { drawPick(); requestAnimationFrame(frame); return; } // and while you choose a dam to raft to
   if (bagOpen) { requestAnimationFrame(frame); return; } // and while you look through your treasures
   if (GODVIEW) { godStep(dt); godDraw(); godMarkers(); requestAnimationFrame(frame); return; }
   update(dt);
   updateLead(dt);
-  document.body.classList.toggle('safe', inSafeZone(player.x, player.y));
+  document.body.classList.toggle('safe', !player.aboard && inSafeZone(player.x, player.y));
   document.body.classList.toggle('canSleep', canSleep());
   refreshWhere();
   if (t - miniLast > 120) { miniLast = t; drawMini(); } // the minimap, about 8 times a second
@@ -13518,7 +13650,7 @@ window.__beaver = {
   spawnMate, mateFar, MATE_RESPAWN, get mateDebt() { return mateDebt; }, byState, nestRoom, nestHasRoom, LITTER, birth, leavers,
   // dams, canals, water routes
   allDams, outposts, restDam, damAt, damZone, inSafeZone, damGrowCost, damBuildCost, outpostCost, outpostSpot, placeOutpost, damNames, damName, nameDam,
-  RAFT, get ride() { return ride; }, wrecks, raftSpot, raftCrew, raftsFor, buildRafts, raftWay, updateRide, foesUp, setBuild,
+  RAFT, get ride() { return ride; }, wrecks, raftSpot, raftCrew, raftsFor, buildRafts, raftWay, updateRide, foesUp, setBuild, goRaft, setPick, get pick() { return pick; }, waterField, clearDamGround, damLogTop,
   floats, floatD, floatNext, floatSpot, floatMap, updateFloats, FLOAT_SP, FLOAT_MAX, get flOpen() { return flHeap.length; }, get flR() { return flR; },
   canals, canalSpot, digCanal, setDigging, canalArt, DIG_R, CANAL_SEEK, waterDist, get openWater() { return openWater; }, waterAfresh() { waterKey = waterDams = ''; }, haulRoute, backRoute,
 
