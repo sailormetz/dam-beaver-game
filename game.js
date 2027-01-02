@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798868980;
+const BUILD = 1798869852;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -10302,13 +10302,13 @@ function drawTwilight() {
 // A trial (the owner's): night is nearly black, and all you see is a dim light reaching `m` metres all round your
 // beaver, strongest at the middle and fading to nothing. Everything else that used to shine at night is off unless its
 // switch is on (darknight-preview.html sets them all), and the minimap is hidden. `on` false is the old night.
-const NIGHT = {
+const NIGHT = { // (every number here is the owner's, 2027-01-02, tuned in darknight-preview.html)
   on: true,
-  dark: 0.97, // how dark it is where no light falls (the old night: 0.72)
-  m: 4,       // the owner's: how far the light reaches, from your beaver's middle (2, and only ahead, at first)
-  coneDeg: 60, coneM: 12, // a cone of light the way you face (the owner's), as bright as a torch and fading like one: how wide from side to side (0: none, 360: all round), metres
-  torchM: 8, torchFall: 2.5, torchCost: 10, // torches: metres lit round each carrier, how far out it stays strong (1 fades evenly from the middle), wood each (the owner's 10)
-  fireM: 35, fireT: 90, fireCost: 50,              // bonfires: metres lit, secs, wood (mine, shown to the owner first)
+  dark: 0.98, // how dark it is where no light falls (the old night: 0.72)
+  m: 5,       // how far the light reaches, from your beaver's middle (2, and only ahead, at first)
+  coneDeg: 135, coneM: 10, // a cone of light the way you face (the owner's), as bright as a torch and fading like one: how wide from side to side (0: none, 360: all round), metres
+  torchM: 10, torchFall: 2.409, torchCost: 10, // torches: metres lit round each carrier, how far out it stays strong (1 fades evenly from the middle), wood each (the owner's 10)
+  fireM: 40, fireT: 180, fireCost: 80, // bonfires: metres lit, secs (a whole night), wood
   glow: 0.6,  // how much of the dark the light takes away at its brightest
   warn: true, // the glows on the screen's edge: a pack coming, a fight or a hurt beaver out of view
   mini: false, // the minimap at night
