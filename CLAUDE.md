@@ -30,7 +30,7 @@ The entries further down were written for `dam-beaver` and describe ladders, tre
 
 ## THE DARK NIGHT (2027-01-01, the owner's trial; on the branch `dark-night`, NOT MERGED; `// ---------- the dark night`)
 
-- **The owner's:** night very dark, only a dim light 2 m ahead of the player, with a gradient. **Mine:** the `NIGHT` numbers (dark 97%, light 60%, 65 degrees to each side, 2 m counted from the nose), a faint light on your own beaver, all other night lights off; the arrows, minimap, scouts' marks and the edge glows still show. Looks only: no enemy's sight or rule changed. `NIGHT.on` false is the old night.
+- **The owner's:** night very dark, only a dim light 4 m all round the player, with a gradient (2 m and only ahead at first), no minimap. **Mine:** the `NIGHT` numbers (dark 97%, light 60%), 4 m counted from your beaver's middle, a moon in the minimap's place whose button still opens the map, all other night lights off; the arrows, scouts' marks and the edge glows still show. Looks only: no enemy's sight or rule changed. `NIGHT.on` false is the old night.
 - **Anything new that shines at night must ask `nightGlows()` or sit under `NIGHT.fam` / `NIGHT.fires` in `drawNight`.**
 - `darknight-preview.html` (untracked, in the branch's worktree) is the test window: the real game at `?nighttest`, which reads and writes no save (`SAVELESS`, as on the branch `rafts`: merging both meets on that line), with sliders and always night.
 

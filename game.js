@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798860820;
+const BUILD = 1798861241;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -10280,46 +10280,33 @@ function drawTwilight() {
   ctx.restore();
 }
 // ---------- the dark night ----------
-// A trial (the owner's): night is nearly black, and all you see is a dim light reaching `m` metres ahead of your
-// beaver's nose, strongest at the nose and fading to nothing. Everything else that used to shine at night is off
-// unless its switch is on (darknight-preview.html sets them all). `on` false is the old night.
+// A trial (the owner's): night is nearly black, and all you see is a dim light reaching `m` metres all round your
+// beaver, strongest at the middle and fading to nothing. Everything else that used to shine at night is off unless its
+// switch is on (darknight-preview.html sets them all), and the minimap is hidden. `on` false is the old night.
 const NIGHT = {
   on: true,
   dark: 0.97, // how dark it is where no light falls (the old night: 0.72)
-  m: 2,       // the owner's: how far ahead the light reaches
+  m: 4,       // the owner's: how far the light reaches, from your beaver's middle (2, and only ahead, at first)
   glow: 0.6,  // how much of the dark the light takes away at its brightest
-  wide: 65,   // degrees to each side of straight ahead where the light has faded out
   warn: true, // the glows on the screen's edge: a pack coming, a fight or a hurt beaver out of view
+  mini: false, // the minimap at night
   fam: false, fires: false, eyes: false, // the family's own light; dams, camps and other places; eyes, gem glints, hunters' cones and wands
 };
-const YOU_NOSE = 25 * YOU_SZ; // px from your beaver's middle to its nose
-const beamCv = document.createElement('canvas');
-let beamKey = '', beamA = 0, beamT = 0;
-const smooth01 = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
-// The light as one picture, pointing right, `reach` px from its middle to its edge: drawn once, again only when a setting changes.
-function beamArt(reach) {
-  const key = [reach, NIGHT.glow, NIGHT.wide].join();
-  if (key === beamKey) return;
-  beamKey = key;
-  const R = Math.ceil(reach), n = R * 2, im = new ImageData(n, n), half = NIGHT.wide * Math.PI / 180;
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-    const dx = x + 0.5 - R, dy = y + 0.5 - R, d = Math.hypot(dx, dy);
-    const ahead = smooth01((reach - d) / (reach - YOU_NOSE)) * smooth01((1 - Math.abs(Math.atan2(dy, dx)) / half) * 1.6);
-    const you = 0.5 * smooth01(1 - d / (YOU_NOSE * 1.3)); // enough on your own beaver to find it by
-    im.data[(y * n + x) * 4 + 3] = 255 * NIGHT.glow * Math.max(ahead, you);
-  }
-  beamCv.width = beamCv.height = n;
-  beamCv.getContext('2d').putImageData(im, 0, 0);
+function drawOwnLight(camX, camY) {
+  const x = (player.x - camX) * ZOOM, y = (player.y - camY) * ZOOM, R = NIGHT.m * CELL / M_PER_CELL * ZOOM;
+  const g = dctx.createRadialGradient(x, y, 0, x, y, R);
+  for (let i = 0; i <= 8; i++) { const v = 1 - i / 8; g.addColorStop(i / 8, `rgba(0,0,0,${NIGHT.glow * v * v * (3 - 2 * v)})`); } // soft at both ends, so it has no rim
+  dctx.fillStyle = g; dctx.beginPath(); dctx.arc(x, y, R, 0, 7); dctx.fill();
 }
-function drawBeam(camX, camY) {
-  const reach = YOU_NOSE + NIGHT.m * CELL / M_PER_CELL;
-  beamArt(reach);
-  const dt = Math.min(0.1, Math.max(0, now - beamT)); beamT = now;
-  beamA += Math.atan2(Math.sin(player.a - beamA), Math.cos(player.a - beamA)) * (1 - Math.exp(-dt * 14)); // it swings round with you, not in jumps
-  dctx.save();
-  dctx.translate((player.x - camX) * ZOOM, (player.y - camY) * ZOOM); dctx.rotate(beamA); dctx.scale(ZOOM, ZOOM);
-  dctx.drawImage(beamCv, -beamCv.width / 2, -beamCv.height / 2);
-  dctx.restore();
+// the minimap at night: dark with a moon, coming in and lifting with the dark (the button still opens the map)
+function miniNight() {
+  const a = NIGHT.on && !NIGHT.mini ? darkness() : 0, S = miniCv.clientWidth;
+  if (!mini || a <= 0 || !S) return;
+  mini.save(); mini.globalAlpha = a;
+  mini.fillStyle = '#0b0e1c'; mini.fillRect(0, 0, S, S);
+  mini.fillStyle = '#8f93b8'; mini.beginPath(); mini.arc(S / 2, S / 2, S * 0.2, 0, 7); mini.fill();
+  mini.fillStyle = '#0b0e1c'; mini.beginPath(); mini.arc(S * 0.59, S * 0.44, S * 0.17, 0, 7); mini.fill();
+  mini.restore();
 }
 const nightGlows = () => !NIGHT.on || NIGHT.eyes || !isNight(); // whether what shines through the dark does
 function drawNight(camX, camY) {
@@ -10342,7 +10329,7 @@ function drawNight(camX, camY) {
     dctx.fillStyle = g; dctx.beginPath(); dctx.arc(x, y, r, 0, 7); dctx.fill();
   };
   const fam = !NIGHT.on || NIGHT.fam, fires = !NIGHT.on || NIGHT.fires;
-  if (NIGHT.on) drawBeam(camX, camY); else light(player.x, player.y, 210);
+  if (NIGHT.on) drawOwnLight(camX, camY); else light(player.x, player.y, 210);
   if (fires) {
     for (const e of eagles) if (e.st !== 'circle') light(e.x, e.y - e.alt * 70, 60);
     for (const e of eagles) if (e.spot && e.st === 'dive') light(e.spot.x, e.spot.y, 150); // the warning shows in the dark
@@ -13275,7 +13262,7 @@ function frame(t) {
   document.body.classList.toggle('safe', inSafeZone(player.x, player.y));
   document.body.classList.toggle('canSleep', canSleep());
   refreshWhere();
-  if (t - miniLast > 120) { miniLast = t; drawMini(); } // the minimap, about 8 times a second
+  if (t - miniLast > 120) { miniLast = t; drawMini(); miniNight(); } // the minimap, about 8 times a second
   draw();
   drawJoystick();
   if (unitJob) drawUnitHelp();
