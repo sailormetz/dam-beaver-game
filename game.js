@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798909572;
+const BUILD = 1798910407;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -7664,6 +7664,37 @@ function boltStep(dt) {
     strikes.push({ x, y, t: 0 }); return;
   }
 }
+// A TREE ALIGHT (the owner's: "for effect every now and then", no consequence): one bolt in eight, in any thunderstorm with lightning, sets a tree
+// burning for a while and then it goes out. A picture only: the tree keeps its life and its wood, and the fire hurts nobody, doesn't spread and
+// lights nothing up. Not the old storms' `fires`, which burn trees down. Numbers and looks mine.
+const BLAZE_ODDS = 0.12, BLAZE_T = [9, 16];
+const blazes = []; // { t: the tree, t0, len }
+function setAblaze(t) { if (t && blazes.length < 4 && !blazes.some(b => b.t.key === t.key)) blazes.push({ t, t0: now, len: BLAZE_T[0] + Math.random() * (BLAZE_T[1] - BLAZE_T[0]) }); }
+function skyBlaze() { // where the lightning has no marked spot (home, the Painforest): some tree in view
+  const a = Math.random() * 7, r = 120 + Math.random() * 220;
+  setAblaze(nearbyTrees(viewX() + Math.cos(a) * r * 0.6, player.y + Math.sin(a) * r, 80)[0]);
+}
+function drawBlazes() { // over the night's dark, as the other fires are
+  for (let i = blazes.length - 1; i >= 0; i--) {
+    const b = blazes[i], age = now - b.t0, { t } = b;
+    if (age > b.len || age < 0 || state.felled.has(t.key)) { blazes.splice(i, 1); continue; }
+    if (!onScreen(t.x, t.y, 120)) continue;
+    const k = Math.min(1, age / 1.2, (b.len - age) / 3), r = TYPES[t.t].r, top = r * 2.3, tongue = (x, y, w, h, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x - w, y); ctx.quadraticCurveTo(x - w * 1.1, y - h * 0.5, x + Math.sin(now * 7 + x) * w * 0.5, y - h); ctx.quadraticCurveTo(x + w * 1.1, y - h * 0.5, x + w, y); ctx.quadraticCurveTo(x, y + w * 0.7, x - w, y); ctx.fill(); };
+    for (let j = 0; j < 5; j++) { // smoke
+      const p = (now * 0.35 + j / 5) % 1; ctx.globalAlpha = 0.34 * k * (1 - p) * Math.min(1, p * 5); ctx.drawImage(puff('58,54,54'), t.x - 14 - p * 20 + p * 34, t.y - top - p * 95 - 14, 28 + p * 40, 28 + p * 40);
+    }
+    const dk = darkness(); if (dk > 0) { ctx.save(); drawTree(t, 0.7 * dk * k, 9); ctx.restore(); } // its own fire shows it in the dark
+    for (const q of [4.2, 3, 2, 1.2]) { ctx.globalAlpha = (0.085 + 0.015 * Math.sin(now * 13 + t.x)) * k; ctx.drawImage(puff('255,130,40'), t.x - r * q, t.y - r * (q + 1.1), r * q * 2, r * q * 2); } // (several, so it has no edge)
+    ctx.globalAlpha = 0.95 * k;
+    for (const [col, sc] of [['#f0641e', 1], ['#ffae2b', 0.66], ['#fff0a0', 0.34]]) for (let j = 0; j < 7; j++) {
+      const x = t.x + (hash(j, t.cx, 495) - 0.5) * r * 1.6, y = t.y - r * (0.75 + 1.15 * hash(j, t.cy, 496)), f = (0.75 + 0.25 * Math.sin(now * (9 + j) + j * 2)) * k;
+      tongue(x, y, r * 0.38 * sc * (0.6 + 0.4 * k), r * 1.5 * sc * f, col);
+    }
+    ctx.fillStyle = '#ffd27a'; for (let j = 0; j < 6; j++) { const p = (now * 0.8 + j / 6) % 1; ctx.globalAlpha = k * (1 - p); ctx.fillRect(t.x + Math.sin(now * 2 + j * 3) * r * 0.8 + p * 16, t.y - r - p * 80, 2.4, 2.4); } // sparks
+    ctx.globalAlpha = 1;
+  }
+}
+
 // THE GALE blows east, as every wind here does. A tree comes down every GALE_TREE seconds (updateStorm's `topples`: marked for
 // 1.2s, 30 to beavers under it), and its wood goes to the nearest logger within GALE_NEAR and on as any felled tree's does.
 // DEBRIS: every DEBRIS_EVERY seconds a DEBRIS_ODDS chance of a gust (the owner's "small chance"; the numbers mine): DEBRIS_WARN of rushing leaves at the west edge,
@@ -7850,6 +7881,7 @@ function updateSky(dt) {
   for (const k in SKY) skyMix[k] = k === state.sky.k ? Math.min(1, skyMix[k] + dt / SKY_FADE) : Math.max(0, skyMix[k] - dt / SKY_FADE);
   skyFlash = Math.max(0, skyFlash - dt / FLASH_T);
   if (skyMix.storm > 0.6 && !(look.land.E > 0.5 || look.land.N > 0.5 || look.land.W > 0.5) && (flashIn -= dt) <= 0) { // (in the east the marked bolts flash instead; a blizzard and a gale have none)
+    if (!flashMore && Math.random() < BLAZE_ODDS) skyBlaze();
     skyFlash = 1; flashMore = !flashMore && Math.random() < 0.35;
     flashIn = flashMore ? FLASH_TWICE : FLASH_GAP[0] + Math.random() * (FLASH_GAP[1] - FLASH_GAP[0]);
   }
@@ -8269,7 +8301,7 @@ function updateStorm(dt) {
   for (let i = strikes.length - 1; i >= 0; i--) {
     const s = strikes[i]; s.t += dt;
     if (s.t >= 1 && !s.hit) {
-      s.hit = true; if (stormIs('E')) flash = 1; else { skyFlash = 1; flashMore = false; }
+      s.hit = true; if (stormIs('E')) flash = 1; else { skyFlash = 1; flashMore = false; if (Math.random() < BLAZE_ODDS) setAblaze(nearbyTrees(s.x, s.y, 80)[0]); }
       if (Math.hypot(s.x - player.x, s.y - player.y) < 900) shake = Math.max(shake, 8);
       for (const t of beaverTargets()) if (Math.hypot(t.x - s.x, t.y - s.y) < 50) hurtBeaver(t, 40);
       for (const f of foesNear(s.x, s.y, 50)) hitFoe(f, 60, null);
@@ -10635,7 +10667,7 @@ function draw() {
   drawSkyShade(camX, camY);
   drawTwilight();
   drawNight(camX, camY);
-  drawStormFx(); drawDebris(); drawYetiEyes(); // (over the dark: a marked spot must be seen at night too)
+  drawBlazes(); drawStormFx(); drawDebris(); drawYetiEyes(); // (over the dark: a marked spot must be seen at night too)
   drawRain();
   if (event && event.ev.sky) event.ev.sky(); // (over the dark, or it wouldn't show)
   if (darkness() > 0) { // the fires themselves, over the dark
@@ -14376,7 +14408,7 @@ window.__beaver = {
   EVENTS, RARITY, get eventBanner() { return eventBanner; }, EVENT_NIGHT, EVENT_DAY, eventPool, rollEvent, startEvent, endEvent, get event() { return event; }, eventRolled,
   // weather
   WATERS, lakeAt, lakesIn, greatWaters, pondIn, riverD, riverNear, riverBuild, get riverPts() { return riverPts; },
-  BIOME_NM, get biomeNow() { return biomeNow; }, get biomeBanner() { return biomeBanner; }, WX, WX_OF, wxAt, tideX, flooded, spawnYeti, yetis, startDebris, get gust() { return gust; }, frenzy, coldSlow, hotAt, HEAT_EVERY,
+  BIOME_NM, get biomeNow() { return biomeNow; }, get biomeBanner() { return biomeBanner; }, WX, WX_OF, wxAt, tideX, flooded, spawnYeti, yetis, blazes, setAblaze, startDebris, get gust() { return gust; }, frenzy, coldSlow, hotAt, HEAT_EVERY,
   beasts, fires, strikes, topples, startStorm, endStorm, stormAt, stormCell, spawnBeast, windV,
   setUnit, UNIT_HELP, inScene,
   // the map and the screen
