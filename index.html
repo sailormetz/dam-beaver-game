@@ -441,7 +441,6 @@
     .fCol div { gap: 1px; } .fCol .em { font-size: 15px; } .fCol b { font-size: 15px; } .fHd > b, .fTab .dRow > span:first-child { width: 48px; }
     .kRows { gap: 7px; }
     .kRow { height: 62px; }
-    #kr_illum .kNm { font-size: 15px; } /* (the longest name: it was cut off) */
     .kB { height: 46px; }
     :is(#raven, #found, #hire) .vBox { left: 14px; right: 14px; top: auto; }
     #map, #help { left: 6px; right: 6px; width: auto; margin-left: 0; top: 36px; bottom: max(40px, env(safe-area-inset-bottom)); }
@@ -539,6 +538,8 @@
     <div class="bList">
       <button class="bItem" id="bCanal"><span class="bIc em">🌊</span><span class="bTx"><span class="nm">Dig canal</span><span class="ds"></span></span><span class="bCost"><b class="cost"><i class="em">🪵</i>5</b><small>a step <span class="key">[C]</span></small></span></button>
       <button class="bItem" id="bDam"><span class="bIc em">🦫</span><span class="bTx"><span class="nm">New dam</span><span class="ds"></span></span><span class="bCost"><b class="cost"></b><small><span class="key">[V]</span></small></span></button>
+      <button class="bItem" id="bTorch"><span class="bIc em">🔥</span><span class="bTx"><span class="nm">Torches</span><span class="ds"></span></span><span class="bCost"><b class="cost"></b><small><span class="tn">for 5 </span><span class="key">[L]</span></small></span></button>
+      <button class="bItem" id="bFire"><span class="bIc em">🏕️</span><span class="bTx"><span class="nm">Bonfire</span><span class="ds"></span></span><span class="bCost"><b class="cost"></b><small><span class="key">[N]</span></small></span></button>
       <button id="bNursery" hidden style="display:none"><span class="nm"></span><span class="ds"></span><span class="cost"></span></button>
     </div>
   </section>
@@ -581,8 +582,8 @@
       <li><i class="em">🗡️</i><span><b>Warriors</b> are tough. <b>Archers</b> 🏹 hit hard from range but are frail.</span></li>
       <li><i class="em">✨</i><span><b>Healers</b>, in white, work together: every 3 seconds they all heal the most hurt beavers. More healers, stronger heals.</span></li>
       <li><i class="em">🥷</i><span><b>Stalkers</b>, in purple, walk ahead unseen and warn you of enemies. Each makes enemies notice you 5% later, 20% at most. They run in as shadows and stab whatever is fighting your other beavers. <b>Double tap an enemy, or its icon over a stalker,</b> to send three to ambush it.</span></li>
-      <li><i class="em">🔥</i><span><b>Illuminators</b>, with an orange headband, carry torches. Nights are very dark: each one lights 5 m more around you.</span></li>
       <li><i class="em">🧨</i><span>Only <b>demolition</b> beavers get through cliffs: they blast any cliff near you. Tap a block to aim them.</span></li>
+      <li><i class="em">🔥</i><span><b>Nights are very dark.</b> In the build menu, hand <b>torches</b> to 5 beavers at a time or light a <b>bonfire</b> where you stand. Both burn out.</span></li>
     </ul></section>
     <section><h3><i class="em">🌿</i>Strategy</h3><ul>
       <li><i class="em">🌿</i><span><b>Natural:</b> work, and only fight back.</span></li>
@@ -623,7 +624,7 @@
     </ul></section>
     -->
     <section class="desk"><h3><i class="em">⌨️</i>Keys</h3><ul>
-      <li><i class="em">🔤</i><span>Q / E / R / T / Y / H / L worker / warrior / archer / demolition / healer / stalker / illuminator · 1 / 2 Chop / Haul · 0 workers' Health · 3 Blast · 4 / 5 warriors' Weapon / Armor · 6 dam · 7 / 8 archers' Weapon / Armor · 9 your Health · F strategy · G family · U upgrades · M map · B build · C canal · V dam · Z sleep · I treasures · X use the equipped one</span></li>
+      <li><i class="em">🔤</i><span>Q / E / R / T / Y / H worker / warrior / archer / demolition / healer / stalker · 1 / 2 Chop / Haul · 0 workers' Health · 3 Blast · 4 / 5 warriors' Weapon / Armor · 6 dam · 7 / 8 archers' Weapon / Armor · 9 your Health · F strategy · G family · U upgrades · M map · B build · C canal · V dam · L torches · N bonfire · Z sleep · I treasures · X use the equipped one</span></li>
     </ul></section>
   </div>
   <div class="hFoot"><button id="restart"><i class="em">🔄</i>Restart game</button></div>
@@ -635,7 +636,7 @@
 // then keeps that pair for ten minutes and through tab restores. If they differ: reload fresh (a new address, so the
 // phone's cache is skipped), every few seconds, up to MAX times; after that run whatever came (__pageV = 0).
 (function () {
-  var V = 1798861620, KEY = 'db3_vtry', MAX = 8, tries = 0;
+  var V = 1798865620, KEY = 'db3_vtry', MAX = 8, tries = 0;
   try { tries = +sessionStorage.getItem(KEY) || 0; } catch (e) {}
   window.__pageV = tries < MAX ? V : 0;
   function ok() {
