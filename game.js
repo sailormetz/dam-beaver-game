@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798910446;
+const BUILD = 1798910634;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -2558,9 +2558,9 @@ const garbHp = (l = state.lv.garb) => fAdd('garb', l, BOW_HP);
 const MEND_CD = 3, MEND_HP = 5, MEND_N = 3, MEND_N_UP = 2;
 const healHp = (l = state.lv.bless) => MEND_HP + ladAdd(handLv('bless', l), 1, 3);
 const healN = (l = state.lv.bless) => MEND_N + MEND_N_UP * tierOf('bless', handLv('bless', l));
-// STALKERS (see their section): a stab from behind every STAB_CD secs, STAB_DMG (60, the same 20 a second as an archer's
-// shot), a level 5% of base and a tool 20% as the fighters' (60 -> 318; 80 was tried: unseen beavers hardly die, so it was too good). An ambush blow is AMB_X times a stab.
-const STAB_CD = 3, STAB_DMG = 60, AMB_X = 1.5; // (AMB_X the owner's, 2026-12-30; 2 before)
+// STALKERS (see their section): a stab from behind every STAB_CD secs, STAB_DMG (20, one archer's
+// shot; the owner's, 2027-01-02, 60 before), a level 5% of base and a tool 20% as the fighters' (20 -> 106). An ambush blow is AMB_X times a stab.
+const STAB_CD = 3, STAB_DMG = 20, AMB_X = 6; // (both the owner's, 2027-01-02: weak in a fight, strong from hiding; 60 and 1.5 before)
 const stabDmg = (l = state.lv.stab) => fAdd('stab', l, STAB_DMG);
 // Archers stand off and shoot: anything within BOW_RANGE and in a clear line (cliffs block it), one arrow every
 // BOW_CD seconds, flying at ARROW_SPEED. Arrows reach an eagle at any height, and one shot drops a wasp (the owner asked for archers to shoot them; they used to ignore wasps).
@@ -6946,7 +6946,7 @@ function ambush(f) {
   for (const b of m) {
     stalkOff(b); b.amb = g; b.inPlace = false;
     const a = Math.atan2(b.y - f.y, b.x - f.x), k = left.reduce((q, v, i) => Math.abs(angTo(a, v)) < Math.abs(angTo(a, left[q])) ? i : q, 0);
-    b.ambA = left.splice(k, 1)[0]; puff(b.x, b.y, 15);
+    b.ambA = left.splice(k, 1)[0]; smokePuff(b.x, b.y, 15);
   }
   ambs.push(g);
   return true;
@@ -7006,7 +7006,7 @@ function updateStalkers(dt) {
         if (fresh) rouse(pack);
       }
       if (g.t >= AMB_WIND + AMB_DASH + AMB_HOLD) {
-        puff(g.x, g.y, 52 + bigOf(f)); for (const b of g.m) { puff(b.x, b.y, 24); b.jabCd = STAB_CD; }
+        smokePuff(g.x, g.y, 52 + bigOf(f)); for (const b of g.m) { smokePuff(b.x, b.y, 24); b.jabCd = STAB_CD; }
         endAmbush(g);
       }
     }
@@ -7111,7 +7111,7 @@ function stalkerAI(b, dt) {
   if (fromP > (b.homing ? AMB_LOSE + 200 : 800)) rejoin(b);
 }
 // ---- how it looks
-function puff(x, y, r) { smokes.push({ x, y: y - 6, r, t0: now, s: Math.random() * 100, life: r > 40 ? 1.3 : 0.75 }); if (smokes.length > puffsMax) smokes.shift(); }
+function smokePuff(x, y, r) { smokes.push({ x, y: y - 6, r, t0: now, s: Math.random() * 100, life: r > 40 ? 1.3 : 0.75 }); if (smokes.length > puffsMax) smokes.shift(); }
 function drawStalker(b, sc) {
   const k = b.shade || 0, fur = AGE_FUR.archer[b.age || 0], g = b.amb;
   const one = (x, y, al, s, tint) => { const X = b.x, Y = b.y, A = ctx.globalAlpha; b.x = x; b.y = y; ctx.globalAlpha = A * al; drawBeaver(b, s, tint); ctx.globalAlpha = A; b.x = X; b.y = Y; };
