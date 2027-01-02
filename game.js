@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798861086;
+const BUILD = 1798905720;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -342,8 +342,8 @@ const FORMTEST = /[?&]formtest\b/.test(location.search);
 // look over the terrain; see the god's-eye view section). Like the formation test it neither reads nor writes the save.
 const GODVIEW = /[?&]godview\b/.test(location.search);
 const NOSAVE = FORMTEST || GODVIEW;
-// ?rafttest: the real game from a fresh start, for rafts-preview.html: everything runs, but the save is neither read nor written.
-const RAFTTEST = /[?&]rafttest\b/.test(location.search), SAVELESS = NOSAVE || RAFTTEST;
+// ?nighttest and ?rafttest: the real game from a fresh start, for darknight-preview.html and rafts-preview.html: everything runs, but the save is neither read nor written.
+const NIGHTTEST = /[?&]nighttest\b/.test(location.search), RAFTTEST = /[?&]rafttest\b/.test(location.search), SAVELESS = NOSAVE || NIGHTTEST || RAFTTEST;
 const WX_FORCE = ((/[?&]weather=([nesw]+)/i.exec(location.search) || [])[1] || '').toUpperCase(); // ?weather=nesw: those biomes have their weather every day, for testing
 let restKey = '';                   // damKey of the dam you were last in, where free beavers and nesting females are ('' = not known yet; see restDam)
 let mateDebt = [];                 // seconds left on each of those waits (declared up here because load() fills it)
@@ -366,6 +366,8 @@ const friends = { free: new Set(), dug: new Set(), at: [], pal: '', sett: new Se
 const MERCS_ON = false;
 // The mercenaries (see their section): those hired, the one with you, their levels, the secs a beaten one still rests, the
 // share of its health one had when it left. Up here because crewTop() reads it.
+const bonfires = []; // { x, y, t: secs left (below 0: ash, fading) }
+let torchSaved = []; // one for each torch that was lit in the save, until the family is made (syncBuddies)
 const band = { have: [], on: '', lv: {}, rest: {}, hp: {}, come: false };
 const MERC_ROOM = 6; // the places one takes among the beavers that follow you (the owner's; see crewTop)
 const MERC_JOBS = ['walrus', 'porcupine', 'raccoon', 'sloth'], isMerc = b => MERC_JOBS.includes(b.job);
@@ -1767,7 +1769,7 @@ function gemsIn(cx, cy) {
   return w + (hash(cx, cy, 141) < n - w ? 1 : 0);
 }
 function dropGems(cx, cy, by) {
-  const n = gemsIn(cx, cy); if (!n) return;
+  const n = gemsIn(cx, cy) * (isNight() ? NIGHT_GEMS : 1); if (!n) return; // (a block opened at night gives twice the gems it shows)
   const x = (cx + 0.5) * CELL, y = (cy + 0.5) * CELL, room = b => GEM_CAP - (b.gems || 0);
   const crew = buddies.filter(b => b.job === 'demo').sort((a, b) => (b === by) - (a === by) || Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
   if (!crew.length) return;
@@ -3296,6 +3298,8 @@ function load() {
     try { const fm = localStorage.getItem('db3_forest'); if (fm) felled = decodeFelled(fm); } catch (e) {}
     try {
       const bd = JSON.parse(localStorage.getItem('db3_build') || 'null');
+      if (bd && Array.isArray(bd.fi)) for (const [x, y, t] of bd.fi) if (isFinite(x) && isFinite(y) && t > 0) bonfires.push({ x: +x, y: +y, t: +t, born: -9 });
+      if (bd && Array.isArray(bd.to)) torchSaved = bd.to.filter(t => t > 0);
       if (bd) {
         for (const k of bd.c || []) canals.add(k);
         if (!bd.rv) riverKeep();
@@ -3443,7 +3447,7 @@ function save() {
     fem: state.females.map(f => [SAVE_FEM.indexOf(f.st), Math.round(f.x), Math.round(f.y), Math.round(f.t || 0)]), fd: mateDebt.map(t => Math.ceil(t)), px: Math.round(state.px), py: Math.round(state.py),
   })));
   // beavers growing up always tick, so this is written every save
-  try { localStorage.setItem('db3_build', JSON.stringify({ dv: 2, rv: 1, rk: restKey, c: [...canals], x: [...blasted], h: [...cliffDmg].map(([k, d]) => [k, Math.round(d * 10) / 10]), d: outposts.map(o => [o.cx, o.cy, o.lv, o.pd[0], o.pd[1]]), nm: [...damNames], g: growing.map(g => [g.key, g.age, 0, Math.round(g.t), r(g.carry)]) })); } catch (e) {}
+  try { localStorage.setItem('db3_build', JSON.stringify({ dv: 2, rv: 1, rk: restKey, c: [...canals], x: [...blasted], h: [...cliffDmg].map(([k, d]) => [k, Math.round(d * 10) / 10]), d: outposts.map(o => [o.cx, o.cy, o.lv, o.pd[0], o.pd[1]]), nm: [...damNames], g: growing.map(g => [g.key, g.age, 0, Math.round(g.t), r(g.carry)]), fi: bonfires.filter(f => f.t > 0).map(f => [Math.round(f.x), Math.round(f.y), Math.round(f.t)]), to: buddies.filter(b => b.torch > 0).map(() => 1) })); } catch (e) {}
   saveEvent(); saveHunt(); saveFriends(); saveBand(); saveFloats();
   if (homesDirty) { // (a home's timer runs while it is dirty, so this is written until every one has run out)
     const out = {}; let ticking = false;
@@ -3500,6 +3504,8 @@ function syncBuddies() {
     }
     newKit(job, x, y, age);
   }
+  for (const b of buddies) if (torchSaved.length && b.job !== 'idle') b.torch = torchSaved.shift(); // the torches that were burning
+  torchSaved = [];
 }
 syncBuddies();
 let lockNag = -9; // when nag() last spoke
@@ -3560,7 +3566,7 @@ const panelKey = fam => { if (!panelOpen() || panelEl.classList.contains('famMod
 // what a key does, by its lower-case name (the number keys buy upgrades: HOTKEYS)
 const KEY_DO = {
   u: () => panelKey(false), g: () => panelKey(true), z: sleepNight, b: toggleBuild, c: () => setDigging(!digging), v: placeOutpost, k: () => goRaft(),
-  q: () => assign('worker', 1), e: () => assign('warrior', 1), r: () => assign('archer', 1), t: () => assign('demo', 1), y: () => assign('healer', 1), h: () => assign('stalker', 1), f: cycleStance, i: () => setBag(true), x: () => useItem(),
+  q: () => assign('worker', 1), e: () => assign('warrior', 1), r: () => assign('archer', 1), t: () => assign('demo', 1), y: () => assign('healer', 1), h: () => assign('stalker', 1), l: () => giveTorches(), n: () => buildBonfire(), f: cycleStance, i: () => setBag(true), x: () => useItem(),
 };
 window.addEventListener('keydown', e => {
   if (e.target && e.target.matches && e.target.matches('input, textarea')) return; // typing a dam's name
@@ -4133,7 +4139,7 @@ function outpostSpot() {
     spot.why = spot.block.some(q => q.k === 'foe') ? '⚠️ Enemies nearby' : 'Land must be clear';
   }
   else if (state.wood < outpostCost()) spot.why = 'Not enough wood';
-  else { spot.ok = true; spot.why = `A new Lv1 dam: drop-off, safe, +${POP_DAM} population`; }
+  else { spot.ok = true; spot.why = `Room for ${POP_DAM} more`; }
   return spot;
 }
 // A new dam needs clear ground (the owner's): its pond (the Lv1 circle) and its lily cove, with the cove's tree-free
@@ -4398,7 +4404,7 @@ function lilySprites(d, sprites) {
 }
 const booms = []; // explosion flashes
 const BOOM_R = [20, 34, 50, 68, 88, 108, 128]; // by Blast tier: a small pop for the small dynamite, bigger with each tool
-const $digTag = $('digTag'), $bCanal = $('bCanal'), $bDam = $('bDam'), $bRaft = $('bRaft'); // #bNursery stays in the page, hidden, for an older game.js
+const $digTag = $('digTag'), $bCanal = $('bCanal'), $bDam = $('bDam'), $bTorch = $('bTorch'), $bFire = $('bFire'), $bRaft = $('bRaft'); // #bNursery stays in the page, hidden, for an older game.js
 function setBuild(open) {
   buildEl.classList.toggle('open', open);
   // digging keeps running with the menu collapsed so you can see where you walk; the Build button shows it's on
@@ -4413,6 +4419,7 @@ $('buildBtn').onclick = toggleBuild;
 // walk from the water"); the Build button then glows blue with a 🌊 until you turn it off. New dam closes it once built.
 $bCanal.onclick = () => { setDigging(!digging); if (digging) setBuild(false); };
 $bDam.onclick = () => { const n = outposts.length; placeOutpost(); if (outposts.length > n) setBuild(false); };
+$bTorch.onclick = () => giveTorches(); $bFire.onclick = () => { if (buildBonfire()) setBuild(false); }; // (the menu stays open for more torches; it covers you on a phone, so it closes to show the fire)
 $bRaft.onclick = () => goRaft();
 function goRaft() { const sp = raftSpot(); if (sp.ok && sp.home) setPick(true); else if (buildRafts()) setBuild(false); } // (inside a dam you choose where to first)
 function refreshBuild() {
@@ -4423,17 +4430,20 @@ function refreshBuild() {
   const shortC = !digging && state.wood < CANAL_COST;
   $bCanal.classList.toggle('on', digging);
   $bCanal.classList.toggle('no', shortC);
-  $bCanal.querySelector('.nm').textContent = digging ? 'Digging: tap to stop' : 'Dig canal';
-  $bCanal.querySelector('.ds').textContent = digging ? (c.ok ? 'Walk from the water' : c.why) : shortC ? '📍 Not enough wood' : 'Tap, then walk from the water';
+  $bCanal.querySelector('.nm').textContent = digging ? 'Stop digging' : 'Dig canal';
+  $bCanal.querySelector('.ds').textContent = digging ? (c.ok ? 'Walk from the water' : c.why) : shortC ? 'Not enough wood' : 'Walk from the water';
   $bDam.classList.toggle('no', !d.ok);
-  $bDam.querySelector('.ds').textContent = d.ok || !/^[A-Z]/.test(d.why) ? d.why : '📍 ' + d.why; // (a reason that starts with its own icon keeps it)
-  const dc = `<i class="em">🪵</i>${fmtP(outpostCost())}`, $dc = $bDam.querySelector('.cost');
-  if ($dc.dataset.h !== dc) { $dc.dataset.h = dc; $dc.innerHTML = dc; }
-  const q = raftSpot(), rc = `<i class="em">🪵</i>${fmtP(q.cost)}`, $rc = $bRaft.querySelector('.cost');
+  $bDam.querySelector('.ds').textContent = d.why;
+  const price = ($b, n) => { const h = `<i class="em">🪵</i>${fmtS(n)}`, $c = $b.querySelector('.cost'); if ($c.dataset.h !== h) { $c.dataset.h = h; $c.innerHTML = h; } };
+  price($bDam, outpostCost());
+  for (const [$b, q] of [[$bTorch, torchPlan()], [$bFire, firePlan()]]) {
+    $b.classList.toggle('no', !q.ok); price($b, q.cost);
+    const tx = q.ok ? q.tx : q.why, $d = $b.querySelector('.ds'); if ($d.textContent !== tx) $d.textContent = tx;
+  }
+  const q = raftSpot(); price($bRaft, q.cost);
   $bRaft.classList.toggle('no', !q.ok);
   $bRaft.querySelector('.nm').textContent = q.home ? 'Travel to another dam' : 'Travel to nearest dam';
-  $bRaft.querySelector('.ds').textContent = q.ok ? '' : '📍 ' + q.why; // (nothing but the price and what's in the way: the owner's)
-  if ($rc.dataset.h !== rc) { $rc.dataset.h = rc; $rc.innerHTML = rc; }
+  $bRaft.querySelector('.ds').textContent = q.why; // (nothing but the price and what's in the way: the owner's)
 }
 // placement preview while the build menu is open
 function drawBuildGhost() {
@@ -4553,7 +4563,7 @@ function updateCycle(dt) {
   state.cycle = (state.cycle + dt) % CYCLE;
   if (!warned && state.cycle >= DAY_LEN - TWILIGHT && state.cycle < DAY_LEN) {
     warned = true;
-    floatText(player.x, player.y - 80, `🌙 ×${NIGHT_WOOD} wood`, '#c9d6ff', 18);
+    floatText(player.x, player.y - 80, `🌙 ×${NIGHT_WOOD} 🪵  ×${NIGHT_GEMS} ${GEM_IC}`, '#c9d6ff', 18);
   }
   const quiet = !state.ventured; // the safe zone still stands: no pack, no horde. Venture forth at night and they come then
   if (isNight() && !nightSpawned && !quiet) { if (state.cycle >= DAY_LEN + PACK_FIRST) { spawnPack(); packCd = PACK_EVERY; } } // the first pack, PACK_FIRST seconds into the night (the owner's) // (a horde rose at nightfall too, until the owner asked for one a night, at midnight)
@@ -4596,8 +4606,7 @@ function spawnPack() {
   for (let k = 0; k < mix.length; k++) for (let i = 0; i < mix[k]; i++) {
     newWolf(k, cx + (Math.random() - .5) * wide, cy + (Math.random() - .5) * wide, Math.random() * 7);
   }
-  edgePulse(cx, cy, PULSE_WOLF);
-  shake = Math.max(shake, 6);
+  // (nothing announces a pack, no edge pulse and no shake: you see its eyes in the dark, the owner's)
 }
 
 // ---------- events ----------
@@ -8344,7 +8353,7 @@ function updateWolves(dt) {
 }
 
 // `by` is whoever felled it and so gets the wood: a worker kit (its own load). With no `by` the wood is lost.
-const NIGHT_WOOD = 2;
+const NIGHT_WOOD = 3, NIGHT_GEMS = 2; // (the owner's, 2027-01-02, for braving the dark night; wood was 2)
 function fell(t, dir, chained, by, eaten) { // (eaten: crumbled by termites, so nothing falls)
   if (state.felled.has(t.key)) return;
   state.felled.add(t.key);
@@ -8708,6 +8717,7 @@ function update(dt) {
   if (!napDam && !FORMTEST) for (const b of buddies) if (!b.down && b.job !== 'idle' && !b.exiting && !b.aboard) outOfDams(b, 2); // the dams are shut while you are out
 
   updateHealers(dt);
+  updateFires(dt);
   updateFriends(dt);
   updateCycle(dt);
   updateEvents(dt);
@@ -9580,6 +9590,7 @@ function drawBeaver(b, scale, tint) {
       ctx.fillStyle = '#4a2f1c'; ctx.fillRect(-4, -1.6, 6, 3.2);
       ctx.fillStyle = col; ctx.strokeStyle = '#1a1222'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(2, -2.6); ctx.quadraticCurveTo(L * 0.7, T >= 5 ? -5 : -2.6, L + 2, 0); ctx.lineTo(2, 2.6); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); }
   }
+  if (b.torch > 0) drawTorch();
   if (b.bow) {
     ctx.fillStyle = '#ff6fb0';
     ctx.beginPath(); ctx.moveTo(hx - 5, 0); ctx.lineTo(hx - 11, -7); ctx.lineTo(hx - 1, -6); ctx.closePath(); ctx.fill();
@@ -10000,6 +10011,7 @@ function draw() {
   // y-sorted sprites
   const sprites = [];
   huntSprites(sprites); itemSprites(sprites); friendSprites(sprites); giraffeSprites(sprites); badgerSprites(sprites); chickSprites(sprites); mercSprites(sprites);
+  for (const f of bonfires) if (onScreen(f.x, f.y, 60)) sprites.push({ y: f.y - 4, f: () => drawBonfire(f) });
   for (const c of camps) sprites.push({ y: c.y - 34, f: () => drawTent(c) });
   for (const h of hunters) sprites.push({ y: h.y, f: () => drawHunter(h) });
   for (let cy = c0y; cy <= c1y; cy++) for (let cx = c0x; cx <= c1x; cx++) {
@@ -10110,9 +10122,13 @@ function draw() {
   drawTwilight();
   drawNight(camX, camY);
   if (event && event.ev.sky) event.ev.sky(); // (over the dark, or it wouldn't show)
-  const wandDk = darkness(); if (wandDk > 0) for (const b of buddies) if (b.job === 'healer' && onScreen(b.x, b.y, 40)) drawWandGlow(b, kitScale(b), wandDk); // the healers' wands too
-  if (isNight()) for (let cy = c0y; cy <= c1y; cy++) for (let cx = c0x; cx <= c1x; cx++) if (isCliff(cx, cy)) drawGemGlint(cx, cy, 0.8); // at night the glints shine through the dark
-  drawHunterSight();
+  if (darkness() > 0) { // the fires themselves, over the dark
+    for (const f of bonfires) if (onScreen(f.x, f.y, 100)) drawBonfireFire(f);
+    for (const b of buddies) if (b.torch && !b.seated && onScreen(b.x, b.y, 60)) drawTorchFire(b, kitScale(b), torchK(b) * darkness());
+  }
+  const wandDk = darkness(); if (wandDk > 0 && nightGlows()) for (const b of buddies) if (b.job === 'healer' && onScreen(b.x, b.y, 40)) drawWandGlow(b, kitScale(b), wandDk); // the healers' wands too
+  if (isNight() && nightGlows()) for (let cy = c0y; cy <= c1y; cy++) for (let cx = c0x; cx <= c1x; cx++) if (isCliff(cx, cy)) drawGemGlint(cx, cy, 0.8); // at night the glints shine through the dark
+  if (nightGlows()) drawHunterSight();
   drawBleats();
   drawStormSky();
   drawDayWx();
@@ -10128,9 +10144,10 @@ function draw() {
 
   // edge arrows: to the nearest dam, to the wild females and to stranded kits
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  drawFightGlow();
+  const warn = !NIGHT.on || NIGHT.warn || !isNight();
+  if (warn) drawFightGlow();
   drawScoutMarks();
-  drawEdgePulses();
+  if (warn) drawEdgePulses();
   if (GODVIEW) return; // no arrows, banners or event names: just the land
   const leadingHer = byState('follow').length > 0;
   // the dam's arrow turns red and pulses while a female follows you (she nests at any dam, so it is still the nearest)
@@ -10194,10 +10211,10 @@ function drawFightGlow() {
 }
 
 // ---------- arrival pulses
-// What arrives off screen pulses twice on the edge of the screen toward where it came from (the owner's, in place of
-// the "AWOOOOO!" and "A horde is rising!" texts): pale blue for a wolf pack, green for a zombie horde. Nothing shows
+// What arrives off screen pulses twice on the edge of the screen toward where it came from: green for a zombie horde.
+// (Wolf packs had one in pale blue; the owner took it out of the game, so don't bring it back.) Nothing shows
 // when the place is in view. Colours, size and timing are mine.
-const PULSE_WOLF = '190,215,255', PULSE_HORDE = '150,230,90', PULSE_T = 1.6, PULSE_R = 130, PULSE_A = 0.7;
+const PULSE_HORDE = '150,230,90', PULSE_T = 1.6, PULSE_R = 130, PULSE_A = 0.7;
 const pulses = []; // {x, y, rgb, t0, ic, least}
 function edgePulse(x, y, rgb, ic = '', least = 0) { pulses.push({ x, y, rgb, t0: now, ic, least }); }
 function drawEdgePulses() {
@@ -10537,6 +10554,159 @@ function drawTwilight() {
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   ctx.restore();
 }
+// ---------- the dark night ----------
+// A trial (the owner's): night is nearly black, and all you see is a dim light reaching `m` metres all round your
+// beaver, strongest at the middle and fading to nothing. Everything else that used to shine at night is off unless its
+// switch is on (darknight-preview.html sets them all), and the minimap is hidden. `on` false is the old night.
+const NIGHT = { // (every number here is the owner's, 2027-01-02, tuned in darknight-preview.html)
+  on: true,
+  dark: 0.98, // how dark it is where no light falls (the old night: 0.72)
+  m: 5,       // how far the light reaches, from your beaver's middle (2, and only ahead, at first)
+  coneDeg: 135, coneM: 10, // a cone of light the way you face (the owner's), as bright as a torch and fading like one: how wide from side to side (0: none, 360: all round), metres
+  torchM: 10, torchFall: 2.409, torchCost: 10, // torches: metres lit round each carrier, how far out it stays strong (1 fades evenly from the middle), wood each (the owner's 10)
+  fireM: 45, fireT: 180, fireCost: 80, // bonfires: metres lit, secs (a whole night), wood
+  glow: 0.65, // how much of the dark the light takes away at its brightest
+  warn: true, // the glows on the screen's edge: a fight or a hurt beaver out of view
+  mini: false, // the minimap at night
+  eyes: true, // wolves' eyes glow in the dark (the owner's: all that gives a pack away)
+  fam: false, fires: false, glows: false, // the family's own light; dams, camps and other places; gem glints, hunters' cones and wands
+};
+// ---- torches and bonfires (the owner's): built from the build menu in the dark, they burn out, and dawn puts out the rest.
+// One tap gives a torch to every beaver with a job that has none (b.torch), wherever it is, and it burns till dawn (the
+// owner's; it was 5 at a time for a minute); they go on with their jobs. A bonfire stays where it is lit and burns out.
+const FIRE_LOW = 15, ASH_T = 6; // secs a bonfire burns low before it goes out; the ash lies this long
+const canTorch = b => JOBS.includes(b.job) && b.job !== 'idle' && !b.down; // (not badgers or mercenaries)
+// what a tap would do: { ok, why, n, cost, tx, free }. Short of wood, as many as you can pay for get one
+function torchPlan() {
+  const all = buddies.filter(canTorch), free = all.filter(b => !b.torch);
+  const n = Math.min(free.length, Math.max(1, Math.floor(state.wood / NIGHT.torchCost))), cost = (n || all.length || 1) * NIGHT.torchCost;
+  const tx = n < free.length ? `${n} of ${free.length}, till dawn` : n === 1 ? 'One beaver, till dawn' : all.length > n ? `${n} more, till dawn` : `All ${n}, till dawn`;
+  const why = darkness() <= 0 ? 'Only at night' : !all.length ? 'No beavers with you' : !n ? 'Everyone has one' : state.wood < cost ? 'Not enough wood' : '';
+  return { ok: !why, why, n, cost, tx, free };
+}
+function giveTorches() {
+  const q = torchPlan(); if (!q.ok) { nag(q.why); return false; }
+  // too little wood for all: spread out, each goes to whoever is farthest from you and from every torch already lit
+  const at = [player, ...buddies.filter(b => b.torch)];
+  for (let i = 0; i < q.n; i++) {
+    let best = null, bd = -1;
+    for (const b of q.free) if (!b.torch) { const d = q.n === q.free.length ? 0 : Math.min(...at.map(o => Math.hypot(o.x - b.x, o.y - b.y))); if (d > bd) { bd = d; best = b; } }
+    best.torch = 1; best.torchAt = now; at.push(best);
+  }
+  state.wood -= q.cost; refreshUI(); save(); return true;
+}
+// A bonfire goes on open ground right by you: ahead first, then round to the sides and behind
+function firePlan() {
+  const cost = NIGHT.fireCost, tx = `${NIGHT.fireM} m for ${fmtT(NIGHT.fireT)}`;
+  let at = null;
+  if (darkness() > 0 && !wetAt(player.x, player.y)) for (const da of [0, 0.7, -0.7, 1.4, -1.4, 2.1, -2.1, Math.PI]) {
+    const x = player.x + Math.cos(player.a + da) * 50, y = player.y + Math.sin(player.a + da) * 50;
+    if (!canStand(x, y) || [[0, 0], [20, 0], [-20, 0], [0, 20], [0, -20]].some(([u, v]) => wetAt(x + u, y + v)) || damAt(x, y) || !inZone(x, y) || nearbyTrees(x, y, 26).length || bonfires.some(f => f.t > 0 && Math.hypot(f.x - x, f.y - y) < 60)) continue;
+    at = [x, y]; break;
+  }
+  const why = darkness() <= 0 ? 'Only at night' : wetAt(player.x, player.y) ? 'Must be on land' : !at ? 'Land must be clear' : state.wood < cost ? 'Not enough wood' : '';
+  return { ok: !why, why, cost, tx, at };
+}
+function buildBonfire() {
+  const q = firePlan(); if (!q.ok) { nag(q.why); return false; }
+  bonfires.push({ x: q.at[0], y: q.at[1], t: NIGHT.fireT, born: now });
+  state.wood -= q.cost; refreshUI(); save(); return true;
+}
+function updateFires(dt) {
+  const day = darkness() <= 0;
+  if (day) for (const b of buddies) b.torch = 0;
+  for (let i = bonfires.length - 1; i >= 0; i--) { const f = bonfires[i]; if (day && f.t > 0) f.t = 0; f.t -= dt; if (f.t < -ASH_T) bonfires.splice(i, 1); }
+}
+// how strongly one burns, 0 to 1: it catches in half a second, and sinks and gutters over its last `low` secs
+function burnK(t, at, low, ph) {
+  if (!(t > 0)) return 0;
+  const up = Math.max(0, Math.min(1, (now - at) / 0.5)), end = Math.min(1, t / low);
+  return up * (end >= 1 ? 1 : (0.45 + 0.55 * end) * (0.88 + 0.12 * Math.sin(now * 23 + ph) * Math.sin(now * 7 + ph * 2)) * Math.min(1, t));
+}
+const phOf = o => o.emb || (o.emb = 1 + Math.random() * 6);
+const torchK = b => burnK(b.torch, b.torchAt === undefined ? -9 : b.torchAt, 1, phOf(b)), fireK = f => burnK(f.t, f.born, FIRE_LOW, phOf(f));
+// Your own light, the torches and the bonfires are ONE light: every spot is as bright as the strongest of them makes it
+// (the owner's: torches "should only add in their distance"; cut one after another, a group of them was bright as day). It is
+// worked out on a coarse grid, LIT_PX screen px a cell, and laid over the dark smoothed, so the fade shows no rings.
+const LIT_PX = 8, litFade = {}, litCv = document.createElement('canvas'), litCtx = litCv.getContext('2d');
+let litIm = null, coneA = null, coneT = 0; // (coneA: the way the cone points: it swings round with you, not in jumps)
+// how bright a light is by (distance / reach) squared, in 256 steps, 0 to 255 x glow. fall: the higher, the farther out it stays strong; even: a steadier fade
+function fadeOf(fall, even) {
+  const key = [fall, even, NIGHT.glow].join(); if (litFade[key]) return litFade[key];
+  return litFade[key] = Float32Array.from({ length: 257 }, (_, i) => { const v = 1 - Math.pow(Math.sqrt(i / 256), fall), q = v * v * (3 - 2 * v); return 255 * NIGHT.glow * (even ? (q + v) / 2 : q); });
+}
+function drawOwnLight(camX, camY) {
+  const w = Math.ceil(W / LIT_PX) + 1, h = Math.ceil(H / LIT_PX) + 1;
+  if (!litIm || litIm.width !== w || litIm.height !== h) { litCv.width = w; litCv.height = h; litIm = litCtx.createImageData(w, h); }
+  const px = litIm.data; px.fill(0);
+  const add = (o, m, fall, even, half = Math.PI) => { // half: a cone this far to each side of coneA, its sides fading as its end does
+    const R = m * CELL / M_PER_CELL * ZOOM / LIT_PX, x = (o.x - camX) * ZOOM / LIT_PX - 0.5, y = (o.y - camY) * ZOOM / LIT_PX - 0.5;
+    if (R < 0.1) return;
+    const fade = fadeOf(fall, even), k = 256 / (R * R), x0 = Math.max(0, Math.ceil(x - R)), x1 = Math.min(w - 1, Math.floor(x + R)), y1 = Math.min(h - 1, Math.floor(y + R));
+    for (let cy = Math.max(0, Math.ceil(y - R)); cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) {
+      const q = ((cx - x) * (cx - x) + (cy - y) * (cy - y)) * k; if (q >= 256) continue;
+      let a = fade[q | 0]; const i = (cy * w + cx) * 4 + 3; if (a <= px[i]) continue;
+      if (half < Math.PI) { const u = Math.abs(angTo(coneA, Math.atan2(cy - y, cx - x))) / half; if (u >= 1) continue; a *= fade[u * u * 256 | 0] / fade[0]; }
+      if (a > px[i]) px[i] = a;
+    }
+  };
+  if (NIGHT.on) add(player, NIGHT.m, 1, false);
+  const dt = Math.min(0.1, Math.max(0, now - coneT)); coneT = now;
+  coneA = coneA === null ? player.a : coneA + angTo(coneA, player.a) * (1 - Math.exp(-14 * dt));
+  if (NIGHT.on && NIGHT.coneDeg > 0) add(player, NIGHT.coneM, NIGHT.torchFall, false, NIGHT.coneDeg * Math.PI / 360);
+  for (const b of buddies) if (b.torch > 0) add(b, NIGHT.torchM * torchK(b), NIGHT.torchFall, false);
+  for (const f of bonfires) if (f.t > 0) add(f, NIGHT.fireM * fireK(f) * (1 + 0.015 * Math.sin(now * 9 + phOf(f))), 1, true);
+  litCtx.putImageData(litIm, 0, 0);
+  dctx.imageSmoothingEnabled = true; dctx.imageSmoothingQuality = 'high';
+  dctx.drawImage(litCv, 0, 0, w * LIT_PX, h * LIT_PX);
+}
+// ---- how they look. The fire is drawn over the dark (draw), the stick and the logs under it
+const TORCH_X = 21, TORCH_Y = -15; // in the paw that holds no tool
+function drawTorch() {
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#3a2418'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(4, -11); ctx.lineTo(TORCH_X, TORCH_Y); ctx.stroke();
+  ctx.strokeStyle = '#a3703c'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = '#5b4630'; ctx.strokeStyle = '#2a1a10'; ctx.lineWidth = 1; blob(TORCH_X, TORCH_Y, 4.6, 4.2); ctx.stroke();
+}
+function fireGlow(x, y, R, a) {
+  ctx.save(); ctx.globalAlpha = a;
+  const g = ctx.createRadialGradient(x, y, 0, x, y, R);
+  g.addColorStop(0, 'rgba(255,190,90,.55)'); g.addColorStop(1, 'rgba(255,140,40,0)');
+  ctx.fillStyle = g; blob(x, y, R, R); ctx.restore();
+}
+function drawTorchFire(b, scale, k) {
+  if (k <= 0) return;
+  const bob = b.moving ? Math.sin(b.walk) * 1.5 : 0, c = Math.cos(b.a) * scale, n = Math.sin(b.a) * scale;
+  const x = b.x + TORCH_X * c - TORCH_Y * n, y = b.y + bob - 4 + TORCH_X * n + TORCH_Y * c;
+  fireGlow(x, y - 6, 26 * scale, k); flame(x, y + 2, 0.95 * scale * (0.3 + 0.7 * k), phOf(b));
+}
+function drawBonfire(f) { // stones and crossed logs, then ash
+  ctx.save(); ctx.translate(f.x, f.y); ctx.globalAlpha = f.t > 0 ? 1 : Math.max(0, 1 + f.t / ASH_T);
+  ctx.fillStyle = 'rgba(30,20,14,.45)'; blob(0, 2, 25, 15);
+  for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + 0.2; ctx.fillStyle = i % 2 ? '#7f7b74' : '#98938a'; ctx.strokeStyle = '#3c3833'; ctx.lineWidth = 1; blob(Math.cos(a) * 23, 2 + Math.sin(a) * 13, 5.2, 4.2); ctx.stroke(); }
+  ctx.lineCap = 'round';
+  for (const [x0, y0, x1, y1] of [[-14, 6, 12, -5], [14, 6, -12, -5], [-3, 9, 2, -8]]) { ctx.strokeStyle = '#2a1a10'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.strokeStyle = f.t > 0 ? '#7a4b25' : '#4a4440'; ctx.lineWidth = 5.5; ctx.stroke(); }
+  ctx.restore();
+}
+function drawBonfireFire(f) {
+  const k = fireK(f); if (k <= 0) return;
+  const p = phOf(f);
+  fireGlow(f.x, f.y - 14, 85 * (0.5 + 0.5 * k), k * 0.9);
+  for (const [dx, dy, s, o] of [[-9, 1, 1.2, 1], [9, 1, 1.3, 3], [0, 4, 2, 5]]) flame(f.x + dx, f.y + dy, s * (0.3 + 0.7 * k), p + o);
+  for (let i = 0; i < 4; i++) { const u = (now * 0.5 + i * 0.27 + p) % 1; ctx.globalAlpha = (1 - u) * k; ctx.fillStyle = '#ffc04a'; blob(f.x + Math.sin(p + i * 2 + u * 5) * 10, f.y - 20 - u * 46, 1.6, 1.6); }
+  ctx.globalAlpha = 1;
+}
+// the minimap at night: dark with a moon, coming in and lifting with the dark (the button still opens the map)
+function miniNight() {
+  const a = NIGHT.on && !NIGHT.mini ? darkness() : 0, S = miniCv.clientWidth;
+  if (!mini || a <= 0 || !S) return;
+  mini.save(); mini.globalAlpha = a;
+  mini.fillStyle = '#0b0e1c'; mini.fillRect(0, 0, S, S);
+  mini.fillStyle = '#8f93b8'; mini.beginPath(); mini.arc(S / 2, S / 2, S * 0.2, 0, 7); mini.fill();
+  mini.fillStyle = '#0b0e1c'; mini.beginPath(); mini.arc(S * 0.59, S * 0.44, S * 0.17, 0, 7); mini.fill();
+  mini.restore();
+}
+const nightGlows = () => !NIGHT.on || NIGHT.glows || !isNight(); // whether gem glints, hunters' cones and wands shine through the dark
 function drawNight(camX, camY) {
   const dk = darkness();
   if (dk <= 0) return;
@@ -10545,7 +10715,7 @@ function drawNight(camX, camY) {
   dctx.globalCompositeOperation = 'source-over';
   dctx.clearRect(0, 0, W, H);
   const tw = twilight(), warm = tw ? Math.sin(Math.PI * tw.t) : 0; // the dark is a warm plum through a sunset and a lighter blue through a sunrise, navy at night
-  dctx.fillStyle = `rgba(${mixRgb([8, 12, 40], tw && tw.rise ? [22, 44, 92] : [58, 22, 54], warm * 0.8)},${0.72 * dk})`;
+  dctx.fillStyle = `rgba(${mixRgb(NIGHT.on ? [4, 6, 18] : [8, 12, 40], tw && tw.rise ? [22, 44, 92] : [58, 22, 54], warm * 0.8)},${(NIGHT.on ? NIGHT.dark : 0.72) * dk})`;
   dctx.fillRect(0, 0, W, H);
   dctx.globalCompositeOperation = 'destination-out';
   const light = (wx, wy, r) => {
@@ -10553,30 +10723,38 @@ function drawNight(camX, camY) {
     r *= ZOOM;
     if (x < -r || y < -r || x > W + r || y > H + r) return;
     const g = dctx.createRadialGradient(x, y, r * 0.25, x, y, r);
-    g.addColorStop(0, 'rgba(0,0,0,0.95)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    g.addColorStop(0, `rgba(0,0,0,${NIGHT.on ? NIGHT.glow : 0.95})`); g.addColorStop(1, 'rgba(0,0,0,0)');
     dctx.fillStyle = g; dctx.beginPath(); dctx.arc(x, y, r, 0, 7); dctx.fill();
   };
-  light(player.x, player.y, 210);
-  for (const e of eagles) if (e.st !== 'circle') light(e.x, e.y - e.alt * 70, 60);
-  for (const e of eagles) if (e.spot && e.st === 'dive') light(e.spot.x, e.spot.y, 150); // the warning shows in the dark
-  for (const b of buddies) light(b.x, b.y, isFighter(b) ? 110 : 80);
-  for (const m of state.females) if (m.st !== 'wild') light(m.x, m.y, 80);
-  for (const d of allDams()) light(d.x, d.y, d.r + 60);
-  { const mk = eventMark(); if (mk) light(mk.x, mk.y, mk.r || 150); } // the running event's place shows in the dark
-  for (const t of hunt.found) if (!t.open) light(t.x, t.y - 12, 110);
-  for (const m of monkeys) light(m.x, m.y - 40, 70);
-  for (const q of CAGES) if (q.x && !friends.free.has(q.i)) { const c = cageAt(q); light(c.x, c.y - 30, 110); }
-  for (const q of HOLES) if (q.x && !q.joined) light(q.x + 60, q.y - 40, 190);
-  for (const q of SETTS) if (q.x && !q.joined) light(q.x, q.y, 230);
-  for (const q of ROOSTS) if (q.x && !q.joined) light(q.x, q.y - 50, 230);
-  for (const q of MERCS) if (q.x) light(q.x - 20, q.y + 20, 220 + Math.sin(now * 9 + q.i) * 6);
-  for (const g of giraffes) light(g.x, g.y - 80, 110 * byeA(g) + 1);
-  for (const c of camps) if (c.hunters.length) light(c.x, c.y, 170 + Math.sin(now * 9) * 6); // campfire
-  for (const h of hunters) light(h.x, h.y, 70); // lantern
+  const fam = !NIGHT.on || NIGHT.fam, fires = !NIGHT.on || NIGHT.fires;
+  drawOwnLight(camX, camY); if (!NIGHT.on) light(player.x, player.y, 210);
+  if (fires) {
+    for (const e of eagles) if (e.st !== 'circle') light(e.x, e.y - e.alt * 70, 60);
+    for (const e of eagles) if (e.spot && e.st === 'dive') light(e.spot.x, e.spot.y, 150); // the warning shows in the dark
+  }
+  if (fam) {
+    for (const b of buddies) light(b.x, b.y, isFighter(b) ? 110 : 80);
+    for (const m of state.females) if (m.st !== 'wild') light(m.x, m.y, 80);
+    for (const m of monkeys) light(m.x, m.y - 40, 70);
+    for (const g of giraffes) light(g.x, g.y - 80, 110 * byeA(g) + 1);
+  }
+  if (fires) {
+    for (const d of allDams()) light(d.x, d.y, d.r + 60);
+    { const mk = eventMark(); if (mk) light(mk.x, mk.y, mk.r || 150); } // the running event's place shows in the dark
+    for (const t of hunt.found) if (!t.open) light(t.x, t.y - 12, 110);
+    for (const q of CAGES) if (q.x && !friends.free.has(q.i)) { const c = cageAt(q); light(c.x, c.y - 30, 110); }
+    for (const q of HOLES) if (q.x && !q.joined) light(q.x + 60, q.y - 40, 190);
+    for (const q of SETTS) if (q.x && !q.joined) light(q.x, q.y, 230);
+    for (const q of ROOSTS) if (q.x && !q.joined) light(q.x, q.y - 50, 230);
+    for (const q of MERCS) if (q.x) light(q.x - 20, q.y + 20, 220 + Math.sin(now * 9 + q.i) * 6);
+    for (const c of camps) if (c.hunters.length) light(c.x, c.y, 170 + Math.sin(now * 9) * 6); // campfire
+    for (const h of hunters) light(h.x, h.y, 70); // lantern
+  }
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(darkCv, 0, 0);
   ctx.restore();
+  if (NIGHT.on && !NIGHT.eyes) return;
   for (const w of wolves) drawWolfEyes(w, dk * wolfFade(w));
   for (const z of zombies) if (z.rise >= 1 && !z.dust) { // red eyes glow in the dark
     const c = Math.cos(z.a), sn = Math.sin(z.a), hx = 15 * 0.95;
@@ -13555,7 +13733,7 @@ function frame(t) {
   document.body.classList.toggle('safe', !player.aboard && inSafeZone(player.x, player.y));
   document.body.classList.toggle('canSleep', canSleep());
   refreshWhere();
-  if (t - miniLast > 120) { miniLast = t; drawMini(); } // the minimap, about 8 times a second
+  if (t - miniLast > 120) { miniLast = t; drawMini(); miniNight(); } // the minimap, about 8 times a second
   draw();
   drawJoystick();
   if (unitJob) drawUnitHelp();
@@ -13620,6 +13798,7 @@ refreshStance();
 // ---------- debug hook ----------
 // Tests drive the game from the console through window.__beaver (see CLAUDE.md, Running and testing locally).
 window.__beaver = {
+  NIGHT, bonfires, giveTorches, buildBonfire, torchPlan, firePlan, // the dark night
   MERCS_ON,
   updateMercs, giraffeN,
   // the mercenaries
@@ -13630,7 +13809,7 @@ window.__beaver = {
   sim(secs, step = 1 / 30) { for (let t = 0; t < secs; t += step) update(step); refreshUI(); return { wood: Math.floor(state.wood), felled: state.felledCount }; },
   // the world: trees, terrain, paths, wasp nests
   canStand, openSpot, nearYou, yourSide, treePlaces, treeSlot,
-  TYPES, TREE_CREW, NIGHT_WOOD, treeAt, treeKind, fell, biome, terrain, isCliff, isWater, findPath, clearLine, hasNest, popNest, nestCell, wasps, DENSITY, DENSITY_KM2, homes, homeSize, homeSite, firstPlace, STACK_M, homeGen, homeResting, homeCleared, HOME_REST, homeRest,
+  TYPES, TREE_CREW, NIGHT_WOOD, NIGHT_GEMS, treeAt, treeKind, fell, biome, terrain, isCliff, isWater, findPath, clearLine, hasNest, popNest, nestCell, wasps, DENSITY, DENSITY_KM2, homes, homeSize, homeSite, firstPlace, STACK_M, homeGen, homeResting, homeCleared, HOME_REST, homeRest,
   // upgrades
   HEART_TIERS, HEART_N, maxHp, heartCost, workerHp, W_HP, COAT_N, coatCost, GEM_SHARE, GEM_CAP, gemShare, gemsIn, dropGems, TRACKS, TR, UPS, TIER_L, TIER_N, LAD_LV, LAD_TIER, LAD_PRICE, TIER_X, ladAdd, LOOK_T, ladX, lvBought, levelCost, WOOD_TIERS, tierOf, stepOf, trackCost, trackGems, TIER_GEMS, trackMax, tierUpCost, trackDesc, buyTrack, buy,
   chopHand, kitCap, kitDmg, capOf, maxHpOf,
@@ -13640,7 +13819,7 @@ window.__beaver = {
   // stalkers
   hushX, stabDmg, STAB_CD, AMB_X, SCOUT_R, ambs, ambush, tapStalk, foeAtTap, unseen, roused, rouse, stalkSpot, beaverTargets, eagles, scoutMarks: () => scoutMarks,
   assign, restAll, roleN, famSize, crewSize, crewTop, popCap, damGrowCost, damFull, damTop, sizeLv, DAM_GROWS, POP_BASE, POP_PER, hurtBeaver, killKit, graves,
-  fightsOff, edgePulse, pulses, cries, hurtBeaver, PULSE_WOLF, PULSE_HORDE, growUp, ageN, setAge: a => { selAge = a; refreshUI(); }, ageSpd, AGE_X, AGE_HP, AGE_LOAD, AGE_SPD, GROW_N, GROW_MEAT, GROW_T, meats, MEAT_DROP, MEAT_SPOIL, MEAT_CAP, meatCap, dropMeat, putMeat, updateMeat, growing, grownUp,
+  fightsOff, edgePulse, pulses, cries, hurtBeaver, PULSE_HORDE, growUp, ageN, setAge: a => { selAge = a; refreshUI(); }, ageSpd, AGE_X, AGE_HP, AGE_LOAD, AGE_SPD, GROW_N, GROW_MEAT, GROW_T, meats, MEAT_DROP, MEAT_SPOIL, MEAT_CAP, meatCap, dropMeat, putMeat, updateMeat, growing, grownUp,
   lead, viewX, updateLead, onScreen, draw, view, setView, get ZOOM() { return ZOOM; }, KIT_SZ, YOU_SZ, AGE_SC, kitScale, escortSpot, defRings, napSpots, treeRing, workFan, fan: () => ({ a: fanA }), get napDam() { return napDam; }, setStance, cycleStance, STANCES,
   // fighters
   FIGHT_SZ, MELEE, FIGHT_ROOM, hogPick, foxPick, wolfPick, newWolf, bloods, bloodSpray, jabExt, JAB_REACH, JAB_LUNGE, pickFoe, assignFighters, foeScan, engaged, goFor, GO_R, GO_LEAVE, holdOff: () => holdOff, CHASE_OFF, jabDmg, spearDmg, armorHp, bowDmg, garbHp, archerAI, arrows, foesNear, hitFoe,
