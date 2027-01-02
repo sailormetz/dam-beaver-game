@@ -44,7 +44,6 @@
   .hRow { display: flex; align-items: center; gap: 8px; }
   #ring { width: 32px; height: 32px; flex: none; display: block; }
   #ring .bg { fill: var(--deep); stroke: var(--ink); stroke-width: 8; }
-  #ring.night .bg { fill: #56639a; }
   #ring .arc { fill: none; stroke: #ffcf5a; stroke-width: 5; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke .6s; }
   #ring text { font-size: 21px; text-anchor: middle; dominant-baseline: central; font-family: var(--em); }
   #ring.dusk { animation: pulse .7s infinite alternate; }
@@ -125,26 +124,19 @@
   #damRow button b { font: 800 15px var(--font); text-shadow: var(--sh); }
   .badge { position: absolute; top: -9px; right: -6px; min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 99px; background: var(--gold); border: 2px solid var(--ink); color: var(--deep); font: 800 12px/1 var(--font); display: flex; align-items: center; justify-content: center; pointer-events: none; }
   .badge:empty { display: none; }
-  #buildMenu { display: none; flex-direction: column; overflow: hidden; width: 460px; align-self: flex-start; } /* the design's menu is 460 inside its border */
+  #buildMenu { display: none; width: 380px; align-self: flex-start; }
   #damRow { width: 460px; align-self: flex-start; }
-  #build.open #buildMenu { display: flex; }
-  .bHead { display: flex; align-items: center; gap: 8px; padding: 10px 14px 4px; }
-  .bHead .em { font-size: 20px; }
-  .bHead h2 { margin: 0; font: 800 17px var(--font); letter-spacing: .12em; text-transform: uppercase; color: var(--gold); text-shadow: var(--sh); }
-  .bHead small { margin-left: auto; font: 600 12px var(--font); color: #e3d2b2; text-shadow: var(--sh); }
-  .bList { display: flex; flex-direction: column; gap: 10px; padding: 8px 10px 14px; }
-  .bItem { position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; text-align: left; border: 2.5px solid var(--ink); background: var(--btn); box-shadow: var(--btnSh); }
-  .bItem .bIc { width: 48px; height: 48px; flex: none; display: grid; place-items: center; border: 2px solid var(--ink); border-radius: 12px; background: var(--deep); font-size: 26px; }
-  .bItem .bTx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-  .bItem .nm { font: 800 18px var(--font); text-shadow: var(--sh); }
-  .bItem .ds { font: 600 13px var(--font); color: var(--muted); }
-  .bItem .ds:empty { display: none; }
-  .bItem .bCost { flex: none; display: flex; flex-direction: column; align-items: flex-end; line-height: 1; }
-  .bItem .cost { display: flex; align-items: center; gap: 5px; font: 800 24px var(--font); color: var(--gold); text-shadow: var(--sh); white-space: nowrap; }
-  .bItem .cost .em { font-size: 24px; }
-  .bItem .bCost small { font: 700 12px var(--font); color: var(--muted); margin-top: 3px; }
-  .bItem.on { background: #2f7fb8; box-shadow: inset 0 2px 0 rgba(255,255,255,.18), 0 6px 0 #1b3b52, 0 0 14px #7fd3ffaa; }
-  .bItem.on .ds { color: #e6f6ff; }
+  #build.open #buildMenu { display: block; }
+  /* the build menu: two to a row, small and see-through, straight over the game (the owner's, 2027-01-02): icon, name and price over one short line */
+  .bList { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .bItem { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 1px 6px; min-width: 0; height: 52px; padding: 0 9px; border-radius: 12px; text-align: left; border: 2px solid var(--ink); background: rgba(138,84,38,.55); background-clip: padding-box; box-shadow: none; text-shadow: 0 1px 2px #000, 0 0 4px rgba(0,0,0,.7); }
+  .bItem .bIc { font-size: 18px; line-height: 1; }
+  .bItem .nm { font: 800 15px/1.2 var(--font); white-space: nowrap; }
+  .bItem .cost { display: flex; align-items: center; gap: 3px; font: 800 15px/1.2 var(--font); color: var(--gold); white-space: nowrap; }
+  .bItem .cost .em { font-size: 14px; }
+  .bItem .ds { grid-column: 1 / -1; font: 600 12px/1.25 var(--font); color: #f3e3c6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bItem.on { background: rgba(47,127,184,.65); border-color: #bfefff; }
+  .bItem.wide { grid-column: 1 / -1; } .bItem.wide .ds:empty { display: none; }
   .bItem.no .ds { color: #ffc2b2; font-weight: 700; }
 
   /* ---------- modals: one look for Family, Upgrades, the map and How to play ---------- */
@@ -286,7 +278,8 @@
   .kGrow .gWhy:empty { display: none; }
   .kGrow.no .gWhy { color: #ffc2b2; }
   /* can't be pressed, for any reason: the one grey-brown face, muted text and greyed icons, the same raise */
-  .bItem.no, .buy.no, .kGrow.no, .kB:disabled, .kAll:disabled { background: var(--off); border-color: var(--ink); color: var(--offTx); box-shadow: inset 0 2px 0 rgba(255,255,255,.07), 0 6px 0 var(--deep); }
+  .bItem.no { background: rgba(58,50,44,.6); background-clip: padding-box; color: #d9ccb6; } .bItem.no .cost { color: #e6cf9c; }
+  .buy.no, .kGrow.no, .kB:disabled, .kAll:disabled { background: var(--off); border-color: var(--ink); color: var(--offTx); box-shadow: inset 0 2px 0 rgba(255,255,255,.07), 0 6px 0 var(--deep); }
   .bItem.no .em, .buy.no .em, .kGrow.no .em, .kAll:disabled .em { filter: grayscale(.75); opacity: .75; }
   .kGrow.arm { background: #c0562b; }
   .kGrow.arm .gWhy { color: var(--cream); }
@@ -553,12 +546,13 @@
   <div class="pBot" style="display:none"><button id="pClose"></button></div>
 </div>
 <div id="build">
-  <section id="buildMenu" class="glass" aria-label="Build">
-    <div class="bHead"><i class="em">🪚</i><h2>Build</h2><small>Tap outside to close</small></div>
+  <section id="buildMenu" aria-label="Build">
     <div class="bList">
-      <button class="bItem" id="bCanal"><span class="bIc em">🌊</span><span class="bTx"><span class="nm">Dig canal</span><span class="ds"></span></span><span class="bCost"><b class="cost"><i class="em">🪵</i>5</b><small>a step <span class="key">[C]</span></small></span></button>
-      <button class="bItem" id="bDam"><span class="bIc em">🦫</span><span class="bTx"><span class="nm">New dam</span><span class="ds"></span></span><span class="bCost"><b class="cost"></b><small><span class="key">[V]</span></small></span></button>
-      <button class="bItem" id="bRaft"><span class="bIc em">🛶</span><span class="bTx"><span class="nm">Travel to nearest dam</span><span class="ds"></span></span><span class="bCost"><b class="cost"></b><small><span class="key">[K]</span></small></span></button>
+      <button class="bItem wide" id="bRaft"><span class="bIc em">🛶</span><span class="nm">Travel to nearest dam</span><b class="cost"></b><span class="ds"></span></button>
+      <button class="bItem" id="bCanal"><span class="bIc em">🌊</span><span class="nm">Dig canal</span><b class="cost"><i class="em">🪵</i>5</b><span class="ds"></span></button>
+      <button class="bItem" id="bDam"><span class="bIc em">🦫</span><span class="nm">New dam</span><b class="cost"></b><span class="ds"></span></button>
+      <button class="bItem" id="bTorch"><span class="bIc em">🔥</span><span class="nm">Torches</span><b class="cost"></b><span class="ds"></span></button>
+      <button class="bItem" id="bFire"><span class="bIc em">🏕️</span><span class="nm">Bonfire</span><b class="cost"></b><span class="ds"></span></button>
       <button id="bNursery" hidden style="display:none"><span class="nm"></span><span class="ds"></span><span class="cost"></span></button>
     </div>
   </section>
@@ -602,6 +596,7 @@
       <li><i class="em">✨</i><span><b>Healers</b>, in white, work together: every 3 seconds they all heal the most hurt beavers. More healers, stronger heals.</span></li>
       <li><i class="em">🥷</i><span><b>Stalkers</b>, in purple, walk ahead unseen and warn you of enemies. Each makes enemies notice you 5% later, 20% at most. They run in as shadows and stab whatever is fighting your other beavers. <b>Double tap an enemy, or its icon over a stalker,</b> to send three to ambush it.</span></li>
       <li><i class="em">🧨</i><span>Only <b>demolition</b> beavers get through cliffs: they blast any cliff near you. Tap a block to aim them.</span></li>
+      <li><i class="em">🔥</i><span><b>Nights are very dark.</b> In the build menu, give every beaver a <b>torch</b> till dawn, or light a <b>bonfire</b> where you stand.</span></li>
     </ul></section>
     <section><h3><i class="em">🌿</i>Strategy</h3><ul>
       <li><i class="em">🌿</i><span><b>Natural:</b> work, and only fight back.</span></li>
@@ -643,7 +638,7 @@
     </ul></section>
     -->
     <section class="desk"><h3><i class="em">⌨️</i>Keys</h3><ul>
-      <li><i class="em">🔤</i><span>Q / E / R / T / Y / H worker / warrior / archer / demolition / healer / stalker · 1 / 2 Chop / Haul · 0 workers' Health · 3 Blast · 4 / 5 warriors' Weapon / Armor · 6 dam · 7 / 8 archers' Weapon / Armor · 9 your Health · F strategy · G family · U upgrades · M map · B build · C canal · V dam · Z sleep · I treasures · X use the equipped one</span></li>
+      <li><i class="em">🔤</i><span>Q / E / R / T / Y / H worker / warrior / archer / demolition / healer / stalker · 1 / 2 Chop / Haul · 0 workers' Health · 3 Blast · 4 / 5 warriors' Weapon / Armor · 6 dam · 7 / 8 archers' Weapon / Armor · 9 your Health · F strategy · G family · U upgrades · M map · B build · C canal · V dam · L torches · N bonfire · Z sleep · I treasures · X use the equipped one</span></li>
     </ul></section>
   </div>
   <div class="hFoot"><button id="restart"><i class="em">🔄</i>Restart game</button></div>
@@ -655,7 +650,7 @@
 // then keeps that pair for ten minutes and through tab restores. If they differ: reload fresh (a new address, so the
 // phone's cache is skipped), every few seconds, up to MAX times; after that run whatever came (__pageV = 0).
 (function () {
-  var V = 1798906607, KEY = 'db3_vtry', MAX = 8, tries = 0;
+  var V = 1798906879, KEY = 'db3_vtry', MAX = 8, tries = 0;
   try { tries = +sessionStorage.getItem(KEY) || 0; } catch (e) {}
   window.__pageV = tries < MAX ? V : 0;
   function ok() {
