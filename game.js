@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798869852;
+const BUILD = 1798870060;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -3893,7 +3893,7 @@ function outpostSpot() {
     spot.why = spot.block.some(q => q.k === 'foe') ? '⚠️ Enemies nearby' : 'Land must be clear';
   }
   else if (state.wood < outpostCost()) spot.why = 'Not enough wood';
-  else { spot.ok = true; spot.why = `A new Lv1 dam: drop-off, safe, +${POP_DAM} population`; }
+  else { spot.ok = true; spot.why = `Room for ${POP_DAM} more`; }
   return spot;
 }
 // A new dam needs clear ground (the owner's): its pond (the Lv1 circle) and its lily cove, with the cove's tree-free
@@ -4182,17 +4182,16 @@ function refreshBuild() {
   const shortC = !digging && state.wood < CANAL_COST;
   $bCanal.classList.toggle('on', digging);
   $bCanal.classList.toggle('no', shortC);
-  $bCanal.querySelector('.nm').textContent = digging ? 'Digging: tap to stop' : 'Dig canal';
-  $bCanal.querySelector('.ds').textContent = digging ? (c.ok ? 'Walk from the water' : c.why) : shortC ? '📍 Not enough wood' : 'Tap, then walk from the water';
+  $bCanal.querySelector('.nm').textContent = digging ? 'Stop digging' : 'Dig canal';
+  $bCanal.querySelector('.ds').textContent = digging ? (c.ok ? 'Walk from the water' : c.why) : shortC ? 'Not enough wood' : 'Walk from the water';
   $bDam.classList.toggle('no', !d.ok);
-  $bDam.querySelector('.ds').textContent = d.ok || !/^[A-Z]/.test(d.why) ? d.why : '📍 ' + d.why; // (a reason that starts with its own icon keeps it)
-  const price = ($b, n) => { const h = `<i class="em">🪵</i>${fmtP(n)}`, $c = $b.querySelector('.cost'); if ($c.dataset.h !== h) { $c.dataset.h = h; $c.innerHTML = h; } };
+  $bDam.querySelector('.ds').textContent = d.why;
+  const price = ($b, n) => { const h = `<i class="em">🪵</i>${fmtS(n)}`, $c = $b.querySelector('.cost'); if ($c.dataset.h !== h) { $c.dataset.h = h; $c.innerHTML = h; } };
   price($bDam, outpostCost());
   for (const [$b, q] of [[$bTorch, torchPlan()], [$bFire, firePlan()]]) {
     $b.classList.toggle('no', !q.ok); price($b, q.cost);
-    const tx = q.ok ? q.tx : '📍 ' + q.why, $d = $b.querySelector('.ds'); if ($d.textContent !== tx) $d.textContent = tx;
+    const tx = q.ok ? q.tx : q.why, $d = $b.querySelector('.ds'); if ($d.textContent !== tx) $d.textContent = tx;
   }
-  $bTorch.querySelector('.tn').textContent = `${NIGHT.torchCost} each `;
 }
 // placement preview while the build menu is open
 function drawBuildGhost() {
@@ -10322,8 +10321,8 @@ const canTorch = b => JOBS.includes(b.job) && b.job !== 'idle' && !b.down; // (n
 // what a tap would do: { ok, why, n, cost, tx, free }. Short of wood, as many as you can pay for get one
 function torchPlan() {
   const all = buddies.filter(canTorch), free = all.filter(b => !b.torch);
-  const n = Math.min(free.length, Math.max(1, Math.floor(state.wood / NIGHT.torchCost))), cost = (n || all.length) * NIGHT.torchCost;
-  const tx = n < free.length ? `${n} of ${free.length} beavers, till dawn` : n === 1 ? 'One beaver, till dawn' : all.length > n ? `${n} more beavers, till dawn` : `All ${n} beavers, till dawn`;
+  const n = Math.min(free.length, Math.max(1, Math.floor(state.wood / NIGHT.torchCost))), cost = (n || all.length || 1) * NIGHT.torchCost;
+  const tx = n < free.length ? `${n} of ${free.length}, till dawn` : n === 1 ? 'One beaver, till dawn' : all.length > n ? `${n} more, till dawn` : `All ${n}, till dawn`;
   const why = darkness() <= 0 ? 'Only at night' : !all.length ? 'No beavers with you' : !n ? 'Everyone has one' : state.wood < cost ? 'Not enough wood' : '';
   return { ok: !why, why, n, cost, tx, free };
 }
@@ -10340,7 +10339,7 @@ function giveTorches() {
 }
 // A bonfire goes on open ground right by you: ahead first, then round to the sides and behind
 function firePlan() {
-  const cost = NIGHT.fireCost, tx = `Lights ${NIGHT.fireM} m here for ${fmtT(NIGHT.fireT)}`;
+  const cost = NIGHT.fireCost, tx = `${NIGHT.fireM} m for ${fmtT(NIGHT.fireT)}`;
   let at = null;
   if (darkness() > 0 && !wetAt(player.x, player.y)) for (const da of [0, 0.7, -0.7, 1.4, -1.4, 2.1, -2.1, Math.PI]) {
     const x = player.x + Math.cos(player.a + da) * 50, y = player.y + Math.sin(player.a + da) * 50;
