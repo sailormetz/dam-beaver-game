@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798866012;
+const BUILD = 1798866823;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -367,7 +367,7 @@ const MERCS_ON = false;
 // The mercenaries (see their section): those hired, the one with you, their levels, the secs a beaten one still rests, the
 // share of its health one had when it left. Up here because crewTop() reads it.
 const bonfires = []; // { x, y, t: secs left (below 0: ash, fading) }
-let torchSaved = []; // the secs left of each torch in the save, until the family is made (syncBuddies)
+let torchSaved = []; // one for each torch that was lit in the save, until the family is made (syncBuddies)
 const band = { have: [], on: '', lv: {}, rest: {}, hp: {}, come: false };
 const MERC_ROOM = 6; // the places one takes among the beavers that follow you (the owner's; see crewTop)
 const MERC_JOBS = ['walrus', 'porcupine', 'raccoon', 'sloth'], isMerc = b => MERC_JOBS.includes(b.job);
@@ -3204,7 +3204,7 @@ function save() {
     fem: state.females.map(f => [SAVE_FEM.indexOf(f.st), Math.round(f.x), Math.round(f.y), Math.round(f.t || 0)]), fd: mateDebt.map(t => Math.ceil(t)), px: Math.round(state.px), py: Math.round(state.py),
   })));
   // beavers growing up always tick, so this is written every save
-  try { localStorage.setItem('db3_build', JSON.stringify({ dv: 2, rv: 1, rk: restKey, c: [...canals], x: [...blasted], h: [...cliffDmg].map(([k, d]) => [k, Math.round(d * 10) / 10]), d: outposts.map(o => [o.cx, o.cy, o.lv, o.pd[0], o.pd[1]]), nm: [...damNames], g: growing.map(g => [g.key, g.age, 0, Math.round(g.t), r(g.carry)]), fi: bonfires.filter(f => f.t > 0).map(f => [Math.round(f.x), Math.round(f.y), Math.round(f.t)]), to: buddies.filter(b => b.torch > 0).map(b => Math.round(b.torch)) })); } catch (e) {}
+  try { localStorage.setItem('db3_build', JSON.stringify({ dv: 2, rv: 1, rk: restKey, c: [...canals], x: [...blasted], h: [...cliffDmg].map(([k, d]) => [k, Math.round(d * 10) / 10]), d: outposts.map(o => [o.cx, o.cy, o.lv, o.pd[0], o.pd[1]]), nm: [...damNames], g: growing.map(g => [g.key, g.age, 0, Math.round(g.t), r(g.carry)]), fi: bonfires.filter(f => f.t > 0).map(f => [Math.round(f.x), Math.round(f.y), Math.round(f.t)]), to: buddies.filter(b => b.torch > 0).map(() => 1) })); } catch (e) {}
   saveEvent(); saveHunt(); saveFriends(); saveBand(); saveFloats();
   if (homesDirty) { // (a home's timer runs while it is dirty, so this is written until every one has run out)
     const out = {}; let ticking = false;
@@ -3261,7 +3261,7 @@ function syncBuddies() {
     }
     newKit(job, x, y, age);
   }
-  for (const b of buddies) if (torchSaved.length && b.job !== 'idle' && b.job !== 'stalker') b.torch = torchSaved.shift(); // the torches that were burning
+  for (const b of buddies) if (torchSaved.length && b.job !== 'idle') b.torch = torchSaved.shift(); // the torches that were burning
   torchSaved = [];
 }
 syncBuddies();
@@ -4192,7 +4192,7 @@ function refreshBuild() {
     $b.classList.toggle('no', !q.ok); price($b, q.cost);
     const tx = q.ok ? q.tx : '📍 ' + q.why, $d = $b.querySelector('.ds'); if ($d.textContent !== tx) $d.textContent = tx;
   }
-  const q = torchPlan(), n = q.n || NIGHT.torchN; $bTorch.querySelector('.tn').textContent = `for ${n} `;
+  $bTorch.querySelector('.tn').textContent = `${NIGHT.torchCost} each `;
 }
 // placement preview while the build menu is open
 function drawBuildGhost() {
@@ -9868,7 +9868,7 @@ function draw() {
   if (event && event.ev.sky) event.ev.sky(); // (over the dark, or it wouldn't show)
   if (darkness() > 0) { // the fires themselves, over the dark
     for (const f of bonfires) if (onScreen(f.x, f.y, 100)) drawBonfireFire(f);
-    for (const b of buddies) if (b.torch > 0 && onScreen(b.x, b.y, 60)) drawTorchFire(b, kitScale(b), torchK(b));
+    for (const b of buddies) if (b.torch && !b.seated && onScreen(b.x, b.y, 60)) drawTorchFire(b, kitScale(b), torchK(b) * darkness());
   }
   const wandDk = darkness(); if (wandDk > 0 && nightGlows()) for (const b of buddies) if (b.job === 'healer' && onScreen(b.x, b.y, 40)) drawWandGlow(b, kitScale(b), wandDk); // the healers' wands too
   if (isNight() && nightGlows()) for (let cy = c0y; cy <= c1y; cy++) for (let cx = c0x; cx <= c1x; cx++) if (isCliff(cx, cy)) drawGemGlint(cx, cy, 0.8); // at night the glints shine through the dark
@@ -10306,34 +10306,34 @@ const NIGHT = {
   on: true,
   dark: 0.97, // how dark it is where no light falls (the old night: 0.72)
   m: 4,       // the owner's: how far the light reaches, from your beaver's middle (2, and only ahead, at first)
-  torchM: 8, torchFall: 2.5, torchT: 60, torchN: 5, torchCost: 10, // torches: metres lit round each carrier, how far out it stays strong (1 fades evenly from the middle), secs it burns, handed out a tap, wood each (the owner's: 5 at a time, 10 wood)
-  fireM: 22, fireT: 90, fireCost: 50,              // bonfires: metres lit, secs, wood (mine, shown to the owner first)
+  torchM: 8, torchFall: 2.5, torchCost: 10, // torches: metres lit round each carrier, how far out it stays strong (1 fades evenly from the middle), wood each (the owner's 10)
+  fireM: 35, fireT: 90, fireCost: 50,              // bonfires: metres lit, secs, wood (mine, shown to the owner first)
   glow: 0.6,  // how much of the dark the light takes away at its brightest
   warn: true, // the glows on the screen's edge: a pack coming, a fight or a hurt beaver out of view
   mini: false, // the minimap at night
   fam: false, fires: false, eyes: false, // the family's own light; dams, camps and other places; eyes, gem glints, hunters' cones and wands
 };
 // ---- torches and bonfires (the owner's): built from the build menu in the dark, they burn out, and dawn puts out the rest.
-// A torch is carried by one of the family (b.torch: secs left), who goes on with its job; a bonfire stays where it is lit.
-const TORCH_LOW = 10, FIRE_LOW = 15, ASH_T = 6; // secs a torch / a bonfire burns low before it goes out; the ash lies this long
-const TORCH_NEAR = 18 * CELL / M_PER_CELL;      // one is only handed to somebody this near you
-const canTorch = b => b.job !== 'idle' && b.job !== 'stalker' && b.job !== 'badger' && !isMerc(b) && !b.down && !b.mount; // (not stalkers: they walk unseen)
-// what a tap would do: { ok, why, n, cost, tx, free }
+// One tap gives a torch to every beaver with a job that has none (b.torch), wherever it is, and it burns till dawn (the
+// owner's; it was 5 at a time for a minute); they go on with their jobs. A bonfire stays where it is lit and burns out.
+const FIRE_LOW = 15, ASH_T = 6; // secs a bonfire burns low before it goes out; the ash lies this long
+const canTorch = b => JOBS.includes(b.job) && b.job !== 'idle' && !b.down; // (not badgers or mercenaries)
+// what a tap would do: { ok, why, n, cost, tx, free }. Short of wood, as many as you can pay for get one
 function torchPlan() {
-  const near = buddies.filter(b => canTorch(b) && Math.hypot(b.x - player.x, b.y - player.y) < TORCH_NEAR), free = near.filter(b => !(b.torch > 0));
-  const n = Math.min(NIGHT.torchN, free.length), cost = (n || NIGHT.torchN) * NIGHT.torchCost, lit = buddies.filter(b => b.torch > 0);
-  const tx = lit.length ? `${lit.length} lit, next out in ${fmtT(Math.min(...lit.map(b => b.torch)))}` : `${n} ${n === 1 ? 'beaver carries one' : 'beavers carry one'} for ${fmtT(NIGHT.torchT)}`;
-  const why = darkness() <= 0 ? 'Only at night' : !near.length ? 'No beavers near you' : !n ? 'Everyone has one' : state.wood < cost ? 'Not enough wood' : '';
+  const all = buddies.filter(canTorch), free = all.filter(b => !b.torch);
+  const n = Math.min(free.length, Math.max(1, Math.floor(state.wood / NIGHT.torchCost))), cost = (n || all.length) * NIGHT.torchCost;
+  const tx = n < free.length ? `${n} of ${free.length} beavers, till dawn` : n === 1 ? 'One beaver, till dawn' : all.length > n ? `${n} more beavers, till dawn` : `All ${n} beavers, till dawn`;
+  const why = darkness() <= 0 ? 'Only at night' : !all.length ? 'No beavers with you' : !n ? 'Everyone has one' : state.wood < cost ? 'Not enough wood' : '';
   return { ok: !why, why, n, cost, tx, free };
 }
 function giveTorches() {
   const q = torchPlan(); if (!q.ok) { nag(q.why); return false; }
-  // spread out: each goes to whoever is farthest from you and from every torch already lit
-  const at = [player, ...buddies.filter(b => b.torch > 0)];
+  // too little wood for all: spread out, each goes to whoever is farthest from you and from every torch already lit
+  const at = [player, ...buddies.filter(b => b.torch)];
   for (let i = 0; i < q.n; i++) {
     let best = null, bd = -1;
-    for (const b of q.free) if (!(b.torch > 0)) { const d = Math.min(...at.map(o => Math.hypot(o.x - b.x, o.y - b.y))); if (d > bd) { bd = d; best = b; } }
-    best.torch = NIGHT.torchT; best.torchAt = now; at.push(best);
+    for (const b of q.free) if (!b.torch) { const d = q.n === q.free.length ? 0 : Math.min(...at.map(o => Math.hypot(o.x - b.x, o.y - b.y))); if (d > bd) { bd = d; best = b; } }
+    best.torch = 1; best.torchAt = now; at.push(best);
   }
   state.wood -= q.cost; refreshUI(); save(); return true;
 }
@@ -10356,7 +10356,7 @@ function buildBonfire() {
 }
 function updateFires(dt) {
   const day = darkness() <= 0;
-  for (const b of buddies) if (b.torch > 0) b.torch = day ? 0 : Math.max(0, b.torch - dt);
+  if (day) for (const b of buddies) b.torch = 0;
   for (let i = bonfires.length - 1; i >= 0; i--) { const f = bonfires[i]; if (day && f.t > 0) f.t = 0; f.t -= dt; if (f.t < -ASH_T) bonfires.splice(i, 1); }
 }
 // how strongly one burns, 0 to 1: it catches in half a second, and sinks and gutters over its last `low` secs
@@ -10366,17 +10366,18 @@ function burnK(t, at, low, ph) {
   return up * (end >= 1 ? 1 : (0.45 + 0.55 * end) * (0.88 + 0.12 * Math.sin(now * 23 + ph) * Math.sin(now * 7 + ph * 2)) * Math.min(1, t));
 }
 const phOf = o => o.emb || (o.emb = 1 + Math.random() * 6);
-const torchK = b => burnK(b.torch, b.torchAt === undefined ? -9 : b.torchAt, TORCH_LOW, phOf(b)), fireK = f => burnK(f.t, f.born, FIRE_LOW, phOf(f));
+const torchK = b => burnK(b.torch, b.torchAt === undefined ? -9 : b.torchAt, 1, phOf(b)), fireK = f => burnK(f.t, f.born, FIRE_LOW, phOf(f));
 function drawOwnLight(camX, camY) {
   if (NIGHT.on) softLight(player.x - camX, player.y - camY, NIGHT.m);
   for (const b of buddies) if (b.torch > 0) softLight(b.x - camX, b.y - camY, NIGHT.torchM * torchK(b), NIGHT.torchFall);
-  for (const f of bonfires) if (f.t > 0) softLight(f.x - camX, f.y - camY, NIGHT.fireM * fireK(f) * (1 + 0.015 * Math.sin(now * 9 + phOf(f))));
+  for (const f of bonfires) if (f.t > 0) softLight(f.x - camX, f.y - camY, NIGHT.fireM * fireK(f) * (1 + 0.015 * Math.sin(now * 9 + phOf(f))), 1, true);
 }
-function softLight(wx, wy, m, fall = 1) { // a pool of light m metres to its edge, cut from the dark; the higher `fall`, the farther out it stays strong
+function softLight(wx, wy, m, fall = 1, even = false) { // (even: a steadier fade, with more left far out)
+  // a pool of light m metres to its edge, cut from the dark; the higher `fall`, the farther out it stays strong
   const x = wx * ZOOM, y = wy * ZOOM, R = m * CELL / M_PER_CELL * ZOOM;
   if (R < 1 || x < -R || y < -R || x > W + R || y > H + R) return;
   const g = dctx.createRadialGradient(x, y, 0, x, y, R);
-  for (let i = 0; i <= 12; i++) { const v = 1 - Math.pow(i / 12, fall); g.addColorStop(i / 12, `rgba(0,0,0,${NIGHT.glow * v * v * (3 - 2 * v)})`); } // soft at both ends, so it has no rim
+  for (let i = 0; i <= 12; i++) { const v = 1 - Math.pow(i / 12, fall); const q = v * v * (3 - 2 * v); g.addColorStop(i / 12, `rgba(0,0,0,${NIGHT.glow * (even ? (q + v) / 2 : q)})`); } // soft at both ends, so it has no rim
   dctx.fillStyle = g; dctx.beginPath(); dctx.arc(x, y, R, 0, 7); dctx.fill();
 }
 // ---- how they look. The fire is drawn over the dark (draw), the stick and the logs under it

@@ -538,7 +538,7 @@
     <div class="bList">
       <button class="bItem" id="bCanal"><span class="bIc em">🌊</span><span class="bTx"><span class="nm">Dig canal</span><span class="ds"></span></span><span class="bCost"><b class="cost"><i class="em">🪵</i>5</b><small>a step <span class="key">[C]</span></small></span></button>
       <button class="bItem" id="bDam"><span class="bIc em">🦫</span><span class="bTx"><span class="nm">New dam</span><span class="ds"></span></span><span class="bCost"><b class="cost"></b><small><span class="key">[V]</span></small></span></button>
-      <button class="bItem" id="bTorch"><span class="bIc em">🔥</span><span class="bTx"><span class="nm">Torches</span><span class="ds"></span></span><span class="bCost"><b class="cost"></b><small><span class="tn">for 5 </span><span class="key">[L]</span></small></span></button>
+      <button class="bItem" id="bTorch"><span class="bIc em">🔥</span><span class="bTx"><span class="nm">Torches</span><span class="ds"></span></span><span class="bCost"><b class="cost"></b><small><span class="tn">10 each </span><span class="key">[L]</span></small></span></button>
       <button class="bItem" id="bFire"><span class="bIc em">🏕️</span><span class="bTx"><span class="nm">Bonfire</span><span class="ds"></span></span><span class="bCost"><b class="cost"></b><small><span class="key">[N]</span></small></span></button>
       <button id="bNursery" hidden style="display:none"><span class="nm"></span><span class="ds"></span><span class="cost"></span></button>
     </div>
@@ -583,7 +583,7 @@
       <li><i class="em">✨</i><span><b>Healers</b>, in white, work together: every 3 seconds they all heal the most hurt beavers. More healers, stronger heals.</span></li>
       <li><i class="em">🥷</i><span><b>Stalkers</b>, in purple, walk ahead unseen and warn you of enemies. Each makes enemies notice you 5% later, 20% at most. They run in as shadows and stab whatever is fighting your other beavers. <b>Double tap an enemy, or its icon over a stalker,</b> to send three to ambush it.</span></li>
       <li><i class="em">🧨</i><span>Only <b>demolition</b> beavers get through cliffs: they blast any cliff near you. Tap a block to aim them.</span></li>
-      <li><i class="em">🔥</i><span><b>Nights are very dark.</b> In the build menu, hand <b>torches</b> to 5 beavers at a time or light a <b>bonfire</b> where you stand. Both burn out.</span></li>
+      <li><i class="em">🔥</i><span><b>Nights are very dark.</b> In the build menu, give every beaver a <b>torch</b> till dawn, or light a <b>bonfire</b> where you stand.</span></li>
     </ul></section>
     <section><h3><i class="em">🌿</i>Strategy</h3><ul>
       <li><i class="em">🌿</i><span><b>Natural:</b> work, and only fight back.</span></li>
@@ -636,7 +636,7 @@
 // then keeps that pair for ten minutes and through tab restores. If they differ: reload fresh (a new address, so the
 // phone's cache is skipped), every few seconds, up to MAX times; after that run whatever came (__pageV = 0).
 (function () {
-  var V = 1798866012, KEY = 'db3_vtry', MAX = 8, tries = 0;
+  var V = 1798866823, KEY = 'db3_vtry', MAX = 8, tries = 0;
   try { tries = +sessionStorage.getItem(KEY) || 0; } catch (e) {}
   window.__pageV = tries < MAX ? V : 0;
   function ok() {
