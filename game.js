@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798906879;
+const BUILD = 1798907046;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -7689,13 +7689,22 @@ function tickSky(dt) { // (what is left over goes to the next one, so a long ste
   state.sky.t -= dt;
 }
 function passSky(secs) { tickSky(Math.max(0, secs)); snapSky(); }
-let skyFlash = 0, flashIn = 5; // lightning: 1 as it strikes, gone in half a second; flashIn: seconds to the next
+// Lightning (the owner's: at night the dark lifts as the whole screen flashes white for a split second). skyFlash is 1 as it
+// strikes and runs out over FLASH_T: the white is gone in the first fifth, the land stays lit and sinks back into the dark.
+// FLASH_GAP: seconds between strikes. Some flicker once more, FLASH_TWICE on. Keep it under 3 flashes in any second (a strobe can cause fits).
+const FLASH_T = 0.75, FLASH_GAP = [2.5, 7], FLASH_TWICE = 0.35;
+let skyFlash = 0, flashIn = 2, flashMore = false; // flashMore: the next one is a flicker of the last
+const flashLift = () => Math.pow(skyFlash, 1.3) * 0.94 * skyMix.storm; // how much of the night's dark it takes away
+const flashWhite = () => Math.pow(Math.max(0, (skyFlash - 0.8) / 0.2), 0.8) * (0.4 + 0.4 * darkness()) * skyMix.storm;
 function updateSky(dt) {
   if (FORMTEST) return;
   if (!(SKYTEST && skyHold)) tickSky(dt);
   for (const k in SKY) skyMix[k] = k === state.sky.k ? Math.min(1, skyMix[k] + dt / SKY_FADE) : Math.max(0, skyMix[k] - dt / SKY_FADE);
-  skyFlash = Math.max(0, skyFlash - dt * 2);
-  if (skyMix.storm > 0.6 && (flashIn -= dt) <= 0) { skyFlash = 1; flashIn = 6 + Math.random() * 9; } // (one soft flash at a time, seconds apart: never a strobe)
+  skyFlash = Math.max(0, skyFlash - dt / FLASH_T);
+  if (skyMix.storm > 0.6 && (flashIn -= dt) <= 0) {
+    skyFlash = 1; flashMore = !flashMore && Math.random() < 0.35;
+    flashIn = flashMore ? FLASH_TWICE : FLASH_GAP[0] + Math.random() * (FLASH_GAP[1] - FLASH_GAP[0]);
+  }
 }
 
 // THE MOON: MOON's eight phases, one a night, from new to full and back (the owner's). It goes by the days survived, so nothing
@@ -7825,7 +7834,7 @@ function drawRain() {
     ctx.moveTo(x, y); ctx.lineTo(x + len * lean, y - len);
   }
   ctx.stroke();
-  if (skyFlash > 0) { ctx.fillStyle = `rgba(226,234,255,${0.38 * skyFlash * skyFlash * skyMix.storm})`; ctx.fillRect(0, 0, W, H); }
+  if (flashWhite() > 0) { ctx.fillStyle = `rgba(240,245,255,${flashWhite()})`; ctx.fillRect(0, 0, W, H); }
   ctx.restore();
 }
 
@@ -7854,7 +7863,7 @@ function skyTestStart() {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.r || d.m) { clearInterval(moons); moons = 0; }
     if (d.r === 'moons') { skyHold = true; skyFast = false; state.cycle = TIMES.Night; moons = setInterval(() => state.day = (state.day + 1) % 8, 2000); return; }
-    if (d.w) { setSky(d.w); if (skyHold) snapSky(); if (d.w === 'storm') flashIn = 1.5; }
+    if (d.w) { setSky(d.w); if (skyHold) snapSky(); if (d.w === 'storm') flashIn = 1; }
     if (d.m) state.day = (+d.m + 6) % 8;
     if (d.t) state.cycle = TIMES[d.t];
     if (d.l) { const [x, y] = openSpot(...LANDS[d.l]); player.x = x; player.y = y; for (const k of buddies) { k.x = x + (Math.random() - 0.5) * 120; k.y = y + (Math.random() - 0.5) * 120; k.target = null; } }
@@ -10939,7 +10948,7 @@ function drawNight(camX, camY) {
   dctx.globalCompositeOperation = 'source-over';
   dctx.clearRect(0, 0, W, H);
   const tw = twilight(), warm = tw ? Math.sin(Math.PI * tw.t) : 0; // the dark is a warm plum through a sunset and a lighter blue through a sunrise, navy at night
-  dctx.fillStyle = `rgba(${mixRgb(NIGHT.on ? mixRgb([4, 6, 18], [12, 22, 56], moonShine()) : [8, 12, 40], tw && tw.rise ? [22, 44, 92] : [58, 22, 54], warm * 0.8)},${nightDark() * dk})`; // (how dark: by the moon and the clouds over it)
+  dctx.fillStyle = `rgba(${mixRgb(NIGHT.on ? mixRgb([4, 6, 18], [12, 22, 56], moonShine()) : [8, 12, 40], tw && tw.rise ? [22, 44, 92] : [58, 22, 54], warm * 0.8)},${nightDark() * (1 - flashLift()) * dk})`; // (how dark: by the moon and the clouds over it; lightning lifts it)
   dctx.fillRect(0, 0, W, H);
   dctx.globalCompositeOperation = 'destination-out';
   const light = (wx, wy, r) => {
@@ -14024,6 +14033,7 @@ refreshStance();
 // ---------- debug hook ----------
 // Tests drive the game from the console through window.__beaver (see CLAUDE.md, Running and testing locally).
 window.__beaver = {
+  get skyFlash() { return skyFlash; }, set skyFlash(v) { skyFlash = v; }, flashLift, flashWhite,
   SKY, skyMix, setSky, rollSky, passSky, snapSky, updateSky, moonPhase, moonShine, moonLit, drawMoon, nightDark, sleepNight, updateEvents,
   NIGHT, bonfires, giveTorches, buildBonfire, torchPlan, firePlan, // the dark night
   MERCS_ON,
