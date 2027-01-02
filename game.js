@@ -7,7 +7,7 @@
 // a script that looks for an element the page no longer has dies before the first frame (the owner's green screen).
 // BUILD is written by the pre-commit hook, the same number as V in index.html. If they differ, don't start: the
 // loader in index.html reloads the page fresh, and after a few tries lets whatever it has run (__pageV = 0).
-const BUILD = 1798866823;
+const BUILD = 1798867645;
 window.__build = BUILD;
 if (window.__pageV && window.__pageV !== BUILD) return;
 
@@ -10367,18 +10367,35 @@ function burnK(t, at, low, ph) {
 }
 const phOf = o => o.emb || (o.emb = 1 + Math.random() * 6);
 const torchK = b => burnK(b.torch, b.torchAt === undefined ? -9 : b.torchAt, 1, phOf(b)), fireK = f => burnK(f.t, f.born, FIRE_LOW, phOf(f));
-function drawOwnLight(camX, camY) {
-  if (NIGHT.on) softLight(player.x - camX, player.y - camY, NIGHT.m);
-  for (const b of buddies) if (b.torch > 0) softLight(b.x - camX, b.y - camY, NIGHT.torchM * torchK(b), NIGHT.torchFall);
-  for (const f of bonfires) if (f.t > 0) softLight(f.x - camX, f.y - camY, NIGHT.fireM * fireK(f) * (1 + 0.015 * Math.sin(now * 9 + phOf(f))), 1, true);
+// Your own light, the torches and the bonfires are ONE light: every spot is as bright as the strongest of them makes it
+// (the owner's: torches "should only add in their distance"; cut one after another, a group of them was bright as day). It is
+// worked out on a coarse grid, LIT_PX screen px a cell, and laid over the dark smoothed, so the fade shows no rings.
+const LIT_PX = 8, litFade = {}, litCv = document.createElement('canvas'), litCtx = litCv.getContext('2d');
+let litIm = null;
+// how bright a light is by (distance / reach) squared, in 256 steps, 0 to 255 x glow. fall: the higher, the farther out it stays strong; even: a steadier fade
+function fadeOf(fall, even) {
+  const key = [fall, even, NIGHT.glow].join(); if (litFade[key]) return litFade[key];
+  return litFade[key] = Float32Array.from({ length: 257 }, (_, i) => { const v = 1 - Math.pow(Math.sqrt(i / 256), fall), q = v * v * (3 - 2 * v); return 255 * NIGHT.glow * (even ? (q + v) / 2 : q); });
 }
-function softLight(wx, wy, m, fall = 1, even = false) { // (even: a steadier fade, with more left far out)
-  // a pool of light m metres to its edge, cut from the dark; the higher `fall`, the farther out it stays strong
-  const x = wx * ZOOM, y = wy * ZOOM, R = m * CELL / M_PER_CELL * ZOOM;
-  if (R < 1 || x < -R || y < -R || x > W + R || y > H + R) return;
-  const g = dctx.createRadialGradient(x, y, 0, x, y, R);
-  for (let i = 0; i <= 12; i++) { const v = 1 - Math.pow(i / 12, fall); const q = v * v * (3 - 2 * v); g.addColorStop(i / 12, `rgba(0,0,0,${NIGHT.glow * (even ? (q + v) / 2 : q)})`); } // soft at both ends, so it has no rim
-  dctx.fillStyle = g; dctx.beginPath(); dctx.arc(x, y, R, 0, 7); dctx.fill();
+function drawOwnLight(camX, camY) {
+  const w = Math.ceil(W / LIT_PX) + 1, h = Math.ceil(H / LIT_PX) + 1;
+  if (!litIm || litIm.width !== w || litIm.height !== h) { litCv.width = w; litCv.height = h; litIm = litCtx.createImageData(w, h); }
+  const px = litIm.data; px.fill(0);
+  const add = (o, m, fall, even) => {
+    const R = m * CELL / M_PER_CELL * ZOOM / LIT_PX, x = (o.x - camX) * ZOOM / LIT_PX - 0.5, y = (o.y - camY) * ZOOM / LIT_PX - 0.5;
+    if (R < 0.1) return;
+    const fade = fadeOf(fall, even), k = 256 / (R * R), x0 = Math.max(0, Math.ceil(x - R)), x1 = Math.min(w - 1, Math.floor(x + R)), y1 = Math.min(h - 1, Math.floor(y + R));
+    for (let cy = Math.max(0, Math.ceil(y - R)); cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) {
+      const q = ((cx - x) * (cx - x) + (cy - y) * (cy - y)) * k; if (q >= 256) continue;
+      const a = fade[q | 0], i = (cy * w + cx) * 4 + 3; if (a > px[i]) px[i] = a;
+    }
+  };
+  if (NIGHT.on) add(player, NIGHT.m, 1, false);
+  for (const b of buddies) if (b.torch > 0) add(b, NIGHT.torchM * torchK(b), NIGHT.torchFall, false);
+  for (const f of bonfires) if (f.t > 0) add(f, NIGHT.fireM * fireK(f) * (1 + 0.015 * Math.sin(now * 9 + phOf(f))), 1, true);
+  litCtx.putImageData(litIm, 0, 0);
+  dctx.imageSmoothingEnabled = true; dctx.imageSmoothingQuality = 'high';
+  dctx.drawImage(litCv, 0, 0, w * LIT_PX, h * LIT_PX);
 }
 // ---- how they look. The fire is drawn over the dark (draw), the stick and the logs under it
 const TORCH_X = 21, TORCH_Y = -15; // in the paw that holds no tool
